@@ -425,6 +425,14 @@ data class PlayerControlSourceItem(
     val badges: List<PlayerControlSourceBadgeItem> = emptyList(),
     val formattedSize: String = "",
     val badgePlacement: String = "BOTTOM",
+    /** The Details Sources sheet's decoding of the release (see streamRowInfo). */
+    val quality: String = "",
+    val qualityRank: Int = 0,
+    val headline: String = "",
+    val details: String = "",
+    val releaseName: String = "",
+    val languages: List<String> = emptyList(),
+    val audioTags: List<String> = emptyList(),
 )
 
 data class PlayerControlEpisodeItem(
@@ -439,6 +447,9 @@ data class PlayerControlEpisodeItem(
     val episode: Int = 0,
     val isCurrent: Boolean = false,
     val isWatched: Boolean = false,
+    val runtime: String = "",
+    /** Watched share of the episode, 0–1. */
+    val progress: Float = 0f,
 )
 
 data class PlayerControlAddonSubtitleItem(

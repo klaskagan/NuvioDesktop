@@ -2434,6 +2434,20 @@ private fun StringBuilder.appendSourceItemJson(item: PlayerControlSourceItem) {
     append(',')
     appendJsonField("badgePlacement", item.badgePlacement)
     append(',')
+    appendJsonField("quality", item.quality)
+    append(',')
+    appendJsonField("qualityRank", item.qualityRank)
+    append(',')
+    appendJsonField("headline", item.headline)
+    append(',')
+    appendJsonField("details", item.details)
+    append(',')
+    appendJsonField("releaseName", item.releaseName)
+    append(',')
+    appendJsonArrayField("languages", item.languages) { append(it.toJsonString()) }
+    append(',')
+    appendJsonArrayField("audioTags", item.audioTags) { append(it.toJsonString()) }
+    append(',')
     appendJsonArrayField("badges", item.badges) { badge ->
         append('{')
         appendJsonField("name", badge.name)
@@ -2473,6 +2487,10 @@ private fun StringBuilder.appendEpisodeItemJson(item: PlayerControlEpisodeItem) 
     appendJsonField("isCurrent", item.isCurrent)
     append(',')
     appendJsonField("isWatched", item.isWatched)
+    append(',')
+    appendJsonField("runtime", item.runtime)
+    append(',')
+    appendJsonField("progress", item.progress)
     append('}')
 }
 

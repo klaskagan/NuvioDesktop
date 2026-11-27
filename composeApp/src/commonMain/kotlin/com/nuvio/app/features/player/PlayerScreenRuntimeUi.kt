@@ -51,6 +51,11 @@ import com.nuvio.app.features.player.skip.SkipIntroRepository
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamRowInfo
+import com.nuvio.app.features.debrid.DebridStreamResolution
+import com.nuvio.app.features.streams.formatStreamSize
+import com.nuvio.app.features.streams.streamQualityLabel
+import com.nuvio.app.features.streams.streamRowInfo
 import com.nuvio.app.features.streams.isSelectableForPlayback
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
@@ -1733,6 +1738,8 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
     val showFileSizeBadges = streamBadgeState.showFileSizeBadges
     val showAddonLogo = streamBadgeState.showAddonLogo
     val badgePlacement = streamBadgeState.badgePlacement.name
+    val rows = rememberSheetRows(sourceStreamsState.groups)
+    val unknownQuality = streamQualityLabel(DebridStreamResolution.UNKNOWN)
     return sourceStreamsState.groups.flatMap { group ->
         group.streams.map { stream -> group.addonId to stream }
     }.mapIndexed { index, (filterId, stream) ->
@@ -1757,7 +1764,10 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
             },
             formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
             badgePlacement = badgePlacement,
-        )
+        ).let { item ->
+            val row = rows[index]
+            item.withSheetRow(row, sheetQualityLabel(row.resolution, unknownQuality))
+        }
     }
 }
 
@@ -1768,6 +1778,8 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<Pla
     val showFileSizeBadges = streamBadgeState.showFileSizeBadges
     val showAddonLogo = streamBadgeState.showAddonLogo
     val badgePlacement = streamBadgeState.badgePlacement.name
+    val rows = rememberSheetRows(episodeStreamsRepoState.groups)
+    val unknownQuality = streamQualityLabel(DebridStreamResolution.UNKNOWN)
     return episodeStreamsRepoState.groups.flatMap { group ->
         group.streams.map { stream -> group.addonId to stream }
     }.mapIndexed { index, (filterId, stream) ->
@@ -1792,9 +1804,40 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<Pla
             },
             formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
             badgePlacement = badgePlacement,
-        )
+        ).let { item ->
+            val row = rows[index]
+            item.withSheetRow(row, sheetQualityLabel(row.resolution, unknownQuality))
+        }
     }
 }
+
+/** Decodes each release once per stream list, not on every recomposition. */
+@Composable
+private fun rememberSheetRows(groups: List<AddonStreamGroup>): List<StreamRowInfo> =
+    remember(groups) { groups.flatMap { group -> group.streams.map(::streamRowInfo) } }
+
+private fun sheetQualityLabel(resolution: DebridStreamResolution, unknown: String): String = when (resolution) {
+    DebridStreamResolution.P2160 -> "4K"
+    DebridStreamResolution.UNKNOWN -> unknown
+    else -> resolution.label
+}
+
+/** Adds the Details Sources sheet's plain labels, so the player's Sources panel reads the same. */
+private fun PlayerControlSourceItem.withSheetRow(row: StreamRowInfo, qualityLabel: String): PlayerControlSourceItem =
+    copy(
+        quality = qualityLabel,
+        qualityRank = row.resolution.value,
+        headline = (listOf(qualityLabel) + row.labels).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+        details = listOfNotNull(
+            row.sizeBytes?.let(::formatStreamSize),
+            row.seeds?.let { "$it seeds" },
+            row.service ?: row.stream.sourceName?.takeIf { it.isNotBlank() },
+            row.stream.addonName.takeIf { it.isNotBlank() },
+        ).distinct().joinToString(" · "),
+        releaseName = row.rawName,
+        languages = row.languages,
+        audioTags = row.audioTags,
+    )
 
 @Composable
 private fun formatStreamVideoSize(bytes: Long?): String {
@@ -1999,6 +2042,8 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeItems(): List<PlayerCon
                 episode = video.episode ?: 0,
                 isCurrent = video.season == activeSeasonNumber && video.episode == activeEpisodeNumber,
                 isWatched = isWatched,
+                runtime = video.runtime?.takeIf { it > 0 }?.let { "$it min" }.orEmpty(),
+                progress = watchProgressUiState.byVideoId[episodeVideoId]?.progressFraction ?: 0f,
             ),
         )
     }

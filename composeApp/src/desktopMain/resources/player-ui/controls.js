@@ -111,7 +111,10 @@ const streamInfoLabel = document.getElementById("streamInfoLabel");
 const streamInfoModal = document.getElementById("streamInfoModal");
 const streamInfoContent = document.getElementById("streamInfoContent");
 const chaptersPanelTitle = document.getElementById("chaptersPanelTitle");
-const chaptersCloseButton = document.getElementById("chaptersCloseButton");
+const chaptersCount = document.getElementById("chaptersCount");
+const tvHandoffContext = document.getElementById("tvHandoffContext");
+const tvHandoffSend = document.getElementById("tvHandoffSend");
+const tvHandoffResume = document.getElementById("tvHandoffResume");
 const chapterList = document.getElementById("chapterList");
 const subtitleModal = document.getElementById("subtitleModal");
 const settingsQualityRow = document.getElementById("settingsQualityRow");
@@ -1252,10 +1255,29 @@ const openPlayerModal = requestedModal => {
     setModalVisibility(modalElement, modalElement === targetModal);
   });
   if (modal === "subtitles" && !reopeningTracks) focusTracksColumn(requestedModal === "audio" ? "audio" : "subtitles");
+  anchorPopover(modal);
   renderChrome();
 };
 
+// Chapters opens above the chapter name and On TV under its button, wherever those sit.
+const anchorPopover = modal => {
+  const rootRect = root.getBoundingClientRect();
+  if (modal === "chapters") {
+    const rect = chapterPill.getBoundingClientRect();
+    if (rect.width) chaptersModal.style.setProperty("--anchor-x", `${rect.left + rect.width / 2 - rootRect.left}px`);
+  }
+  if (modal === "tvHandoff") {
+    const button = document.getElementById("tvHandoffButton");
+    const rect = button ? button.getBoundingClientRect() : null;
+    if (rect && rect.width) {
+      tvHandoffModal.style.setProperty("--anchor-y", `${rect.bottom - rootRect.top + 12}px`);
+      tvHandoffModal.style.setProperty("--anchor-right", `${Math.max(12, rootRect.right - rect.right - 44)}px`);
+    }
+  }
+};
+
 const onEpisodesModalClosed = () => {
+  episodeViewShowsStreams = false;
   currentEpisodeItems = [];
   currentEpisodeStreamItems = [];
   selectedEpisodeSeason = null;
@@ -1301,42 +1323,57 @@ const speedOptions = [
 let qualityLoadingTarget = 0;
 const qualityName = height => Number(height) >= 4320 ? "8K" : Number(height) >= 2160 ? "4K" : `${height}p`;
 
+// On TV: a popover under its button (Player design: "On TV"). Pick a paired TV, then Send.
+let tvHandoffPickedIndex = -1;
 const renderTvHandoffList = () => {
-  document.getElementById("tvHandoffPanelTitle").textContent = state.tvHandoffLabel || "Continue on TV";
+  tvHandoffPanelTitle.textContent = state.tvHandoffLabel || "Continue on TV";
+  const position = formatChapterClock(Math.max(0, Number(state.positionMs) || 0));
+  const what = state.episodeText || state.title || "";
+  tvHandoffContext.textContent = [what, (state.tvHandoffFromTemplate || "from {time}").replace("{time}", position)]
+    .filter(Boolean).join(" · ");
   tvHandoffDeviceList.textContent = "";
   const devices = normalizeItems(state.tvHandoffDevices);
+  if (tvHandoffPickedIndex >= devices.length) tvHandoffPickedIndex = -1;
+  if (tvHandoffPickedIndex < 0 && devices.length) tvHandoffPickedIndex = 0;
+  const busy = !state.tvHandoffReady || Boolean(state.tvHandoffBusy);
   if (!devices.length) {
-    appendEmptyTrackState(tvHandoffDeviceList, "Add a TV in Settings → Advanced → Paired TVs.");
+    appendTracksNote(tvHandoffDeviceList, state.tvHandoffNoDevicesLabel || "Add a TV in Settings → Advanced → Paired TVs.");
   }
   devices.forEach((device, index) => {
+    const picked = index === tvHandoffPickedIndex;
     const row = document.createElement("button");
     row.type = "button";
-    row.className = "track-row audio-track-row";
-    row.disabled = !state.tvHandoffReady || Boolean(state.tvHandoffBusy);
+    row.className = `tv-device${picked ? " selected" : ""}`;
+    row.setAttribute("role", "radio");
+    row.setAttribute("aria-checked", String(picked));
+    row.disabled = busy;
+    row.innerHTML = '<span class="tv-radio" aria-hidden="true"></span><svg aria-hidden="true"><use href="#icon-tv"></use></svg>';
     const copy = document.createElement("span");
-    copy.className = "audio-track-copy";
+    copy.className = "tracks-row-copy";
     const name = document.createElement("span");
-    name.className = "audio-track-name";
+    name.className = "tracks-row-title";
     name.textContent = device.name;
     const detail = document.createElement("span");
-    detail.className = "audio-track-language";
+    detail.className = "tracks-row-detail";
     detail.textContent = device.platform === "sony" ? "Android TV" : "LG webOS";
-    copy.append(name, detail); row.appendChild(copy);
+    copy.append(name, detail);
+    row.appendChild(copy);
     row.addEventListener("click", event => {
       event.stopPropagation();
-      send("selectHandoffTv", index);
+      tvHandoffPickedIndex = index;
+      renderTvHandoffList();
+      tvHandoffDeviceList.children[index]?.focus({ preventScroll: true });
     });
     tvHandoffDeviceList.appendChild(row);
   });
-  if (state.tvHandoffCanResume) {
-    const resume = document.createElement("button");
-    resume.type = "button"; resume.className = "track-row";
-    resume.textContent = "Resume here";
-    resume.addEventListener("click", event => {
-      event.stopPropagation(); send("resumeTvHandoff", 0); closePlayerModal();
-    });
-    tvHandoffDeviceList.appendChild(resume);
-  }
+  const picked = devices[tvHandoffPickedIndex];
+  tvHandoffSend.hidden = !devices.length;
+  tvHandoffSend.disabled = busy || !picked;
+  tvHandoffSend.textContent = picked
+    ? (state.tvHandoffSendTemplate || "Send to {name}").replace("{name}", picked.name)
+    : (state.tvHandoffSendLabel || "Send");
+  tvHandoffResume.hidden = !state.tvHandoffCanResume;
+  tvHandoffResume.textContent = state.tvHandoffResumeLabel || "Resume here";
   const status = String(state.tvHandoffStatus || "");
   tvHandoffStatus.textContent = status;
   tvHandoffStatus.hidden = !status;
@@ -1902,7 +1939,7 @@ const scrollIntoContainer = (element, container, { block = null, inline = null, 
 const normalizeItems = items =>
   Array.isArray(items) ? items.filter(item => item && typeof item === "object") : [];
 
-const appendFilterChip = (container, label, selected, onSelect, isLoading = false, hasError = false) => {
+const appendFilterChip = (container, label, selected, onSelect, isLoading = false, hasError = false, count = null) => {
   const chip = document.createElement("button");
   chip.type = "button";
   chip.className = `filter-chip${selected ? " selected" : ""}${hasError ? " has-error" : ""}`;
@@ -1914,6 +1951,12 @@ const appendFilterChip = (container, label, selected, onSelect, isLoading = fals
   const text = document.createElement("span");
   text.textContent = label;
   chip.appendChild(text);
+  if (count != null && count > 0) {
+    const small = document.createElement("small");
+    small.className = "filter-chip-count";
+    small.textContent = String(count);
+    chip.appendChild(small);
+  }
   chip.addEventListener("click", event => {
     event.stopPropagation();
     if (!selected) {
@@ -1936,6 +1979,7 @@ const renderFilterRow = (container, filters, selectedId, onSelect) => {
       () => onSelect(String(filter.id ?? "")),
       Boolean(filter.isLoading),
       Boolean(filter.hasError),
+      filter.count == null ? null : Number(filter.count),
     );
   });
 };
@@ -1999,117 +2043,107 @@ const sourceIndexForOffset = offset => {
   return result;
 };
 
+// Sources rows follow the Details Sources sheet (Player design: "Sources"): the decoded name, then
+// size · seeds · service, the release name, and the dub/subtitle details; languages sit right as codes.
+const firstLine = text => String(text || "").split("\n").map(line => line.trim()).find(Boolean) || "";
+
 const buildSourceRow = (item, onSelect) => {
   const row = document.createElement("button");
   row.type = "button";
-  row.className = `track-row stream-row source-row${item.isCurrent ? " selected" : ""}${item.isEnabled === false ? " disabled" : ""}`;
+  row.className = `src-row${item.isCurrent ? " selected" : ""}${item.isEnabled === false ? " disabled" : ""}`;
   row.disabled = item.isEnabled === false;
+  if (item.isCurrent) row.setAttribute("aria-current", "true");
   row.addEventListener("click", event => {
     event.stopPropagation();
     onSelect(item);
   });
 
-  const copy = document.createElement("span");
-  copy.className = "track-copy";
-
-  const top = document.createElement("span");
-  top.className = "track-row-top";
+  const line1 = document.createElement("span");
+  line1.className = "src-line1";
   const name = document.createElement("span");
-  name.className = "stream-name";
-  name.textContent = item.label || "Stream";
-  top.appendChild(name);
+  name.className = "src-headline";
+  name.textContent = item.headline || firstLine(item.label) || "Stream";
+  line1.appendChild(name);
   if (item.isCurrent) {
-    const chip = document.createElement("span");
-    chip.className = "status-chip";
-    chip.textContent = state.playingLabel || "Playing";
-    top.appendChild(chip);
+    const playing = document.createElement("span");
+    playing.className = "side-badge";
+    playing.textContent = state.playingLabel || "Playing";
+    line1.appendChild(playing);
   }
-
-  let subtitle = null;
-  if (item.subtitle) {
-    subtitle = document.createElement("span");
-    subtitle.className = "stream-subtitle";
-    subtitle.textContent = item.subtitle;
-  }
-
-  const isTopPlacement = (item.badgePlacement || "").toUpperCase() === "TOP";
-  const badges = Array.isArray(item.badges) ? item.badges.filter(b => b && b.imageURL) : [];
-  const hasSize = Boolean(item.formattedSize);
-  let badgeRow = null;
-  if (badges.length > 0 || hasSize) {
-    badgeRow = document.createElement("span");
-    badgeRow.className = `stream-badge-row${isTopPlacement ? " badge-placement-top" : ""}`;
-
-    badges.forEach(badge => {
-      const container = document.createElement("span");
-      container.className = "stream-badge-chip-container";
-      
-      const tagStyle = (badge.tagStyle || "").trim().toLowerCase();
-      const isFilled = tagStyle === "filled";
-      
-      if (badge.tagColor && isFilled) {
-        const bg = formatCssColor(badge.tagColor);
-        if (bg) container.style.backgroundColor = bg;
-      }
-      
-      if (badge.borderColor) {
-        const borderCol = formatCssColor(badge.borderColor);
-        if (borderCol) container.style.border = `1px solid ${borderCol}`;
-      }
-
-      const img = document.createElement("img");
-      img.className = "stream-badge-chip-img";
-      img.alt = badge.name || "";
-      img.loading = "lazy";
-      setImageSource(img, badge.imageURL);
-      container.appendChild(img);
-      badgeRow.appendChild(container);
+  const languages = Array.isArray(item.languages) ? item.languages.filter(Boolean).slice(0, 4) : [];
+  if (languages.length) {
+    const langs = document.createElement("span");
+    langs.className = "src-langs";
+    languages.forEach(code => {
+      const chip = document.createElement("i");
+      chip.textContent = code;
+      langs.appendChild(chip);
     });
-
-    if (hasSize) {
-      const sizeBadge = document.createElement("span");
-      sizeBadge.className = "stream-size-badge";
-      sizeBadge.textContent = item.formattedSize;
-      badgeRow.appendChild(sizeBadge);
-    }
+    line1.appendChild(langs);
   }
+  row.appendChild(line1);
 
-  if (isTopPlacement) {
-    if (badgeRow) copy.appendChild(badgeRow);
-    copy.appendChild(top);
-    if (subtitle) copy.appendChild(subtitle);
-  } else {
-    copy.appendChild(top);
-    if (subtitle) copy.appendChild(subtitle);
-    if (badgeRow) copy.appendChild(badgeRow);
+  const detailText = item.details || [item.formattedSize, item.addonName].filter(Boolean).join(" · ");
+  if (detailText) {
+    const details = document.createElement("span");
+    details.className = "src-line2";
+    details.textContent = detailText;
+    row.appendChild(details);
   }
-
-  row.appendChild(copy);
-
-  if (item.showAddonLogo && (item.addonLogo || item.addonName)) {
-    const addonCol = document.createElement("span");
-    addonCol.className = "stream-addon-col";
-
-    if (item.addonLogo) {
-      const logoImg = document.createElement("img");
-      logoImg.className = "stream-addon-logo";
-      logoImg.alt = item.addonName || "";
-      setImageSource(logoImg, item.addonLogo);
-      addonCol.appendChild(logoImg);
-    }
-
-    if (item.addonName) {
-      const addonLabel = document.createElement("span");
-      addonLabel.className = "stream-addon-label";
-      addonLabel.textContent = item.addonName;
-      addonCol.appendChild(addonLabel);
-    }
-
-    row.appendChild(addonCol);
+  const release = item.releaseName || firstLine(item.subtitle);
+  if (release) {
+    const releaseLine = document.createElement("span");
+    releaseLine.className = "src-line3";
+    releaseLine.textContent = release;
+    releaseLine.title = release;
+    row.appendChild(releaseLine);
   }
-
+  const tags = Array.isArray(item.audioTags) ? item.audioTags.filter(Boolean) : [];
+  if (tags.length) {
+    const tagRow = document.createElement("span");
+    tagRow.className = "src-tags";
+    tags.forEach(tag => {
+      const chip = document.createElement("span");
+      chip.className = "src-tag";
+      chip.textContent = tag;
+      tagRow.appendChild(chip);
+    });
+    row.appendChild(tagRow);
+  }
   return row;
 };
+
+// Rows grouped by quality, best first; the order inside a group is the addons' own.
+const groupSourceEntries = items => {
+  const hasQuality = items.some(item => item.quality);
+  if (!hasQuality) return items.map(item => ({ item }));
+  const groups = new Map();
+  items.forEach(item => {
+    const key = item.quality || "";
+    if (!groups.has(key)) groups.set(key, { rank: Number(item.qualityRank) || 0, items: [] });
+    groups.get(key).items.push(item);
+  });
+  const entries = [];
+  Array.from(groups.entries())
+    .sort((left, right) => right[1].rank - left[1].rank)
+    .forEach(([label, group]) => {
+      entries.push({ header: label || (state.otherQualityLabel || "Other") });
+      group.items.forEach(item => entries.push({ item }));
+    });
+  return entries;
+};
+
+const buildSourceGroupHeader = label => {
+  const header = document.createElement("div");
+  header.className = "src-group";
+  const text = document.createElement("span");
+  text.textContent = label;
+  header.appendChild(text);
+  return header;
+};
+
+const buildSourceEntry = (entry, onSelect) =>
+  entry.header != null ? buildSourceGroupHeader(entry.header) : buildSourceRow(entry.item, onSelect);
 
 const renderSourceVirtualRows = () => {
   sourceVirtualRenderRaf = 0;
@@ -2130,11 +2164,11 @@ const renderSourceVirtualRows = () => {
   const fragment = document.createDocumentFragment();
   const rendered = [];
   for (let index = start; index < end; index += 1) {
-    const item = sourceVirtualItems[index];
+    const entry = sourceVirtualItems[index];
     const wrapper = document.createElement("div");
     wrapper.className = "source-virtual-row";
     wrapper.style.transform = `translateY(${sourceVirtualOffsets[index]}px)`;
-    const row = buildSourceRow(item, selected => {
+    const row = buildSourceEntry(entry, selected => {
       send("selectSource", Number(selected.index) || 0);
       window.setTimeout(closePlayerModal, 120);
     });
@@ -2167,12 +2201,18 @@ const requestSourceVirtualRender = () => {
 
 const renderSourceModal = (modalOpened = false) => {
   sourcePanelTitle.textContent = state.sourcesPanelTitle || "Sources";
-  sourceReloadButton.textContent = state.reloadLabel || "Reload";
-  sourceCloseButton.textContent = state.panelCloseLabel || "Close";
+  setAttr(sourceReloadButton, "aria-label", state.reloadLabel || "Reload");
+  setAttr(sourceCloseButton, "aria-label", state.panelCloseLabel || "Close");
   sourceContextLabel.textContent = state.episodeText || state.title || "";
   sourceContextLabel.hidden = !sourceContextLabel.textContent;
 
-  const filters = normalizeItems(state.sourceFilters);
+  const allSourceItems = normalizeItems(state.sourceItems);
+  const filters = normalizeItems(state.sourceFilters).map(filter => ({
+    ...filter,
+    count: String(filter.id || "")
+      ? allSourceItems.filter(item => String(item.filterId || "") === String(filter.id)).length
+      : allSourceItems.length,
+  }));
   if (sourceFilterId && !filters.some(filter => String(filter.id || "") === sourceFilterId)) {
     sourceFilterId = "";
   }
@@ -2205,12 +2245,13 @@ const renderSourceModal = (modalOpened = false) => {
     );
     return;
   }
+  const entries = groupSourceEntries(items);
   const nextKey = sourceKeyForItems(items);
   if (nextKey !== sourceVirtualKey) {
-    resetSourceVirtualState(items, nextKey);
+    resetSourceVirtualState(entries, nextKey);
     sourceList.scrollTop = 0;
   } else {
-    sourceVirtualItems = items;
+    sourceVirtualItems = entries;
   }
   sourceList.classList.add("virtualized");
   sourceVirtualSpacer = document.createElement("div");
@@ -2220,10 +2261,21 @@ const renderSourceModal = (modalOpened = false) => {
   requestSourceVirtualRender();
 };
 
+// Episodes rows follow Details Episodes (Player design: "Episodes"): 132 × 74 still with its progress
+// bar and a play button on hover; "N. Title" with a Playing badge or a watched check; date · runtime;
+// two lines of overview.
+const episodeProgress = item => {
+  if (item.isCurrent) {
+    const duration = Number(state.durationMs) || 0;
+    return duration > 0 ? Math.min(1, Math.max(0, (Number(state.positionMs) || 0) / duration)) : 0;
+  }
+  return item.isWatched ? 0 : Math.min(1, Math.max(0, Number(item.progress) || 0));
+};
+
 const appendEpisodeRow = (container, item) => {
   const row = document.createElement("button");
   row.type = "button";
-  row.className = `track-row episode-row${item.isCurrent ? " selected" : ""}`;
+  row.className = `ep-row${item.isCurrent ? " selected" : ""}`;
   if (item.isCurrent) row.setAttribute("aria-current", "true");
   row.addEventListener("click", event => {
     event.stopPropagation();
@@ -2231,7 +2283,7 @@ const appendEpisodeRow = (container, item) => {
   });
 
   const thumb = document.createElement("span");
-  thumb.className = `episode-thumb${state.blurUnwatchedEpisodes && !item.isWatched && !item.isCurrent ? " blurred" : ""}`;
+  thumb.className = `ep-thumb${state.blurUnwatchedEpisodes && !item.isWatched && !item.isCurrent ? " blurred" : ""}`;
   if (item.thumbnail) {
     const image = document.createElement("img");
     image.alt = "";
@@ -2239,35 +2291,54 @@ const appendEpisodeRow = (container, item) => {
     setImageSource(image, item.thumbnail);
     thumb.appendChild(image);
   }
-  if (item.code) {
-    const code = document.createElement("span");
-    code.className = "episode-code";
-    code.textContent = item.code;
-    thumb.appendChild(code);
+  const progress = episodeProgress(item);
+  if (progress > 0.01) {
+    const bar = document.createElement("span");
+    bar.className = "ep-bar";
+    const fill = document.createElement("u");
+    fill.style.width = `${(progress * 100).toFixed(1)}%`;
+    bar.appendChild(fill);
+    thumb.appendChild(bar);
   }
-  if (item.isWatched) {
-    const watched = document.createElement("span");
-    watched.className = "episode-watched";
-    watched.appendChild(buildCheckIcon());
-    thumb.appendChild(watched);
+  if (!item.isCurrent) {
+    const play = document.createElement("span");
+    play.className = "ep-play";
+    play.innerHTML = '<span><svg aria-hidden="true"><use href="#icon-play"></use></svg></span>';
+    thumb.appendChild(play);
   }
   row.appendChild(thumb);
 
   const copy = document.createElement("span");
-  copy.className = "episode-copy";
+  copy.className = "ep-copy";
   const name = document.createElement("span");
-  name.className = "episode-name";
-  name.textContent = item.title || item.code || "Episode";
+  name.className = "ep-title";
+  const title = document.createElement("span");
+  title.className = "ep-title-text";
+  const number = Number(item.episode) > 0 ? `${item.episode}. ` : "";
+  title.textContent = `${number}${item.title || item.code || "Episode"}`;
+  name.appendChild(title);
+  if (item.isCurrent) {
+    const badge = document.createElement("span");
+    badge.className = "side-badge";
+    badge.textContent = state.playingLabel || "Playing";
+    name.appendChild(badge);
+  } else if (item.isWatched) {
+    const watched = document.createElement("span");
+    watched.className = "ep-watched";
+    watched.appendChild(buildCheckIcon());
+    name.appendChild(watched);
+  }
   copy.appendChild(name);
-  if (item.released) {
-    const released = document.createElement("span");
-    released.className = "episode-release";
-    released.textContent = item.released;
-    copy.appendChild(released);
+  const meta = [item.released, item.runtime].filter(Boolean).join(" · ");
+  if (meta) {
+    const metaLine = document.createElement("span");
+    metaLine.className = "ep-meta";
+    metaLine.textContent = meta;
+    copy.appendChild(metaLine);
   }
   if (item.overview) {
     const overview = document.createElement("span");
-    overview.className = "episode-overview";
+    overview.className = "ep-overview";
     overview.textContent = item.overview;
     copy.appendChild(overview);
   }
@@ -2302,7 +2373,7 @@ const compareArrays = (prevArray, currArray) => {
 
 const renderEpisodeList = (modalOpened = false) => {
   episodesPanelTitle.textContent = state.episodesPanelTitle || "Episodes";
-  episodesCloseButton.textContent = state.panelCloseLabel || "Close";
+  setAttr(episodesCloseButton, "aria-label", state.panelCloseLabel || "Close");
 
   const selectedSeason = ensureEpisodeSeason(modalOpened);
   const seasons = normalizeItems(state.episodeSeasons);
@@ -2339,7 +2410,7 @@ const renderEpisodeList = (modalOpened = false) => {
     currentEpisodeItems = items;
 
     window.requestAnimationFrame(() => {
-      const selectedEpisode = episodeList.querySelector(".track-row.episode-row.selected");
+      const selectedEpisode = episodeList.querySelector(".ep-row.selected");
       if (selectedEpisode) {
         scrollIntoContainer(selectedEpisode, episodeList, { block: "start" });
       } else {
@@ -2351,9 +2422,9 @@ const renderEpisodeList = (modalOpened = false) => {
 
 const renderEpisodeStreams = (modalOpened = false) => {
   streamsPanelTitle.textContent = state.streamsPanelTitle || "Streams";
-  episodeBackButton.textContent = state.backLabel || "Back";
-  episodeReloadButton.textContent = state.reloadLabel || "Reload";
-  episodeStreamsCloseButton.textContent = state.panelCloseLabel || "Close";
+  setAttr(episodeBackButton, "aria-label", state.backLabel || "Back");
+  setAttr(episodeReloadButton, "aria-label", state.reloadLabel || "Reload");
+  setAttr(episodeStreamsCloseButton, "aria-label", state.panelCloseLabel || "Close");
   episodeStreamContextLabel.textContent = state.selectedEpisodeLabel || "";
   episodeStreamContextLabel.hidden = !episodeStreamContextLabel.textContent;
 
@@ -2388,8 +2459,8 @@ const renderEpisodeStreams = (modalOpened = false) => {
   }
   if (!compareArrays(currentEpisodeStreamItems, items)) {
     episodeStreamList.textContent = "";
-    items.forEach(item => {
-      episodeStreamList.appendChild(buildSourceRow(item, selected => {
+    groupSourceEntries(items).forEach(entry => {
+      episodeStreamList.appendChild(buildSourceEntry(entry, selected => {
         send("selectEpisodeStream", Number(selected.index) || 0);
         window.setTimeout(closePlayerModal, 120);
       }));
@@ -2398,8 +2469,17 @@ const renderEpisodeStreams = (modalOpened = false) => {
   };
 };
 
+let episodeViewShowsStreams = false;
 const renderEpisodesModal = (modalOpened = false) => {
   const showStreams = Boolean(state.episodeStreamsVisible);
+  // Switching between the episode list and an episode's streams slides like the Settings pages.
+  if (!modalOpened && showStreams !== episodeViewShowsStreams) {
+    const panel = episodeListView.parentElement;
+    panel.classList.remove("view-forward", "view-back");
+    void panel.offsetWidth;
+    panel.classList.add(showStreams ? "view-forward" : "view-back");
+  }
+  episodeViewShowsStreams = showStreams;
   episodeListView.hidden = showStreams;
   episodeStreamsView.hidden = !showStreams;
   if (showStreams) {
@@ -2564,12 +2644,15 @@ const renderStreamInfoModal = () => {
   });
 };
 
+// Chapters: a popover above the chapter name (Player design: "Chapters"). Name, start time; the
+// current chapter shows its range, how far into it you are and the time left.
 const renderChaptersModal = (modalOpened = false) => {
   const chapters = Array.isArray(state.chapters) ? state.chapters : [];
   const durationMs = Math.max(0, Number(state.durationMs) || 0);
   const positionMs = Math.max(0, Number(state.positionMs) || 0);
-  chaptersPanelTitle.textContent = state.chaptersPanelTitle || "Chapters";
-  chaptersCloseButton.textContent = state.panelCloseLabel || "Close";
+  // The app's title may already carry the count ("Chapters (13)"); the count sits right instead.
+  chaptersPanelTitle.textContent = String(state.chaptersPanelTitle || "Chapters").replace(/\s*\(\d+\)\s*$/, "");
+  chaptersCount.textContent = chapters.length > 1 ? String(chapters.length) : "";
   const signature = JSON.stringify(chapters);
   if (signature !== chapterListSignature) {
     chapterListSignature = signature;
@@ -2583,28 +2666,21 @@ const renderChaptersModal = (modalOpened = false) => {
         send("selectChapter", index);
         window.setTimeout(closePlayerModal, 120);
       });
-      const main = document.createElement("span");
-      main.className = "chapter-row-main";
-      const lead = document.createElement("span");
-      lead.className = "chapter-row-lead";
-      lead.textContent = String(index + 1);
+      const top = document.createElement("span");
+      top.className = "chapter-row-top";
       const name = document.createElement("span");
       name.className = "chapter-row-name";
-      name.textContent = chapter.title;
+      name.textContent = chapter.title || `${state.chapterLabel || "Chapter"} ${index + 1}`;
+      const remaining = document.createElement("span");
+      remaining.className = "chapter-row-remaining";
+      top.append(name, remaining);
       const time = document.createElement("span");
       time.className = "chapter-row-time";
       time.textContent = formatChapterClock(chapter.startMs);
-      main.append(lead, name, time);
-      const extra = document.createElement("span");
-      extra.className = "chapter-row-extra";
-      extra.hidden = true;
       const bar = document.createElement("span");
       bar.className = "chapter-row-bar";
-      bar.appendChild(document.createElement("span"));
-      const remaining = document.createElement("span");
-      remaining.className = "chapter-row-remaining";
-      extra.append(bar, remaining);
-      row.append(main, extra);
+      bar.appendChild(document.createElement("u"));
+      row.append(top, time, bar);
       chapterList.appendChild(row);
     });
   }
@@ -2612,28 +2688,27 @@ const renderChaptersModal = (modalOpened = false) => {
   Array.from(chapterList.children).forEach((row, index) => {
     const isCurrent = index === current;
     row.classList.toggle("current", isCurrent);
-    const lead = row.querySelector(".chapter-row-lead");
-    const hasIcon = lead.firstElementChild !== null;
-    if (isCurrent && !hasIcon) {
-      lead.innerHTML = '<svg aria-hidden="true"><use href="#icon-play"></use></svg>';
-    } else if (!isCurrent && hasIcon) {
-      lead.textContent = String(index + 1);
-    }
-    const extra = row.querySelector(".chapter-row-extra");
-    extra.hidden = !isCurrent;
-    if (!isCurrent) return;
     const startMs = chapters[index].startMs;
     const endMs = chapters[index + 1] ? chapters[index + 1].startMs : durationMs;
-    if (endMs > startMs) {
-      const fraction = Math.min(1, Math.max(0, (positionMs - startMs) / (endMs - startMs)));
-      row.querySelector(".chapter-row-bar > span").style.width = `${fraction * 100}%`;
-      row.querySelector(".chapter-row-remaining").textContent = (state.chapterRemainingTemplate || "{time} left")
-        .replace("{time}", formatChapterClock(Math.max(0, endMs - positionMs)));
+    row.querySelector(".chapter-row-time").textContent = isCurrent && endMs > startMs
+      ? `${formatChapterClock(startMs)} – ${formatChapterClock(endMs)}`
+      : formatChapterClock(startMs);
+    const remaining = row.querySelector(".chapter-row-remaining");
+    if (!isCurrent || endMs <= startMs) {
+      remaining.textContent = "";
+      return;
     }
+    const fraction = Math.min(1, Math.max(0, (positionMs - startMs) / (endMs - startMs)));
+    row.querySelector(".chapter-row-bar > u").style.width = `${fraction * 100}%`;
+    remaining.textContent = (state.chapterRemainingTemplate || "{time} left")
+      .replace("{time}", formatChapterClock(Math.max(0, endMs - positionMs)));
   });
   if (modalOpened && current >= 0) {
     const row = chapterList.children[current];
-    if (row) row.scrollIntoView({ block: "center" });
+    if (row) {
+      keepRowVisible(row, chapterList);
+      row.focus({ preventScroll: true });
+    }
   }
 };
 
@@ -3415,6 +3490,7 @@ const renderChrome = () => {
   if (!state.isInPip && isPipLocked) setPipLocked(false);
   root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
   root.classList.toggle("modal-open", Boolean(activeModal));
+  root.classList.toggle("popover-open", activeModal === "tvHandoff" || activeModal === "chapters");
   root.classList.toggle("style-panel-open", activeModal === "subtitles" && tracksView === "style");
   root.classList.toggle("info-open", activeModal === "streamInfo");
   root.classList.toggle("source-visible", Boolean(!showError && !isPlaying && !state.isLoading && (state.streamTitle || state.providerName)));
@@ -3961,10 +4037,6 @@ openingOverlay.addEventListener("click", event => {
 modalElements.forEach(modal => {
   modal.addEventListener("click", event => {
     event.stopPropagation();
-    if (modal.classList.contains("player-rail-modal")) {
-      if (event.target === modal) closePlayerModal(true);
-      return;
-    }
     if (event.target === modal) closePlayerModal(true);
   });
 });
@@ -4126,15 +4198,20 @@ sourceCloseButton.addEventListener("click", event => {
   event.stopPropagation();
   closePlayerModal();
 });
+tvHandoffSend.addEventListener("click", event => {
+  event.stopPropagation();
+  if (tvHandoffPickedIndex >= 0) send("selectHandoffTv", tvHandoffPickedIndex);
+});
+tvHandoffResume.addEventListener("click", event => {
+  event.stopPropagation();
+  send("resumeTvHandoff", 0);
+  closePlayerModal();
+});
 sourceList.addEventListener("scroll", () => {
   if (activeModal === "sources") {
     requestSourceVirtualRender();
   }
 }, { passive: true });
-chaptersCloseButton.addEventListener("click", event => {
-  event.stopPropagation();
-  closePlayerModal();
-});
 
 episodesCloseButton.addEventListener("click", event => {
   event.stopPropagation();

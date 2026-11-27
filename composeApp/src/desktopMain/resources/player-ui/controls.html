@@ -354,11 +354,16 @@
         <svg class="player-toast-icon" id="playerToastIcon" aria-hidden="true" hidden><use id="playerToastIconUse" href="#icon-speed"></use></svg>
         <span class="player-toast-text" id="playerToastText"></span>
       </section>
-      <section class="modal-layer player-rail-modal" id="tvHandoffModal" aria-label="Continue on TV" hidden>
-        <div class="track-panel audio-rail-panel">
-          <div class="track-header" id="tvHandoffPanelTitle">Continue on TV</div>
-          <div class="track-list" id="tvHandoffDeviceList"></div>
-          <div class="track-empty" id="tvHandoffStatus" aria-live="polite" hidden></div>
+      <section class="modal-layer popover-layer" id="tvHandoffModal" aria-label="Continue on TV" hidden>
+        <div class="tv-popover" role="dialog" aria-labelledby="tvHandoffPanelTitle">
+          <div class="pop-title" id="tvHandoffPanelTitle">Continue on TV</div>
+          <div class="pop-context" id="tvHandoffContext"></div>
+          <div class="tv-device-list" id="tvHandoffDeviceList" role="radiogroup" aria-labelledby="tvHandoffPanelTitle"></div>
+          <div class="pop-note" id="tvHandoffStatus" aria-live="polite" hidden></div>
+          <div class="pop-actions">
+            <button class="pop-button primary" id="tvHandoffSend" type="button">Send</button>
+            <button class="pop-button" id="tvHandoffResume" type="button" hidden>Resume here</button>
+          </div>
         </div>
       </section>
       <section class="modal-layer tracks-layer" id="subtitleModal" aria-label="Audio and subtitles" hidden>
@@ -475,19 +480,17 @@
         </aside>
         <div class="subtitle-sample" id="subtitleSample" aria-hidden="true"><span id="subtitleSampleText">This is how subtitles will look.</span></div>
       </section>
-      <section class="modal-layer player-side-modal" id="sourceModal" aria-label="Sources" hidden>
-        <div class="track-panel player-side-panel">
-          <div class="track-header-row">
-            <div class="track-title" id="sourcePanelTitle">Sources</div>
-            <div class="panel-actions">
-              <button class="panel-button" id="sourceReloadButton" type="button">Reload</button>
-              <button class="panel-button" id="sourceCloseButton" type="button">Close</button>
-            </div>
+      <section class="modal-layer side-layer" id="sourceModal" aria-label="Sources" hidden>
+        <aside class="side-panel" aria-labelledby="sourcePanelTitle">
+          <div class="side-head">
+            <h2 id="sourcePanelTitle">Sources</h2>
+            <button class="style-round side-head-first" id="sourceReloadButton" type="button" aria-label="Reload"><svg aria-hidden="true"><use href="#icon-sync"></use></svg></button>
+            <button class="style-round" id="sourceCloseButton" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
           </div>
-          <div class="panel-context" id="sourceContextLabel"></div>
-          <div class="filter-row" id="sourceFilterList"></div>
-          <div class="track-list" id="sourceList"></div>
-        </div>
+          <div class="side-context" id="sourceContextLabel"></div>
+          <div class="filter-row side-pills" id="sourceFilterList"></div>
+          <div class="side-list" id="sourceList"></div>
+        </aside>
       </section>
       <section class="modal-layer stream-info-modal" id="streamInfoModal" aria-label="Stream info" hidden>
         <div class="stream-info-card" role="dialog" aria-labelledby="streamInfoTitle">
@@ -512,45 +515,34 @@
           </div>
         </div>
       </section>
-      <section class="modal-layer player-side-modal" id="chaptersModal" aria-label="Chapters" hidden>
-        <div class="track-panel player-side-panel">
-          <div class="track-header-row">
-            <div class="track-title" id="chaptersPanelTitle">Chapters</div>
-            <div class="panel-actions">
-              <button class="panel-button" id="chaptersCloseButton" type="button">Close</button>
-            </div>
-          </div>
-          <div class="track-list" id="chapterList"></div>
+      <section class="modal-layer popover-layer" id="chaptersModal" aria-label="Chapters" hidden>
+        <div class="chapters-popover" role="dialog" aria-labelledby="chaptersPanelTitle">
+          <div class="pop-head"><span id="chaptersPanelTitle">Chapters</span><small id="chaptersCount"></small></div>
+          <div class="chapters-list" id="chapterList"></div>
         </div>
       </section>
-      <section class="modal-layer player-side-modal" id="episodesModal" aria-label="Episodes" hidden>
-        <div class="track-panel player-side-panel">
-          <div id="episodeListView">
-            <div class="track-header-row">
-              <div class="track-title" id="episodesPanelTitle">Episodes</div>
-              <div class="panel-actions">
-                <button class="panel-button" id="episodesCloseButton" type="button">Close</button>
-              </div>
+      <section class="modal-layer side-layer" id="episodesModal" aria-label="Episodes" hidden>
+        <aside class="side-panel" aria-label="Episodes">
+          <div class="side-view" id="episodeListView">
+            <div class="side-head">
+              <h2 id="episodesPanelTitle">Episodes</h2>
+              <button class="style-round side-head-first" id="episodesCloseButton" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
             </div>
-            <div class="filter-row" id="seasonFilterList"></div>
-            <div class="track-list" id="episodeList"></div>
+            <div class="filter-row side-pills" id="seasonFilterList"></div>
+            <div class="side-list" id="episodeList"></div>
           </div>
-          <div id="episodeStreamsView" hidden>
-            <div class="track-header-row">
-              <div class="track-title" id="streamsPanelTitle">Streams</div>
-              <div class="panel-actions">
-                <button class="panel-button" id="episodeStreamsCloseButton" type="button">Close</button>
-              </div>
+          <div class="side-view" id="episodeStreamsView" hidden>
+            <div class="side-head">
+              <button class="style-round side-back" id="episodeBackButton" type="button" aria-label="Back to episodes"><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
+              <h2 id="streamsPanelTitle">Streams</h2>
+              <button class="style-round side-head-first" id="episodeReloadButton" type="button" aria-label="Reload"><svg aria-hidden="true"><use href="#icon-sync"></use></svg></button>
+              <button class="style-round" id="episodeStreamsCloseButton" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
             </div>
-            <div class="episode-stream-toolbar">
-              <button class="panel-button" id="episodeBackButton" type="button">Back</button>
-              <button class="panel-button" id="episodeReloadButton" type="button">Reload</button>
-              <div class="panel-context" id="episodeStreamContextLabel"></div>
-            </div>
-            <div class="filter-row" id="episodeStreamFilterList"></div>
-            <div class="track-list" id="episodeStreamList"></div>
+            <div class="side-context" id="episodeStreamContextLabel"></div>
+            <div class="filter-row side-pills" id="episodeStreamFilterList"></div>
+            <div class="side-list" id="episodeStreamList"></div>
           </div>
-        </div>
+        </aside>
       </section>
       <section class="modal-layer" id="submitIntroModal" aria-label="Submit timestamps" hidden>
         <div class="track-panel submit">
@@ -591,13 +583,11 @@
           </div>
         </div>
       </section>
-      <section class="modal-layer player-side-modal" id="partyModal" aria-label="Watch party" hidden>
-        <div class="track-panel player-side-panel party-panel">
-          <div class="track-header-row">
-            <div class="track-title" id="partyPanelTitle">Watch party</div>
-            <div class="panel-actions">
-              <button class="panel-button" id="partyCloseButton" type="button">Close</button>
-            </div>
+      <section class="modal-layer side-layer" id="partyModal" aria-label="Watch party" hidden>
+        <div class="side-panel party-panel">
+          <div class="side-head">
+            <h2 id="partyPanelTitle">Watch party</h2>
+            <button class="style-round side-head-first" id="partyCloseButton" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
           </div>
           <div class="party-tabs" id="partyTabs" hidden>
             <span class="party-tab-indicator" id="partyTabIndicator"></span>

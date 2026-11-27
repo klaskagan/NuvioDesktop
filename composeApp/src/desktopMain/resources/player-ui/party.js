@@ -713,7 +713,7 @@ const partyPanelSignature = party => JSON.stringify({
 
 const renderPartyModal = () => {
   partyPanelTitle.textContent = partyLabel("title", "Watch party");
-  partyCloseButton.textContent = partyLabel("close", "Close");
+  partyCloseButton.setAttribute("aria-label", partyLabel("close", "Close"));
   const party = currentParty();
   renderPartyTabs();
   const chatTab = Boolean(party.active) && partyTab === "chat";

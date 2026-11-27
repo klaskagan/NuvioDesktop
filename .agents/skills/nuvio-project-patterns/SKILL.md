@@ -236,7 +236,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `--chapter-mask`; the range input stays on top for input and the preview mapping), the chapter
   pill (`#chapterPill`), four right-hand buttons, the Settings menu and key tooltips (`data-tip-key`),
   the Audio & subtitles popover and the Subtitle style panel (`tracksView`: Esc closes font list →
-  style panel → sync list → popover). Keep the existing keys (S subtitles, T/A audio, C sources,
+  style panel → sync list → popover). Episodes, Sources and Watch party share one side panel shell
+  (`.side-layer` > `.side-panel`, `.side-head`, `.side-pills`, `.side-list`); Chapters and On TV are
+  popovers (`.popover-layer`, placed by `anchorPopover`). Source rows read the Details sheet's
+  `streamRowInfo` fields (`headline`, `details`, `releaseName`, `languages`) added to
+  `PlayerControlSourceItem`, grouped by `quality`. Keep the existing keys (S subtitles, T/A audio, C sources,
   E episodes) unless the user changes them.
 - **`PlayerControlsState` is at the JVM constructor limit.** Its synthetic default constructor uses
   ~254 of 255 slots; three more fields failed every test with `ClassFormatError: Too many arguments`
