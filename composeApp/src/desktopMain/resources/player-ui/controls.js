@@ -513,6 +513,7 @@ let pendingSettingToastToken = 0;
 let timeLabelShowRemaining = true;
 let isPipLocked = false;
 const pipLockButton = document.getElementById("pipLockButton");
+const pipCloseButton = document.getElementById("pipCloseButton");
 const pipLockOverlay = document.getElementById("pipLockOverlay");
 const pipLockBadge = document.getElementById("pipLockBadge");
 const pipLockLabel = () => String(state.lockLabel || "Lock player controls").trim();
@@ -562,6 +563,8 @@ const setPipLocked = locked => {
     pipLockBadge.hidden = !locked;
   }
   syncPipLockLabels();
+  setAttr(pipCloseButton, "aria-label", state.panelCloseLabel || "Close");
+  setAttr(pipCloseButton, "title", state.panelCloseLabel || "Close");
 };
 const prefersReducedMotion = window.matchMedia &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4244,6 +4247,13 @@ sourceReloadButton.addEventListener("click", event => {
 sourceCloseButton.addEventListener("click", event => {
   event.stopPropagation();
   closePlayerModal();
+});
+// PiP Close pauses and brings the video back to the main window (Player design: "Picture in picture").
+pipCloseButton.addEventListener("click", event => {
+  event.stopPropagation();
+  const playing = pendingIsPlaying === null ? Boolean(state.isPlaying) : pendingIsPlaying;
+  if (playing) requestPlaybackState("setPlaybackState", false);
+  send("pictureInPicture", 0);
 });
 tvHandoffSend.addEventListener("click", event => {
   event.stopPropagation();

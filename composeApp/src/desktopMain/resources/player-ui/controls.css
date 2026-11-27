@@ -922,7 +922,7 @@ button:disabled {
   border-radius: 8px;
 }
 
-.player.pip-mode .header-button:not(#pipButton):not(#pipLockButton),
+.player.pip-mode .header-button:not(#pipButton):not(#pipLockButton):not(#pipCloseButton),
 .player.pip-mode .metadata,
 .player.pip-mode [data-command="resize"],
 .player.pip-mode [data-command="speed"],
@@ -6238,4 +6238,109 @@ button.tracks-step-value:disabled {
 
 .parental-guide .parental-guide-severity {
   color: rgba(255, 255, 255, .6);
+}
+
+/* ======================================================================
+   Redesign · Picture in picture (Player design: "Picture in picture").
+   On hover: Lock top left, Restore and Close top right, back 10 / play /
+   forward 10 in the centre, and a thin progress line at the bottom.
+   ====================================================================== */
+.pip-close-button {
+  display: none !important;
+}
+
+.player.pip-mode .pip-close-button {
+  display: grid !important;
+  place-items: center;
+}
+
+.player.pip-mode .header {
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  padding: 0;
+}
+
+.player.pip-mode .header-actions {
+  position: static;
+  gap: 8px;
+}
+
+.player.pip-mode .header-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 50%;
+  background: rgba(20, 20, 22, .45);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.player.pip-mode .header-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.player.pip-mode .pip-lock-button {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.player.pip-mode .back-button,
+.player.pip-mode .volume-control,
+.player.pip-mode .chapter-pill,
+.player.pip-mode .action-pill.tools,
+.player.pip-mode #nextEpisodeButton {
+  display: none !important;
+}
+
+.player.pip-mode .progress {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.player.pip-mode .progress > * {
+  pointer-events: auto;
+}
+
+.player.pip-mode .seek-row {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+}
+
+.player.pip-mode .action-row {
+  margin-top: 0;
+  justify-content: center;
+}
+
+.player.pip-mode .action-pill.transport {
+  gap: 20px;
+  align-items: center;
+}
+
+.player.pip-mode [data-command="seekBack"] { order: 0; }
+.player.pip-mode #toggle { order: 1; }
+.player.pip-mode [data-command="seekForward"] { order: 2; }
+
+.player.pip-mode #toggle {
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
+  border-radius: 50%;
+  background: #f5f6f7;
+  color: #0b0c0e;
+}
+
+.player.pip-mode .bottom-gradient {
+  height: 100%;
+  background: rgba(0, 0, 0, .35);
 }
