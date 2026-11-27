@@ -12,8 +12,11 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.History
 import com.nuvio.app.features.history.LocalHistorySource
 import nuvio.composeapp.generated.resources.history_title
+import nuvio.composeapp.generated.resources.favorites_title
 import nuvio.composeapp.generated.resources.calendar_screen_title
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -143,6 +146,12 @@ internal fun DetailNavigationFrame(
                             drawable = Res.drawable.sidebar_library,
                             label = stringResource(Res.string.compose_nav_library),
                         ),
+                        *if (com.nuvio.app.features.favorites.LocalFavoritesAvailable.current) arrayOf(FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Favorites,
+                            onClick = { onTabSelected(AppScreenTab.Favorites) },
+                            icon = if (selectedTab == AppScreenTab.Favorites) androidx.compose.material.icons.Icons.Filled.Favorite else androidx.compose.material.icons.Icons.Outlined.FavoriteBorder,
+                            label = stringResource(Res.string.favorites_title),
+                        )) else emptyArray(),
                         FloatingNavigationItem(
                             selected = selectedTab == AppScreenTab.Calendar,
                             onClick = { onTabSelected(AppScreenTab.Calendar) },

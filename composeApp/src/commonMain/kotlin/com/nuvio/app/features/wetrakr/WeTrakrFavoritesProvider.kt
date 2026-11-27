@@ -1,5 +1,7 @@
 package com.nuvio.app.features.wetrakr
 
+import com.nuvio.app.features.tracking.TrackingFavoriteEntry
+import com.nuvio.app.features.tracking.TrackingFavoritePerson
 import com.nuvio.app.features.tracking.TrackingFavoritesProvider
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
@@ -136,6 +138,63 @@ internal class WeTrakrFavoritesProvider(
         }
         cached = Triple(profileId, now, keys)
         keys.toSet()
+    }
+
+    override suspend fun listFavorites(profileId: Int): List<TrackingFavoriteEntry>? {
+        val scope = store.scope().takeIf { it.profileId == profileId } ?: return null
+        return try {
+            listOf("movies" to TrackingMediaKind.MOVIE, "shows" to TrackingMediaKind.SHOW).flatMap { (path, kind) ->
+                // Full rows: compact ones carry only ids and favorited_at, no title.
+                val rows = api.compactList(scope, "/sync/favorites/$path", compact = false)
+                rows.mapIndexedNotNull { index, row -> row.favoriteEntry(kind, index + 1) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override suspend fun listFavoritePeople(profileId: Int): List<TrackingFavoritePerson>? {
+        val scope = store.scope().takeIf { it.profileId == profileId } ?: return null
+        return try {
+            api.compactList(scope, "/sync/favorites/people").map { row ->
+                val person = (row["person"] as? JsonObject) ?: row
+                val ids = person["ids"] as? JsonObject
+                TrackingFavoritePerson(
+                    tmdbId = ids?.weTrakrInt("tmdb") ?: person.weTrakrInt("tmdb_id"),
+                    name = person.weTrakrString("name"),
+                    profilePhoto = (person.weTrakrString("profile_path") ?: person.weTrakrString("profilePath"))
+                        ?.let { weTrakrImageUrl("w342", it) },
+                    listedAtEpochMs = row.weTrakrEpochMs("favorited_at", "listed_at", "listedAt", "created_at", "createdAt"),
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    // Compact rows are flat or carry the title under "movie" / "show" / "media"; both are read.
+    private fun JsonObject.favoriteEntry(kind: TrackingMediaKind, position: Int): TrackingFavoriteEntry? {
+        val media = (this[if (kind == TrackingMediaKind.MOVIE) "movie" else "show"] as? JsonObject)
+            ?: (this["media"] as? JsonObject) ?: this
+        val ids = media["ids"].toWeTrakrIds()
+        val title = media.weTrakrString("title") ?: media.weTrakrString("name") ?: return null
+        if (ids.imdb == null && ids.tmdb == null) return null
+        return TrackingFavoriteEntry(
+            kind = kind,
+            title = title,
+            year = media.weTrakrInt("year") ?: (media.weTrakrString("release_date") ?: media.weTrakrString("first_air_date"))?.take(4)?.toIntOrNull(),
+            ids = ids.toTrackingExternalIds(),
+            listItemId = weTrakrLong("id"),
+            rank = weTrakrInt("rank") ?: position,
+            listedAtEpochMs = weTrakrEpochMs("favorited_at", "listed_at", "listedAt", "created_at", "createdAt"),
+            poster = (media.weTrakrString("poster_path") ?: media.weTrakrString("posterPath"))?.let { weTrakrImageUrl("w500", it) },
+            backdrop = (media.weTrakrString("backdrop_path") ?: media.weTrakrString("backdropPath"))?.let { weTrakrImageUrl("w1280", it) },
+            overview = media.weTrakrString("overview"),
+        )
     }
 
     private fun keysOf(media: TrackingMediaReference): List<String> {

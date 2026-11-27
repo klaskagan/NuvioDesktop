@@ -63,6 +63,10 @@ data class TraktSettingsUiState(
     val ratingSource: TrackingProviderId? = null,
     /** Settings → Tracking → Reviews source; null means the first connected tracker with comments. */
     val reviewsSource: TrackingProviderId? = null,
+    /** Settings → Tracking → Favorite films and shows: a tracker's storage id, "off", or null for automatic. */
+    val favoritesSource: String? = null,
+    /** Settings → Tracking → Favorite people: as [favoritesSource]. */
+    val favoritePeopleSource: String? = null,
 )
 
 @Serializable
@@ -74,6 +78,8 @@ private data class StoredTraktSettings(
     val simklAnimeIdPreference: String? = null,
     val ratingSource: String? = null,
     val reviewsSource: String? = null,
+    val favoritesSource: String? = null,
+    val favoritePeopleSource: String? = null,
 )
 
 object TraktSettingsRepository {
@@ -164,6 +170,20 @@ object TraktSettingsRepository {
         persist()
     }
 
+    fun setFavoritesSource(source: String?) {
+        ensureLoaded()
+        if (_uiState.value.favoritesSource == source) return
+        _uiState.value = _uiState.value.copy(favoritesSource = source)
+        persist()
+    }
+
+    fun setFavoritePeopleSource(source: String?) {
+        ensureLoaded()
+        if (_uiState.value.favoritePeopleSource == source) return
+        _uiState.value = _uiState.value.copy(favoritePeopleSource = source)
+        persist()
+    }
+
     private fun loadFromDisk() {
         hasLoaded = true
 
@@ -186,6 +206,8 @@ object TraktSettingsRepository {
                 simklAnimeIdPreference = SimklAnimeIdPreference.fromStorage(stored.simklAnimeIdPreference),
                 ratingSource = TrackingProviderId.fromStorage(stored.ratingSource),
                 reviewsSource = TrackingProviderId.fromStorage(stored.reviewsSource),
+                favoritesSource = stored.favoritesSource,
+                favoritePeopleSource = stored.favoritePeopleSource,
             )
         } else {
             TraktSettingsUiState()
@@ -203,6 +225,8 @@ object TraktSettingsRepository {
                     simklAnimeIdPreference = state.simklAnimeIdPreference.name,
                     ratingSource = state.ratingSource?.storageId,
                     reviewsSource = state.reviewsSource?.storageId,
+                    favoritesSource = state.favoritesSource,
+                    favoritePeopleSource = state.favoritePeopleSource,
                 ),
             ),
         )

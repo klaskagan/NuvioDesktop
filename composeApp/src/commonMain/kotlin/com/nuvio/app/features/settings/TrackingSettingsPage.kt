@@ -47,6 +47,17 @@ import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.wetrakr.WeTrakrTracker
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_off
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_off_description
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_titles
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_titles_description
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_people
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_people_description
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_auto
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_auto_none
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_people_option
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_rank_notes
+import nuvio.composeapp.generated.resources.settings_tracking_favorites_plain
 import nuvio.composeapp.generated.resources.tracking_source_mdblist
 import nuvio.composeapp.generated.resources.tracking_source_wetrakr
 import nuvio.composeapp.generated.resources.settings_wetrakr_library_description
@@ -214,6 +225,8 @@ private enum class TrackingDataPicker {
     MORE_LIKE_THIS,
     RATINGS,
     REVIEWS,
+    FAVORITE_TITLES,
+    FAVORITE_PEOPLE,
 }
 
 @Composable
@@ -352,9 +365,82 @@ private fun TrackingDataSources(
                 onClick = { activePickerName = TrackingDataPicker.REVIEWS.name },
             )
         }
+        // Favorites: titles and people each list the connected trackers that can keep them.
+        val favoriteRegistry = com.nuvio.app.features.tracking.TrackingFavorites.registered.collectAsState().value.values
+        val offLabel = stringResource(Res.string.settings_tracking_favorites_off)
+        if (favoriteRegistry.any { it.supportsTitles && it.providerId in connectedProviders }) {
+            val effective = com.nuvio.app.features.tracking.TrackingFavorites.titlesProvider()?.providerId?.displayName ?: offLabel
+            SettingsGroupDivider(isTablet = isTablet)
+            TrackingPreferenceActionRow(
+                title = stringResource(Res.string.settings_tracking_favorites_titles),
+                description = stringResource(Res.string.settings_tracking_favorites_titles_description),
+                value = effective,
+                supportingMessage = null,
+                isTablet = isTablet,
+                onClick = { activePickerName = TrackingDataPicker.FAVORITE_TITLES.name },
+            )
+        }
+        if (favoriteRegistry.any { it.supportsPeople && it.providerId in connectedProviders }) {
+            val effective = com.nuvio.app.features.tracking.TrackingFavorites.peopleProvider()?.providerId?.displayName ?: offLabel
+            SettingsGroupDivider(isTablet = isTablet)
+            TrackingPreferenceActionRow(
+                title = stringResource(Res.string.settings_tracking_favorites_people),
+                description = stringResource(Res.string.settings_tracking_favorites_people_description),
+                value = effective,
+                supportingMessage = null,
+                isTablet = isTablet,
+                onClick = { activePickerName = TrackingDataPicker.FAVORITE_PEOPLE.name },
+            )
+        }
     }
 
+    // Favorites: one source per kind, listed from what each tracker can keep (titles, people).
+    val favoriteProviders = com.nuvio.app.features.tracking.TrackingFavorites.registered.collectAsState().value.values
+        .sortedBy { it.providerId.ordinal }
+
     when (activePicker) {
+        TrackingDataPicker.FAVORITE_TITLES, TrackingDataPicker.FAVORITE_PEOPLE -> {
+            val people = activePicker == TrackingDataPicker.FAVORITE_PEOPLE
+            val capable = favoriteProviders.filter { if (people) it.supportsPeople else it.supportsTitles }
+            // What Automatic would pick, not what the current choice resolves to.
+            val auto = com.nuvio.app.features.tracking.favoritesTarget(favoriteProviders, connectedProviders, null) {
+                if (people) it.supportsPeople else it.supportsTitles
+            }
+            TrackingAdaptivePicker(
+                isTablet = isTablet,
+                title = stringResource(if (people) Res.string.settings_tracking_favorites_people else Res.string.settings_tracking_favorites_titles),
+                subtitle = stringResource(if (people) Res.string.settings_tracking_favorites_people_description else Res.string.settings_tracking_favorites_titles_description),
+                selectedValue = if (people) settingsUiState.favoritePeopleSource else settingsUiState.favoritesSource,
+                options = listOf(
+                    TrackingPickerOption<String?>(
+                        value = null,
+                        title = auto?.let { stringResource(Res.string.settings_tracking_favorites_auto, it.providerId.displayName) }
+                            ?: stringResource(Res.string.settings_tracking_favorites_auto_none),
+                    ),
+                ) + capable.map { provider ->
+                    val id = provider.providerId
+                    TrackingPickerOption<String?>(
+                        value = id.storageId,
+                        title = id.displayName,
+                        description = stringResource(when {
+                            people -> Res.string.settings_tracking_favorites_people_option
+                            provider.supportsRank || provider.supportsNotes -> Res.string.settings_tracking_favorites_rank_notes
+                            else -> Res.string.settings_tracking_favorites_plain
+                        }),
+                        enabled = id in connectedProviders,
+                        unavailableReason = if (id in connectedProviders) null else stringResource(Res.string.settings_tracking_connect_first, id.displayName),
+                    )
+                } + TrackingPickerOption<String?>(
+                    value = com.nuvio.app.features.tracking.FAVORITES_SOURCE_OFF,
+                    title = stringResource(Res.string.settings_tracking_favorites_off),
+                    description = stringResource(Res.string.settings_tracking_favorites_off_description),
+                ),
+                onSelected = { value ->
+                    if (people) TrackingSettingsRepository.setFavoritePeopleSource(value) else TrackingSettingsRepository.setFavoritesSource(value)
+                },
+                onDismiss = { activePickerName = null },
+            )
+        }
         TrackingDataPicker.LIBRARY -> TrackingAdaptivePicker(
             isTablet = isTablet,
             title = stringResource(Res.string.trakt_library_source_dialog_title),

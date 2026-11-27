@@ -212,13 +212,15 @@ internal class WeTrakrApiClient(
         scope: WeTrakrAuthScope,
         path: String,
         query: List<Pair<String, String>> = emptyList(),
+        /** Full rows carry titles and dates; compact rows only ids (lighter, for membership checks). */
+        compact: Boolean = true,
     ): List<JsonObject> {
         val results = mutableListOf<JsonObject>()
         var after: String? = null
         repeat(MAX_PAGES) {
             val parameters = buildList {
                 addAll(query)
-                add("compact" to "true")
+                if (compact) add("compact" to "true")
                 add("limit" to COMPACT_LIMIT.toString())
                 after?.let { add("after" to it) }
             }

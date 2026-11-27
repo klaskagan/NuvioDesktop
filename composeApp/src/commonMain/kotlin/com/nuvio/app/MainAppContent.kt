@@ -257,11 +257,14 @@ internal fun MainAppContent(
         val profileId = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
         val historySource = if (isDesktop) rememberHistorySource(profileId) else null
         val historyAvailable = rememberUpdatedState(historySource != null)
+        val favoritesAvailableValue by remember { com.nuvio.app.features.tracking.TrackingFavorites.observeAvailable() }
+            .collectAsStateWithLifecycle(initialValue = false)
+        val favoritesAvailable = rememberUpdatedState(isDesktop && favoritesAvailableValue)
         val navBackStack = rememberNavBackStack(navigationSavedStateConfiguration, initialRoute)
         val desktopHistory = remember(navBackStack) {
             if (isDesktop && !useNativeNavigation) DesktopNavigationHistory(
                 DesktopNavigationLocation(tab = initialTab, routes = navBackStack.filterIsInstance<AppRoute>()),
-                tabAvailable = { it != AppScreenTab.History || historyAvailable.value },
+                tabAvailable = { (it != AppScreenTab.History || historyAvailable.value) && (it != AppScreenTab.Favorites || favoritesAvailable.value) },
                 routeAvailable = { route ->
                     when (route) {
                         is PlayerRoute -> false
@@ -307,8 +310,8 @@ internal fun MainAppContent(
                 onLocalPop = { if (usePosterNavigation.value) posterNavigation.clear() },
             )
         }
-        LaunchedEffect(historyAvailable.value) {
-            if (!historyAvailable.value) navController.removeUnavailableDesktopTabs()
+        LaunchedEffect(historyAvailable.value, favoritesAvailable.value) {
+            if (!historyAvailable.value || !favoritesAvailable.value) navController.removeUnavailableDesktopTabs()
         }
         val appUpdaterController = rememberAppUpdaterController()
         val hapticFeedback = LocalHapticFeedback.current
@@ -520,7 +523,7 @@ internal fun MainAppContent(
                 searchFocusRequestCount++
                 searchScrollToTopRequests.tryEmit(Unit)
             }
-            AppScreenTab.Calendar, AppScreenTab.History -> Unit
+            AppScreenTab.Calendar, AppScreenTab.History, AppScreenTab.Favorites -> Unit
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
@@ -1619,6 +1622,7 @@ internal fun MainAppContent(
                     LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalHistorySource provides historySource,
+                    com.nuvio.app.features.favorites.LocalFavoritesAvailable provides favoritesAvailable.value,
                     LocalPosterZoomOverlayHost provides featurePosterOverlay,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),

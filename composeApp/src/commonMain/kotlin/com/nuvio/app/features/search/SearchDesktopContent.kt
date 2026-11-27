@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.animation.core.MutableTransitionState
 import com.nuvio.app.core.ui.RedesignMenuOption
@@ -15,6 +16,11 @@ import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.core.ui.SearchHeroTitleSize
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.ui.platform.testTag
 import com.nuvio.app.features.details.PersonDetail
 import nuvio.composeapp.generated.resources.search_person_born
@@ -1071,7 +1077,8 @@ private fun SearchDesktopDiscoveryChips(
     onStreamingCountrySettings: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val suggestionsState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyRow(state = suggestionsState, modifier = Modifier.excludeFromHistoryGestures(suggestionsState), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(suggestions) { suggestion ->
                 val isSelected = selected == suggestion
                 val shape = RoundedCornerShape(999.dp)
@@ -1264,9 +1271,23 @@ private fun SearchPersonProfileCard(
                     Text(facts.joinToString(" · "), style = redesignText(13.sp, color = RedesignColors.textMuted), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            // Placeholder: favouriting people isn't built yet, so this intentionally does nothing.
-            IconButton(onClick = {}, modifier = Modifier.testTag("search_person_favorite")) {
-                Icon(Icons.Rounded.FavoriteBorder, contentDescription = stringResource(Res.string.search_person_favorite), tint = RedesignColors.textSecondary)
+            // Favorite: the same source and state as the person page's Favorite (Settings → Tracking →
+            // Favorite people); hidden when no tracker keeps people.
+            val favorite by androidx.compose.runtime.remember(person.tmdbId) { com.nuvio.app.features.tracking.TrackingFavorites.observePerson(person.tmdbId) }
+                .collectAsState(com.nuvio.app.features.tracking.TrackingFavorites.currentPerson(person.tmdbId))
+            LaunchedEffect(person.tmdbId, favorite.provider) {
+                if (favorite.provider != null) com.nuvio.app.features.tracking.TrackingFavorites.refreshPerson(person.tmdbId)
+            }
+            val favoriteScope = rememberCoroutineScope()
+            if (favorite.isAvailable) IconButton(
+                onClick = { favoriteScope.launch { com.nuvio.app.features.tracking.TrackingFavorites.setPersonFavorite(person.tmdbId, !favorite.isFavorite) } },
+                modifier = Modifier.testTag("search_person_favorite"),
+            ) {
+                Icon(
+                    if (favorite.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = stringResource(Res.string.search_person_favorite),
+                    tint = if (favorite.isFavorite) Color(0xFFFF6B81) else RedesignColors.textSecondary,
+                )
             }
         }
         detail?.biography?.trim()?.takeIf { it.isNotEmpty() }?.let { bio ->

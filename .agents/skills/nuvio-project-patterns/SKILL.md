@@ -201,6 +201,17 @@ It applies even when the request only says "match the design".
     panel (top right, about 520 × 720 pt) caused a false "Home hover dead zone" (26 Nov). List the
     on-screen windows (`CGWindowListCopyWindowInfo` from a short `swift` script) before debugging
     the app, and test hover outside that area.
+- **Favorites page** (Home design, "Favorites" section; `features/favorites/FavoritesScreen.kt`): a top-bar
+  destination shown only while `TrackingFavorites.observeAvailable()` is true. Titles and people each read and save to
+  one source (`favoritesTarget`, Settings → Tracking → Favorites), picked from the providers' capability flags
+  (`supportsTitles`, `supportsPeople`, `supportsRank`, `supportsNotes`), never from a fixed tracker list. Trakt ranks
+  films and shows as ONE favorites list (films showed ranks 11, 12, 13… with shows in the gaps), so reorder sends
+  every list item id at once; reordering only films would hand Trakt an incomplete list. Regressions:
+  `FavoritesTargetTest`, `FavoritesModelsTest` ("reorder ids cover films and shows together").
+  Lists belong to their source: a switched source starts blank with the loading state (keeping the old list showed
+  Trakt's titles under WeTrakr), and a remembered choice the new source can't do (Your rank on WeTrakr) falls back
+  to the default. Every person ♥ (person page, Search's person card) goes through `TrackingFavorites.setPersonFavorite`;
+  Search's was a no-op placeholder. Check source switches in the running app.
 - **Tests:** `HomeBoardResumeTileTest`, `NumberedRankingShelfTest`, `SeasonalSpotlightSectionTest`, `LandscapeMediaCardTest`, `MainAppTabNavigationTest`, `SeasonalCollectionNavigationTest`, `PosterZoomNativeReturnTest` (for when the zoom overlay is replaced).
 - **Branch:** Home redesign work is on a worktree cut from `nuvio-redesign` and merges back there, never into develop.
 
