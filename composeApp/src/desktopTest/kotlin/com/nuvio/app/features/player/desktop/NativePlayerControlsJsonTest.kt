@@ -31,6 +31,40 @@ class NativePlayerControlsJsonTest {
     }
 
     @Test
+    fun `moments reach the opening, error card, buffering and parental guide`() {
+        val moments = com.nuvio.app.features.player.PlayerControlMoments(
+            resumePositionMs = 1_347_000L,
+            resumeTemplate = "Resuming from {time}",
+            sourceStatus = "Torrentio didn’t start. Trying \"RealDebrid 4K\", 2 of 4.",
+            tryNextSourceLabel = "Try RealDebrid 4K",
+            tryNextSourceIndex = 3,
+            rating = "TV-MA",
+        )
+        val payload = Json.parseToJsonElement(PlayerControlsState(moments = moments).toControlsJson(false) {}).jsonObject
+        val json = payload.getValue("moments").jsonObject
+        assertEquals("1347000", json.getValue("resumePositionMs").jsonPrimitive.content)
+        assertEquals("Torrentio didn’t start. Trying \"RealDebrid 4K\", 2 of 4.", json.getValue("sourceStatus").jsonPrimitive.content)
+        assertEquals("Try RealDebrid 4K", json.getValue("tryNextSourceLabel").jsonPrimitive.content)
+        assertEquals("3", json.getValue("tryNextSourceIndex").jsonPrimitive.content)
+        assertEquals("Retry", json.getValue("retryLabel").jsonPrimitive.content)
+        assertEquals("Choose source", json.getValue("chooseSourceLabel").jsonPrimitive.content)
+        assertEquals("Buffering {percent} %", json.getValue("bufferingPercentTemplate").jsonPrimitive.content)
+        assertEquals("TV-MA", json.getValue("rating").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `buffering script carries the cache fill and a rounded speed`() {
+        assertEquals(
+            "window.playerBuffering&&window.playerBuffering({percent:42,bytesPerSecond:2340000})",
+            desktopBufferingScript(42, 2_345_678L),
+        )
+        assertEquals(
+            "window.playerBuffering&&window.playerBuffering({percent:-1,bytesPerSecond:0})",
+            desktopBufferingScript(null, null),
+        )
+    }
+
+    @Test
     fun `movie recommendation payload escapes title and session identities`() {
         val item = com.nuvio.app.features.player.PlayerControlMovieRecommendation("session:movie:tt1", "A \"movie\"\nTitle", "https://example.com/a.jpg")
         val controls = PlayerControlsState(movieRecommendationItems = listOf(item), movieRecommendationSessionKey = "session", movieRecommendationStage = 2, movieRecommendationDismissed = true)

@@ -857,6 +857,7 @@ internal class NativePlayerController(
                     if (handle == current && !releaseRequested) updateControls(controlsState)
                 }
             }
+            publishBufferingProgress(current, isLoading)
             val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
             PlayerPlaybackSnapshot(
                 isLoading = isLoading,
@@ -872,6 +873,31 @@ internal class NativePlayerController(
                 displayVideoHeight = videoSize.height,
             )
         }.getOrDefault(PlayerPlaybackSnapshot(isLoading = true))
+    }
+
+    @Volatile
+    private var lastBufferingScript: String? = null
+
+    /**
+     * While mpv waits for its cache, hands the controls how full the cache is and how fast it fills
+     * ("Buffering 42 %" and the speed under the ring). These change too often for the controls state.
+     */
+    private fun publishBufferingProgress(current: Long, isLoading: Boolean) {
+        if (!isLoading) {
+            lastBufferingScript = null
+            return
+        }
+        // The fill only means something while mpv waits for its cache; during a seek it reads 100.
+        val waitingForCache = NativePlayerBridge.stringProperty(current, "paused-for-cache").let { it == "yes" || it == "true" }
+        val percent = NativePlayerBridge.stringProperty(current, "cache-buffering-state").toIntOrNull()
+            ?.takeIf { waitingForCache && it < 100 }
+        val bytesPerSecond = NativePlayerBridge.stringProperty(current, "cache-speed").toLongOrNull()
+        val script = desktopBufferingScript(percent, bytesPerSecond)
+        if (script == lastBufferingScript) return
+        lastBufferingScript = script
+        SwingUtilities.invokeLater {
+            if (handle == current && !releaseRequested) NativePlayerBridge.evaluateControlsScript(current, script)
+        }
     }
 
     fun releaseBeforeNavigation(onReleased: () -> Unit) {
@@ -1139,13 +1165,17 @@ internal class NativePlayerController(
     }
 
     override fun retry() {
+        retryFrom(pendingSource?.initialPositionMs ?: return)
+    }
+
+    override fun retryFrom(positionMs: Long) {
         val pending = pendingSource ?: return
         attach(
             sourceUrl = pending.sourceUrl,
             sourceAudioUrl = pending.sourceAudioUrl,
             sourceHeaders = pending.headerLines.toHeaderMap(),
             playWhenReady = pending.playWhenReady,
-            initialPositionMs = pending.initialPositionMs,
+            initialPositionMs = positionMs.takeIf { it > 0L } ?: pending.initialPositionMs,
             decoderPriority = pending.decoderPriority,
             nvidiaRtxSuperResolutionEnabled = pending.nvidiaRtxSuperResolutionEnabled,
             nvidiaRtxHdrEnabled = pending.nvidiaRtxHdrEnabled,
@@ -1827,6 +1857,17 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         appendJsonField("resizeModeValue", picture.value.toLong())
         append(',')
         appendJsonField("pictureLabel", picture.label)
+        append(",\"moments\":{")
+        appendJsonField("resumePositionMs", moments.resumePositionMs); append(',')
+        appendJsonField("resumeTemplate", moments.resumeTemplate); append(',')
+        appendJsonField("sourceStatus", moments.sourceStatus); append(',')
+        appendJsonField("chooseSourceLabel", moments.chooseSourceLabel); append(',')
+        appendJsonField("retryLabel", moments.retryLabel); append(',')
+        appendJsonField("tryNextSourceLabel", moments.tryNextSourceLabel); append(',')
+        appendJsonField("tryNextSourceIndex", moments.tryNextSourceIndex.toLong()); append(',')
+        appendJsonField("bufferingPercentTemplate", moments.bufferingPercentTemplate); append(',')
+        appendJsonField("rating", moments.rating)
+        append('}')
         append(',')
         appendJsonField("playbackSpeedLabel", playbackSpeedLabel)
         append(',')
@@ -2616,3 +2657,11 @@ private fun String.toJsonString(): String =
         }
         append('"')
     }
+
+/** The script that hands the controls mpv's cache fill ([percent], 0–100) and fill speed. */
+internal fun desktopBufferingScript(percent: Int?, bytesPerSecond: Long?): String {
+    val p = percent?.coerceIn(0, 100) ?: -1
+    // Rounded to 10 kB/s so the script only changes when the label could.
+    val speed = bytesPerSecond?.takeIf { it > 0 }?.let { (it / 10_000L) * 10_000L } ?: 0L
+    return "window.playerBuffering&&window.playerBuffering({percent:$p,bytesPerSecond:$speed})"
+}

@@ -12,6 +12,10 @@ import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.compose_player_source_fallback_searching
+import nuvio.composeapp.generated.resources.compose_player_source_fallback_trying
+import org.jetbrains.compose.resources.getString
 
 private const val SOURCE_FALLBACK_POLL_COUNT = 30
 private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
@@ -85,9 +89,13 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     val failedAddonId = activeProviderAddonId
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
+    val failedName = activeStream?.addonName?.takeIf { it.isNotBlank() }
+        ?: activeProviderName?.takeIf { it.isNotBlank() }
+        ?: activeStreamTitle
     errorMessage = null
 
     sourceFallbackJob = scope.launch {
+        sourceFallbackStatus = getString(Res.string.compose_player_source_fallback_searching, failedName)
         try {
             // Joins the shared source search, so results the stream screen already found are reused.
             PlayerStreamsRepository.loadSources(
@@ -128,6 +136,14 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     continue
                 }
                 log.i { "Source failed to start, falling back to ${playable.streamLabel} from ${playable.addonName}" }
+                val maxSources = playerSettingsUiState.streamAutoPlayFallbackMaxSources
+                sourceFallbackStatus = getString(
+                    Res.string.compose_player_source_fallback_trying,
+                    failedName,
+                    playable.fallbackStatusName(),
+                    sourceFallbackAttempts + 1,
+                    maxSources + 1,
+                )
                 playReplacementSource(playable, url, videoId)
                 return@launch
             }
@@ -136,10 +152,23 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
         }
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
+        sourceFallbackStatus = ""
         errorMessage = message
         controlsVisible = !playerControlsLocked
     }
     return true
+}
+
+/** "RealDebrid 4K": how the opening's status line and the error card name a source. */
+internal fun StreamItem.fallbackStatusName(): String {
+    val label = name.orEmpty().lines().joinToString(" ") { it.trim() }.trim()
+    val addon = addonName.trim()
+    val combined = when {
+        label.isBlank() -> addon
+        addon.isBlank() || label.startsWith(addon, ignoreCase = true) -> label
+        else -> "$addon $label"
+    }
+    return combined.ifBlank { streamLabel }.let { if (it.length > 40) it.take(39).trimEnd() + "…" else it }
 }
 
 /**

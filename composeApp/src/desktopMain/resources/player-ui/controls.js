@@ -77,6 +77,22 @@ const nextEpisodePlay = document.getElementById("nextEpisodePlay");
 const movieRecommendationEyebrow = document.getElementById("movieRecommendationEyebrow");
 const nextEpisodeHide = document.getElementById("nextEpisodeHide");
 const bufferingLabel = document.getElementById("bufferingLabel");
+const bufferingDetail = document.getElementById("bufferingDetail");
+const openingExtras = document.getElementById("openingExtras");
+const openingResume = document.getElementById("openingResume");
+const openingChooseSource = document.getElementById("openingChooseSource");
+const openingChooseSourceLabel = document.getElementById("openingChooseSourceLabel");
+const parentalGuideRating = document.getElementById("parentalGuideRating");
+const playbackErrorTryNext = document.getElementById("playbackErrorTryNext");
+const playbackErrorTryNextLabel = document.getElementById("playbackErrorTryNextLabel");
+const playbackErrorChooseSource = document.getElementById("playbackErrorChooseSource");
+const playbackErrorChooseSourceLabel = document.getElementById("playbackErrorChooseSourceLabel");
+const playbackErrorRetry = document.getElementById("playbackErrorRetry");
+const playbackErrorRetryLabel = document.getElementById("playbackErrorRetryLabel");
+// Cache fill and speed while mpv waits for data; pushed by window.playerBuffering, not the state.
+let bufferingInfo = { percent: -1, bytesPerSecond: 0 };
+let openingResumeMs = 0;
+const moments = () => state.moments || {};
 const openingMessage = document.getElementById("openingMessage");
 const openingProgressTrack = document.getElementById("openingProgressTrack");
 const openingProgressBar = document.getElementById("openingProgressBar");
@@ -756,7 +772,11 @@ const renderParentalGuideRows = warnings => {
   const totalHeight = warnings.length > 0
     ? (rowHeight * warnings.length) + (rowGap * (warnings.length - 1))
     : 0;
-  parentalGuideLine.style.height = `${totalHeight}px`;
+  const rating = String(moments().rating || "").trim();
+  parentalGuideRating.textContent = rating;
+  parentalGuideRating.hidden = !rating;
+  // The tag (28) and its 8 gap sit above the reasons, so the rule runs past them.
+  parentalGuideLine.style.height = `${totalHeight + (rating ? 36 : 0)}px`;
 
   warnings.forEach(warning => {
     const row = document.createElement("div");
@@ -3093,7 +3113,8 @@ const renderOpeningOverlay = suppress => {
   const episodeText = String(state.episodeText || "").trim();
   openingEpisode.textContent = episodeText;
   openingEpisode.hidden = !episodeText;
-  const buffering = hasProgress && progress > 0;
+  const cachePercent = Number(bufferingInfo.percent);
+  const buffering = (hasProgress && progress > 0) || cachePercent > 0;
   const stepState = { find: "done", connect: buffering ? "done" : "now", buffer: buffering ? "now" : "" };
   openingSteps.querySelectorAll(".opening-step").forEach(step => {
     const value = stepState[step.dataset.step] || "";
@@ -3103,10 +3124,32 @@ const renderOpeningOverlay = suppress => {
   document.getElementById("openingStepFind").textContent = state.openingStepFindLabel || "Finding a source";
   document.getElementById("openingStepConnect").textContent = state.openingStepConnectLabel || "Connecting";
   document.getElementById("openingStepBuffer").textContent = buffering
-    ? `${state.openingStepBufferLabel || "Buffering"} ${Math.round(progress * 100)} %`
+    ? `${state.openingStepBufferLabel || "Buffering"} ${Math.round(hasProgress && progress > 0 ? progress * 100 : cachePercent)} %`
     : (state.openingStepBufferLabel || "Buffering");
-  openingMessage.textContent = messageText;
-  openingStatus.hidden = !(messageText || showHorizontalProgress);
+  // Player design: "Opening · resuming and switching sources".
+  const sourceStatus = String(moments().sourceStatus || "").trim();
+  const statusText = sourceStatus || messageText;
+  // Kotlin stops sending the resume point once the engine reports the first load, which can come
+  // before the opening hides, so this opening keeps the last one it was given.
+  const sentResumeMs = Math.max(0, Number(moments().resumePositionMs) || 0);
+  if (!showOpening) openingResumeMs = 0;
+  else if (sentResumeMs > 0) openingResumeMs = sentResumeMs;
+  const resumeMs = openingResumeMs;
+  const resumeText = resumeMs > 0
+    ? String(moments().resumeTemplate || "Resuming from {time}").replace("{time}", formatTime(resumeMs))
+    : "";
+  openingResume.textContent = resumeText;
+  openingResume.hidden = !resumeText;
+  const offerSources = Boolean(sourceStatus && state.showSources);
+  openingChooseSourceLabel.textContent = moments().chooseSourceLabel || "Choose source";
+  openingChooseSource.hidden = !offerSources;
+  openingChooseSource.tabIndex = showOpening && offerSources ? 0 : -1;
+  openingExtras.hidden = !(resumeText || offerSources);
+  openingOverlay.classList.toggle("switching-source", Boolean(sourceStatus));
+  // Choose source opens the Sources panel over the opening (and over the error card).
+  root.classList.toggle("sources-over-moment", activeModal === "sources" && (showOpening || Boolean(playbackErrorText())));
+  openingMessage.textContent = statusText;
+  openingStatus.hidden = !(statusText || showHorizontalProgress);
   openingProgressTrack.hidden = !showHorizontalProgress;
   openingProgressBar.style.width = `${(progress || 0) * 100}%`;
 
@@ -3127,6 +3170,26 @@ const renderPlaybackError = () => {
   playbackErrorMessage.textContent = messageText;
   playbackErrorActionLabel.textContent = actionText || "Go back";
   playbackErrorAction.setAttribute("aria-label", actionText || "Go back");
+  // Player design: "Playback error". Try next source names the source and keeps the position.
+  const tryNextIndex = Number(moments().tryNextSourceIndex);
+  const tryNextText = String(moments().tryNextSourceLabel || "").trim();
+  const canTryNext = Boolean(state.showSources && tryNextText && tryNextIndex >= 0);
+  playbackErrorTryNext.hidden = !canTryNext;
+  playbackErrorTryNextLabel.textContent = tryNextText;
+  playbackErrorTryNext.dataset.index = canTryNext ? String(tryNextIndex) : "";
+  playbackErrorChooseSource.hidden = !state.showSources;
+  playbackErrorChooseSourceLabel.textContent = moments().chooseSourceLabel || "Choose source";
+  playbackErrorRetry.hidden = false;
+  playbackErrorRetryLabel.textContent = moments().retryLabel || "Retry";
+  // Without a next source, Retry takes the primary place.
+  playbackErrorRetry.classList.toggle("playback-error-primary", !canTryNext);
+  playbackErrorRetry.classList.toggle("playback-error-ghost", canTryNext);
+  const errorRow = playbackErrorAction.parentElement;
+  if (!canTryNext && playbackErrorRetry.parentElement === errorRow) {
+    errorRow.parentElement.insertBefore(playbackErrorRetry, errorRow);
+  } else if (canTryNext && playbackErrorRetry.parentElement !== errorRow) {
+    errorRow.insertBefore(playbackErrorRetry, playbackErrorAction);
+  }
 
   return showError;
 };
@@ -3594,7 +3657,13 @@ const renderChrome = () => {
     window.clearTimeout(bufferingRevealTimer);
   }
   const showBuffering = wantsBuffering && Date.now() - bufferingSince >= 1000;
-  bufferingLabel.textContent = state.bufferingLabel || "Buffering";
+  const bufferPercent = Number(bufferingInfo.percent);
+  bufferingLabel.textContent = bufferPercent >= 0
+    ? String(moments().bufferingPercentTemplate || "Buffering {percent} %").replace("{percent}", String(Math.round(bufferPercent)))
+    : (state.bufferingLabel || "Buffering");
+  const speedText = formatTransferSpeed(bufferingInfo.bytesPerSecond);
+  bufferingDetail.textContent = speedText;
+  bufferingDetail.hidden = !speedText;
   bufferingStatus.classList.toggle("visible", showBuffering);
   setAttr(bufferingStatus, "aria-hidden", showBuffering ? "false" : "true");
   bufferingLoadingIndicator.setActive(showBuffering);
@@ -4388,6 +4457,15 @@ nextEpisodePlay.addEventListener("click", event => {
   event.stopPropagation();
   if (state.nextEpisodePlayable) send("playNextEpisode", 0);
 });
+playbackErrorTryNext.addEventListener("click", event => {
+  event.stopPropagation();
+  const index = Number(playbackErrorTryNext.dataset.index);
+  if (Number.isInteger(index) && index >= 0) send("tryNextSource", index);
+});
+playbackErrorRetry.addEventListener("click", event => {
+  event.stopPropagation();
+  send("retryPlayback", 0);
+});
 nextEpisodeHide.addEventListener("click", event => {
   event.stopPropagation();
   nextEpisodeHiddenFor = String(state.nextEpisodeTitle || "");
@@ -4484,6 +4562,25 @@ timeLabel.addEventListener("click", () => {
   renderChrome();
 });
 
+const formatTransferSpeed = bytesPerSecond => {
+  const value = Number(bytesPerSecond) || 0;
+  if (value <= 0) return "";
+  if (value >= 1e6) return `${(value / 1e6).toFixed(1)} MB/s`;
+  return `${Math.max(1, Math.round(value / 1e3))} kB/s`;
+};
+
+window.playerBuffering = update => {
+  const percent = Number(update && update.percent);
+  const bytesPerSecond = Number(update && update.bytesPerSecond);
+  const next = {
+    percent: Number.isFinite(percent) ? percent : -1,
+    bytesPerSecond: Number.isFinite(bytesPerSecond) ? bytesPerSecond : 0,
+  };
+  if (next.percent === bufferingInfo.percent && next.bytesPerSecond === bufferingInfo.bytesPerSecond) return;
+  bufferingInfo = next;
+  renderChrome();
+};
+
 window.playerUpdate = update => {
   const durationMs = Math.round((Number(update.duration) || 0) * 1000);
   const positionMs = Math.round((Number(update.position) || 0) * 1000);
@@ -4505,6 +4602,7 @@ window.playerUpdate = update => {
   }
   const nextIsPlaying = pendingIsPlaying === null ? nativeIsPlaying : pendingIsPlaying;
   const nextIsLoading = Boolean(update.loading || update.isLoading);
+  if (!nextIsLoading) bufferingInfo = { percent: -1, bytesPerSecond: 0 };
   const unchanged = state.durationMs === durationMs &&
     Math.floor(state.positionMs / 1000) === Math.floor(positionMs / 1000) &&
     Math.floor(state.bufferedPositionMs / 1000) === Math.floor(bufferedPositionMs / 1000) &&

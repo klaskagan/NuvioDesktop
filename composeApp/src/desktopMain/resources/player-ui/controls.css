@@ -6239,3 +6239,197 @@ button.tracks-step-value:disabled {
 .parental-guide .parental-guide-severity {
   color: rgba(255, 255, 255, .6);
 }
+
+/* Opening · resuming and switching sources: the resume pill and Choose source under the status. */
+.opening-extras {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.opening-extras[hidden],
+.opening-resume[hidden],
+.opening-choose-source[hidden] {
+  display: none;
+}
+
+.opening-resume {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .78);
+  white-space: nowrap;
+}
+
+.opening-choose-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  color: #f5f6f7;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.opening-choose-source:hover,
+.opening-choose-source:focus-visible {
+  background: rgba(255, 255, 255, .18);
+}
+
+.opening-choose-source:active {
+  transform: scale(.97);
+}
+
+.opening-choose-source svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.opening-overlay.switching-source .opening-status {
+  color: rgba(255, 255, 255, .78);
+}
+
+/* Parental guide: the rating in a bordered tag above the reasons. */
+.parental-guide-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: 14px;
+}
+
+.parental-guide-body .parental-guide-list {
+  padding-left: 0;
+}
+
+.parental-guide-rating {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin-bottom: 8px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #e9ebee;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 300ms ease, transform 300ms var(--ease-out);
+}
+
+.parental-guide-rating[hidden] {
+  display: none;
+}
+
+.player.parental-line-visible .parental-guide-rating {
+  opacity: 1;
+  transform: none;
+}
+
+/* Buffering: the percentage on one line, the speed under it. */
+.center-status .buffer-label {
+  white-space: nowrap;
+}
+
+.buffer-detail {
+  white-space: nowrap;
+  margin-top: -6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #d0d4d8;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .7);
+}
+
+.buffer-detail[hidden] {
+  display: none;
+}
+
+/* Playback error: Try next source (primary), then Choose source, Retry and Go back. */
+.playback-error-actions {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+
+.playback-error-row {
+  display: flex;
+  gap: 8px;
+}
+
+.playback-error-content .playback-error-action[hidden] {
+  display: none;
+}
+
+.playback-error-content .playback-error-action {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.playback-error-content .playback-error-action:active {
+  transform: scale(.97);
+}
+
+.playback-error-content .playback-error-ghost {
+  flex: 1 1 auto;
+  width: auto;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .1);
+  color: #f5f6f7;
+}
+
+.playback-error-content .playback-error-ghost:hover,
+.playback-error-content .playback-error-ghost:focus-visible {
+  background: rgba(255, 255, 255, .18);
+}
+
+.playback-error-content .playback-error-primary:hover,
+.playback-error-content .playback-error-primary:focus-visible {
+  background: #fff;
+}
+
+.playback-error-content .playback-error-primary {
+  border: 0;
+  background: #f5f6f7;
+  color: #0b0c0e;
+}
+
+/* Choose source on the opening or the error card: the Sources panel opens over it, alone. */
+.player.opening-active.sources-over-moment .content {
+  visibility: visible;
+  opacity: 1;
+}
+
+.player.opening-active.sources-over-moment .content > :not(#sourceModal) {
+  visibility: hidden;
+}
+
+.player.error-active.sources-over-moment #sourceModal.modal-visible {
+  opacity: 1;
+  pointer-events: auto;
+}

@@ -311,6 +311,8 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+    /** The opening's status line while the fallback replaces a source that failed before the first frame. */
+    var sourceFallbackStatus by mutableStateOf("")
 
     var showAudioModal by mutableStateOf(false)
     var showQualityModal by mutableStateOf(false)

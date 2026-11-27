@@ -94,6 +94,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
         }
     }
+    // The playback error names the source Try next source plays, so the list must be there.
+    val hasPlaybackError = errorMessage != null
+    LaunchedEffect(hasPlaybackError) {
+        if (hasPlaybackError) prepareSourcesForPlayerControls()
+    }
     LaunchedEffect(sourceStreamsState.groups, activeVideoId, activeSeasonNumber, activeEpisodeNumber, qualitySwitching, playbackSnapshot.videoWidth, playbackSnapshot.videoHeight) {
         if (!qualitySwitching) discoverPlayerQuality()
     }
@@ -334,6 +339,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             title = chapter.title ?: stringResource(Res.string.compose_player_chapter_number, index + 1),
         )
     }
+    val tryNextSource = if (errorMessage != null) nextSourceAfterError() else null
     val playerControlsState = PlayerControlsState(
         lineupsAvailable = supportsFootballLineups(contentType ?: parentMetaType),
         chapters = controlChapters,
@@ -367,6 +373,19 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             options = PlayerResizeMode.entries
                 .filter { it.supportedOnCurrentPlatform() == it }
                 .map { PlayerControlResizeOption(it.ordinal, stringResource(it.labelRes)) },
+        ),
+        moments = PlayerControlMoments(
+            resumePositionMs = openingResumePositionMs(),
+            resumeTemplate = stringResource(Res.string.compose_player_resuming_from, "{time}"),
+            sourceStatus = if (initialLoadCompleted) "" else sourceFallbackStatus,
+            chooseSourceLabel = stringResource(Res.string.compose_player_choose_source),
+            retryLabel = stringResource(Res.string.action_retry),
+            tryNextSourceLabel = tryNextSource?.let { (_, stream) ->
+                stringResource(Res.string.compose_player_try_source, stream.fallbackStatusName())
+            }.orEmpty(),
+            tryNextSourceIndex = tryNextSource?.first ?: -1,
+            bufferingPercentTemplate = stringResource(Res.string.compose_player_buffering_percent, "{percent}"),
+            rating = playerMeta?.ageRating?.trim().orEmpty(),
         ),
         playbackSpeedLabel = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
         holdToSpeedEnabled = playerSettingsUiState.holdToSpeedEnabled && !partyControls.synced,
@@ -1200,6 +1219,24 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         "reloadSources" -> {
             prepareSourcesForPlayerControls(forceRefresh = true)
         }
+        "tryNextSource" -> {
+            val stream = sourceStreamsState.groups.flatMap { it.streams }.getOrNull(value.toInt()) ?: return true
+            // The failed source is not offered again by the next Try next source.
+            activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
+            if (requestP2pConsentForPlayerControls(stream = stream, episode = null)) return true
+            switchToSource(stream)
+            playerControlsCloseModalsToken += 1
+        }
+        "retryPlayback" -> {
+            val controller = playerController ?: return true
+            val resumeMs = if (initialLoadCompleted) {
+                playbackSnapshot.positionMs.coerceAtLeast(0L)
+            } else {
+                activeInitialPositionMs.coerceAtLeast(0L)
+            }
+            errorMessage = null
+            controller.retryFrom(resumeMs)
+        }
         "selectSource" -> {
             val streams = sourceStreamsState.groups.flatMap { it.streams }
             val stream = streams.getOrNull(value.toInt()) ?: return true
@@ -1851,6 +1888,55 @@ private fun formatStreamVideoSize(bytes: Long?): String {
         "${kotlin.math.round(mib).toInt()} ${localizedByteUnit("MB")}"
     }
     return stringResource(Res.string.streams_size, sizeLabel)
+}
+
+/**
+ * Where the opening will start playback: the resume position, or the resume share of the duration
+ * (from the saved progress until the engine knows the duration). 0 once playback started or when it starts from the beginning.
+ */
+private fun PlayerScreenRuntime.openingResumePositionMs(): Long {
+    if (initialLoadCompleted) return 0L
+    if (activeInitialPositionMs > 0L) return activeInitialPositionMs
+    val fraction = activeInitialProgressFraction?.takeIf { it > 0f }?.coerceAtMost(1f) ?: return 0L
+    playbackSnapshot.durationMs.takeIf { it > 0L }?.let { return (it * fraction.toDouble()).toLong() }
+    // Until the engine knows the duration, the saved progress the share came from has the time:
+    // its position, or (for synced progress that keeps only a percentage) its duration.
+    val videoId = activeVideoId ?: return 0L
+    val saved = com.nuvio.app.features.watchprogress.WatchProgressRepository.progressForVideo(
+        videoId = videoId,
+        parentMetaId = parentMetaId,
+        seasonNumber = activeSeasonNumber,
+        episodeNumber = activeEpisodeNumber,
+    ) ?: return 0L
+    return saved.lastPositionMs.takeIf { it > 0L }
+        ?: saved.durationMs.takeIf { it > 0L }?.let { (it * fraction.toDouble()).toLong() }
+        ?: 0L
+}
+
+/**
+ * The source the playback error's Try next source plays, with its index in the Sources list: the one
+ * auto source selection would pick next, else the next playable one in the list after the failed one.
+ */
+private fun PlayerScreenRuntime.nextSourceAfterError(): Pair<Int, StreamItem>? {
+    val streams = sourceStreamsState.groups.flatMap { it.streams }
+    if (streams.isEmpty()) return null
+    val tried = sourceFallbackTriedKeys + listOfNotNull(activeStream?.playerSourceIdentityKey())
+    val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
+    val canResolveDebrid = DebridSettingsRepository.uiState.value.canResolvePlayableLinks
+    val others = streams.filter { stream ->
+        val key = stream.playerSourceIdentityKey()
+        !isCurrentPlayerControlStream(stream) &&
+            (key == null || key !in tried) &&
+            stream.isSelectableForPlayback(canResolveDebrid)
+    }
+    val pick = nextSourceFallbackCandidate(
+        streams = others,
+        settings = playerSettingsUiState,
+        triedKeys = tried,
+        failedAddonId = activeProviderAddonId,
+        failedInfoHash = failedInfoHash,
+    ) ?: others.firstOrNull() ?: return null
+    return streams.indexOf(pick).takeIf { it >= 0 }?.let { it to pick }
 }
 
 private fun PlayerScreenRuntime.isCurrentPlayerControlStream(stream: StreamItem): Boolean {

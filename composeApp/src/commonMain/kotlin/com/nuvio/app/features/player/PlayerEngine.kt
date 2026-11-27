@@ -21,6 +21,8 @@ interface PlayerEngineController {
     }
     fun seekBy(offsetMs: Long)
     fun retry()
+    /** Loads the current source again and starts it at [positionMs]. */
+    fun retryFrom(positionMs: Long) = retry()
     fun setPlaybackSpeed(speed: Float)
     fun setMuted(muted: Boolean) {}
     /** Adjusts output volume by [deltaFraction] on a 0..1 scale; true when the platform applied it. */
@@ -146,6 +148,29 @@ data class PlayerControlPicture(
     val options: List<PlayerControlResizeOption> = emptyList(),
 )
 
+/**
+ * What the opening screen and the moments (buffering, playback error, parental guide) show beyond
+ * the base state. Grouped because [PlayerControlsState] is at the JVM constructor limit.
+ */
+data class PlayerControlMoments(
+    /** Where the opening will start playback, or 0 when it starts from the beginning. */
+    val resumePositionMs: Long = 0L,
+    /** "Resuming from {time}". */
+    val resumeTemplate: String = "Resuming from {time}",
+    /** Says that a source failed before the first frame and which one is tried instead. */
+    val sourceStatus: String = "",
+    val chooseSourceLabel: String = "Choose source",
+    val retryLabel: String = "Retry",
+    /** "Try {source}" for the source Try next source plays, empty when there is none. */
+    val tryNextSourceLabel: String = "",
+    /** Index of that source in [PlayerControlsState.sourceItems], or -1. */
+    val tryNextSourceIndex: Int = -1,
+    /** "Buffering {percent} %". */
+    val bufferingPercentTemplate: String = "Buffering {percent} %",
+    /** The title's age rating (TV-MA, 15), shown above the parental guide reasons. */
+    val rating: String = "",
+)
+
 data class PlayerControlsState(
     val lineupsAvailable: Boolean = false,
     val lineupsActive: Boolean = false,
@@ -167,6 +192,7 @@ data class PlayerControlsState(
      * field. This class is at the JVM's 255-slot constructor limit, so group new fields like this.
      */
     val picture: PlayerControlPicture = PlayerControlPicture(),
+    val moments: PlayerControlMoments = PlayerControlMoments(),
     val playbackSpeedLabel: String = "1x",
     val holdToSpeedEnabled: Boolean = true,
     val holdToSpeedValue: Float? = 2f,

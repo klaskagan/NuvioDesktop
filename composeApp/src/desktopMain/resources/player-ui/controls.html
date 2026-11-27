@@ -182,6 +182,12 @@
         <div class="opening-status" id="openingStatus" hidden>
           <span id="openingMessage"></span>
         </div>
+        <div class="opening-extras" id="openingExtras" hidden>
+          <span class="opening-resume" id="openingResume" hidden></span>
+          <button class="opening-choose-source" id="openingChooseSource" type="button" data-command="sources" hidden>
+            <svg aria-hidden="true"><use href="#icon-source"></use></svg><span id="openingChooseSourceLabel">Choose source</span>
+          </button>
+        </div>
         <div class="opening-progress-track" id="openingProgressTrack" hidden>
           <div class="opening-progress-bar" id="openingProgressBar"></div>
         </div>
@@ -209,13 +215,17 @@
 
       <section class="parental-guide" id="parentalGuide" aria-label="Parental guide" aria-hidden="true">
         <div class="parental-guide-line" id="parentalGuideLine"></div>
-        <div class="parental-guide-list" id="parentalGuideList"></div>
+        <div class="parental-guide-body">
+          <span class="parental-guide-rating" id="parentalGuideRating" hidden></span>
+          <div class="parental-guide-list" id="parentalGuideList"></div>
+        </div>
       </section>
 
       <section class="center-status" id="bufferingStatus" aria-label="Buffering" aria-hidden="true">
         <canvas class="center-spinner" aria-hidden="true" hidden></canvas>
         <span class="buffer-ring" aria-hidden="true"></span>
         <span class="buffer-label" id="bufferingLabel">Buffering</span>
+        <span class="buffer-detail" id="bufferingDetail" hidden></span>
       </section>
 
       <section class="playback-error" id="playbackError" aria-label="Playback error" aria-hidden="true">
@@ -223,9 +233,22 @@
           <span class="playback-error-icon" aria-hidden="true"><svg><use href="#icon-info"></use></svg></span>
           <h1 class="playback-error-title" id="playbackErrorTitle">Playback error</h1>
           <p class="playback-error-message" id="playbackErrorMessage"></p>
-          <button class="playback-error-action" id="playbackErrorAction" type="button" data-command="back">
-            <span id="playbackErrorActionLabel">Go back</span>
-          </button>
+          <div class="playback-error-actions">
+            <button class="playback-error-action playback-error-primary" id="playbackErrorTryNext" type="button" hidden>
+              <span id="playbackErrorTryNextLabel"></span>
+            </button>
+            <div class="playback-error-row">
+              <button class="playback-error-action playback-error-ghost" id="playbackErrorChooseSource" type="button" data-command="sources" hidden>
+                <span id="playbackErrorChooseSourceLabel">Choose source</span>
+              </button>
+              <button class="playback-error-action playback-error-ghost" id="playbackErrorRetry" type="button" hidden>
+                <span id="playbackErrorRetryLabel">Retry</span>
+              </button>
+              <button class="playback-error-action playback-error-ghost" id="playbackErrorAction" type="button" data-command="back">
+                <span id="playbackErrorActionLabel">Go back</span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
