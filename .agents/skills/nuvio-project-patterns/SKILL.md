@@ -23,8 +23,9 @@ Paths below are relative to the NuvioDesktop repository root.
 - **Player selectors on desktop:** `composeApp/src/desktopMain/resources/player-ui/controls.html`
   and `controls.js`. The player is being redesigned (see "Player redesign" below):
   settings-like options belong in the Settings menu (`#settingsModal`, rows are
-  `.settings-row` buttons with `data-command`), not new bottom-bar icons. Audio Tracks and Playback Speed use `player-rail-modal`,
-  `audio-rail-panel`, and track rows. Extend these patterns for comparable menus,
+  `.settings-row` buttons with `data-command`), not new bottom-bar icons. Audio and subtitle
+  tracks live in one frosted popover (`#subtitleModal`, `.tracks-popover`, `.tracks-row`) with the
+  Subtitle style side panel (`.subtitle-style-panel`). Extend these patterns for comparable menus,
   including keyboard focus, outside-click/Escape dismissal, scrolling, selected
   state, and hidden empty status areas. Inspect the linked stylesheet rather
   than approximating the appearance with Compose or a native system dialog.
@@ -233,8 +234,10 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
 - **Structure built so far:** round Back top left (`#backButton`), On TV in the top cluster, logo
   title block (`renderTitleBlock`), chapter-segmented track (`.seek-track` masked by
   `--chapter-mask`; the range input stays on top for input and the preview mapping), the chapter
-  pill (`#chapterPill`), four right-hand buttons, the Settings menu and key tooltips (`data-tip-key`).
-  Keep the existing keys (S subtitles, T audio, C sources, E episodes) unless the user changes them.
+  pill (`#chapterPill`), four right-hand buttons, the Settings menu and key tooltips (`data-tip-key`),
+  the Audio & subtitles popover and the Subtitle style panel (`tracksView`: Esc closes font list →
+  style panel → sync list → popover). Keep the existing keys (S subtitles, T/A audio, C sources,
+  E episodes) unless the user changes them.
 - **`PlayerControlsState` is at the JVM constructor limit.** Its synthetic default constructor uses
   ~254 of 255 slots; three more fields failed every test with `ClassFormatError: Too many arguments`
   (27 Nov 2026). Group new fields into one nested data class (see `PlayerControlPicture`) and run
@@ -242,6 +245,8 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
 - **Iterate fast:** serve `player-ui/` with `python3 -I -m http.server`, open `controls.html` in the
   browser pane, stub `window.webkit.messageHandlers.player`, then call `window.playerControls(state)`
   and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).
+  The browser pane is often hidden, which pauses `requestAnimationFrame`: focus moves put behind
+  rAF looked broken there (27 Nov 2026). Focus synchronously once the layer is unhidden.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
   `CHANGELOG`, regenerate, republish both pages, and say what changed in the tracker.
 
