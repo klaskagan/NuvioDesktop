@@ -465,7 +465,7 @@ internal fun HomeRowBottomPill(
 }
 
 @Composable
-private fun BottomPill(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun BottomPill(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier
             .shadow(18.dp, CircleShape)
@@ -480,7 +480,7 @@ private fun BottomPill(modifier: Modifier = Modifier, content: @Composable RowSc
 }
 
 @Composable
-private fun Keycap(label: String) {
+internal fun Keycap(label: String) {
     Box(
         Modifier
             .heightIn(min = 22.dp)
@@ -495,11 +495,11 @@ private fun Keycap(label: String) {
 }
 
 @Composable
-private fun PillText(text: String) {
+internal fun PillText(text: String) {
     Text(text, style = redesignText(13.sp, FontWeight.Medium, RedesignColors.textSecondary), maxLines = 1)
 }
 
 @Composable
-private fun PillDivider() {
+internal fun PillDivider() {
     Box(Modifier.width(1.dp).height(18.dp).background(RedesignColors.hairline))
 }

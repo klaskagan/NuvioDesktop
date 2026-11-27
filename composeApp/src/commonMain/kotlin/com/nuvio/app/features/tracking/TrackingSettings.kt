@@ -46,4 +46,11 @@ object TrackingSettingsRepository {
 
     fun setReviewsSource(source: TrackingProviderId?) =
         TraktSettingsRepository.setReviewsSource(source)
+
+    /** A tracker's storage id, [FAVORITES_SOURCE_OFF], or null for automatic. */
+    fun setFavoritesSource(source: String?) =
+        TraktSettingsRepository.setFavoritesSource(source)
+
+    fun setFavoritePeopleSource(source: String?) =
+        TraktSettingsRepository.setFavoritePeopleSource(source)
 }

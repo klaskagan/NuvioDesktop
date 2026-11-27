@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
@@ -219,7 +220,7 @@ internal fun HomePageFilterRow(
             Box(Modifier.weight(1f)) {
                 if (menus != null) {
                     Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
+                        Modifier.let { m -> val chipScroll = rememberScrollState(); m.excludeFromHistoryGestures(chipScroll).horizontalScroll(chipScroll) },
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) { menus() }

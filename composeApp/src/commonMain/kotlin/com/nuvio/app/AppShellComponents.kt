@@ -37,10 +37,13 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.History
 import com.nuvio.app.features.history.LocalHistorySource
 import nuvio.composeapp.generated.resources.history_title
+import nuvio.composeapp.generated.resources.favorites_title
 import com.nuvio.app.features.calendar.CalendarScreen
 import com.nuvio.app.features.history.HistoryScreen
 import nuvio.composeapp.generated.resources.calendar_screen_title
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -336,6 +339,18 @@ internal fun AppTabHost(
 
             AppScreenTab.History -> {
                 HistoryScreen(topChromePadding = state.topChromePadding, onPosterClick = actions.onPosterClick)
+            }
+
+            AppScreenTab.Favorites -> {
+                com.nuvio.app.features.favorites.FavoritesScreen(
+                    topChromePadding = state.topChromePadding,
+                    onPosterClick = { actions.onPosterClick?.invoke(it) },
+                    onPersonClick = { id, name, photo ->
+                        actions.onSearchPersonClick?.invoke(com.nuvio.app.features.search.SearchPerson(tmdbId = id, name = name, profilePhoto = photo))
+                    },
+                    onConnectTracking = { actions.onConnectTrackingClick?.invoke() },
+                    onBrowseHome = { actions.onBrowseHomeClick?.invoke() },
+                )
             }
 
             AppScreenTab.Settings -> {
@@ -855,7 +870,8 @@ internal fun DesktopHoverSidebar(
                 )
             }
             val showHistory = LocalHistorySource.current != null
-            val itemCount = AppScreenTab.entries.size - if (showHistory) 0 else 1
+            val showFavorites = com.nuvio.app.features.favorites.LocalFavoritesAvailable.current
+            val itemCount = AppScreenTab.entries.size - (if (showHistory) 0 else 1) - (if (showFavorites) 0 else 1)
             val navColumnHeight = DesktopSidebarItemHeight * itemCount
             val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
             val availableNavOffset = (maxHeight - navColumnHeight - centeredNavTop).coerceAtLeast(0.dp)
@@ -950,6 +966,18 @@ internal fun DesktopHoverSidebar(
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,
                     )
+                }
+                if (showFavorites) {
+                    DesktopSidebarItem(
+                        id = "sidebar_favorites",
+                        label = stringResource(Res.string.favorites_title),
+                        selected = selectedTab == AppScreenTab.Favorites,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Favorites) },
+                    ) { color ->
+                        Icon(androidx.compose.material.icons.Icons.Outlined.FavoriteBorder, stringResource(Res.string.favorites_title),
+                            modifier = Modifier.size(DesktopSidebarIconSize), tint = color)
+                    }
                 }
                 DesktopSidebarItem(
                     id = "sidebar_calendar",

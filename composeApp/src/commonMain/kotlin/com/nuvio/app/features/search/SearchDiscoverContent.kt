@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.horizontalScroll
@@ -203,7 +204,7 @@ private fun DiscoverFilterRow(
         NuvioDropdownChip(title = title, label = label, selectedKey = selectedKey, options = options, enabled = enabled, onSelected = onSelected)
     }
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier.let { m -> val chipScroll = rememberScrollState(); m.excludeFromHistoryGestures(chipScroll).horizontalScroll(chipScroll) },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Chip(

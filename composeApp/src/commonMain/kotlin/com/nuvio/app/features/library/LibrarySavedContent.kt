@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +74,7 @@ internal fun LibrarySavedControls(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier.let { m -> val chipScroll = rememberScrollState(); m.excludeFromHistoryGestures(chipScroll).horizontalScroll(chipScroll) },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (layoutMode == LibraryLayoutMode.VERTICAL && sourceMode.isRemoteTrackingSource) {
@@ -273,7 +274,7 @@ private fun LibraryFilterRow(
         val viewportWidth = constraints.maxWidth
         Layout(
             content = content,
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier.let { m -> val chipScroll = rememberScrollState(); m.excludeFromHistoryGestures(chipScroll).horizontalScroll(chipScroll) },
         ) { measurables, _ ->
             val count = measurables.size
             val spacing = 8.dp.roundToPx()

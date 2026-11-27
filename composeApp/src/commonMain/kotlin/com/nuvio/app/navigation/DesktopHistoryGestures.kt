@@ -68,6 +68,25 @@ internal fun Modifier.excludeFromHistoryGestures(state: LazyListState? = null): 
     }
 }
 
+/**
+ * A plain horizontally scrolling row (chips, menus): excluded only while it can scroll, so a swipe over a
+ * row that fits still goes back. Every horizontal scroller on a page needs this or the LazyListState
+ * overload; `HorizontalScrollHistoryGuardTest` fails for a new one without it.
+ */
+internal fun Modifier.excludeFromHistoryGestures(scroll: androidx.compose.foundation.ScrollState): Modifier = if (!isDesktop) this else composed {
+    val exclusions = LocalHistoryGestureExclusions.current
+    val active = LocalScreenActive.current
+    val key = remember { Any() }
+    DisposableEffect(exclusions, key, active, scroll) {
+        onDispose { exclusions?.remove(key) }
+    }
+    this.onGloballyPositioned { coordinates ->
+        if (active) exclusions?.update(key) { position ->
+            coordinates.isAttached && scroll.maxValue > 0 && coordinates.boundsInRoot().contains(position)
+        }
+    }
+}
+
 /** Wheel ticks are platform units, not pixels. Latch the whole burst, including inertia. */
 internal class HistorySwipeDetector {
     private var lastEventTime: Long? = null

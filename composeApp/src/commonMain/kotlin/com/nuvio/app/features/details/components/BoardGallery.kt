@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -271,7 +272,7 @@ internal fun GalleryViewer(
                         modifier = Modifier.testTag("detail_gallery_caption"),
                     )
                     Spacer(Modifier.height(10.dp))
-                    LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 24.dp)) {
+                    LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 24.dp).excludeFromHistoryGestures(strip)) {
                         itemsIndexed(images, key = { i, it -> "$i:${it.url}" }) { i, item ->
                             val selected = i == index
                             val ring by animateColorAsState(if (selected) RedesignColors.textPrimary else Color.Transparent, tween(160), label = "strip_ring")

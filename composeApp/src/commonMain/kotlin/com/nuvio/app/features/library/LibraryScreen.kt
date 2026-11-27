@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 import com.nuvio.app.typingField
 
 import com.nuvio.app.features.home.PosterShape
@@ -974,7 +975,7 @@ private fun CloudLibraryToolbar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                    .let { m -> val chipScroll = rememberScrollState(); m.excludeFromHistoryGestures(chipScroll).horizontalScroll(chipScroll) },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 NuvioDropdownChip(

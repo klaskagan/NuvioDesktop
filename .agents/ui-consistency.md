@@ -444,6 +444,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   nested shelves independently scrollable and reset transient gesture work on
   disposal. `CalendarMonthPager.kt` and the shared history gesture helpers are
   references; thresholds and directions remain interaction-specific.
+- Every horizontal scroller on a page opts out of the history swipe: `nuvioDesktopDragScroll(state)`
+  for poster/person rows (Home shelves), `excludeFromHistoryGestures(lazyListState)` for other lazy rows,
+  `excludeFromHistoryGestures(scrollState)` for chip and menu rows (excluded only while they can scroll).
+  A bare `LazyRow` sends a sideways swipe to Back instead of scrolling the row; it recurred on Home row
+  styles and the Favorites people rows. `HorizontalScrollHistoryGuardTest` fails for a new file with a
+  horizontal scroller that doesn't opt out; allowlist only with a reason no history gesture reaches it.
 - A list scrolling inside a tile (Library's Your lists, the Cloud files panel) keeps its wheel and
   trackpad scroll: `Modifier.containedScroll()` before its scroller. Compose otherwise hands the
   leftover at its end to the page, which then scrolls under the pointer. A nested-scroll connection
