@@ -365,7 +365,11 @@ private fun PlayerScreenRuntime.handleDoubleTapSeek(
 }
 
 internal fun PlayerScreenRuntime.cycleResizeMode() {
-    val nextMode = resizeMode.next()
+    applyResizeMode(resizeMode.next())
+}
+
+/** Sets the picture mode directly (desktop Settings → Picture) and saves it like a cycle does. */
+internal fun PlayerScreenRuntime.applyResizeMode(nextMode: PlayerResizeMode) {
     resizeMode = nextMode
     lastSyncedSettingsResizeMode = nextMode
     PlayerSettingsRepository.setResizeMode(nextMode)

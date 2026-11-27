@@ -1817,6 +1817,17 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         append(',')
         appendJsonField("resizeModeLabel", resizeModeLabel)
         append(',')
+        appendJsonArrayField("resizeModeOptions", picture.options) { option ->
+            append('{')
+            appendJsonField("value", option.value.toLong()); append(',')
+            appendJsonField("label", option.label)
+            append('}')
+        }
+        append(',')
+        appendJsonField("resizeModeValue", picture.value.toLong())
+        append(',')
+        appendJsonField("pictureLabel", picture.label)
+        append(',')
         appendJsonField("playbackSpeedLabel", playbackSpeedLabel)
         append(',')
         appendJsonField("holdToSpeedEnabled", holdToSpeedEnabled)

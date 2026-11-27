@@ -3959,18 +3959,8 @@ svg {
   gap: 6px;
 }
 
-/* Match the existing audio rail; reserve status space throughout inspection/reload. */
-#qualityModal .track-status { min-height: 2.5em; padding: 8px 20px 16px; font-size: 13px; opacity: .75; }
-#qualityModal .track-status[hidden] { display: block !important; visibility: hidden; }
-#qualityModal .track-row:disabled { opacity: .5; cursor: default; }
-#qualityModal .track-label { white-space: normal; }
-#qualityActualLabel { font-size: 13px; opacity: .65; }
-[data-command="quality"] { min-width: 68px; }
-
-[data-command="quality"] svg { width: 34px; height: 24px; flex-shrink: 0; }
-
 /* Keep the existing quality badge geometry while a replacement buffers. */
-.quality-loading svg { animation: qualityBreath 1.4s ease-in-out infinite; }
+.quality-loading svg.settings-quality-icon { animation: qualityBreath 1.4s ease-in-out infinite; }
 @keyframes qualityBreath {
   50% { opacity: .3; filter: drop-shadow(0 0 6px white); }
 }
@@ -4725,16 +4715,16 @@ svg {
     rgba(255, 255, 255, .26);
 }
 
-.settings-row[data-command="quality"] {
+#settingsQualityRow {
   min-width: 0;
 }
 
-.settings-row[data-command="quality"] svg.settings-row-chevron {
+#settingsQualityRow svg.settings-row-chevron {
   width: 16px;
   height: 16px;
 }
 
-.settings-row[data-command="quality"] svg.settings-quality-icon {
+#settingsQualityRow svg.settings-quality-icon {
   width: 26px;
   height: 16px;
 }
@@ -4745,4 +4735,247 @@ svg {
 
 .settings-row-value[hidden] + .settings-row-chevron {
   margin-left: auto;
+}
+
+/* ======================================================================
+   Redesign · Settings pages (Player design: "Settings · Quality, Speed
+   and Picture") and the Stream info card ("Stream info").
+   ====================================================================== */
+.settings-menu {
+  transition: opacity 160ms ease, transform 160ms var(--ease-out), height 200ms var(--ease-out);
+}
+
+.settings-page[hidden] {
+  display: none;
+}
+
+.settings-menu.page-enter-forward .settings-page:not([hidden]) {
+  animation: settingsPageForward 200ms var(--ease-out);
+}
+
+.settings-menu.page-enter-back .settings-page:not([hidden]) {
+  animation: settingsPageBack 200ms var(--ease-out);
+}
+
+@keyframes settingsPageForward {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settingsPageBack {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.settings-back {
+  color: #fff;
+  font-weight: 700;
+}
+
+.settings-back > svg:first-child {
+  width: 18px;
+  height: 18px;
+  color: rgba(255, 255, 255, .8);
+  transform: scaleX(-1);
+}
+
+.settings-back .settings-row-value {
+  font-weight: 500;
+}
+
+.settings-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  color: rgba(255, 255, 255, .82);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color var(--motion-standard) ease, color var(--motion-standard) ease;
+}
+
+.settings-option:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+
+.settings-option.selected {
+  background: rgba(255, 255, 255, .11);
+  color: #fff;
+  font-weight: 600;
+}
+
+.settings-option:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.settings-option:focus {
+  outline: none;
+}
+
+.settings-menu.keyboard-focus .settings-option:focus,
+.settings-menu.keyboard-focus .settings-back:focus {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55);
+}
+
+.settings-option-check {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-left: auto;
+  color: #fff;
+  opacity: 0;
+}
+
+.settings-option.selected .settings-option-check {
+  opacity: 1;
+}
+
+.settings-note {
+  padding: 8px 12px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, .55);
+}
+
+.settings-note[hidden] {
+  display: none;
+}
+
+/* Stream info: a frosted card top left; the video stays in view. */
+.stream-info-modal {
+  display: block;
+  padding: 0;
+  background: transparent;
+}
+
+.stream-info-card {
+  position: absolute;
+  left: 32px;
+  top: calc(28px + env(safe-area-inset-top));
+  width: min(460px, calc(100% - 64px));
+  max-height: calc(100% - 56px);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 18px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 18px;
+  background: rgba(22, 23, 26, .80);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  opacity: 0;
+  transform: translateY(-6px) scale(.98);
+  transform-origin: 0 0;
+  transition: opacity 160ms ease, transform 160ms var(--ease-out);
+}
+
+.stream-info-modal.modal-visible .stream-info-card {
+  opacity: 1;
+  transform: none;
+}
+
+.stream-info-modal.modal-closing .stream-info-card {
+  opacity: 0;
+  transform: translateY(-4px) scale(.99);
+}
+
+.stream-info-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.stream-info-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.stream-info-close {
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .09);
+  color: #fff;
+}
+
+.stream-info-close:hover {
+  background: rgba(255, 255, 255, .16);
+}
+
+.stream-info-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+.stream-info-card .stream-info-content {
+  gap: 14px;
+  min-height: 0;
+}
+
+.stream-info-card .stream-info-section-title {
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: .1em;
+}
+
+.stream-info-card .stream-info-name {
+  font-size: 14px;
+}
+
+.stream-info-card .stream-info-secondary {
+  font-size: 12.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.stream-info-card .stream-info-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.stream-info-card .stream-info-label {
+  font-size: 11.5px;
+}
+
+.stream-info-card .stream-info-value {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stream-info-card .player-badge {
+  height: 24px;
+}
+
+.stream-info-card .player-badge img {
+  height: 18px;
+  min-width: 36px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-menu,
+  .stream-info-card {
+    transition-duration: 1ms;
+  }
+
+  .settings-menu.page-enter-forward .settings-page:not([hidden]),
+  .settings-menu.page-enter-back .settings-page:not([hidden]) {
+    animation: none;
+  }
 }

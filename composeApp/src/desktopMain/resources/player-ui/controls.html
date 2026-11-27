@@ -329,33 +329,28 @@
       <div class="control-tip" id="controlTip" role="tooltip" aria-hidden="true"><span id="controlTipLabel"></span><span class="control-tip-key" id="controlTipKey" hidden></span></div>
       <section class="modal-layer settings-layer" id="settingsModal" aria-label="Settings" hidden>
         <div class="settings-menu" id="settingsMenu" role="menu">
-          <button class="settings-row" data-command="quality" role="menuitem" aria-label="Playback quality"><svg class="settings-quality-icon" viewBox="0 0 40 24" aria-hidden="true"><rect x="1" y="1" width="38" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text id="qualityIconText" x="20" y="16" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">HD</text></svg><span class="settings-row-label" id="settingsQualityTitle">Quality</span><span class="settings-row-value" id="qualityLabel">Quality</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
-          <button class="settings-row" data-command="speed" role="menuitem"><svg><use href="#icon-speed"></use></svg><span class="settings-row-label" id="settingsSpeedTitle">Speed</span><span class="settings-row-value" id="speedLabel">1x</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
-          <button class="settings-row" data-command="resize" role="menuitem"><svg><use href="#icon-aspect"></use></svg><span class="settings-row-label" id="settingsPictureTitle">Picture</span><span class="settings-row-value" id="resizeLabel">Fit</span></button>
+          <div class="settings-page settings-root" id="settingsRoot">
+          <button class="settings-row" id="settingsQualityRow" data-settings-page="quality" role="menuitem" aria-haspopup="menu" aria-label="Playback quality"><svg class="settings-quality-icon" viewBox="0 0 40 24" aria-hidden="true"><rect x="1" y="1" width="38" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text id="qualityIconText" x="20" y="16" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">HD</text></svg><span class="settings-row-label" id="settingsQualityTitle">Quality</span><span class="settings-row-value" id="qualityLabel">Quality</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row" id="settingsSpeedRow" data-settings-page="speed" role="menuitem" aria-haspopup="menu" data-tip-key="`"><svg><use href="#icon-speed"></use></svg><span class="settings-row-label" id="settingsSpeedTitle">Speed</span><span class="settings-row-value" id="speedLabel">1x</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row" id="settingsPictureRow" data-settings-page="picture" role="menuitem" aria-haspopup="menu"><svg><use href="#icon-aspect"></use></svg><span class="settings-row-label" id="settingsPictureTitle">Picture</span><span class="settings-row-value" id="resizeLabel">Fit</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
           <button class="settings-row" data-command="audio" role="menuitem" data-tip-key="T"><svg><use href="#icon-audio"></use></svg><span class="settings-row-label" id="settingsAudioTitle">Audio</span><span class="settings-row-value" id="audioLabel">Audio</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
           <button class="settings-row settings-switch-row" id="nightModeButton" data-command="nightMode" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-moon"></use></svg><span class="settings-row-label"><span id="nightModeLabel">Night Mode</span><span class="settings-row-hint" id="nightModeHint">Quieter loud scenes, clearer dialogue</span></span><span class="settings-switch" aria-hidden="true"></span></button>
           <div class="settings-separator" role="separator"></div>
           <button class="settings-row" id="streamInfoButton" data-command="streamInfo" role="menuitem"><svg><use href="#icon-info"></use></svg><span class="settings-row-label" id="streamInfoLabel">Stream info</span></button>
           <button class="settings-row" id="submitIntroButton" data-command="submitIntro" role="menuitem" hidden><svg><use href="#icon-flag"></use></svg><span class="settings-row-label" id="submitIntroRowLabel">Mark intro or recap</span></button>
           <button id="chaptersButton" data-command="chapters" hidden><span id="chaptersLabel">Chapters</span></button>
+          </div>
+          <div class="settings-page settings-subpage" id="settingsSubpage" hidden>
+            <button class="settings-row settings-back" id="settingsBack" type="button"><svg><use href="#icon-chevron-right"></use></svg><span class="settings-row-label" id="settingsSubpageTitle"></span><span class="settings-row-value" id="settingsSubpageValue"></span></button>
+            <div class="settings-separator" role="separator"></div>
+            <div class="settings-options" id="settingsOptionList" role="group"></div>
+            <div class="settings-note" id="settingsSubpageNote" role="status" aria-live="polite" hidden></div>
+          </div>
         </div>
       </section>
       <section class="player-toast" id="playerToast" aria-live="polite" aria-atomic="true" aria-hidden="true">
         <svg class="player-toast-icon" id="playerToastIcon" aria-hidden="true" hidden><use id="playerToastIconUse" href="#icon-speed"></use></svg>
         <span class="player-toast-text" id="playerToastText"></span>
-      </section>
-      <section class="modal-layer player-rail-modal" id="qualityModal" aria-label="Playback quality" hidden>
-        <div class="track-panel audio-rail-panel">
-          <div class="track-header"><span id="qualityPanelTitle">Quality</span> <span id="qualityActualLabel"></span></div>
-          <div class="track-list" id="qualityOptionList"></div>
-          <div class="track-status" id="qualityStatus" role="status" aria-live="polite"></div>
-        </div>
-      </section>
-      <section class="modal-layer player-rail-modal" id="speedModal" aria-label="Playback speed" hidden>
-        <div class="track-panel audio-rail-panel">
-          <div class="track-header" id="speedPanelTitle">Playback Speed</div>
-          <div class="track-list" id="speedOptionList"></div>
-        </div>
       </section>
       <section class="modal-layer player-rail-modal" id="tvHandoffModal" aria-label="Continue on TV" hidden>
         <div class="track-panel audio-rail-panel">
@@ -508,7 +503,13 @@
         </div>
       </section>
       <section class="modal-layer stream-info-modal" id="streamInfoModal" aria-label="Stream info" hidden>
-        <div class="stream-info-content" id="streamInfoContent"></div>
+        <div class="stream-info-card" role="dialog" aria-labelledby="streamInfoTitle">
+          <div class="stream-info-head">
+            <span class="stream-info-title" id="streamInfoTitle">Stream info</span>
+            <button class="stream-info-close" id="streamInfoClose" type="button" aria-label="Close"><svg><use href="#icon-close"></use></svg></button>
+          </div>
+          <div class="stream-info-content" id="streamInfoContent"></div>
+        </div>
       </section>
       <section class="modal-layer" id="subtitleFontModal" aria-label="Font" hidden>
         <div class="track-panel font-picker-panel">

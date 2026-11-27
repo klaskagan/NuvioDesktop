@@ -356,6 +356,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         pauseOverlayEpisodeTitle = activeEpisodeTitle.orEmpty(),
         pauseOverlayDescription = (activePauseDescription ?: activeStreamSubtitle).orEmpty(),
         resizeModeLabel = stringResource(resizeMode.labelRes),
+        picture = PlayerControlPicture(
+            label = stringResource(Res.string.compose_player_picture),
+            value = resizeMode.ordinal,
+            options = PlayerResizeMode.entries
+                .filter { it.supportedOnCurrentPlatform() == it }
+                .map { PlayerControlResizeOption(it.ordinal, stringResource(it.labelRes)) },
+        ),
         playbackSpeedLabel = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
         holdToSpeedEnabled = playerSettingsUiState.holdToSpeedEnabled && !partyControls.synced,
         holdToSpeedValue = playerSettingsUiState.holdToSpeedValue,
@@ -1149,6 +1156,11 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
     when (type) {
         "quality" -> { openPlayerQualityMenu() }
         "selectQuality" -> { selectPlayerQuality(value.toInt()) }
+        "setResizeMode" -> {
+            PlayerResizeMode.entries.getOrNull(value.toInt())
+                ?.takeIf { it.supportedOnCurrentPlatform() == it }
+                ?.let(::applyResizeMode)
+        }
         "dismissTvHandoff" -> {
             cancelTvHandoff?.invoke(); cancelTvHandoff = null
         }

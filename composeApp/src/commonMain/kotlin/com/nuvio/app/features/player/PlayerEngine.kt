@@ -134,6 +134,18 @@ data class PlayerControlInfoSection(
     val items: List<PlayerControlInfoItem> = emptyList(),
 )
 
+data class PlayerControlResizeOption(
+    val value: Int,
+    val label: String,
+)
+
+data class PlayerControlPicture(
+    val label: String = "Picture",
+    /** [PlayerResizeMode.ordinal] of the current mode. */
+    val value: Int = 0,
+    val options: List<PlayerControlResizeOption> = emptyList(),
+)
+
 data class PlayerControlsState(
     val lineupsAvailable: Boolean = false,
     val lineupsActive: Boolean = false,
@@ -150,6 +162,11 @@ data class PlayerControlsState(
     val pauseOverlayEpisodeTitle: String = "",
     val pauseOverlayDescription: String = "",
     val resizeModeLabel: String = "Fit",
+    /**
+     * Desktop Settings → Picture: title, current mode and the modes this platform supports, in one
+     * field. This class is at the JVM's 255-slot constructor limit, so group new fields like this.
+     */
+    val picture: PlayerControlPicture = PlayerControlPicture(),
     val playbackSpeedLabel: String = "1x",
     val holdToSpeedEnabled: Boolean = true,
     val holdToSpeedValue: Float? = 2f,

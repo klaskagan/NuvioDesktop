@@ -13,6 +13,24 @@ import kotlin.test.assertEquals
 
 class NativePlayerControlsJsonTest {
     @Test
+    fun `picture modes reach the Settings menu with the current mode`() {
+        val picture = com.nuvio.app.features.player.PlayerControlPicture(
+            label = "Picture",
+            value = 2,
+            options = listOf(
+                com.nuvio.app.features.player.PlayerControlResizeOption(0, "Fit"),
+                com.nuvio.app.features.player.PlayerControlResizeOption(2, "Zoom \"wide\""),
+            ),
+        )
+        val payload = Json.parseToJsonElement(PlayerControlsState(picture = picture).toControlsJson(false) {}).jsonObject
+        assertEquals("Picture", payload.getValue("pictureLabel").jsonPrimitive.content)
+        assertEquals("2", payload.getValue("resizeModeValue").jsonPrimitive.content)
+        val options = payload.getValue("resizeModeOptions").jsonArray.map { it.jsonObject }
+        assertEquals(listOf("0", "2"), options.map { it.getValue("value").jsonPrimitive.content })
+        assertEquals("Zoom \"wide\"", options[1].getValue("label").jsonPrimitive.content)
+    }
+
+    @Test
     fun `movie recommendation payload escapes title and session identities`() {
         val item = com.nuvio.app.features.player.PlayerControlMovieRecommendation("session:movie:tt1", "A \"movie\"\nTitle", "https://example.com/a.jpg")
         val controls = PlayerControlsState(movieRecommendationItems = listOf(item), movieRecommendationSessionKey = "session", movieRecommendationStage = 2, movieRecommendationDismissed = true)

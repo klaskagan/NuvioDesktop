@@ -116,9 +116,14 @@ const chaptersCloseButton = document.getElementById("chaptersCloseButton");
 const chapterList = document.getElementById("chapterList");
 const audioModal = document.getElementById("audioModal");
 const subtitleModal = document.getElementById("subtitleModal");
-const speedModal = document.getElementById("speedModal");
-const speedOptionList = document.getElementById("speedOptionList");
-const speedPanelTitle = document.getElementById("speedPanelTitle");
+const settingsQualityRow = document.getElementById("settingsQualityRow");
+const settingsRoot = document.getElementById("settingsRoot");
+const settingsSubpage = document.getElementById("settingsSubpage");
+const settingsBack = document.getElementById("settingsBack");
+const settingsSubpageTitle = document.getElementById("settingsSubpageTitle");
+const settingsSubpageValue = document.getElementById("settingsSubpageValue");
+const settingsOptionList = document.getElementById("settingsOptionList");
+const settingsSubpageNote = document.getElementById("settingsSubpageNote");
 const audioPanelTitle = document.getElementById("audioPanelTitle");
 const audioTrackList = document.getElementById("audioTrackList");
 const subtitleTrackList = document.getElementById("subtitleTrackList");
@@ -1139,8 +1144,6 @@ const modalByName = {
   tvHandoff: tvHandoffModal,
   audio: audioModal,
   subtitles: subtitleModal,
-  speed: speedModal,
-  quality: document.getElementById("qualityModal"),
   sources: sourceModal,
   episodes: episodesModal,
   chapters: chaptersModal,
@@ -1190,7 +1193,6 @@ const setModalVisibility = (modal, visible, animated = true) => {
   modalCloseTimers.set(modal, timer);
 };
 
-let qualityFocusPending = false;
 
 const closePlayerModal = (notifyDismiss = false, animated = true) => {
   const closingModal = activeModal;
@@ -1203,7 +1205,7 @@ const closePlayerModal = (notifyDismiss = false, animated = true) => {
   if (notifyDismiss && closingModal === "p2pConsent") {
     send("cancelP2pForPlayerControls", 0);
   }
-  if (closingModal === "quality") document.querySelector('[data-command="quality"]')?.focus({ preventScroll: true });
+  if (closingModal === "settings") resetSettingsPage();
   if (closingModal === "episodes") onEpisodesModalClosed();
   if (closingModal === "party") onPartyModalClosed();
   renderChrome();
@@ -1219,7 +1221,6 @@ const openPlayerModal = modal => {
   if (activeModal === "party" && modal !== "party") onPartyModalClosed();
   if (modal === "party" && activeModal !== "party") onPartyModalOpened();
   activeModal = modal;
-  if (modal === "quality") qualityFocusPending = true;
   if (modal === "submitIntro") {
     const contentKey = state.submitIntroContentKey || "";
     if (submitIntroDraft.contentKey !== contentKey) {
@@ -1239,7 +1240,6 @@ const openPlayerModal = modal => {
   modalElements.forEach(modalElement => {
     setModalVisibility(modalElement, modalElement === targetModal);
   });
-  if (modal === "quality") renderQualityOptionList();
   renderChrome();
 };
 
@@ -1288,66 +1288,6 @@ const speedOptions = [
 
 let qualityLoadingTarget = 0;
 const qualityName = height => Number(height) >= 4320 ? "8K" : Number(height) >= 2160 ? "4K" : `${height}p`;
-
-const renderQualityOptionList = () => {
-  const list = document.getElementById("qualityOptionList");
-  const focusedHeight = document.activeElement?.dataset?.qualityHeight;
-  list.textContent = "";
-  const actual = Number(state.qualityActualHeight) || 0;
-  document.getElementById("qualityPanelTitle").textContent = state.qualityLabel || "Quality";
-  document.getElementById("qualityActualLabel").textContent = actual > 0 ? ` · ${(state.qualityPlayingLabelFormat || "Playing {quality}").replace("{quality}", qualityName(actual)).replace("{height}", String(actual))}` : "";
-  const status = document.getElementById("qualityStatus");
-  status.textContent = state.qualityStatus || "";
-  status.hidden = !status.textContent;
-  (state.qualityItems || []).forEach(item => {
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = `track-row${Number(state.qualityActualHeight || state.qualityRequestedHeight) === item.height ? " selected" : ""}`;
-    row.dataset.qualityHeight = String(item.height);
-    row.disabled = !item.enabled || !!state.qualityBusy;
-    row.title = item.reason || "";
-    const label = document.createElement("span");
-    label.className = "track-label";
-    label.textContent = `${qualityName(item.height)}${item.reason ? ` · ${item.reason}` : ""}`;
-    row.append(label, buildCheckIcon());
-    row.addEventListener("click", event => { event.stopPropagation(); qualityLoadingTarget = item.height; closePlayerModal(false); send("selectQuality", item.height); });
-    list.appendChild(row);
-    if (focusedHeight === String(item.height) && !row.disabled) row.focus({ preventScroll: true });
-  });
-  if (qualityFocusPending && !state.qualityBusy && !modalByName.quality.hidden) {
-    const target = list.querySelector("button.selected:not(:disabled)") || list.querySelector("button:not(:disabled)");
-    if (target) { target.focus({ preventScroll: true }); target.scrollIntoView({ block: "nearest" }); qualityFocusPending = false; }
-  }
-};
-
-const renderSpeedOptionList = () => {
-  if (!speedOptionList) return;
-  speedOptionList.textContent = "";
-  if (speedPanelTitle) {
-    speedPanelTitle.textContent = state.speedPanelTitle || "Playback Speed";
-  }
-
-  const currentSpeedStr = String(state.playbackSpeedLabel || "1x");
-  const currentSpeedNum = parseFloat(currentSpeedStr.replace("x", "")) || 1.0;
-
-  speedOptions.forEach(opt => {
-    const isSelected = Math.abs(currentSpeedNum - opt.value) < 0.05;
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = `track-row${isSelected ? " selected" : ""}`;
-    row.addEventListener("click", event => {
-      event.stopPropagation();
-      send("setPlaybackSpeed", opt.value);
-      window.setTimeout(closePlayerModal, 120);
-    });
-    const labelElement = document.createElement("span");
-    labelElement.className = "track-label";
-    labelElement.textContent = opt.label;
-    row.appendChild(labelElement);
-    row.appendChild(buildCheckIcon());
-    speedOptionList.appendChild(row);
-  });
-};
 
 const renderTvHandoffList = () => {
   document.getElementById("tvHandoffPanelTitle").textContent = state.tvHandoffLabel || "Continue on TV";
@@ -2435,6 +2375,8 @@ let chapterListSignature = "";
 let streamInfoSignature = "";
 
 const renderStreamInfoModal = () => {
+  setTextContent(document.getElementById("streamInfoTitle"), state.streamInfoLabel || "Stream info");
+  setAttr(document.getElementById("streamInfoClose"), "aria-label", state.panelCloseLabel || "Close");
   const sections = Array.isArray(state.streamInfoSections) ? state.streamInfoSections : [];
   const signature = JSON.stringify([sections, Array.isArray(state.badges) ? state.badges : []]);
   if (signature === streamInfoSignature) return;
@@ -2885,8 +2827,7 @@ const renderActiveModal = (modalOpened = false) => {
   if (activeModal === "tvHandoff") renderTvHandoffList();
   if (activeModal === "audio") renderAudioTrackList();
   if (activeModal === "subtitles") renderSubtitleModal();
-  if (activeModal === "speed") renderSpeedOptionList();
-  if (activeModal === "quality") renderQualityOptionList();
+  if (activeModal === "settings") renderSettingsSubpage();
   if (activeModal === "sources") renderSourceModal(modalOpened);
   if (activeModal === "episodes") renderEpisodesModal(modalOpened);
   if (activeModal === "chapters") renderChaptersModal(modalOpened);
@@ -3397,7 +3338,7 @@ const renderChrome = () => {
   // The badge owns the session selection; decoded dimensions remain in the Quality panel.
   // A delayed snapshot from the outgoing renderer must not overwrite the committed tier.
   const currentQuality = Number(state.qualityRequestedHeight || state.qualityActualHeight) || 0;
-  const qualityButton = document.querySelector('[data-command="quality"]');
+  const qualityButton = settingsQualityRow;
   qualityButton.classList.toggle("quality-loading", !!state.qualityBusy);
   qualityButton.setAttribute("aria-busy", String(!!state.qualityBusy));
   qualityButton.title = state.qualityBusy ? `Loading ${qualityName(Number(state.qualityRequestedHeight) || qualityLoadingTarget || currentQuality)}` : "Playback quality";
@@ -3442,7 +3383,8 @@ const renderChrome = () => {
   setVisible(submitIntroButton, Boolean(state.showSubmitIntro));
   setVisible(videoSettingsButton, Boolean(state.showVideoSettings));
   setVisible(sourcesButton, Boolean(state.showSources));
-  setVisible(document.querySelector('[data-command="quality"]'), Boolean(state.showSources));
+  setVisible(settingsQualityRow, Boolean(state.showSources));
+  setTextContent(document.getElementById("settingsPictureTitle"), state.pictureLabel || "Picture");
   setVisible(episodesButton, Boolean(state.showEpisodes));
   const hasChapters = Array.isArray(state.chapters) && state.chapters.length > 0;
   setVisible(chaptersButton, hasChapters);
@@ -3861,15 +3803,6 @@ document.querySelectorAll("[data-command]").forEach(button => {
       openPlayerModal("subtitles");
       return;
     }
-    if (command === "speed") {
-      openPlayerModal("speed");
-      return;
-    }
-    if (command === "quality") {
-      openPlayerModal("quality");
-      send("quality", 0);
-      return;
-    }
     if (command === "sources") {
       sourceFilterId = "";
       openPlayerModal("sources");
@@ -3890,6 +3823,7 @@ document.querySelectorAll("[data-command]").forEach(button => {
       if (activeModal === "settings") {
         closePlayerModal(true);
       } else {
+        resetSettingsPage();
         openPlayerModal("settings");
         focusSettingsRow(0, event.detail === 0);
       }
@@ -4788,9 +4722,12 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && activeModal) {
     clearSpaceHoldTimerAndStopSpeedBoost();
     event.preventDefault();
-    const wasQuality = activeModal === "quality";
+    if (activeModal === "settings" && settingsPage !== "root") {
+      showSettingsPage("root");
+      return;
+    }
     closePlayerModal(true);
-    if (!wasQuality) focusShortcutRoot();
+    focusShortcutRoot();
     return;
   }
   if (event.key === "Escape" && state.lineupsActive) { send("lineups"); event.preventDefault(); return; }
@@ -4830,6 +4767,16 @@ document.addEventListener("keydown", event => {
   }
 
   if (activeModal === "settings") {
+    if (event.code === "ArrowLeft" && settingsPage !== "root") {
+      event.preventDefault();
+      showSettingsPage("root");
+      return;
+    }
+    if (event.code === "ArrowRight" && settingsPage === "root" && document.activeElement && document.activeElement.dataset.settingsPage) {
+      event.preventDefault();
+      document.activeElement.click();
+      return;
+    }
     if (event.code === "ArrowUp" || event.code === "ArrowDown") {
       event.preventDefault();
       const rows = settingsRows();
@@ -4879,35 +4826,6 @@ document.addEventListener("keydown", event => {
       if (nextIndex !== currentIndex && nextIndex >= 0) {
         send("selectAudioTrack", trackIdValue(state.audioTracks[nextIndex]));
       }
-    }
-    return;
-  }
-
-  if (activeModal === "quality" && (event.code === "ArrowUp" || event.code === "ArrowDown")) {
-    event.preventDefault();
-    const rows = Array.from(document.querySelectorAll("#qualityOptionList button:not(:disabled)"));
-    if (rows.length) {
-      const index = rows.indexOf(document.activeElement);
-      const next = index < 0 ? (event.code === "ArrowDown" ? 0 : rows.length - 1) : (event.code === "ArrowDown" ? (index + 1) % rows.length : (index - 1 + rows.length) % rows.length);
-      rows[next].focus(); rows[next].scrollIntoView({ block: "nearest" });
-    }
-    return;
-  }
-  if (activeModal === "speed" && (event.code === "ArrowUp" || event.code === "ArrowDown")) {
-    event.preventDefault();
-    const currentSpeedStr = String(state.playbackSpeedLabel || "1x");
-    let currentIndex = pendingSpeedIndex !== null ? pendingSpeedIndex : speedOptions.findIndex(o => currentSpeedStr.startsWith(o.label.split(" ")[0]));
-    if (currentIndex >= 0) {
-      if (event.code === "ArrowUp") {
-        currentIndex = currentIndex > 0 ? currentIndex - 1 : speedOptions.length - 1;
-      } else {
-        currentIndex = currentIndex < speedOptions.length - 1 ? currentIndex + 1 : 0;
-      }
-      pendingSpeedIndex = currentIndex;
-      window.clearTimeout(pendingSpeedTimer);
-      pendingSpeedTimer = window.setTimeout(() => pendingSpeedIndex = null, 1000);
-      queueSettingToast("speed");
-      send("setPlaybackSpeed", speedOptions[currentIndex].value);
     }
     return;
   }
@@ -4962,8 +4880,8 @@ document.addEventListener("keydown", event => {
 
   if (event.code === "Backquote") {
     event.preventDefault();
-    if (activeModal === "speed") closePlayerModal(true);
-    else openPlayerModal("speed");
+    if (activeModal === "settings" && settingsPage === "speed") closePlayerModal(true);
+    else openSettingsAt("speed");
     return;
   }
 
@@ -5250,8 +5168,8 @@ send("controlsReady", 0);
 
 
 // ---- Settings menu (redesign): anchored above the gear, keyboard-navigable.
-const settingsRows = () => Array.from(settingsMenu.querySelectorAll(".settings-row"))
-  .filter(row => !row.hidden && window.getComputedStyle(row).display !== "none");
+const settingsRows = () => Array.from((settingsPage === "root" ? settingsRoot : settingsSubpage).querySelectorAll(".settings-row, .settings-option"))
+  .filter(row => !row.hidden && !row.disabled && window.getComputedStyle(row).display !== "none");
 
 const focusSettingsRow = (index, showFocus) => {
   const rows = settingsRows();
@@ -5319,4 +5237,206 @@ document.querySelectorAll(".header-button, .action-row .action, .volume-button, 
     if (controlTipTarget === button) hideControlTip();
   });
   button.addEventListener("pointerdown", hideControlTip);
+});
+
+
+// ---- Settings pages: Quality, Speed and Picture open their options in place. The menu keeps its
+// anchor; its height animates between pages and the new page slides in (Player design · Settings).
+let settingsPage = "root";
+let settingsOpenedFrom = null;
+let settingsHeightTimer = 0;
+let settingsCloseTimer = 0;
+
+const animateSettingsHeight = change => {
+  const from = settingsMenu.getBoundingClientRect().height;
+  change();
+  const to = settingsMenu.scrollHeight + 2;
+  window.clearTimeout(settingsHeightTimer);
+  if (!from || Math.abs(from - to) < 1) return;
+  settingsMenu.style.height = `${from}px`;
+  void settingsMenu.offsetHeight;
+  settingsMenu.style.height = `${to}px`;
+  settingsHeightTimer = window.setTimeout(() => { settingsMenu.style.height = ""; }, 220);
+};
+
+const showSettingsPage = (page, { focus = true } = {}) => {
+  const next = page === "quality" || page === "speed" || page === "picture" ? page : "root";
+  const previous = settingsPage;
+  if (next !== "root" && previous === "root") settingsOpenedFrom = document.activeElement;
+  animateSettingsHeight(() => {
+    settingsPage = next;
+    settingsRoot.hidden = next !== "root";
+    settingsSubpage.hidden = next === "root";
+    settingsMenu.dataset.page = next;
+    settingsMenu.classList.remove("page-enter-forward", "page-enter-back");
+    void settingsMenu.offsetWidth;
+    settingsMenu.classList.add(next === "root" ? "page-enter-back" : "page-enter-forward");
+    if (next !== "root") renderSettingsSubpage();
+  });
+  if (!focus) return;
+  if (next === "root") {
+    const opener = settingsRoot.querySelector(`[data-settings-page="${previous}"]`);
+    window.requestAnimationFrame(() => (opener || settingsRows()[0])?.focus({ preventScroll: true }));
+  } else {
+    window.requestAnimationFrame(() => {
+      const selected = settingsOptionList.querySelector(".settings-option.selected:not(:disabled)") ||
+        settingsOptionList.querySelector(".settings-option:not(:disabled)") || settingsBack;
+      selected.focus({ preventScroll: true });
+    });
+  }
+};
+
+const resetSettingsPage = () => {
+  window.clearTimeout(settingsCloseTimer);
+  window.clearTimeout(settingsHeightTimer);
+  settingsMenu.style.height = "";
+  settingsPage = "root";
+  settingsRoot.hidden = false;
+  settingsSubpage.hidden = true;
+  settingsMenu.dataset.page = "root";
+  settingsMenu.classList.remove("page-enter-forward", "page-enter-back");
+};
+
+const openSettingsAt = page => {
+  if (activeModal !== "settings") {
+    resetSettingsPage();
+    openPlayerModal("settings");
+  }
+  if (page === "quality") send("quality", 0);
+  showSettingsPage(page);
+};
+
+const closeSettingsSoon = () => {
+  window.clearTimeout(settingsCloseTimer);
+  settingsCloseTimer = window.setTimeout(() => {
+    if (activeModal === "settings") closePlayerModal(false);
+  }, 140);
+};
+
+const settingsOptionButton = ({ key, label, detail = "", selected = false, disabled = false, onPick }) => {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = `settings-option${selected ? " selected" : ""}`;
+  row.dataset.optionKey = key;
+  row.disabled = disabled;
+  row.setAttribute("role", "menuitemradio");
+  row.setAttribute("aria-checked", selected ? "true" : "false");
+  const text = document.createElement("span");
+  text.className = "settings-row-label";
+  const name = document.createElement("span");
+  name.textContent = label;
+  text.appendChild(name);
+  if (detail) {
+    const hint = document.createElement("span");
+    hint.className = "settings-row-hint";
+    hint.textContent = detail;
+    text.appendChild(hint);
+  }
+  row.appendChild(text);
+  const tick = buildCheckIcon();
+  tick.classList.add("settings-option-check");
+  row.appendChild(tick);
+  row.addEventListener("click", event => {
+    event.stopPropagation();
+    if (row.disabled) return;
+    onPick();
+  });
+  return row;
+};
+
+let settingsSubpageSignature = "";
+const renderSettingsSubpage = () => {
+  if (settingsPage === "root") return;
+  const options = [];
+  let title = "";
+  let value = "";
+  let note = "";
+  if (settingsPage === "quality") {
+    title = state.qualityLabel || "Quality";
+    const actual = Number(state.qualityActualHeight) || 0;
+    const selectedHeight = Number(state.qualityActualHeight || state.qualityRequestedHeight) || 0;
+    value = actual > 0
+      ? (state.qualityPlayingLabelFormat || "Playing {quality}").replace("{quality}", qualityName(actual)).replace("{height}", String(actual))
+      : "";
+    note = String(state.qualityStatus || "");
+    (state.qualityItems || []).forEach(item => {
+      options.push({
+        key: `q${item.height}`,
+        label: qualityName(item.height),
+        detail: item.reason || "",
+        selected: selectedHeight === item.height,
+        disabled: !item.enabled || Boolean(state.qualityBusy),
+        onPick: () => {
+          qualityLoadingTarget = item.height;
+          send("selectQuality", item.height);
+        },
+      });
+    });
+  } else if (settingsPage === "speed") {
+    title = state.speedPanelTitle || "Playback Speed";
+    const currentSpeed = parseFloat(String(state.playbackSpeedLabel || "1x").replace("x", "")) || 1.0;
+    value = state.playbackSpeedLabel || "1x";
+    speedOptions.forEach(opt => {
+      options.push({
+        key: `s${opt.value}`,
+        label: opt.label,
+        selected: Math.abs(currentSpeed - opt.value) < 0.05,
+        onPick: () => {
+          queueSettingToast("speed");
+          send("setPlaybackSpeed", opt.value);
+          closeSettingsSoon();
+        },
+      });
+    });
+  } else if (settingsPage === "picture") {
+    title = state.pictureLabel || "Picture";
+    value = state.resizeModeLabel || "";
+    (Array.isArray(state.resizeModeOptions) ? state.resizeModeOptions : []).forEach(opt => {
+      options.push({
+        key: `p${opt.value}`,
+        label: opt.label,
+        selected: Number(state.resizeModeValue) === Number(opt.value),
+        onPick: () => {
+          queueSettingToast("resize");
+          send("setResizeMode", Number(opt.value));
+          closeSettingsSoon();
+        },
+      });
+    });
+  }
+  setTextContent(settingsSubpageTitle, title);
+  setTextContent(settingsSubpageValue, value);
+  settingsSubpageValue.hidden = !value;
+  setTextContent(settingsSubpageNote, note);
+  settingsSubpageNote.hidden = !note;
+  const signature = JSON.stringify([settingsPage, options.map(o => [o.key, o.label, o.detail, o.selected, Boolean(o.disabled)])]);
+  if (signature === settingsSubpageSignature) return;
+  settingsSubpageSignature = signature;
+  const focusedKey = settingsOptionList.contains(document.activeElement) ? document.activeElement.dataset.optionKey : "";
+  settingsOptionList.textContent = "";
+  options.forEach(option => settingsOptionList.appendChild(settingsOptionButton(option)));
+  if (focusedKey) {
+    const again = settingsOptionList.querySelector(`[data-option-key="${focusedKey}"]:not(:disabled)`);
+    if (again) again.focus({ preventScroll: true });
+  }
+};
+
+settingsRoot.querySelectorAll("[data-settings-page]").forEach(row => {
+  row.addEventListener("click", event => {
+    event.stopPropagation();
+    noteChromeActivity(true);
+    const page = row.dataset.settingsPage;
+    if (page === "quality") send("quality", 0);
+    showSettingsPage(page, { focus: event.detail === 0 || settingsMenu.classList.contains("keyboard-focus") });
+  });
+});
+
+settingsBack.addEventListener("click", event => {
+  event.stopPropagation();
+  showSettingsPage("root", { focus: event.detail === 0 || settingsMenu.classList.contains("keyboard-focus") });
+});
+
+document.getElementById("streamInfoClose").addEventListener("click", event => {
+  event.stopPropagation();
+  closePlayerModal(true);
 });
