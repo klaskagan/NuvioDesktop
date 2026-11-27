@@ -1,6 +1,32 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.RedesignColors
+import com.nuvio.app.core.ui.redesignText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -392,31 +418,82 @@ private fun NativePlayerSurface(
             )
         }
 
-        // Placeholder overlay shown when video has moved to PiP window
-        if (isInPip) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center,
+        // While the video plays in the PiP window, the main window shows the title's backdrop dimmed
+        // with its logo, "Playing in picture in picture" and Restore (Player design: "Picture in picture").
+        AnimatedVisibility(
+            visible = isInPip,
+            enter = fadeIn(tween(280)),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            PipPlaceholder(
+                artwork = playerControlsState.openingArtwork,
+                logo = playerControlsState.openingLogo,
+                title = playerControlsState.openingTitle.ifBlank { playerControlsState.title },
+                message = playerControlsState.pipPlaceholderTitle,
+                restoreLabel = playerControlsState.pipRestoreLabel,
+                onRestore = { DesktopPlayerPictureInPicture.clear() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PipPlaceholder(
+    artwork: String?,
+    logo: String?,
+    title: String,
+    message: String,
+    restoreLabel: String,
+    onRestore: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        if (!artwork.isNullOrBlank()) {
+            AsyncImage(
+                model = artwork,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.padding(24.dp).testTag("player_pip_placeholder"),
+        ) {
+            if (!logo.isNullOrBlank()) {
+                AsyncImage(
+                    model = logo,
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.width(300.dp).height(86.dp),
+                )
+            } else if (title.isNotBlank()) {
+                Text(title, style = redesignText(32.sp, FontWeight.Bold), textAlign = TextAlign.Center)
+            }
+            if (message.isNotBlank()) {
+                Text(message, style = redesignText(15.sp, FontWeight.SemiBold, RedesignColors.textSecondary))
+            }
+            val interaction = remember { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            val fill by animateColorAsState(
+                if (hovered) Color.White else Color(0xFFF5F6F7),
+                tween(160),
+                label = "pip_restore_fill",
+            )
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(fill)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onRestore)
+                    .padding(horizontal = 20.dp, vertical = 11.dp)
+                    .testTag("player_pip_restore"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(24.dp),
-                ) {
-                    Text(
-                        text = playerControlsState.pipPlaceholderTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = { DesktopPlayerPictureInPicture.clear() },
-                    ) {
-                        Text(playerControlsState.pipRestoreLabel)
-                    }
-                }
+                Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null, tint = Color(0xFF0B0C0E), modifier = Modifier.size(18.dp))
+                Text(restoreLabel, style = redesignText(14.sp, FontWeight.Bold, Color(0xFF0B0C0E)))
             }
         }
     }
