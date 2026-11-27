@@ -246,6 +246,13 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   ~254 of 255 slots; three more fields failed every test with `ClassFormatError: Too many arguments`
   (27 Nov 2026). Group new fields into one nested data class (see `PlayerControlPicture`) and run
   `NativePlayerControlsJsonTest`, which constructs the class.
+- **PiP frame matches the trailer tiles** (Quick look / Details board expanded trailer): 18 corners,
+  10% hairline, 40 round frosted buttons on a 34% black plate 12 in from the corner. CSS rounds only
+  the controls page; the video's corners come from the native window (`setWindowResizable` in
+  `player_bridge.mm` clips the content layer; Windows uses DWM round corners with no border colour).
+  A CSS-only corner change leaves square video corners under the page, and a shadowed borderless
+  NSWindow gets AppKit's light rim, which the user saw as a white border, so PiP has no window
+  shadow (28 Nov 2026). In PiP the PiP button shows `#icon-restore`.
 - **Iterate fast:** serve `player-ui/` with `python3 -I -m http.server`, open `controls.html` in the
   browser pane, stub `window.webkit.messageHandlers.player`, then call `window.playerControls(state)`
   and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).

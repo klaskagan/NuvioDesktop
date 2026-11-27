@@ -3646,8 +3646,30 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_beginWindowDrag(
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setWindowResizable(
-    JNIEnv *, jobject, jlong, jboolean
+    JNIEnv *, jobject, jlong windowViewPtr, jboolean enabled
 ) {
+    // PiP takes the trailer tile's frame: 18pt continuous corners that clip the video layer
+    // itself (CSS can only round the controls page).
+    if (windowViewPtr == 0) return;
+    NSView *view = (__bridge NSView *)(void *)(intptr_t)windowViewPtr;
+    BOOL pip = enabled == JNI_TRUE;
+    runOnMainAsync(^{
+        NSWindow *window = view.window;
+        NSView *content = window.contentView ?: view;
+        if (!window) return;
+        content.wantsLayer = YES;
+        content.layer.cornerRadius = pip ? 18.0 : 0.0;
+        if (@available(macOS 10.15, *)) {
+            content.layer.cornerCurve = kCACornerCurveContinuous;
+        }
+        content.layer.masksToBounds = pip;
+        window.opaque = !pip;
+        window.backgroundColor = pip ? NSColor.clearColor : NSColor.blackColor;
+        // A shadowed borderless window gets AppKit's light rim around it, which reads as a white
+        // border; the trailer tile has none, so PiP drops the window shadow and rim.
+        window.hasShadow = !pip;
+        [window invalidateShadow];
+    });
 }
 
 extern "C" JNIEXPORT void JNICALL

@@ -3583,6 +3583,9 @@ const renderChrome = () => {
   const isPlaying = Boolean(state.isPlaying);
   const showError = renderPlaybackError();
   root.classList.toggle("pip-mode", Boolean(state.isInPip));
+  // In PiP the same button brings the video back, so it shows the design's Restore icon.
+  const pipIcon = document.getElementById("pipIcon");
+  if (pipIcon) setAttr(pipIcon, "href", state.isInPip ? "#icon-restore" : "#icon-pip");
   root.classList.toggle("lineups-mode", Boolean(state.lineupsActive));
   const lineupButton = document.querySelector('[data-command="lineups"]');
   if (lineupButton) {

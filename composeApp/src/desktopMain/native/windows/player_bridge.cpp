@@ -2808,7 +2808,8 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setWindowResizable
         DwmExtendFrameIntoClientArea(window, &margins);
         DWORD cornerPreference = kDwmwcpRound;
         setDwmWindowAttribute(window, kDwmwaWindowCornerPreference, &cornerPreference, sizeof(cornerPreference));
-        COLORREF borderColor = RGB(65, 65, 65);
+        // No edge colour: the controls page draws the trailer tile's 10% hairline itself.
+        COLORREF borderColor = 0xFFFFFFFE; // DWMWA_COLOR_NONE
         setDwmWindowAttribute(window, kDwmwaBorderColor, &borderColor, sizeof(borderColor));
         COLORREF captionColor = RGB(0, 0, 0);
         setDwmWindowAttribute(window, kDwmwaCaptionColor, &captionColor, sizeof(captionColor));
