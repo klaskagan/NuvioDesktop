@@ -123,6 +123,18 @@
     <symbol id="icon-remove" viewBox="0 0 24 24">
       <path d="M18.3 5.71a.996.996 0 0 0-1.41 0L12 10.59 7.11 5.7A.996.996 0 1 0 5.7 7.11L10.59 12 5.7 16.89a.996.996 0 1 0 1.41 1.41L12 13.41l4.89 4.89a.996.996 0 1 0 1.41-1.41L13.41 12l4.89-4.89c.38-.38.38-1.02 0-1.4Z"/>
     </symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24">
+      <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z"/>
+    </symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24">
+      <path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65ZM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5Z"/>
+    </symbol>
+    <symbol id="icon-tv" viewBox="0 0 24 24">
+      <path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2Zm0 14H3V5h18v12Z"/>
+    </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24">
+      <path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01Z"/>
+    </symbol>
     <symbol id="icon-lock" viewBox="0 0 24 24">
       <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z" fill="currentColor"/>
     </symbol>
@@ -168,15 +180,15 @@
     </section>
     <div class="content">
       <header class="header">
+        <button class="header-button back-button" id="backButton" data-command="back" aria-label="Close player" data-tip-key="Esc"><svg><use href="#icon-back"></use></svg></button>
         <nav class="header-actions" aria-label="Player actions">
-          <button class="header-button" id="submitIntroButton" data-command="submitIntro" aria-label="Submit intro"><svg><use href="#icon-flag"></use></svg></button>
           <button class="header-button" id="partyButton" type="button" aria-label="Watch party" hidden><svg><use href="#icon-party"></use></svg></button>
+          <button class="header-button" id="tvHandoffButton" data-command="continueOnTv" style="display:none"><svg><use href="#icon-tv"></use></svg><span class="sr-only" id="tvHandoffLabel">Continue on TV</span></button>
           <button class="header-button" id="videoSettingsButton" data-command="videoSettings" aria-label="Video settings"><svg><use href="#icon-build"></use></svg></button>
           <button class="header-button pip-lock-button" id="pipLockButton" type="button" aria-pressed="false" aria-label="Lock player controls"><svg><use href="#icon-lock"></use></svg></button>
           <button class="header-button" data-command="lineups" hidden aria-label="Lineups" title="Lineups">Lineups</button>
           <button class="header-button" id="pipButton" data-command="pictureInPicture" aria-label=""><svg><use href="#icon-pip"></use></svg></button>
-          <button class="header-button" id="fullscreenButton" data-command="toggleFullscreen" aria-label="Enter fullscreen"><svg><use id="fullscreenIcon" href="#icon-fullscreen"></use></svg></button>
-          <button class="header-button" id="backButton" data-command="back" aria-label="Close player"><svg><use href="#icon-close"></use></svg></button>
+          <button class="header-button" id="fullscreenButton" data-command="toggleFullscreen" aria-label="Enter fullscreen" data-tip-key="F"><svg><use id="fullscreenIcon" href="#icon-fullscreen"></use></svg></button>
         </nav>
       </header>
 
@@ -259,56 +271,73 @@
 
       <section class="progress" aria-label="Playback progress">
         <section class="metadata" aria-label="Playback metadata">
+          <img class="title-logo" id="titleLogo" alt="" hidden>
           <div class="title" id="title"></div>
           <div class="episode" id="episode" hidden></div>
-          <div class="meta-row">
-            <span class="stream-title" id="streamTitle"></span>
+          <div class="meta-line" id="metaLine" hidden>
+            <span class="meta-tags" id="metaTags"></span>
             <span class="provider" id="providerName"></span>
           </div>
+          <span class="stream-title" id="streamTitle" hidden></span>
           <div class="player-badges" id="playerBadges" hidden></div>
         </section>
-        <div class="chapter-title" id="chapterTitle" hidden></div>
-        <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
-        <div class="chapter-marks" id="chapterMarks" aria-hidden="true"></div>
+        <div class="seek-row">
+          <span class="time-text time-elapsed" id="position">00:00</span>
+          <div class="seek-wrap" id="seekWrap">
+            <div class="seek-track" aria-hidden="true"><span class="seek-buffer"></span><span class="seek-fill"></span></div>
+            <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
+            <span class="seek-knob" aria-hidden="true"></span>
+            <div class="chapter-marks" id="chapterMarks" aria-hidden="true" hidden></div>
+          </div>
+          <button class="time-text time-label" id="timeLabel" type="button" aria-label="Toggle between total and remaining time">00:00</button>
+          <span id="duration" hidden>00:00</span>
+        </div>
         <div class="seek-preview" id="seekPreview" aria-hidden="true">
           <div class="seek-preview-bubble">
             <div class="seek-preview-frame" id="seekPreviewFrame" hidden><img id="seekPreviewImage" alt="" hidden><canvas class="seek-preview-spinner" id="seekPreviewSpinner" aria-hidden="true"></canvas></div>
-            <div class="seek-preview-time" id="seekPreviewTime">00:00</div>
+            <div class="seek-preview-time"><span id="seekPreviewTime">00:00</span><span class="seek-preview-chapter" id="seekPreviewChapter"></span></div>
           </div>
         </div>
-        <div class="time-row">
-          <span class="time-pill" id="position">00:00</span>
-          <span class="time-pill" id="duration">00:00</span>
-        </div>
         <div class="action-row">
-          <div class="action-pill">
-            <button class="action playback-action" id="toggle" data-command="toggle" aria-label="Play">
+          <div class="action-pill transport">
+            <button class="action playback-action" id="toggle" data-command="toggle" aria-label="Play" data-tip-key="Space">
               <svg><use id="toggleIcon" href="#icon-play"></use></svg><span id="toggleLabel">Play</span>
             </button>
+            <button class="action" data-command="seekBack" aria-label="Back 10 seconds" data-tip-key="←"><svg><use href="#icon-replay10"></use></svg><span>Back 10 seconds</span></button>
+            <button class="action" data-command="seekForward" aria-label="Forward 10 seconds" data-tip-key="→"><svg><use href="#icon-forward10"></use></svg><span>Forward 10 seconds</span></button>
             <button class="action optional" id="nextEpisodeButton" data-command="playNextEpisode" aria-label="Next episode" hidden>
               <svg><use href="#icon-skip-next"></use></svg><span id="nextEpisodeButtonLabel">Next episode</span>
             </button>
-            <button class="action" data-command="resize"><svg><use href="#icon-aspect"></use></svg><span id="resizeLabel">Fit</span></button>
-            <button class="action" data-command="speed"><svg><use href="#icon-speed"></use></svg><span id="speedLabel">1x</span></button>
-            <button class="action" data-command="subtitles"><svg><use href="#icon-subs"></use></svg><span id="subtitlesLabel">Subs</span></button>
-            <button class="action" data-command="audio"><svg><use href="#icon-audio"></use></svg><span id="audioLabel">Audio</span></button>
-            <button class="action" id="nightModeButton" data-command="nightMode" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-moon"></use></svg><span id="nightModeLabel">Night Mode</span></button>
-            <button class="action" data-command="quality" aria-label="Playback quality"><svg viewBox="0 0 40 24" aria-hidden="true"><rect x="1" y="1" width="38" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text id="qualityIconText" x="20" y="16" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">HD</text></svg><span id="qualityLabel">Quality</span></button>
-            <button class="action optional" id="sourcesButton" data-command="sources"><svg><use href="#icon-source"></use></svg><span id="sourcesLabel">Sources</span></button>
-            <button class="action optional" id="tvHandoffButton" data-command="continueOnTv" style="display:none"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 14H3V5h18z"/></svg><span id="tvHandoffLabel">Continue on TV</span></button>
-            <button class="action optional" id="episodesButton" data-command="episodes"><svg><use href="#icon-episodes"></use></svg><span id="episodesLabel">Episodes</span></button>
-            <button class="action optional" id="chaptersButton" data-command="chapters" hidden><svg><use href="#icon-chapters"></use></svg><span id="chaptersLabel">Chapters</span></button>
-            <button class="action optional" id="streamInfoButton" data-command="streamInfo"><svg><use href="#icon-info"></use></svg><span id="streamInfoLabel">Stream info</span></button>
           </div>
-          <div class="playback-status">
-            <div class="volume-control" id="volumeControl" aria-label="Volume">
-              <button class="volume-button" id="volumeButton" aria-label="Mute" type="button">
-                <svg><use id="volumeIcon" href="#icon-volume"></use></svg>
-              </button>
-              <input id="volumeSlider" class="volume-slider" type="range" min="0" max="200" value="100" aria-label="Volume">
-            </div>
-            <div class="time-label" id="timeLabel" aria-label="Toggle between total and remaining time" title="Toggle between total and remaining time">00:00 / 00:00</div>
+          <div class="volume-control" id="volumeControl" aria-label="Volume">
+            <button class="volume-button" id="volumeButton" aria-label="Mute" type="button">
+              <svg><use id="volumeIcon" href="#icon-volume"></use></svg>
+            </button>
+            <input id="volumeSlider" class="volume-slider" type="range" min="0" max="200" value="100" aria-label="Volume">
           </div>
+          <button class="chapter-pill" id="chapterPill" data-command="chapters" type="button" hidden>
+            <svg><use href="#icon-chapters"></use></svg><span id="chapterTitle" hidden></span><svg class="chapter-pill-chevron"><use href="#icon-chevron-right"></use></svg>
+          </button>
+          <div class="action-pill tools">
+            <button class="action optional" id="episodesButton" data-command="episodes" data-tip-key="E"><svg><use href="#icon-episodes"></use></svg><span id="episodesLabel">Episodes</span></button>
+            <button class="action" id="subtitlesButton" data-command="subtitles" data-tip-label="Audio &amp; subtitles" data-tip-key="S"><svg><use href="#icon-subs"></use></svg><span id="subtitlesLabel">Subs</span></button>
+            <button class="action optional" id="sourcesButton" data-command="sources" data-tip-key="C"><svg><use href="#icon-source"></use></svg><span id="sourcesLabel">Sources</span></button>
+            <button class="action" id="settingsButton" data-command="settings" aria-label="Settings" aria-haspopup="menu" aria-expanded="false"><svg><use href="#icon-settings"></use></svg><span>Settings</span></button>
+          </div>
+        </div>
+      </section>
+      <div class="control-tip" id="controlTip" role="tooltip" aria-hidden="true"><span id="controlTipLabel"></span><span class="control-tip-key" id="controlTipKey" hidden></span></div>
+      <section class="modal-layer settings-layer" id="settingsModal" aria-label="Settings" hidden>
+        <div class="settings-menu" id="settingsMenu" role="menu">
+          <button class="settings-row" data-command="quality" role="menuitem" aria-label="Playback quality"><svg class="settings-quality-icon" viewBox="0 0 40 24" aria-hidden="true"><rect x="1" y="1" width="38" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text id="qualityIconText" x="20" y="16" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">HD</text></svg><span class="settings-row-label" id="settingsQualityTitle">Quality</span><span class="settings-row-value" id="qualityLabel">Quality</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row" data-command="speed" role="menuitem"><svg><use href="#icon-speed"></use></svg><span class="settings-row-label" id="settingsSpeedTitle">Speed</span><span class="settings-row-value" id="speedLabel">1x</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row" data-command="resize" role="menuitem"><svg><use href="#icon-aspect"></use></svg><span class="settings-row-label" id="settingsPictureTitle">Picture</span><span class="settings-row-value" id="resizeLabel">Fit</span></button>
+          <button class="settings-row" data-command="audio" role="menuitem" data-tip-key="T"><svg><use href="#icon-audio"></use></svg><span class="settings-row-label" id="settingsAudioTitle">Audio</span><span class="settings-row-value" id="audioLabel">Audio</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row settings-switch-row" id="nightModeButton" data-command="nightMode" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-moon"></use></svg><span class="settings-row-label"><span id="nightModeLabel">Night Mode</span><span class="settings-row-hint" id="nightModeHint">Quieter loud scenes, clearer dialogue</span></span><span class="settings-switch" aria-hidden="true"></span></button>
+          <div class="settings-separator" role="separator"></div>
+          <button class="settings-row" id="streamInfoButton" data-command="streamInfo" role="menuitem"><svg><use href="#icon-info"></use></svg><span class="settings-row-label" id="streamInfoLabel">Stream info</span></button>
+          <button class="settings-row" id="submitIntroButton" data-command="submitIntro" role="menuitem" hidden><svg><use href="#icon-flag"></use></svg><span class="settings-row-label" id="submitIntroRowLabel">Mark intro or recap</span></button>
+          <button id="chaptersButton" data-command="chapters" hidden><span id="chaptersLabel">Chapters</span></button>
         </div>
       </section>
       <section class="player-toast" id="playerToast" aria-live="polite" aria-atomic="true" aria-hidden="true">

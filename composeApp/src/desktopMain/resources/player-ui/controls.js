@@ -34,6 +34,19 @@ const playbackMetadata = document.querySelector(".metadata");
 const streamTitle = document.getElementById("streamTitle");
 const providerName = document.getElementById("providerName");
 const playerBadges = document.getElementById("playerBadges");
+const titleLogo = document.getElementById("titleLogo");
+const metaLine = document.getElementById("metaLine");
+const metaTags = document.getElementById("metaTags");
+const chapterPill = document.getElementById("chapterPill");
+const settingsButton = document.getElementById("settingsButton");
+const settingsModal = document.getElementById("settingsModal");
+const settingsMenu = document.getElementById("settingsMenu");
+const subtitlesButton = document.getElementById("subtitlesButton");
+const seekWrap = document.getElementById("seekWrap");
+const seekPreviewChapter = document.getElementById("seekPreviewChapter");
+const controlTip = document.getElementById("controlTip");
+const controlTipLabel = document.getElementById("controlTipLabel");
+const controlTipKey = document.getElementById("controlTipKey");
 const resizeLabel = document.getElementById("resizeLabel");
 const speedLabel = document.getElementById("speedLabel");
 const subtitlesLabel = document.getElementById("subtitlesLabel");
@@ -479,7 +492,7 @@ let playerToastTimer = 0;
 let playerToastToken = 0;
 let pendingSettingToastCommand = "";
 let pendingSettingToastToken = 0;
-let timeLabelShowRemaining = false;
+let timeLabelShowRemaining = true;
 let isPipLocked = false;
 const pipLockButton = document.getElementById("pipLockButton");
 const pipLockOverlay = document.getElementById("pipLockOverlay");
@@ -884,15 +897,18 @@ const setProgress = (positionMs, durationMs, bufferedPositionMs) => {
   seek.value = Math.round(percent * 10);
   seek.style.setProperty("--progress", `${percent}%`);
   seek.style.setProperty("--bufferProgress", `${bufferPercent}%`);
+  seekWrap.style.setProperty("--progress", `${percent}%`);
+  seekWrap.style.setProperty("--progress-fraction", String(percent / 100));
+  seekWrap.style.setProperty("--bufferProgress", `${bufferPercent}%`);
   setTextContent(positionLabel, formatTime(positionMs));
   setTextContent(durationLabel, formatTime(durationMs));
   if (timeLabel) {
     durationMs = durationMs - (durationMs % 1000);
     if (timeLabelShowRemaining) {
       let remainingTimeMs = durationMs - positionMs + (positionMs % 1000 == 0 ? 0 : 1000);
-      setTextContent(timeLabel, `-${formatTime(remainingTimeMs)}`);
+      setTextContent(timeLabel, `\u2212${formatTime(remainingTimeMs)}`);
     } else {
-      setTextContent(timeLabel, `${formatTime(positionMs)} / ${formatTime(durationMs)}`);
+      setTextContent(timeLabel, formatTime(durationMs));
     }
   }
 };
@@ -922,6 +938,54 @@ function formatCssColor(colorStr) {
 }
 
 let playerBadgesSignature = "";
+
+// Title block: the logo replaces the text title when it loads; the meta line keeps up to three
+// format tags (resolution, HDR, audio channels) and the addon. The full badge row lives in Stream info.
+const metaTagPriority = [/^(4k|uhd|2160p?|1080p?|720p?|480p?|sd|hd)$/i, /dolby ?vision|^dv$|hdr/i, /^(\d\.\d)$|atmos/i];
+let metaTagsSignature = "";
+const renderTitleBlock = () => {
+  const logoUrl = String(state.pauseOverlayLogo || state.openingLogo || "").trim();
+  if (logoUrl) {
+    if (titleLogo.getAttribute("src") !== logoUrl) {
+      titleLogo.hidden = true;
+      titleLogo.onload = () => {
+        if (titleLogo.getAttribute("src") !== logoUrl) return;
+        titleLogo.hidden = false;
+        root.classList.add("title-logo-loaded");
+      };
+      titleLogo.onerror = () => {
+        titleLogo.hidden = true;
+        root.classList.remove("title-logo-loaded");
+      };
+      root.classList.remove("title-logo-loaded");
+      titleLogo.src = logoUrl;
+    }
+  } else if (titleLogo.hasAttribute("src")) {
+    titleLogo.removeAttribute("src");
+    titleLogo.hidden = true;
+    root.classList.remove("title-logo-loaded");
+  }
+  const names = (Array.isArray(state.badges) ? state.badges : [])
+    .map(badge => String(badge.name || "").trim())
+    .filter(Boolean);
+  const picked = [];
+  metaTagPriority.forEach(pattern => {
+    const match = names.find(name => pattern.test(name) && !picked.includes(name));
+    if (match) picked.push(match);
+  });
+  const signature = picked.join("|");
+  if (signature !== metaTagsSignature) {
+    metaTagsSignature = signature;
+    metaTags.textContent = "";
+    picked.forEach((name, index) => {
+      const tag = document.createElement("span");
+      tag.className = index === 0 ? "meta-tag filled" : "meta-tag";
+      tag.textContent = name;
+      metaTags.appendChild(tag);
+    });
+  }
+  metaLine.hidden = !picked.length && !String(state.providerName || "").trim();
+};
 
 const renderPlayerBadges = () => {
   const badges = Array.isArray(state.badges) ? state.badges : [];
@@ -1084,6 +1148,7 @@ const modalByName = {
   submitIntro: submitIntroModal,
   p2pConsent: p2pConsentModal,
   party: partyModal,
+  settings: settingsModal,
 };
 const modalElements = Object.values(modalByName);
 const modalCloseTimers = new Map();
@@ -2371,7 +2436,7 @@ let streamInfoSignature = "";
 
 const renderStreamInfoModal = () => {
   const sections = Array.isArray(state.streamInfoSections) ? state.streamInfoSections : [];
-  const signature = JSON.stringify(sections);
+  const signature = JSON.stringify([sections, Array.isArray(state.badges) ? state.badges : []]);
   if (signature === streamInfoSignature) return;
   streamInfoSignature = signature;
   streamInfoContent.textContent = "";
@@ -2433,6 +2498,31 @@ const renderStreamInfoModal = () => {
       block.appendChild(row);
     }
     streamInfoContent.appendChild(block);
+    // The full badge row sits with the source (it left the control bar in the redesign).
+    if (block === streamInfoContent.firstElementChild && Array.isArray(state.badges) && state.badges.length) {
+      const badges = document.createElement("div");
+      badges.className = "player-badges stream-info-badges";
+      state.badges.forEach(badge => {
+        if (!badge || !badge.imageUrl) return;
+        const chip = document.createElement("span");
+        chip.className = "player-badge";
+        if (String(badge.tagStyle || "").toLowerCase() === "filled") {
+          const bg = formatCssColor(badge.tagColor);
+          if (bg) chip.style.background = bg;
+        }
+        const borderColor = formatCssColor(badge.borderColor);
+        if (borderColor) chip.style.borderColor = borderColor;
+        const image = document.createElement("img");
+        image.alt = badge.name || "";
+        image.title = badge.name || "";
+        image.draggable = false;
+        image.addEventListener("error", () => chip.remove());
+        image.src = badge.imageUrl;
+        chip.appendChild(image);
+        badges.appendChild(chip);
+      });
+      if (badges.childElementCount) block.appendChild(badges);
+    }
   });
 };
 
@@ -2531,6 +2621,40 @@ const renderChapterMarks = () => {
   }
   const index = currentChapterIndex(chapters);
   setText(chapterTitle, index >= 0 && state.chapterTitleEnabled !== false ? chapters[index].title : "");
+  chapterPill.hidden = chapterTitle.hidden;
+};
+
+// Chapters split the track into segments with 3px gaps (a mask, so fill and buffer follow it).
+let chapterMaskSignature = "";
+const renderChapterMask = () => {
+  const chapters = Array.isArray(state.chapters) ? state.chapters : [];
+  const durationMs = Math.max(0, Number(state.durationMs) || 0);
+  const fractions = durationMs > 0
+    ? chapters.map(chapter => chapter.startMs / durationMs).filter(f => f > 0.002 && f < 0.998).sort((a, b) => a - b)
+    : [];
+  const signature = fractions.map(f => f.toFixed(5)).join(",");
+  if (signature === chapterMaskSignature) return;
+  chapterMaskSignature = signature;
+  if (!fractions.length) {
+    seekWrap.style.removeProperty("--chapter-mask");
+    return;
+  }
+  const stops = ["#000 0"];
+  fractions.forEach(f => {
+    const pct = `${(f * 100).toFixed(4)}%`;
+    stops.push(`#000 calc(${pct} - 1.5px)`, `transparent calc(${pct} - 1.5px)`, `transparent calc(${pct} + 1.5px)`, `#000 calc(${pct} + 1.5px)`);
+  });
+  stops.push("#000 100%");
+  seekWrap.style.setProperty("--chapter-mask", `linear-gradient(90deg, ${stops.join(", ")})`);
+};
+
+const chapterTitleAt = positionMs => {
+  const chapters = Array.isArray(state.chapters) ? state.chapters : [];
+  let name = "";
+  chapters.forEach(chapter => {
+    if (chapter.startMs <= positionMs) name = String(chapter.title || "");
+  });
+  return name;
 };
 
 // Seek preview: the target time above the bar while hovering or dragging it.
@@ -2553,11 +2677,13 @@ const invalidateSeekGeometry = () => {
 const currentSeekGeometry = () => {
   if (!seekGeometry) {
     const rect = seek.getBoundingClientRect();
+    const host = seekPreview.offsetParent || seekPreview.parentElement;
+    const hostRect = host ? host.getBoundingClientRect() : { left: 0, top: 0 };
     seekGeometry = {
       clientLeft: rect.left,
       width: rect.width,
-      offsetLeft: seek.offsetLeft,
-      offsetTop: seek.offsetTop,
+      offsetLeft: rect.left - hostRect.left,
+      offsetTop: rect.top - hostRect.top,
     };
   }
   return seekGeometry;
@@ -2719,6 +2845,11 @@ const renderSeekPreview = () => {
     const frame = seekPreviewFrames.get(bucket) || nearestSeekPreviewFrame(bucket);
     if (!seekPreviewFrames.has(bucket)) requestSeekPreviewFrame(bucket);
     setSeekPreviewImage(frame ? frame.src : "");
+  }
+  const chapterName = state.chapterTitleEnabled !== false ? chapterTitleAt(positionMs) : "";
+  if (seekPreviewChapter.textContent !== chapterName) {
+    seekPreviewChapter.textContent = chapterName;
+    remeasure = true;
   }
   if (text !== seekPreviewText) {
     // Tabular digits: the width only changes with the character count.
@@ -3257,6 +3388,10 @@ const renderChrome = () => {
   setText(streamTitle, state.streamTitle);
   setText(providerName, state.providerName);
   renderPlayerBadges();
+  renderTitleBlock();
+  root.classList.toggle("settings-open", activeModal === "settings");
+  if ((!state.controlsVisible || activeModal) && controlTip.classList.contains("visible")) controlTip.classList.remove("visible");
+  setAttr(settingsButton, "aria-expanded", activeModal === "settings" ? "true" : "false");
   setTextContent(resizeLabel, state.resizeModeLabel || "Fit");
   setTextContent(speedLabel, state.playbackSpeedLabel || "1x");
   // The badge owns the session selection; decoded dimensions remain in the Quality panel.
@@ -3273,9 +3408,17 @@ const renderChrome = () => {
   nightModeButton.setAttribute("aria-pressed", String(Boolean(state.nightModeActive)));
   setActionButtonLabel("nightMode", nightModeLabel.textContent);
   setTextContent(audioLabel, state.audioLabel || "Audio");
+  // Settings rows reuse the panels' localized titles; a generic track label adds nothing as a value.
+  setTextContent(document.getElementById("settingsQualityTitle"), state.qualityLabel || "Quality");
+  setTextContent(document.getElementById("settingsSpeedTitle"), state.speedPanelTitle || "Playback Speed");
+  setTextContent(document.getElementById("settingsAudioTitle"), state.audioTracksPanelTitle || "Audio Tracks");
+  setTextContent(document.getElementById("submitIntroRowLabel"), state.submitIntroLabel || "Submit Intro");
+  const audioValue = String(state.audioLabel || "").trim();
+  audioLabel.hidden = !audioValue || /^audio$/i.test(audioValue);
   setTextContent(sourcesLabel, state.sourcesLabel || "Sources");
   document.getElementById("tvHandoffButton").style.display = state.showTvHandoff ? "" : "none";
   document.getElementById("tvHandoffLabel").textContent = state.tvHandoffLabel || "Continue on TV";
+  setAttr(document.getElementById("tvHandoffButton"), "aria-label", state.tvHandoffLabel || "Continue on TV");
   setActionButtonLabel("continueOnTv", state.tvHandoffLabel || "Continue on TV");
   setTextContent(episodesLabel, state.episodesLabel || "Episodes");
   setActionButtonLabel("resize", state.resizeModeLabel || "Fit");
@@ -3308,6 +3451,7 @@ const renderChrome = () => {
   setTextContent(streamInfoLabel, state.streamInfoLabel || "Stream info");
   setActionButtonLabel("streamInfo", state.streamInfoLabel || "Stream info");
   renderChapterMarks();
+  renderChapterMask();
   if (!hasChapters && activeModal === "chapters") closePlayerModal(false);
   syncActionFocusState();
 
@@ -3740,6 +3884,15 @@ document.querySelectorAll("[data-command]").forEach(button => {
     }
     if (command === "chapters") {
       openPlayerModal("chapters");
+      return;
+    }
+    if (command === "settings") {
+      if (activeModal === "settings") {
+        closePlayerModal(true);
+      } else {
+        openPlayerModal("settings");
+        focusSettingsRow(0, event.detail === 0);
+      }
       return;
     }
     if (command === "streamInfo") {
@@ -4676,6 +4829,24 @@ document.addEventListener("keydown", event => {
     return;
   }
 
+  if (activeModal === "settings") {
+    if (event.code === "ArrowUp" || event.code === "ArrowDown") {
+      event.preventDefault();
+      const rows = settingsRows();
+      const index = rows.indexOf(document.activeElement);
+      const next = index < 0
+        ? (event.code === "ArrowDown" ? 0 : rows.length - 1)
+        : (index + (event.code === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+      focusSettingsRow(next, true);
+      return;
+    }
+    if (event.key === "Enter" || event.code === "Space") {
+      event.preventDefault();
+      if (document.activeElement && settingsMenu.contains(document.activeElement)) document.activeElement.click();
+      return;
+    }
+  }
+
   if ((activeModal === "episodes" || activeModal === "sources") && (event.code === "ArrowLeft" || event.code === "ArrowRight")) {
     const chips = Array.from(document.querySelectorAll('.filter-chip:not([hidden])')).filter(el => el.offsetWidth > 0 || el.offsetHeight > 0);
     if (chips.length > 0) {
@@ -5076,3 +5247,76 @@ setProgress(0, 0, 0);
 focusShortcutRoot();
 render();
 send("controlsReady", 0);
+
+
+// ---- Settings menu (redesign): anchored above the gear, keyboard-navigable.
+const settingsRows = () => Array.from(settingsMenu.querySelectorAll(".settings-row"))
+  .filter(row => !row.hidden && window.getComputedStyle(row).display !== "none");
+
+const focusSettingsRow = (index, showFocus) => {
+  const rows = settingsRows();
+  const row = rows[Math.max(0, Math.min(rows.length - 1, index))];
+  if (!row) return;
+  settingsMenu.classList.toggle("keyboard-focus", Boolean(showFocus));
+  window.requestAnimationFrame(() => row.focus({ preventScroll: true }));
+};
+
+settingsMenu.addEventListener("pointermove", () => settingsMenu.classList.remove("keyboard-focus"));
+
+// ---- Tooltips: name (and key) of a control after a short hover. Bottom-bar tips sit above the
+// seek row so they never hide the playhead; header tips sit under their button.
+const controlTipDelayMs = 400;
+let controlTipTimer = 0;
+let controlTipTarget = null;
+
+const controlTipText = button => {
+  if (button === toggle) return toggleLabel.textContent || button.getAttribute("aria-label") || "";
+  return button.dataset.tipLabel || button.getAttribute("aria-label") ||
+    (button.querySelector("span") ? button.querySelector("span").textContent : "") || "";
+};
+
+const hideControlTip = () => {
+  window.clearTimeout(controlTipTimer);
+  controlTipTimer = 0;
+  controlTipTarget = null;
+  controlTip.classList.remove("visible");
+  setAttr(controlTip, "aria-hidden", "true");
+};
+
+const showControlTip = button => {
+  const label = String(controlTipText(button) || "").trim();
+  if (!label || activeModal || !state.controlsVisible) return;
+  controlTipLabel.textContent = label;
+  const key = button.dataset.tipKey || "";
+  controlTipKey.textContent = key;
+  controlTipKey.hidden = !key;
+  const rect = button.getBoundingClientRect();
+  const width = controlTip.offsetWidth;
+  const height = controlTip.offsetHeight;
+  const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left + rect.width / 2 - width / 2));
+  let top;
+  if (button.closest(".progress")) {
+    const seekRow = document.querySelector(".seek-row").getBoundingClientRect();
+    top = seekRow.top - height - 10;
+  } else {
+    top = rect.bottom + 8;
+  }
+  controlTip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+  controlTip.classList.add("visible");
+  setAttr(controlTip, "aria-hidden", "false");
+};
+
+document.querySelectorAll(".header-button, .action-row .action, .volume-button, .chapter-pill").forEach(button => {
+  button.addEventListener("pointerenter", () => {
+    window.clearTimeout(controlTipTimer);
+    controlTipTarget = button;
+    const visible = controlTip.classList.contains("visible");
+    controlTipTimer = window.setTimeout(() => {
+      if (controlTipTarget === button) showControlTip(button);
+    }, visible ? 0 : controlTipDelayMs);
+  });
+  button.addEventListener("pointerleave", () => {
+    if (controlTipTarget === button) hideControlTip();
+  });
+  button.addEventListener("pointerdown", hideControlTip);
+});

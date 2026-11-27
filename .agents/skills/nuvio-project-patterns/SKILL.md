@@ -21,7 +21,9 @@ Paths below are relative to the NuvioDesktop repository root.
   existing page header own the title and back navigation. Avoid nesting a second
   heading, Back footer, or unrelated rectangular panel inside that page.
 - **Player selectors on desktop:** `composeApp/src/desktopMain/resources/player-ui/controls.html`
-  and `controls.js`. Audio Tracks and Playback Speed use `player-rail-modal`,
+  and `controls.js`. The player is being redesigned (see "Player redesign" below):
+  settings-like options belong in the Settings menu (`#settingsModal`, rows are
+  `.settings-row` buttons with `data-command`), not new bottom-bar icons. Audio Tracks and Playback Speed use `player-rail-modal`,
   `audio-rail-panel`, and track rows. Extend these patterns for comparable menus,
   including keyboard focus, outside-click/Escape dismissal, scrolling, selected
   state, and hidden empty status areas. Inspect the linked stylesheet rather
@@ -203,6 +205,30 @@ It applies even when the request only says "match the design".
     the app, and test hover outside that area.
 - **Tests:** `HomeBoardResumeTileTest`, `NumberedRankingShelfTest`, `SeasonalSpotlightSectionTest`, `LandscapeMediaCardTest`, `MainAppTabNavigationTest`, `SeasonalCollectionNavigationTest`, `PosterZoomNativeReturnTest` (for when the zoom overlay is replaced).
 - **Branch:** Home redesign work is on a worktree cut from `nuvio-redesign` and merges back there, never into develop.
+
+## Player redesign: design doc and build tracker
+
+Applies to any change or bug in the desktop player's controls (`player-ui/controls.*`, `party.*`):
+the top row, title block, seek bar, button row, Settings, Audio & subtitles, the side panels,
+the opening screen, the moments (skip, up next, buffering, errors) and picture in picture.
+
+- **Source of truth:** the Player design artifact, https://claude.ai/artifact/8o7wRewrNvbFd6PDcGBa12.
+  Read it and its comment threads first (a resolved thread is approved). Name the frame you build.
+- **Build status:** the Player build tracker, https://claude.ai/artifact/PB34XBdSCe2raxZjoiRquS
+  ("Next up" is the build order). Sources: `~/Documents/Nuvio/design/player-redesign/` (README has
+  the edit routine; `STATUS` in `gen_player.py`).
+- **Approved new features** (27 Nov 2026): video-only Brightness, Sleep timer with "Still watching?",
+  previous/next subtitle line keys, Two subtitles, Watch party reactions. Other ideas were dropped.
+- **Structure built so far:** round Back top left (`#backButton`), On TV in the top cluster, logo
+  title block (`renderTitleBlock`), chapter-segmented track (`.seek-track` masked by
+  `--chapter-mask`; the range input stays on top for input and the preview mapping), the chapter
+  pill (`#chapterPill`), four right-hand buttons, the Settings menu and key tooltips (`data-tip-key`).
+  Keep the existing keys (S subtitles, T audio, C sources, E episodes) unless the user changes them.
+- **Iterate fast:** serve `player-ui/` with `python3 -I -m http.server`, open `controls.html` in the
+  browser pane, stub `window.webkit.messageHandlers.player`, then call `window.playerControls(state)`
+  and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).
+- **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
+  `CHANGELOG`, regenerate, republish both pages, and say what changed in the tracker.
 
 ## Integrate state and behavior
 
