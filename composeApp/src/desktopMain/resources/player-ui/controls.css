@@ -5652,3 +5652,590 @@ button.tracks-step-value:disabled {
 .chapters-popover .chapter-row.current .chapter-row-name {
   color: #fff;
 }
+
+/* ======================================================================
+   Redesign · Opening and moments (Player design: "Opening", "Paused",
+   "Feedback", "Skip intro", "Up next", "Movie end", "Parental guide",
+   "Buffering", "Playback error"). One frosted surface, white pills.
+   ====================================================================== */
+
+/* Opening: the backdrop under a vignette drifting slowly; the logo is the progress bar. */
+.opening-overlay.has-artwork .opening-artwork.image-loaded {
+  animation: opening-ken-burns 20000ms linear forwards;
+}
+
+@keyframes opening-ken-burns {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
+.opening-overlay .opening-scrim,
+.opening-overlay.has-artwork .opening-scrim {
+  opacity: 1;
+  background: radial-gradient(ellipse at 50% 55%, rgba(0, 0, 0, .35), rgba(0, 0, 0, .82));
+}
+
+.opening-overlay {
+  transition: opacity 400ms ease;
+}
+
+.opening-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 50%;
+  background: rgba(20, 20, 22, .45);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #f5f6f7;
+}
+
+.opening-back {
+  position: absolute;
+  top: calc(28px + env(safe-area-inset-top));
+  left: 32px;
+  z-index: 3;
+}
+
+.opening-actions {
+  top: calc(28px + env(safe-area-inset-top));
+  right: 32px;
+  left: auto;
+}
+
+.opening-logo-slot {
+  width: 400px;
+  max-width: min(80vw, 400px);
+  height: 110px;
+}
+
+.opening-logo {
+  animation: none !important;
+  filter: brightness(0) invert(1);
+}
+
+.opening-logo-base {
+  opacity: .28;
+}
+
+.opening-logo-fill-clip {
+  transition: width 600ms var(--ease-out);
+}
+
+.opening-logo-fill {
+  width: 400px;
+  max-width: min(80vw, 400px);
+  height: 110px;
+}
+
+.opening-title {
+  font-size: 44px;
+  font-weight: 700;
+  animation: none !important;
+}
+
+.opening-episode {
+  margin-top: 18px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #f5f6f7;
+}
+
+.opening-episode[hidden] {
+  display: none;
+}
+
+.opening-steps {
+  display: flex;
+  gap: 22px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opening-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .5);
+  transition: color 240ms ease;
+}
+
+.opening-step i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .25);
+  transition: background-color 240ms ease, box-shadow 240ms ease;
+}
+
+.opening-step.done {
+  color: rgba(255, 255, 255, .78);
+}
+
+.opening-step.done i {
+  background: #9fd8c0;
+}
+
+.opening-step.now {
+  color: #f5f6f7;
+}
+
+.opening-step.now i {
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .18);
+}
+
+.opening-overlay .opening-status {
+  min-height: 0;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .55);
+}
+
+/* Paused: the title block grows into the Details hero over a left scrim. */
+.pause-metadata-overlay {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, .82), rgba(0, 0, 0, .45) 45%, rgba(0, 0, 0, .08) 75%);
+  transition: opacity 300ms ease;
+}
+
+.pause-metadata-overlay.visible {
+  transition-duration: 300ms;
+}
+
+.pause-metadata-content {
+  justify-content: center;
+  max-width: 600px;
+  padding-left: calc(40px + env(safe-area-inset-left));
+}
+
+.pause-metadata-overlay .pause-kicker {
+  margin-bottom: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .55);
+}
+
+.pause-metadata-overlay .pause-logo {
+  width: 320px;
+  max-width: 100%;
+  height: 96px;
+  margin-bottom: 16px;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: brightness(0) invert(1);
+}
+
+.pause-metadata-overlay .pause-title {
+  margin-bottom: 12px;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.pause-metadata-overlay .pause-episode-info {
+  margin-bottom: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #f5f6f7;
+}
+
+.pause-metadata-overlay .pause-episode-title {
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .72);
+}
+
+.pause-metadata-overlay .pause-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: #e4e6e9;
+}
+
+/* Feedback: one pill at the top centre. */
+.player-toast {
+  top: calc(34px + env(safe-area-inset-top));
+  min-height: 42px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgba(22, 23, 26, .82);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  font-size: 14px;
+  font-weight: 600;
+  gap: 10px;
+}
+
+/* Skip intro: a white pill bottom right, its fill draining over 8 s. */
+.skip-prompt {
+  left: auto;
+  right: var(--hp);
+  flex-direction: row;
+  align-items: center;
+  height: 46px;
+  border-radius: 999px;
+  background: #f5f6f7;
+  color: #0b0c0e;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .4);
+  transform-origin: right bottom;
+}
+
+.player.next-episode-showing .skip-prompt {
+  left: var(--hp);
+  right: auto;
+  transform-origin: left bottom;
+}
+
+.skip-prompt-row {
+  position: relative;
+  z-index: 1;
+  flex-direction: row-reverse;
+  gap: 8px;
+  padding: 0 22px;
+}
+
+.skip-prompt-label {
+  padding-left: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.skip-prompt svg {
+  fill: currentColor;
+}
+
+.skip-progress-track {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+}
+
+.skip-progress-fill {
+  background: rgba(0, 0, 0, .09);
+}
+
+/* Up next: a frosted card bottom right with the next still and its countdown. */
+.next-episode-card {
+  width: min(380px, calc(100vw - (var(--hp) * 2)));
+  flex-direction: column;
+  align-items: stretch;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(22, 23, 26, .80);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  transform: translateY(24px) scale(.98);
+  cursor: default;
+}
+
+.next-episode-card.visible {
+  transform: none;
+}
+
+.next-episode-card .next-episode-thumb {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .06);
+}
+
+.next-episode-card .next-episode-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 40%, rgba(0, 0, 0, .7));
+}
+
+.next-episode-card .next-episode-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.next-episode-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: 62px;
+  height: 62px;
+  margin: -31px;
+  display: grid;
+  place-items: center;
+  border: 3px solid rgba(255, 255, 255, .25);
+  border-top-color: #fff;
+  border-right-color: #fff;
+  border-radius: 50%;
+  background: rgba(10, 10, 12, .55);
+  color: #fff;
+}
+
+.next-episode-ring svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.next-episode-card .next-episode-header {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 1;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #e4e6e9;
+}
+
+.next-episode-card .next-episode-copy {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 8px 6px;
+}
+
+.next-episode-card .next-episode-title {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: normal;
+}
+
+.next-episode-card .next-episode-status {
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .55);
+}
+
+.next-episode-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.next-episode-card .next-episode-action {
+  display: inline-flex;
+  margin: 0;
+  padding: 0 20px;
+}
+
+/* Parental guide: top left under Back, a white rule, the rating tag and its reasons. */
+.parental-guide {
+  top: calc(96px + env(safe-area-inset-top));
+  left: 40px;
+  transition: opacity 400ms ease;
+}
+
+.parental-guide-line {
+  width: 3px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.parental-guide-row {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: #e8eaec;
+}
+
+/* Buffering: a 56 ring at the centre with its label; the frame stays undimmed. */
+.center-status {
+  flex-direction: column;
+  gap: 12px;
+  background: transparent;
+}
+
+.buffer-ring {
+  width: 56px;
+  height: 56px;
+  border: 3px solid rgba(255, 255, 255, .18);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 900ms linear infinite;
+}
+
+.buffer-label {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .7);
+}
+
+/* Playback error: the video dims and a frosted card sits at the centre. */
+.playback-error {
+  background: rgba(0, 0, 0, .5);
+}
+
+.playback-error-content {
+  width: min(440px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 18px;
+  background: rgba(22, 23, 26, .80);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  text-align: center;
+}
+
+.playback-error-icon {
+  width: 52px;
+  height: 52px;
+  display: inline-grid;
+  place-items: center;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: rgba(255, 138, 128, .14);
+  color: #ff8a80;
+}
+
+.playback-error-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.playback-error-content .playback-error-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.playback-error-content .playback-error-message {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, .72);
+}
+
+.playback-error-content .playback-error-action {
+  width: 100%;
+  height: 42px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f6f7;
+  color: #0b0c0e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-overlay.has-artwork .opening-artwork.image-loaded,
+  .buffer-ring {
+    animation: none;
+  }
+}
+
+.parental-guide-row {
+  height: 22px;
+}
+
+/* Movie end: the More like this shelf rises from the bottom; the credits keep playing above it. */
+.player {
+  --recommendation-poster-height: min(225px, 28vh, 39vw);
+  --recommendation-shelf-height: calc(var(--recommendation-poster-height) + 96px + env(safe-area-inset-bottom));
+}
+
+.movie-recommendation-card {
+  background: linear-gradient(transparent, rgba(0, 0, 0, .55) 30%, rgba(0, 0, 0, .85));
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.movie-recommendation-card::before {
+  display: none;
+}
+
+.movie-recommendation-header {
+  height: auto;
+  align-items: flex-end;
+  padding: 0 var(--hp) 14px;
+}
+
+.movie-recommendation-heading {
+  display: flex;
+  flex-direction: column;
+}
+
+.movie-recommendation-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .55);
+}
+
+#movieRecommendationLabel {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.movie-recommendation-items {
+  gap: 14px;
+}
+
+.movie-recommendation-item,
+.movie-recommendation-item img {
+  border-radius: 12px;
+}
+
+.movie-recommendation-item:focus-visible,
+.movie-recommendation-item:hover {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+/* The image reveal (blur → sharp) ends on a white tint here; the base stays at 28 %. */
+.opening-logo-slot .opening-logo.image-loaded,
+.opening-logo-slot .opening-logo-fill.image-loaded {
+  filter: brightness(0) invert(1);
+}
+
+.opening-logo-slot .opening-logo-base.image-loaded {
+  opacity: .28;
+}
+
+.pause-metadata-overlay .pause-title,
+.pause-metadata-overlay .pause-description {
+  width: auto;
+  max-width: 560px;
+}
+
+.parental-guide .parental-guide-label,
+.parental-guide .parental-guide-separator,
+.parental-guide .parental-guide-severity {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.parental-guide .parental-guide-label {
+  color: #e8eaec;
+}
+
+.parental-guide .parental-guide-severity {
+  color: rgba(255, 255, 255, .6);
+}

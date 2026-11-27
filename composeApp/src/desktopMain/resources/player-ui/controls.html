@@ -156,12 +156,12 @@
     <section class="opening-overlay" id="openingOverlay" aria-label="Opening player" aria-hidden="true">
       <img class="opening-artwork" id="openingArtwork" alt="">
       <div class="opening-scrim"></div>
+      <button class="opening-button opening-back" id="openingBackButton" data-command="back" aria-label="Back">
+        <svg><use href="#icon-back"></use></svg>
+      </button>
       <nav class="opening-actions" aria-label="Player actions">
         <button class="opening-button" id="openingFullscreenButton" data-command="toggleFullscreen" aria-label="Enter fullscreen">
           <svg><use id="openingFullscreenIcon" href="#icon-fullscreen"></use></svg>
-        </button>
-        <button class="opening-button" id="openingBackButton" data-command="back" aria-label="Close player">
-          <svg><use href="#icon-close"></use></svg>
         </button>
       </nav>
       <div class="opening-content">
@@ -173,6 +173,12 @@
         </div>
         <h1 class="opening-title" id="openingTitle" hidden></h1>
         <canvas class="opening-spinner" id="openingSpinner" aria-hidden="true"></canvas>
+        <div class="opening-episode" id="openingEpisode" hidden></div>
+        <ol class="opening-steps" id="openingSteps" aria-label="Starting playback">
+          <li class="opening-step" data-step="find"><i aria-hidden="true"></i><span id="openingStepFind">Finding a source</span></li>
+          <li class="opening-step" data-step="connect"><i aria-hidden="true"></i><span id="openingStepConnect">Connecting</span></li>
+          <li class="opening-step" data-step="buffer"><i aria-hidden="true"></i><span id="openingStepBuffer">Buffering</span></li>
+        </ol>
         <div class="opening-status" id="openingStatus" hidden>
           <span id="openingMessage"></span>
         </div>
@@ -207,11 +213,14 @@
       </section>
 
       <section class="center-status" id="bufferingStatus" aria-label="Buffering" aria-hidden="true">
-        <canvas class="center-spinner" aria-hidden="true"></canvas>
+        <canvas class="center-spinner" aria-hidden="true" hidden></canvas>
+        <span class="buffer-ring" aria-hidden="true"></span>
+        <span class="buffer-label" id="bufferingLabel">Buffering</span>
       </section>
 
       <section class="playback-error" id="playbackError" aria-label="Playback error" aria-hidden="true">
-        <div class="playback-error-content">
+        <div class="playback-error-content" role="alertdialog" aria-labelledby="playbackErrorTitle" aria-describedby="playbackErrorMessage">
+          <span class="playback-error-icon" aria-hidden="true"><svg><use href="#icon-info"></use></svg></span>
           <h1 class="playback-error-title" id="playbackErrorTitle">Playback error</h1>
           <p class="playback-error-message" id="playbackErrorMessage"></p>
           <button class="playback-error-action" id="playbackErrorAction" type="button" data-command="back">
@@ -243,7 +252,7 @@
 
       <aside class="movie-recommendation-card" id="movieRecommendationCard" aria-hidden="true" inert>
         <div class="movie-recommendation-header">
-          <span id="movieRecommendationLabel"></span>
+          <span class="movie-recommendation-heading"><span class="movie-recommendation-eyebrow" id="movieRecommendationEyebrow"></span><span id="movieRecommendationLabel"></span></span>
           <button id="movieRecommendationClose" type="button"><svg><use href="#icon-close"></use></svg></button>
         </div>
         <div class="movie-recommendation-row">
@@ -257,20 +266,21 @@
         </div>
       </aside>
 
-      <button class="next-episode-card" id="nextEpisodeCard" type="button" aria-hidden="true">
+      <aside class="next-episode-card" id="nextEpisodeCard" aria-hidden="true" aria-labelledby="nextEpisodeHeader">
         <span class="next-episode-thumb">
           <img id="nextEpisodeThumb" alt="">
+          <span class="next-episode-ring" aria-hidden="true"><svg><use href="#icon-play"></use></svg></span>
+          <span class="next-episode-header" id="nextEpisodeHeader">Next episode</span>
         </span>
         <span class="next-episode-copy">
-          <span class="next-episode-header" id="nextEpisodeHeader">Next episode</span>
           <span class="next-episode-title" id="nextEpisodeTitle"></span>
           <span class="next-episode-status" id="nextEpisodeStatus"></span>
+          <span class="next-episode-buttons">
+            <button class="pop-button primary next-episode-action" id="nextEpisodePlay" type="button"><span id="nextEpisodeAction">Play now</span></button>
+            <button class="pop-button" id="nextEpisodeHide" type="button">Hide</button>
+          </span>
         </span>
-        <span class="next-episode-action">
-          <svg><use href="#icon-play"></use></svg>
-          <span id="nextEpisodeAction">Play</span>
-        </span>
-      </button>
+      </aside>
 
       <section class="progress" aria-label="Playback progress">
         <section class="metadata" aria-label="Playback metadata">

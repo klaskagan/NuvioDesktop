@@ -71,6 +71,12 @@ const openingSpinner = document.getElementById("openingSpinner");
 const openingLoadingIndicator = window.createLoadingIndicator(openingSpinner);
 const bufferingLoadingIndicator = window.createLoadingIndicator(bufferingStatus.querySelector("canvas"));
 const openingStatus = document.getElementById("openingStatus");
+const openingEpisode = document.getElementById("openingEpisode");
+const openingSteps = document.getElementById("openingSteps");
+const nextEpisodePlay = document.getElementById("nextEpisodePlay");
+const movieRecommendationEyebrow = document.getElementById("movieRecommendationEyebrow");
+const nextEpisodeHide = document.getElementById("nextEpisodeHide");
+const bufferingLabel = document.getElementById("bufferingLabel");
 const openingMessage = document.getElementById("openingMessage");
 const openingProgressTrack = document.getElementById("openingProgressTrack");
 const openingProgressBar = document.getElementById("openingProgressBar");
@@ -745,8 +751,8 @@ const hideParentalGuide = () => {
 
 const renderParentalGuideRows = warnings => {
   parentalGuideList.innerHTML = "";
-  const rowHeight = 18;
-  const rowGap = 2;
+  const rowHeight = 22;
+  const rowGap = 0;
   const totalHeight = warnings.length > 0
     ? (rowHeight * warnings.length) + (rowGap * (warnings.length - 1))
     : 0;
@@ -1118,7 +1124,8 @@ const renderPauseMetadataOverlay = showOpening => {
     pauseMetadataReady &&
     !state.controlsVisible &&
     !activeModal &&
-    !showOpening,
+    !showOpening &&
+    !root.classList.contains("recommendations-open"),
   );
 
   pauseWatchingLabel.textContent = state.pauseOverlayWatchingLabel || "You're watching";
@@ -3070,7 +3077,7 @@ const renderOpeningOverlay = suppress => {
   openingOverlay.classList.toggle("has-artwork", Boolean(artworkUrl));
   openingOverlay.classList.toggle("has-progress", hasProgress);
   openingOverlay.setAttribute("aria-hidden", showOpening ? "false" : "true");
-  openingBackButton.setAttribute("aria-label", state.closeLabel || "Close player");
+  openingBackButton.setAttribute("aria-label", state.backLabel || "Back");
   syncFullscreenButtons();
 
   openingLogoSlot.hidden = !logoUrl;
@@ -3081,6 +3088,23 @@ const renderOpeningOverlay = suppress => {
   openingSpinner.hidden = Boolean(logoUrl || titleText);
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
+  // Steps (Player design: "Opening · starting playback"). The player only knows whether the stream
+  // is still connecting or already buffering with a share loaded, so the source is always found.
+  const episodeText = String(state.episodeText || "").trim();
+  openingEpisode.textContent = episodeText;
+  openingEpisode.hidden = !episodeText;
+  const buffering = hasProgress && progress > 0;
+  const stepState = { find: "done", connect: buffering ? "done" : "now", buffer: buffering ? "now" : "" };
+  openingSteps.querySelectorAll(".opening-step").forEach(step => {
+    const value = stepState[step.dataset.step] || "";
+    step.classList.toggle("done", value === "done");
+    step.classList.toggle("now", value === "now");
+  });
+  document.getElementById("openingStepFind").textContent = state.openingStepFindLabel || "Finding a source";
+  document.getElementById("openingStepConnect").textContent = state.openingStepConnectLabel || "Connecting";
+  document.getElementById("openingStepBuffer").textContent = buffering
+    ? `${state.openingStepBufferLabel || "Buffering"} ${Math.round(progress * 100)} %`
+    : (state.openingStepBufferLabel || "Buffering");
   openingMessage.textContent = messageText;
   openingStatus.hidden = !(messageText || showHorizontalProgress);
   openingProgressTrack.hidden = !showHorizontalProgress;
@@ -3120,18 +3144,18 @@ const startSkipPromptAutoHide = () => {
   if (skipPromptAutoHideActive || skipPromptAutoHidden) return;
   skipPromptAutoHideActive = true;
   skipPromptProgress.style.transition = "none";
-  skipPromptProgress.style.width = "0%";
+  skipPromptProgress.style.width = "100%";
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
-      skipPromptProgress.style.transition = `width ${prefersReducedMotion ? 1 : 10000}ms linear`;
-      skipPromptProgress.style.width = "100%";
+      skipPromptProgress.style.transition = `width ${prefersReducedMotion ? 1 : 8000}ms linear`;
+      skipPromptProgress.style.width = "0%";
     });
   });
   skipPromptAutoHideTimer = window.setTimeout(() => {
     skipPromptAutoHideActive = false;
     skipPromptAutoHidden = true;
     renderNativePlaybackPrompts();
-  }, prefersReducedMotion ? 1 : 10000);
+  }, prefersReducedMotion ? 1 : 8000);
 };
 
 const syncSkipPromptPlacement = showSkip => {
@@ -3139,7 +3163,7 @@ const syncSkipPromptPlacement = showSkip => {
     skipPrompt.style.getPropertyValue("--skip-prompt-lift"),
   ) || 0);
   let targetLift = 0;
-  if (showSkip && state.controlsVisible && (title.textContent || episode.textContent)) {
+  if (showSkip && root.classList.contains("next-episode-showing") && state.controlsVisible && (title.textContent || episode.textContent)) {
     const rootTop = root.getBoundingClientRect().top;
     const metadataTop = playbackMetadata.getBoundingClientRect().top - rootTop;
     const promptBottom = skipPrompt.offsetTop + skipPrompt.offsetHeight + currentLift;
@@ -3241,7 +3265,8 @@ const renderMovieRecommendations = () => {
     });
     if (focusedKey && !movieRecommendationItems.contains(document.activeElement)) focusShortcutRoot();
   }
-  movieRecommendationLabel.textContent = state.movieRecommendationLabel || "More Like This";
+  movieRecommendationLabel.textContent = state.movieRecommendationUpNextLabel || "Up next for you";
+  movieRecommendationEyebrow.textContent = state.movieRecommendationLabel || "More like this";
   movieRecommendationClose.setAttribute("aria-label", state.movieRecommendationCloseLabel || "Close");
   const visible = stage > 0 && items.length > 0 && !state.isInPip && !state.lineupsActive &&
     !activeModal && !playbackErrorText() && !isOpeningOverlayActive() &&
@@ -3311,7 +3336,13 @@ const renderNativePlaybackPrompts = () => {
     skipPromptAutoHideActive = false;
   }
 
-  const showNextEpisode = Boolean(state.nextEpisodeVisible);
+  // Hide keeps the card away for this episode (Player design: "Up next").
+  const nextEpisodeKey = String(state.nextEpisodeTitle || "");
+  if (nextEpisodeHiddenFor && nextEpisodeHiddenFor !== nextEpisodeKey) nextEpisodeHiddenFor = "";
+  const showNextEpisode = Boolean(state.nextEpisodeVisible) && nextEpisodeHiddenFor !== nextEpisodeKey;
+  root.classList.toggle("next-episode-showing", showNextEpisode);
+  nextEpisodeHide.textContent = state.hideLabel || "Hide";
+  nextEpisodePlay.disabled = !state.nextEpisodePlayable;
   const nextThumbUrl = setImageSource(nextEpisodeThumb, state.nextEpisodeThumbnail);
   const blurNextThumb = Boolean(nextThumbUrl) && Boolean(state.nextEpisodeThumbnailBlurred);
   nextEpisodeHeader.textContent = state.nextEpisodeHeaderLabel || "Next episode";
@@ -3325,6 +3356,8 @@ const renderNativePlaybackPrompts = () => {
   nextEpisodeCard.classList.toggle("has-thumb", Boolean(nextThumbUrl));
   nextEpisodeCard.classList.toggle("blur-thumb", blurNextThumb);
 };
+
+let nextEpisodeHiddenFor = "";
 
 const isOpeningOverlayActive = () =>
   Boolean((!hasReceivedPlayerControls || state.showOpeningOverlay) && state.isLoading);
@@ -3474,6 +3507,9 @@ const finishChromePointerInteraction = event => {
   noteChromeActivity(true);
 };
 
+let bufferingSince = 0;
+let bufferingRevealTimer = 0;
+
 const renderChrome = () => {
   const durationMs = Math.max(0, Number(state.durationMs) || 0);
   const positionMs = isScrubbing ? scrubPositionMs : Math.max(0, Number(state.positionMs) || 0);
@@ -3547,7 +3583,18 @@ const renderChrome = () => {
     pipButton.hidden = !pipLabel;
   }
   syncPipLockLabels();
-  const showBuffering = Boolean(!showError && state.isLoading && !activeModal && !showOpening);
+  // Short stalls show nothing; the ring appears after 1 s (Player design: "Buffering").
+  const wantsBuffering = Boolean(!showError && state.isLoading && !activeModal && !showOpening);
+  if (wantsBuffering && !bufferingSince) {
+    bufferingSince = Date.now();
+    window.clearTimeout(bufferingRevealTimer);
+    bufferingRevealTimer = window.setTimeout(() => renderChrome(), 1050);
+  } else if (!wantsBuffering) {
+    bufferingSince = 0;
+    window.clearTimeout(bufferingRevealTimer);
+  }
+  const showBuffering = wantsBuffering && Date.now() - bufferingSince >= 1000;
+  bufferingLabel.textContent = state.bufferingLabel || "Buffering";
   bufferingStatus.classList.toggle("visible", showBuffering);
   setAttr(bufferingStatus, "aria-hidden", showBuffering ? "false" : "true");
   bufferingLoadingIndicator.setActive(showBuffering);
@@ -4336,11 +4383,15 @@ skipPrompt.addEventListener("click", event => {
   send("skipInterval", 0);
 });
 
-nextEpisodeCard.addEventListener("click", event => {
+nextEpisodeCard.addEventListener("click", event => event.stopPropagation());
+nextEpisodePlay.addEventListener("click", event => {
   event.stopPropagation();
-  if (state.nextEpisodePlayable) {
-    send("playNextEpisode", 0);
-  }
+  if (state.nextEpisodePlayable) send("playNextEpisode", 0);
+});
+nextEpisodeHide.addEventListener("click", event => {
+  event.stopPropagation();
+  nextEpisodeHiddenFor = String(state.nextEpisodeTitle || "");
+  renderNativePlaybackPrompts();
 });
 
 seek.addEventListener("input", () => {
