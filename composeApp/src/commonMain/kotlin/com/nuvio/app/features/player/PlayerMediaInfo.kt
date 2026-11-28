@@ -6,6 +6,8 @@ data class PlayerMediaInfo(
     val videoHeight: Int? = null,
     val videoFrameRate: Float? = null,
     val videoBitrate: Int? = null,
+    /** Frames dropped by the decoder and the video output since playback started. */
+    val droppedFrames: Long? = null,
     val audioCodec: String? = null,
     val audioChannels: Int? = null,
     val audioSampleRate: Int? = null,
@@ -21,6 +23,10 @@ internal fun mpvMediaInfo(property: (String) -> String?): PlayerMediaInfo =
         videoHeight = property("video-params/h")?.toIntOrNull()?.takeIf { it > 0 },
         videoFrameRate = property("container-fps")?.toFloatOrNull()?.takeIf { it > 0f },
         videoBitrate = property("video-bitrate")?.toDoubleOrNull()?.toInt()?.takeIf { it > 0 },
+        droppedFrames = listOfNotNull(
+            property("frame-drop-count")?.toLongOrNull(),
+            property("decoder-frame-drop-count")?.toLongOrNull(),
+        ).takeIf { it.isNotEmpty() }?.sum(),
         audioCodec = property("current-tracks/audio/codec")?.let(::mpvCodecLabel),
         audioChannels = property("audio-params/channel-count")?.toIntOrNull()?.takeIf { it > 0 },
         audioSampleRate = property("audio-params/samplerate")?.toIntOrNull()?.takeIf { it > 0 },

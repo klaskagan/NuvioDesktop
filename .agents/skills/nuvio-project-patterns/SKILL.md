@@ -242,6 +242,22 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `streamRowInfo` fields (`headline`, `details`, `releaseName`, `languages`) added to
   `PlayerControlSourceItem`, grouped by `quality`. Keep the existing keys (S subtitles, T/A audio, C sources,
   E episodes) unless the user changes them.
+- **Edges and panels (29 Nov 2026):** the top row and the bar share one edge inset, `--hp` (40 from
+  1024 wide). Side panels (`.side-panel`, `.subtitle-style-panel`) sit between the top buttons and
+  the seek track (`--side-panel-top`, `--side-panel-bottom`) and never cover a control; `side-open`
+  keeps the top buttons in view. Measure the running controls before quoting a dp value from the
+  design doc: its frames drew the bar at 40 while the app used 24.
+- **Stream info is a toggle, not a modal:** `streamInfoOn` + `#streamInfoOverlay`, plain text in the
+  top strip beside Back (fits a film's letterbox bar), takes no clicks. JS sends `streamInfo` 1/0;
+  Kotlin's `streamInfoLive` refreshes media info once a second (bitrate, `droppedFrames`, buffer).
+  The addon description (flags, seeders) is deliberately not shown.
+- **Party chat never plays behind the picture:** the Watch party panel (start, Party, Chat) is its
+  own column (`partyColumnOpen`, not an `activeModal`), so Settings, Chapters, Episodes and Sources
+  open beside it in the narrowed `.content` and Esc closes them first. It docks as a 400 column
+  (`chat-docked`) and JS sends `chatDock` (fraction of the width) so Kotlin sets mpv's
+  `video-margin-ratio-right` via `setVideoMarginRight`. With the column closed, Kotlin sends
+  `chat.recent` and party.js shows new messages bottom right (`#partyFeed`, above Skip / Up next,
+  hidden while a menu is open); Enter opens a one-line reply. Seen messages never pop up again.
 - **`PlayerControlsState` is at the JVM constructor limit.** Its synthetic default constructor uses
   ~254 of 255 slots; three more fields failed every test with `ClassFormatError: Too many arguments`
   (27 Nov 2026). Group new fields into one nested data class (see `PlayerControlPicture`) and run

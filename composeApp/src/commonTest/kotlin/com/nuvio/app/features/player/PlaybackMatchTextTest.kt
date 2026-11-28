@@ -120,6 +120,19 @@ class PlaybackMatchTextTest {
     }
 
     @Test
+    fun droppedFramesAddDecoderAndOutputDrops() {
+        val info = mpvMediaInfo { name ->
+            when (name) {
+                "frame-drop-count" -> "3"
+                "decoder-frame-drop-count" -> "2"
+                else -> null
+            }
+        }
+        assertEquals(5L, info.droppedFrames)
+        assertEquals(null, mpvMediaInfo { null }.droppedFrames)
+    }
+
+    @Test
     fun pcmVariantsMapToPcmViaMpv() {
         val info = mpvMediaInfo { name ->
             when (name) {

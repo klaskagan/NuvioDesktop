@@ -3038,6 +3038,10 @@
     <string name="stream_info_resolution">Resolution</string>
     <string name="stream_info_frame_rate">Frame Rate</string>
     <string name="stream_info_bitrate">Bitrate</string>
+    <string name="stream_info_dropped_frames">Dropped frames</string>
+    <string name="stream_info_dropped_frames_value">%1$s dropped</string>
+    <string name="stream_info_buffer">Buffer</string>
+    <string name="stream_info_buffered_value">%1$s s buffered</string>
     <string name="stream_info_channels">Channels</string>
     <string name="stream_info_sample_rate">Sample Rate</string>
     <string name="stream_info_language">Language</string>

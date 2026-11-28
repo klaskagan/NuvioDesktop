@@ -53,6 +53,8 @@ data class PlayerControlChatState(
     val unread: Int = 0,
     val ready: Boolean = false,
     val messages: List<PlayerControlChatMessage> = emptyList(),
+    /** While the chat is closed: the latest messages from others, shown briefly over the video. */
+    val recent: List<PlayerControlChatMessage> = emptyList(),
 )
 
 @Serializable

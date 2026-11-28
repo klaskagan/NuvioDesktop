@@ -29,6 +29,14 @@ const partyChatNew = document.getElementById("partyChatNew");
 const partyChatNewLabel = document.getElementById("partyChatNewLabel");
 const partyChatInput = document.getElementById("partyChatInput");
 const partyChatSend = document.getElementById("partyChatSend");
+const partyFeed = document.getElementById("partyFeed");
+const partyFeedList = document.getElementById("partyFeedList");
+const partyQuickReply = document.getElementById("partyQuickReply");
+const partyQuickReplyInput = document.getElementById("partyQuickReplyInput");
+const partyChatDockWidth = 400;
+const partyChatDockMs = 240;
+const partyFeedShowMs = 6000;
+const partyFeedMax = 3;
 const partyCodeLength = 6;
 const partyChatAvatarSize = 28;
 const partyChatMaxLength = 500;
@@ -234,9 +242,9 @@ const copyPartyInvite = () => {
   partyCopiedUntil = Date.now() + partyCopiedDurationMs;
   window.clearTimeout(partyCopiedTimer);
   partyCopiedTimer = window.setTimeout(() => {
-    if (activeModal === "party") renderPartyModal();
+    if (partyColumnOpen) renderPartyModal();
   }, partyCopiedDurationMs + 20);
-  if (activeModal === "party") renderPartyModal();
+  if (partyColumnOpen) renderPartyModal();
 };
 
 const showPartyConfirm = ({ title, message, confirmLabel, danger, onConfirm }) => {
@@ -259,7 +267,7 @@ const closePartyConfirm = () => {
   partyPanel.inert = false;
 };
 
-const isPartyConfirmOpen = () => activeModal === "party" && !partyConfirm.hidden;
+const isPartyConfirmOpen = () => partyColumnOpen && !partyConfirm.hidden;
 
 const buildPartyStart = party => {
   const content = partyElement("div", "party-start");
@@ -379,7 +387,7 @@ const buildPartySwitch = (key, title, description, checked, eventType) => {
     send(eventType, next ? 1 : 0);
     window.setTimeout(() => {
       partyPanelKey = "";
-      if (activeModal === "party") renderPartyModal();
+      if (partyColumnOpen) renderPartyModal();
     }, partySwitchSettleMs);
   });
   row.setAttribute("role", "switch");
@@ -471,7 +479,7 @@ const partyEncodeText = text => {
 };
 
 const syncPartyChatVisible = () => {
-  const wanted = activeModal === "party" && Boolean(currentParty().active) && partyTab === "chat" && !state.isInPip;
+  const wanted = partyColumnOpen && Boolean(currentParty().active) && partyTab === "chat" && !state.isInPip;
   if (wanted === partyChatSentVisible) return;
   partyChatSentVisible = wanted;
   send("partyChatVisible", wanted ? 1 : 0);
@@ -692,9 +700,222 @@ const renderPartyTabs = () => {
 const setPartyTab = tab => {
   if (partyTab === tab) return;
   partyTab = tab;
-  if (activeModal === "party") renderPartyModal();
+  if (partyColumnOpen) renderPartyModal();
+  renderChrome();
   if (tab === "chat") partyChatInput.focus({ preventScroll: true });
 };
+
+/* Chat beside the video (Player design: "Watch party · chat beside the video"). The Watch party
+   panel (start, Party and Chat alike) docks as a solid column on the right and mpv moves the picture
+   into the space left of it (video-margin-ratio-right), so nothing plays behind it. The controls
+   narrow with it, and switching tabs never resizes the video. */
+let partyColumnOpen = false;
+
+const openPartyColumn = () => {
+  if (state.isInPip) return;
+  if (!partyColumnOpen) {
+    onPartyModalOpened();
+    partyColumnOpen = true;
+  }
+  renderPartyModal();
+  setModalVisibility(partyModal, true);
+  renderChrome();
+};
+
+const closePartyColumn = (animated = true) => {
+  if (!partyColumnOpen) return;
+  partyColumnOpen = false;
+  setModalVisibility(partyModal, false, animated);
+  onPartyModalClosed();
+  renderChrome();
+  focusShortcutRoot();
+};
+
+let partyChatDockTarget = 0;
+let partyChatDockSent = 0;
+let partyChatDockTimer = 0;
+
+const isPartyChatDocked = () => partyColumnOpen && !state.isInPip;
+
+const sendPartyChatDock = (target, animated) => {
+  window.clearTimeout(partyChatDockTimer);
+  const from = partyChatDockSent;
+  if (!animated || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    partyChatDockSent = target;
+    send("chatDock", target);
+    return;
+  }
+  const started = performance.now();
+  const step = () => {
+    const t = Math.min(1, (performance.now() - started) / partyChatDockMs);
+    const eased = 1 - Math.pow(1 - t, 3);
+    partyChatDockSent = from + (target - from) * eased;
+    send("chatDock", Number(partyChatDockSent.toFixed(4)));
+    if (t < 1) partyChatDockTimer = window.setTimeout(step, 30);
+  };
+  step();
+};
+
+const syncPartyChatDock = (animated = true) => {
+  if (state.isInPip && partyColumnOpen) closePartyColumn(false);
+  const docked = isPartyChatDocked();
+  root.classList.toggle("chat-docked", docked);
+  const width = root.getBoundingClientRect().width || window.innerWidth;
+  const target = docked && width > 0 ? Math.min(0.6, partyChatDockWidth / width) : 0;
+  if (Math.abs(target - partyChatDockTarget) < 0.0005) return;
+  partyChatDockTarget = target;
+  sendPartyChatDock(target, animated);
+};
+
+window.addEventListener("resize", () => {
+  if (partyChatDockTarget > 0) {
+    partyChatDockTarget = -1;
+    syncPartyChatDock(false);
+  }
+});
+
+/* Chat over the video (Player design: "Watch party · chat over the video"). With the column closed,
+   new messages show bottom left above the seek track, three at most, each for 6 s. Enter opens a
+   one-line reply in the same place; clicking a message opens the chat column. */
+let partyFeedSeen = null;
+
+const markPartyFeedSeen = messages => {
+  if (!partyFeedSeen) partyFeedSeen = new Set();
+  messages.forEach(message => partyFeedSeen.add(String(message.key || "")));
+};
+
+const partyFeedHasItems = () => Boolean(partyFeedList.querySelector(".party-feed-item:not(.leaving)"));
+
+// The reply box shows under the bubbles while any are on screen, and stays while you type.
+const syncPartyQuickReplyIdle = () => {
+  const typing = document.activeElement === partyQuickReplyInput || partyQuickReplyInput.value.trim();
+  if (partyFeedHasItems() || typing) {
+    partyQuickReplyInput.placeholder = partyLabel("chatPlaceholder", "Message");
+    partyQuickReply.hidden = false;
+  } else {
+    partyQuickReply.hidden = true;
+  }
+};
+
+const removePartyFeedItem = item => {
+  if (!item.isConnected || item.classList.contains("leaving")) return;
+  item.classList.add("leaving");
+  window.setTimeout(() => {
+    item.remove();
+    syncPartyQuickReplyIdle();
+  }, 260);
+};
+
+const addPartyFeedItem = message => {
+  const item = partyElement("button", "party-feed-item");
+  item.type = "button";
+  item.appendChild(buildPartyAvatar(message, 26));
+  const text = partyElement("span", "party-feed-text");
+  text.appendChild(partyElement("b", "party-feed-name", message.name || ""));
+  text.appendChild(document.createTextNode(message.body || ""));
+  item.appendChild(text);
+  item.addEventListener("click", event => {
+    event.stopPropagation();
+    partyTab = "chat";
+    openPlayerModal("party");
+  });
+  partyFeedList.appendChild(item);
+  const live = Array.from(partyFeedList.children).filter(child => !child.classList.contains("leaving"));
+  live.slice(0, Math.max(0, live.length - partyFeedMax)).forEach(removePartyFeedItem);
+  window.setTimeout(() => removePartyFeedItem(item), partyFeedShowMs);
+  syncPartyQuickReplyIdle();
+};
+
+const clearPartyFeed = () => {
+  partyFeedList.textContent = "";
+};
+
+const canOpenPartyQuickReply = () =>
+  Boolean(currentParty().active) && !activeModal && !partyColumnOpen && !state.isInPip && !partyFeed.hidden;
+
+const openPartyQuickReply = () => {
+  partyQuickReplyInput.placeholder = partyLabel("chatPlaceholder", "Message");
+  partyQuickReply.hidden = false;
+  partyQuickReplyInput.focus({ preventScroll: true });
+};
+
+const closePartyQuickReply = () => {
+  partyQuickReplyInput.value = "";
+  if (document.activeElement === partyQuickReplyInput) partyQuickReplyInput.blur();
+  partyQuickReply.hidden = true;
+};
+
+// Leaving the box keeps it under any bubbles still showing.
+const leavePartyQuickReply = () => {
+  partyQuickReplyInput.value = "";
+  if (document.activeElement === partyQuickReplyInput) partyQuickReplyInput.blur();
+  syncPartyQuickReplyIdle();
+};
+
+const renderPartyFeed = () => {
+  const party = currentParty();
+  const chat = currentPartyChat();
+  const allowed = Boolean(party.active) && !state.isInPip && !playbackErrorText();
+  // Menus open bottom right too: the bubbles step aside until they close.
+  root.classList.toggle("party-feed-covered", Boolean(activeModal));
+  partyFeed.hidden = !allowed;
+  if (!party.active) {
+    partyFeedSeen = null;
+    clearPartyFeed();
+    closePartyQuickReply();
+    return;
+  }
+  const recent = normalizeItems(chat.recent);
+  const opened = normalizeItems(chat.messages);
+  // Joining a party (or opening the player) shows nothing old: only what arrives from now on.
+  if (!partyFeedSeen) {
+    markPartyFeedSeen(recent);
+    markPartyFeedSeen(opened);
+    return;
+  }
+  // Messages read in the chat column must not pop up again once it closes.
+  markPartyFeedSeen(opened);
+  // Bottom right, above the seek track; above Skip intro or the Up next card when one of them shows.
+  const rootRect = root.getBoundingClientRect();
+  const blockers = [document.getElementById("skipPrompt"), document.getElementById("nextEpisodeCard")]
+    .filter(element => element && element.classList.contains("visible"))
+    .map(element => element.getBoundingClientRect().top)
+    .filter(top => top > 0);
+  partyFeed.style.bottom = blockers.length ? `${Math.round(rootRect.bottom - Math.min(...blockers) + 12)}px` : "";
+  const chatOpen = partyColumnOpen && partyTab === "chat";
+  recent.forEach(message => {
+    const key = String(message.key || "");
+    if (!key || partyFeedSeen.has(key)) return;
+    partyFeedSeen.add(key);
+    if (!chatOpen && allowed) addPartyFeedItem(message);
+  });
+  if (chatOpen || !allowed) {
+    closePartyQuickReply();
+    clearPartyFeed();
+  }
+};
+
+partyQuickReply.addEventListener("submit", event => {
+  event.preventDefault();
+  const text = partyQuickReplyInput.value.trim().slice(0, partyChatMaxLength);
+  if (text) send(`partyChatSend:${partyEncodeText(text)}`, 0);
+  leavePartyQuickReply();
+  focusShortcutRoot();
+});
+
+partyQuickReplyInput.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  leavePartyQuickReply();
+  focusShortcutRoot();
+});
+
+partyQuickReplyInput.addEventListener("blur", () => {
+  window.setTimeout(syncPartyQuickReplyIdle, 0);
+});
+
+partyQuickReply.addEventListener("click", event => event.stopPropagation());
 
 const onPartyModalOpened = () => {
   if (partyUnreadCount() > 0) partyTab = "chat";
@@ -756,8 +977,8 @@ const applyPartyControls = previous => {
   if ((Number(party.messageToken) || 0) !== (Number(before.messageToken) || 0) && message) {
     showPlayerToast(message, { icon: "icon-party", durationMs: partyMessageDurationMs });
   }
-  if ((Number(party.panelToken) || 0) !== (Number(before.panelToken) || 0) && activeModal !== "party" && !state.isInPip) {
-    openPlayerModal("party");
+  if ((Number(party.panelToken) || 0) !== (Number(before.panelToken) || 0) && !partyColumnOpen && !state.isInPip) {
+    openPartyColumn();
   }
   if (!party.active && before.active) closePartyConfirm();
 };
@@ -818,7 +1039,8 @@ if (window.ResizeObserver) {
 partyButton.addEventListener("click", event => {
   event.stopPropagation();
   noteChromeActivity(true);
-  openPlayerModal("party");
+  if (partyColumnOpen) closePartyColumn();
+  else openPartyColumn();
 });
 
 partyPill.addEventListener("click", event => {
@@ -828,7 +1050,7 @@ partyPill.addEventListener("click", event => {
 
 partyCloseButton.addEventListener("click", event => {
   event.stopPropagation();
-  closePlayerModal();
+  closePartyColumn();
 });
 
 partyConfirm.addEventListener("click", event => {

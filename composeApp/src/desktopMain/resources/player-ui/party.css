@@ -1258,3 +1258,200 @@
     transition-duration: 1ms;
   }
 }
+
+/* ======================================================================
+   Chat beside the video (Player design: "Watch party · chat beside the
+   video"). The Watch party panel (start, Party, Chat) docks as a solid 400
+   column on the right;
+   the controls narrow to the video column and mpv moves the picture left
+   (party.js syncPartyChatDock), so nothing plays behind the chat.
+   ====================================================================== */
+.player .content {
+  transition: right 240ms var(--ease-out);
+}
+
+.player.chat-docked .content {
+  right: 400px;
+}
+
+.player.chat-docked #partyModal {
+  pointer-events: none;
+}
+
+.player.chat-docked #partyModal .party-confirm:not([hidden]) {
+  pointer-events: auto;
+}
+
+.player.chat-docked #partyModal .side-panel.party-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 400px;
+  padding-top: calc(22px + env(safe-area-inset-top));
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 0;
+  background: #111215;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: auto;
+}
+
+.player.chat-docked .top-gradient,
+.player.chat-docked .bottom-gradient {
+  right: 400px;
+}
+
+/* ======================================================================
+   Chat over the video (Player design: "Watch party · chat over the video").
+   New messages bottom right above the seek track (above Skip intro or Up
+   next when they show), three at most, each fading after 6 s, hidden while a
+   menu is open; Enter opens a one-line reply in the same place.
+   ====================================================================== */
+.party-feed {
+  position: absolute;
+  z-index: 18;
+  right: var(--hp);
+  bottom: calc(var(--side-panel-bottom) + 8px);
+  width: min(420px, calc(100% - 2 * var(--hp)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  pointer-events: none;
+  transition: bottom 200ms var(--ease-out), opacity 200ms ease;
+}
+
+/* A menu or panel opens bottom right too: the bubbles step aside until it closes. */
+.player.party-feed-covered .party-feed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.player.party-feed-covered .party-feed * {
+  pointer-events: none;
+}
+
+.party-feed[hidden] {
+  display: none;
+}
+
+.party-feed-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* Equal-width cards, as in the design, with the reply box the same width below. */
+.party-feed-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 16px;
+  background: rgba(18, 19, 22, .62);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: #e9ebee;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: partyFeedIn 240ms var(--ease-out) both;
+  transition: opacity 240ms ease, transform 240ms var(--ease-out);
+}
+
+.party-feed-item:hover {
+  background: rgba(30, 31, 35, .78);
+}
+
+.party-feed-item.leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+
+.party-feed-item .party-avatar {
+  flex: none;
+}
+
+.party-feed-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.party-feed-name {
+  margin-right: 6px;
+  color: #f5f6f7;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.party-quick-reply {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  margin: 0;
+  padding: 0 8px 0 16px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 999px;
+  background: rgba(18, 19, 22, .72);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
+  animation: partyFeedIn 200ms var(--ease-out) both;
+}
+
+.party-quick-reply[hidden] {
+  display: none;
+}
+
+.party-quick-reply-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f5f6f7;
+  font: inherit;
+  font-size: 14px;
+}
+
+.party-quick-reply-input::placeholder {
+  color: #8f959c;
+}
+
+.party-quick-reply-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .12);
+  color: #c3c8cd;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@keyframes partyFeedIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player .content,
+  .party-feed-item,
+  .party-quick-reply {
+    transition-duration: 1ms;
+    animation-duration: 1ms;
+  }
+}

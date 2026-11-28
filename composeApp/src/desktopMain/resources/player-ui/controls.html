@@ -197,6 +197,21 @@
         </nav>
       </header>
 
+      <!-- Stream info: plain text in the top strip beside Back, on while watching (Player design: "Stream info"). -->
+      <div class="stream-info-overlay" id="streamInfoOverlay" aria-hidden="true" hidden>
+        <div class="stream-info-col" id="streamInfoSource"></div>
+        <div class="stream-info-col" id="streamInfoTracks"></div>
+      </div>
+
+      <!-- Watch party chat over the video while the chat column is closed (Player design: "chat over the video"). -->
+      <div class="party-feed" id="partyFeed" hidden>
+        <div class="party-feed-list" id="partyFeedList"></div>
+        <form class="party-quick-reply" id="partyQuickReply" hidden>
+          <input class="party-quick-reply-input" id="partyQuickReplyInput" type="text" maxlength="500" autocomplete="off" spellcheck="true">
+          <span class="party-quick-reply-key">Enter</span>
+        </form>
+      </div>
+
       <button class="party-pill" id="partyPill" type="button" tabindex="-1" aria-hidden="true">
         <span class="party-stack" id="partyPillStack"></span>
         <span class="party-unread icon" id="partyPillBadge" hidden><svg><use href="#icon-chat"></use></svg><span class="party-unread-count"></span></span>
@@ -361,7 +376,7 @@
           <button class="settings-row" id="settingsPictureRow" data-settings-page="picture" role="menuitem" aria-haspopup="menu"><svg><use href="#icon-aspect"></use></svg><span class="settings-row-label" id="settingsPictureTitle">Picture</span><span class="settings-row-value" id="resizeLabel">Fit</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
           <button class="settings-row settings-switch-row" id="nightModeButton" data-command="nightMode" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-moon"></use></svg><span class="settings-row-label"><span id="nightModeLabel">Night Mode</span><span class="settings-row-hint" id="nightModeHint">Quieter loud scenes, clearer dialogue</span></span><span class="settings-switch" aria-hidden="true"></span></button>
           <div class="settings-separator" role="separator"></div>
-          <button class="settings-row" id="streamInfoButton" data-command="streamInfo" role="menuitem"><svg><use href="#icon-info"></use></svg><span class="settings-row-label" id="streamInfoLabel">Stream info</span></button>
+          <button class="settings-row settings-switch-row" id="streamInfoButton" data-command="streamInfo" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-info"></use></svg><span class="settings-row-label" id="streamInfoLabel">Stream info</span><span class="settings-switch" aria-hidden="true"></span></button>
           <button class="settings-row" id="submitIntroButton" data-command="submitIntro" role="menuitem" hidden><svg><use href="#icon-flag"></use></svg><span class="settings-row-label" id="submitIntroRowLabel">Mark intro or recap</span></button>
           <button id="chaptersButton" data-command="chapters" hidden><span id="chaptersLabel">Chapters</span></button>
           </div>
@@ -514,15 +529,6 @@
           <div class="filter-row side-pills" id="sourceFilterList"></div>
           <div class="side-list" id="sourceList"></div>
         </aside>
-      </section>
-      <section class="modal-layer stream-info-modal" id="streamInfoModal" aria-label="Stream info" hidden>
-        <div class="stream-info-card" role="dialog" aria-labelledby="streamInfoTitle">
-          <div class="stream-info-head">
-            <span class="stream-info-title" id="streamInfoTitle">Stream info</span>
-            <button class="stream-info-close" id="streamInfoClose" type="button" aria-label="Close"><svg><use href="#icon-close"></use></svg></button>
-          </div>
-          <div class="stream-info-content" id="streamInfoContent"></div>
-        </div>
       </section>
       <section class="modal-layer" id="subtitleFontModal" aria-label="Font" hidden>
         <div class="track-panel font-picker-panel">

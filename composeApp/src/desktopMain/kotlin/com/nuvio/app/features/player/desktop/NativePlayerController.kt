@@ -1495,6 +1495,11 @@ internal class NativePlayerController(
         }
     }
 
+    override fun setVideoMarginRight(fraction: Float) {
+        // mpv scales the whole picture into the space left of the margin; subtitles follow it.
+        qualitySet("video-margin-ratio-right", fraction.coerceIn(0f, 0.6f).toString())
+    }
+
     override suspend fun getMediaInfo(): PlayerMediaInfo {
         val current = handle.takeIf { it != 0L } ?: return PlayerMediaInfo()
         return mpvMediaInfo { name -> NativePlayerBridge.stringProperty(current, name).takeIf { it.isNotBlank() } }
