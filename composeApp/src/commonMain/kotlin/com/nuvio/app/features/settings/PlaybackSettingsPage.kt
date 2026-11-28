@@ -69,7 +69,7 @@ internal fun LazyListScope.playbackSettingsContent(
 
 /** Desktop: where new downloads are saved (the Downloads page's folder menu sets the same value). */
 @Composable
-private fun PlaybackDownloadFolderSettings(isTablet: Boolean) {
+internal fun PlaybackDownloadFolderSettings(isTablet: Boolean) {
     val folder = rememberDownloadsFolderControls()
     SettingsSection(title = stringResource(Res.string.downloads_folder_settings_section), isTablet = isTablet) {
         SettingsGroup(isTablet = isTablet) {

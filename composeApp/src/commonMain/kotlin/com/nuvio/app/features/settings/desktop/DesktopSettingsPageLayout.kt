@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -131,16 +134,7 @@ internal fun DesktopSettingsPageLayout(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     belowDescription: (@Composable () -> Unit)? = null,
 ) = RedesignTypography {
-    val navBarScrollState = LocalNuvioNavBarScrollState.current
-    val backdrop = LocalBackdropFocusController.current
-    LaunchedEffect(backdrop) {
-        // Settings has no focused title: the shell shows its theme mesh, not the last tab's artwork.
-        backdrop?.base = null
-    }
-    LaunchedEffect(navBarScrollState) {
-        // Nothing passes under the bar: the viewport starts below it.
-        navBarScrollState?.updateScrollOffset(AppScreenTab.Settings, 0f)
-    }
+    SettingsPageChromeEffects()
     // Strings for lazy items are resolved here: lazy items compose inside scroll handling, where a
     // first blocking resource load never finishes (DesktopSubtitlesSettingsPageTest hung on it).
     val backDescription = stringResource(Res.string.settings_redesign_back_to, eyebrow)
@@ -152,11 +146,7 @@ internal fun DesktopSettingsPageLayout(
     BoxWithConstraints(modifier.fillMaxSize().testTag("settings_page_layout")) {
         val windowWidth = if (windowWidthPx > 0) with(density) { windowWidthPx.toDp() } else maxWidth
         val wide = windowWidth >= SettingsTwoColumnMinWindowWidth
-        val columnWidth = if (wide) {
-            minOf(SettingsColumnWidth, maxWidth - ColumnStartPadding - ColumnEndPadding - SettingsRightColumnWidth - ColumnGap)
-        } else {
-            minOf(SettingsNarrowColumnMaxWidth, maxWidth - ColumnStartPadding - ColumnEndPadding)
-        }.coerceAtLeast(320.dp)
+        val columnWidth = settingsColumnWidth(wide, maxWidth)
 
         val listState = rememberLazyListState()
         val scope = rememberCoroutineScope()
@@ -198,31 +188,9 @@ internal fun DesktopSettingsPageLayout(
                 clicked = i to (listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
             }
         }
-        val fadeStrength by remember {
-            derivedStateOf {
-                if (listState.firstVisibleItemIndex > 0) 1f
-                else (listState.firstVisibleItemScrollOffset / with(density) { ScrollFade.toPx() }).coerceIn(0f, 1f)
-            }
-        }
         var stripOpen by rememberSaveable { mutableStateOf(true) }
 
-        Box(
-            Modifier.fillMaxSize().padding(top = topInset + 4.dp)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    val fade = ScrollFade.toPx()
-                    drawRect(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 1f - fadeStrength),
-                            1f to Color.Black,
-                            startY = 0f,
-                            endY = fade,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        ) {
+        Box(Modifier.fillMaxSize().padding(top = topInset + 4.dp).settingsScrollFade(listState)) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().testTag("settings_page_list"),
@@ -309,7 +277,7 @@ private fun SettingsEyebrow(text: String, modifier: Modifier = Modifier) {
 private fun SettingsTitleBlock(eyebrow: String, title: String, description: String, onBack: (() -> Unit)?, backDescription: String, modifier: Modifier) {
     Column(modifier) {
         if (onBack != null) {
-            // Until the rail lands, the eyebrow doubles as the way back to the parent page.
+            // On a sub-page (Media server, Licenses) the eyebrow doubles as the way back to its parent.
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
             val color by animateColorAsState(if (hovered) RedesignColors.textPrimary else RedesignColors.textMuted, tween(160), label = "settings_back")
@@ -398,6 +366,108 @@ private fun SettingsPreviewStrip(open: Boolean, onToggle: () -> Unit, label: Str
             exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(160)),
         ) {
             Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) { preview() }
+        }
+    }
+}
+
+/** Every desktop Settings page: the shell's theme mesh behind it, and nothing passes under the bar. */
+@Composable
+private fun SettingsPageChromeEffects() {
+    val navBarScrollState = LocalNuvioNavBarScrollState.current
+    val backdrop = LocalBackdropFocusController.current
+    LaunchedEffect(backdrop) {
+        // Settings has no focused title: the shell shows its theme mesh, not the last tab's artwork.
+        backdrop?.base = null
+    }
+    LaunchedEffect(navBarScrollState) {
+        // Nothing passes under the bar: the viewport starts below it.
+        navBarScrollState?.updateScrollOffset(AppScreenTab.Settings, 0f)
+    }
+}
+
+/** The settings column: 640 dp beside the 340 dp right column when [wide], else up to 720 dp. */
+internal fun settingsColumnWidth(wide: Boolean, maxWidth: Dp): Dp = if (wide) {
+    minOf(SettingsColumnWidth, maxWidth - ColumnStartPadding - ColumnEndPadding - SettingsRightColumnWidth - ColumnGap)
+} else {
+    minOf(SettingsNarrowColumnMaxWidth, maxWidth - ColumnStartPadding - ColumnEndPadding)
+}.coerceAtLeast(320.dp)
+
+/** The viewport under the top bar fades its top 24 dp once the list has scrolled. */
+@Composable
+private fun Modifier.settingsScrollFade(listState: LazyListState): Modifier {
+    val density = LocalDensity.current
+    val fadeStrength by remember(listState) {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / with(density) { ScrollFade.toPx() }).coerceIn(0f, 1f)
+        }
+    }
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 1f - fadeStrength),
+                    1f to Color.Black,
+                    startY = 0f,
+                    endY = ScrollFade.toPx(),
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+}
+
+/**
+ * A page that isn't redrawn yet: the same title block, column width and faded viewport as
+ * [DesktopSettingsPageLayout], holding today's rows from [content] (design doc build step 4 moves
+ * each page onto real sections). The right column stays empty until then.
+ */
+@Composable
+internal fun DesktopSettingsLegacyPageLayout(
+    eyebrow: String,
+    title: String,
+    description: String,
+    topInset: Dp,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    scrollToTopRequests: Flow<Unit> = emptyFlow(),
+    content: LazyListScope.() -> Unit,
+) {
+    SettingsPageChromeEffects()
+    val backDescription = stringResource(Res.string.settings_redesign_back_to, eyebrow)
+    val density = LocalDensity.current
+    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    BoxWithConstraints(modifier.fillMaxSize().testTag("settings_page_layout")) {
+        val windowWidth = if (windowWidthPx > 0) with(density) { windowWidthPx.toDp() } else maxWidth
+        val columnWidth = settingsColumnWidth(windowWidth >= SettingsTwoColumnMinWindowWidth, maxWidth)
+        val listState = rememberLazyListState()
+        LaunchedEffect(scrollToTopRequests) {
+            scrollToTopRequests.collect { listState.animateScrollToItem(0) }
+        }
+        val endPadding = (maxWidth - ColumnStartPadding - columnWidth).coerceAtLeast(0.dp)
+        Box(Modifier.fillMaxSize().padding(top = topInset + 4.dp).settingsScrollFade(listState)) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().testTag("settings_page_list"),
+                contentPadding = PaddingValues(
+                    start = ColumnStartPadding,
+                    end = endPadding,
+                    top = 8.dp,
+                    bottom = 56.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                item(key = "title") {
+                    RedesignTypography {
+                        SettingsTitleBlock(eyebrow, title, description, onBack, backDescription, Modifier.fillMaxWidth().padding(bottom = 2.dp))
+                    }
+                }
+                content()
+            }
+            NuvioDesktopVerticalScrollbar(
+                state = listState,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(bottom = 8.dp, end = 4.dp),
+            )
         }
     }
 }

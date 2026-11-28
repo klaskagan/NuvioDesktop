@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateListOf
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.features.settings.SettingsCategory
 import com.nuvio.app.features.settings.SettingsPage
+import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import kotlin.reflect.KClass
@@ -122,7 +123,8 @@ internal class NuvioNavigator(
      */
     fun openDesktopSettings(pageName: String, categoryName: String? = null, leavePage: Boolean = false) {
         val history = desktopHistory ?: return
-        val page = SettingsPage.entries.firstOrNull { it.name == pageName } ?: return
+        // Old page names (history, deep links, requests) open the rail page that holds them now.
+        val page = SettingsPage.entries.firstOrNull { it.name == pageName }?.desktopCanonicalPage() ?: return
         val category = if (page != SettingsPage.Root) page.category else
             categoryName?.let { com.nuvio.app.features.settings.settingsCategoryForName(it) } ?: history.current.settingsCategory
         val location = history.current.copy(tab = AppScreenTab.Settings, settingsPage = page, settingsCategory = category)

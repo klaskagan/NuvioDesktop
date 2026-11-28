@@ -1127,8 +1127,10 @@ internal fun LazyListScope.settingsSearchRootContent(
     animateSearchField: Boolean,
     onQueryChange: (String) -> Unit,
     onTargetClick: (SettingsSearchTarget) -> Unit,
+    /** False on desktop, where the query is typed in the rail's field. */
+    fieldWhileQuerying: Boolean = true,
 ) {
-    if (showSearchField || query.isNotBlank()) {
+    if (showSearchField || (fieldWhileQuerying && query.isNotBlank())) {
         item(key = "settings-search-field") {
             SettingsSearchRevealItem(animate = animateSearchField) {
                 SettingsSearchField(

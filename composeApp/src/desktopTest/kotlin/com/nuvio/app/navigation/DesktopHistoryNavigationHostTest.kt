@@ -129,7 +129,7 @@ class DesktopHistoryNavigationHostTest {
         compose.runOnIdle { assertEquals(listOf(HistorySwipe.Forward), actions) }
     }
 
-    @Test fun swipesTraverseTabsAndSettingsParentsInTheSharedHistory() {
+    @Test fun swipesTraverseTabsAndSettingsPagesInTheSharedHistory() {
         val history = DesktopNavigationHistory(DesktopNavigationLocation())
         val navigator = NuvioNavigator(NavBackStack<NavKey>(TabsRoute), desktopHistory = history)
         navigator.selectDesktopTab(AppScreenTab.Search)
@@ -149,10 +149,8 @@ class DesktopHistoryNavigationHostTest {
             compose.onRoot().performMouseInput { advanceEventTime(600); scroll(amount, ScrollWheel.Horizontal) }
             compose.mainClock.advanceTimeBy(600)
         }
-        swipe(-4f)
-        compose.runOnIdle { assertEquals(SettingsPage.Layout, history.current.settingsPage) }
-        swipe(-4f)
-        compose.runOnIdle { assertEquals(SettingsPage.Root, history.current.settingsPage) }
+        // Hover preview opens its rail page, Posters & hover, which has no parent to walk.
+        compose.runOnIdle { assertEquals(SettingsPage.PosterCustomization, history.current.settingsPage) }
         swipe(-4f)
         compose.runOnIdle { assertEquals(AppScreenTab.Library, history.current.tab) }
         swipe(-4f)
@@ -162,7 +160,7 @@ class DesktopHistoryNavigationHostTest {
         swipe(4f)
         compose.runOnIdle {
             assertEquals(AppScreenTab.Settings, history.current.tab)
-            assertEquals(SettingsPage.Root, history.current.settingsPage)
+            assertEquals(SettingsPage.PosterCustomization, history.current.settingsPage)
         }
     }
 

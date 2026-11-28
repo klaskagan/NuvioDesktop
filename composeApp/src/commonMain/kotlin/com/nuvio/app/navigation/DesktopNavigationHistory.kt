@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.features.settings.SettingsCategory
 import com.nuvio.app.features.settings.SettingsPage
+import com.nuvio.app.features.settings.desktop.desktopParentPage
 
 internal data class DesktopNavigationLocation(
     val tab: AppScreenTab = AppScreenTab.Home,
@@ -39,13 +40,13 @@ internal class DesktopNavigationHistory(
             it is PlayerRoute || it in disposed || !routeAvailable(it)
         }
 
-    private fun previousIndex(): Int = past.indexOfLast {
-        it != current && restorable(it) && (!current.isSettingsRootRoute || !it.isSettingsRootRoute)
-    }
+    // Settings pages are one rail, so Back walks the pages visited there like any other place.
+    private fun previousIndex(): Int = past.indexOfLast { it != current && restorable(it) }
 
     private fun parentLocation(): DesktopNavigationLocation? {
         if (!current.isSettingsRootRoute) return null
-        val parent = current.settingsPage.parentPage ?: return null
+        // Desktop Settings is one rail of pages: only sub-pages (Media server, Licenses) have a parent.
+        val parent = current.settingsPage.desktopParentPage ?: return null
         return current.copy(
             settingsPage = parent,
             settingsCategory = if (parent == SettingsPage.Root) current.settingsCategory else parent.category,
@@ -80,7 +81,7 @@ internal class DesktopNavigationHistory(
         val parent = parentLocation()
         val target = if (parent != null) {
             // Settings' parent chain wins over sibling visits and search jumps.
-            val ancestors = generateSequence(parent.settingsPage) { it.parentPage }.toSet()
+            val ancestors = generateSequence(parent.settingsPage) { it.desktopParentPage }.toSet()
             while (past.lastOrNull()?.let { it.isSettingsRootRoute && it.settingsPage !in ancestors } == true) {
                 past.removeAt(past.lastIndex)
             }

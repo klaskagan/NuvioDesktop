@@ -86,7 +86,10 @@ internal fun LazyListScope.layoutSettingsContent(
     onContinueWatchingClick: () -> Unit,
     onPosterCustomizationClick: () -> Unit,
     onHoverPreviewClick: () -> Unit,
+    /** False on desktop Navigation & background: Home, Streams and Details links are rail pages there. */
+    showPageLinks: Boolean = true,
 ) {
+    if (showPageLinks) {
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_home),
@@ -161,6 +164,7 @@ internal fun LazyListScope.layoutSettingsContent(
                 )
             }
         }
+    }
     }
     if (isDesktop || !isIos || liquidGlassNativeTabBarSupported) {
         item {

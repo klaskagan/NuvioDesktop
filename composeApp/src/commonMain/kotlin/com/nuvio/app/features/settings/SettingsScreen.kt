@@ -108,6 +108,20 @@ import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_page_root
 import nuvio.composeapp.generated.resources.settings_redesign_group_watch
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.rounded.Groups
+import com.nuvio.app.features.downloads.DownloadsFolder
+import com.nuvio.app.features.settings.desktop.DesktopSettingsDestination
+import com.nuvio.app.features.settings.desktop.DesktopSettingsLegacyPageLayout
+import com.nuvio.app.features.settings.desktop.DesktopSettingsOverviewInterim
+import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
+import com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage
+import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
+import com.nuvio.app.features.settings.desktop.desktopDestination
+import com.nuvio.app.features.settings.desktop.desktopParentPage
+import nuvio.composeapp.generated.resources.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -129,9 +143,9 @@ private fun watchPartyRow(onClick: () -> Unit): (() -> Unit)? {
 internal fun SettingsPage.usesDesktopRedesignLayout(): Boolean =
     isDesktop && this == SettingsPage.PlaybackSubtitles
 
-/** Whether the Settings tab draws the shell backdrop for [pageName] (redesigned pages only). */
-internal fun settingsPageUsesShellBackdrop(pageName: String?): Boolean =
-    pageName != null && runCatching { SettingsPage.valueOf(pageName) }.getOrNull()?.usesDesktopRedesignLayout() == true
+/** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
+@Suppress("UNUSED_PARAMETER")
+internal fun settingsPageUsesShellBackdrop(pageName: String?): Boolean = isDesktop
 
 private fun SettingsPage.isEnabledByPolicy(): Boolean =
     when (this) {
@@ -139,6 +153,8 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.PlaybackBuffer -> !isIos && !isDesktop
         SettingsPage.Notifications -> AppFeaturePolicy.notificationsEnabled
+        SettingsPage.Profiles, SettingsPage.WatchParty, SettingsPage.NavigationBackground -> isDesktop
+        SettingsPage.Downloads -> isDesktop && DownloadsFolder.isSupported && AppFeaturePolicy.downloadsEnabled
         else -> true
     }
 
@@ -305,6 +321,8 @@ fun SettingsScreen(
         val page = remember(currentPage) {
             runCatching { SettingsPage.valueOf(currentPage) }
                 .getOrDefault(SettingsPage.Root)
+                // Desktop: an old page name opens the rail page that holds it now.
+                .let { if (isDesktop) it.desktopCanonicalPage() else it }
                 .takeIf { it.isEnabledByPolicy() }
                 ?: SettingsPage.Root
         }
@@ -394,7 +412,8 @@ fun SettingsScreen(
 
         if (isSelectedTab || page == SettingsPage.Root) {
             pageStateHolder.SaveableStateProvider("content") {
-                if (maxWidth >= 960.dp) {
+                // Desktop always uses the rail shell, whatever the window width.
+                if (maxWidth >= 960.dp || isDesktop) {
                     TabletSettingsScreen(
                         page = page,
                         desktopCategoryName = desktopCategoryName,
@@ -810,6 +829,10 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     settings = debridSettings,
                 )
+                SettingsPage.Profiles,
+                SettingsPage.WatchParty,
+                SettingsPage.NavigationBackground,
+                SettingsPage.Downloads -> Unit
                 SettingsPage.TraktAuthentication -> trackingSettingsContent(
                     isTablet = false,
                     traktUiState = traktAuthUiState,
@@ -933,208 +956,12 @@ private fun TabletSettingsScreen(
         onPageChange(page)
     }
 
-    val saveableStateHolder = rememberSaveableStateHolder()
-    val categoryEntryRequester = remember { FocusRequester() }
-
-    Row(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            modifier = Modifier
-                .width(280.dp)
-                .fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = topOffset),
-            ) {
-                Text(
-                    text = stringResource(Res.string.compose_settings_page_root),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Spacer(modifier = Modifier.height(10.dp))
-                SettingsCategory.entries.forEach { category ->
-                    SettingsSidebarItem(
-                        label = stringResource(category.labelRes),
-                        icon = category.icon,
-                        selected = category == activeCategory,
-                        onClick = {
-                            if (category != activeCategory || page != SettingsPage.Root) {
-                                if (onDesktopCategoryChange != null) {
-                                    onDesktopCategoryChange(category.name)
-                                } else localCategory = category.name
-                                navBarScrollState?.expand()
-                                if (onDesktopCategoryChange == null && page != SettingsPage.Root) {
-                                    onPageChange(SettingsPage.Root)
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .focusProperties {
-                                if (category == SettingsCategory.entries.first()) {
-                                    up = FocusRequester.Cancel
-                                }
-                                if (category == SettingsCategory.entries.last()) {
-                                    down = FocusRequester.Cancel
-                                }
-                                right = ContentEntry.requester
-                            }
-                            .then(
-                                if (category == activeCategory) {
-                                    Modifier.focusRequester(categoryEntryRequester)
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    )
-                }
-            }
-        }
-
-        saveableStateHolder.SaveableStateProvider(page.name) {
-            if (page.usesDesktopRedesignLayout()) {
-                // Settings redesign, milestone 1: only Subtitles uses the new page layout so far.
-                val parent = page.previousPage()
-                com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage(
-                    topInset = topOffset,
-                    onBack = if (parent != null) onNavigateBack else null,
-                    backLabel = stringResource(parent?.titleRes ?: Res.string.settings_redesign_group_watch),
-                    scrollToTopRequests = scrollToTopRequests,
-                )
-                return@SaveableStateProvider
-            }
-            var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
-            var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
-            var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
-            val hapticFeedback = LocalHapticFeedback.current
-            val hapticScope = rememberCoroutineScope()
-            fun openSearchTarget(target: SettingsSearchTarget) {
-                when (target) {
-                    is SettingsSearchTarget.Page -> {
-                        if (target.page.isEnabledByPolicy()) {
-                            openInlinePage(target.page)
-                        }
-                    }
-                    SettingsSearchTarget.Collections -> onCollectionsClick()
-                    SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
-                    SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
-                }
-            }
-
-            val listState = rememberLazyListState()
-            ScreenActivityEffect(listState) { screenActive ->
-                if (!screenActive) listState.stopScroll()
-            }
-            val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
-            val rootSearchRevealConnection = rememberSettingsRootSearchRevealConnection(
-                page = page,
-                listState = listState,
-                query = settingsSearchQuery,
-                searchVisible = rootSearchVisible,
-            ) {
-                rootSearchVisible = true
-                rootSearchRevealAnimating = true
-                hapticScope.launch {
-                    delay(SettingsSearchRevealHapticDelayMillis)
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-            }
-            LaunchedEffect(rootSearchRevealAnimating) {
-                if (rootSearchRevealAnimating) {
-                    delay(SettingsSearchRevealAnimationMillis)
-                    rootSearchRevealAnimating = false
-                }
-            }
-            LaunchedEffect(scrollToTopRequests) {
-                scrollToTopRequests.collect {
-                    listState.animateScrollToItem(0)
-                }
-            }
-            LaunchedEffect(listState, navBarScrollState) {
-                snapshotFlow {
-                    (listState.firstVisibleItemIndex * 80f) + listState.firstVisibleItemScrollOffset.toFloat()
-                }.collect { calculatedOffset ->
-                    if (calculatedOffset > 0f || listState.isScrollInProgress || listState.layoutInfo.totalItemsCount > 0) {
-                        navBarScrollState?.updateScrollOffset(AppScreenTab.Settings, calculatedOffset)
-                    }
-                }
-            }
-            val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
-            Box(modifier = Modifier.fillMaxSize().nuvioContentEntry()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(rootSearchRevealConnection),
-                    contentPadding = PaddingValues(
-                        start = 40.dp,
-                        top = topOffset,
-                        end = 40.dp,
-                        bottom = 40.dp + bottomOverlayPadding,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    if (showInternalHeader) {
-                        item {
-                            val previousPage = page.previousPage()
-                            TabletPageHeader(
-                                title = if (page == SettingsPage.Root) {
-                                    if (settingsSearchQuery.isBlank()) {
-                                        stringResource(activeCategory.labelRes)
-                                    } else {
-                                        stringResource(Res.string.compose_settings_page_root)
-                                    }
-                                } else {
-                                    stringResource(page.titleRes)
-                                },
-                                showBack = previousPage != null,
-                                onBack = onNavigateBack,
-                            )
-                        }
-                    }
-                    when (page) {
-                        SettingsPage.Root -> {
-                            settingsSearchRootContent(
-                                query = settingsSearchQuery,
-                                entries = {
-                                    settingsSearchEntries(
-                                        isTablet = true,
-                                        pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-                                        notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
-                                        externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
-                                        supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
-                                        accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
-                                        personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
-                                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                                        switchProfileAvailable = onSwitchProfile != null,
-                                        checkForUpdatesAvailable = onCheckForUpdatesClick != null,
-                                    )
-                                },
-                                isTablet = true,
-                                showSearchField = rootSearchVisible,
-                                animateSearchField = rootSearchRevealAnimating,
-                                onQueryChange = { settingsSearchQuery = it },
-                                onTargetClick = { openSearchTarget(it) },
-                            )
-                            if (settingsSearchQuery.isBlank()) {
-                                settingsRootContent(
-                                    isTablet = true,
-                                    onPageClick = ::openInlinePage,
-                                    onSwitchProfileClick = onSwitchProfile,
-                                    onWatchPartyClick = watchPartyRowClick,
-                                    showNotificationsEntry = AppFeaturePolicy.notificationsEnabled,
-                                    category = activeCategory,
-                                )
-                            }
-                        }
+    val watchPartyClick = watchPartyRow(onWatchPartyClick)
+    // Today's page bodies, shared by the tablet layout and the desktop shell (which shows several
+    // of them on one rail page until each is redrawn).
+    val legacyPageContent: LazyListScope.(SettingsPage) -> Unit = { p ->
+                    when (p) {
+                        SettingsPage.Root -> Unit
                         SettingsPage.Account -> accountSettingsContent(
                             isTablet = true,
                         )
@@ -1158,7 +985,7 @@ private fun TabletSettingsScreen(
                         SettingsPage.PlaybackBuffer,
                         SettingsPage.PlaybackP2p -> playbackSettingsContent(
                             isTablet = true,
-                            page = page,
+                            page = p,
                             onPageChange = ::openInlinePage,
                         )
                         SettingsPage.Streams -> streamsSettingsContent(
@@ -1284,6 +1111,339 @@ private fun TabletSettingsScreen(
                             mdbListConnected = mdbListConnected,
                             onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
                         )
+                        SettingsPage.Profiles -> if (onSwitchProfile != null) item {
+                            SettingsGroup(isTablet = true) {
+                                SettingsNavigationRow(
+                                    title = stringResource(Res.string.compose_settings_root_switch_profile_title),
+                                    description = stringResource(Res.string.compose_settings_root_switch_profile_description),
+                                    icon = Icons.Default.People,
+                                    isTablet = true,
+                                    onClick = onSwitchProfile,
+                                )
+                            }
+                        }
+                        SettingsPage.WatchParty -> if (watchPartyClick != null) item {
+                            SettingsGroup(isTablet = true) {
+                                SettingsNavigationRow(
+                                    title = stringResource(Res.string.party_title),
+                                    description = stringResource(Res.string.party_settings_description),
+                                    icon = Icons.Rounded.Groups,
+                                    isTablet = true,
+                                    onClick = watchPartyClick,
+                                )
+                            }
+                        }
+                        SettingsPage.NavigationBackground -> layoutSettingsContent(
+                            isTablet = true,
+                            liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                            onHomescreenClick = {},
+                            onMetaScreenClick = {},
+                            onStreamsClick = {},
+                            onCollectionsClick = onCollectionsClick,
+                            onContinueWatchingClick = {},
+                            onPosterCustomizationClick = {},
+                            onHoverPreviewClick = {},
+                            showPageLinks = false,
+                        )
+                        SettingsPage.Downloads -> item { PlaybackDownloadFolderSettings(isTablet = true) }
+                    }
+    }
+
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val categoryEntryRequester = remember { FocusRequester() }
+
+    if (isDesktop) {
+        val destinations = DesktopSettingsDestination.entries.filter { destination ->
+            when (destination) {
+                DesktopSettingsDestination.Profiles -> onSwitchProfile != null
+                DesktopSettingsDestination.WatchParty -> watchPartyClick != null
+                DesktopSettingsDestination.Plugins -> AppFeaturePolicy.pluginsEnabled
+                else -> destination.page.isEnabledByPolicy()
+            }
+        }
+        val openDesktopPage: (SettingsPage) -> Unit = { target ->
+            navBarScrollState?.expand()
+            onPageChange(target)
+        }
+        fun openDesktopSearchTarget(target: SettingsSearchTarget) {
+            when (target) {
+                is SettingsSearchTarget.Page -> if (target.page.isEnabledByPolicy()) openDesktopPage(target.page)
+                SettingsSearchTarget.Collections -> onCollectionsClick()
+                SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
+                SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
+            }
+        }
+        DesktopSettingsShell(
+            page = page,
+            destinations = destinations,
+            topInset = topOffset,
+            onOpenPage = openDesktopPage,
+            searchResults = { query, onDone ->
+                settingsSearchRootContent(
+                    query = query,
+                    entries = {
+                        settingsSearchEntries(
+                            isTablet = true,
+                            pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
+                            notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
+                            externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
+                            supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
+                            accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
+                            personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
+                            liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                            switchProfileAvailable = onSwitchProfile != null,
+                            checkForUpdatesAvailable = onCheckForUpdatesClick != null,
+                        )
+                    },
+                    isTablet = true,
+                    showSearchField = false,
+                    animateSearchField = false,
+                    onQueryChange = {},
+                    onTargetClick = { target ->
+                        onDone()
+                        openDesktopSearchTarget(target)
+                    },
+                    fieldWhileQuerying = false,
+                )
+            },
+        ) { shown, inset ->
+            val destination = shown.desktopDestination
+            val parent = shown.desktopParentPage
+            when {
+                shown == SettingsPage.Root -> DesktopSettingsOverviewInterim(
+                    destinations = destinations,
+                    topInset = inset,
+                    onOpenPage = openDesktopPage,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
+                    topInset = inset,
+                    onBack = null,
+                    backLabel = stringResource(Res.string.settings_redesign_group_watch),
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                else -> {
+                    val collectionsTitle = stringResource(Res.string.collections_header)
+                    val collectionsDescription = stringResource(Res.string.settings_content_discovery_collections_description)
+                    DesktopSettingsLegacyPageLayout(
+                        eyebrow = if (parent != null) stringResource(parent.desktopDestination.titleRes)
+                            else destination.group?.let { stringResource(it.labelRes) }.orEmpty(),
+                        title = stringResource(if (parent != null) shown.titleRes else destination.titleRes),
+                        description = if (parent != null) "" else stringResource(destination.descriptionRes),
+                        topInset = inset,
+                        onBack = if (parent != null) onNavigateBack else null,
+                        scrollToTopRequests = scrollToTopRequests,
+                    ) {
+                        (if (parent != null) listOf(shown) else destination.hosts).forEach { legacyPageContent(it) }
+                        if (parent == null && destination == DesktopSettingsDestination.Home) {
+                            // Today's Layout page links Collections beside Home's settings.
+                            item {
+                                SettingsGroup(isTablet = true) {
+                                    SettingsNavigationRow(
+                                        title = collectionsTitle,
+                                        description = collectionsDescription,
+                                        isTablet = true,
+                                        onClick = onCollectionsClick,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    Row(modifier = Modifier.fillMaxSize()) {
+        Surface(
+            modifier = Modifier
+                .width(280.dp)
+                .fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topOffset),
+            ) {
+                Text(
+                    text = stringResource(Res.string.compose_settings_page_root),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 20.dp),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Spacer(modifier = Modifier.height(10.dp))
+                SettingsCategory.entries.forEach { category ->
+                    SettingsSidebarItem(
+                        label = stringResource(category.labelRes),
+                        icon = category.icon,
+                        selected = category == activeCategory,
+                        onClick = {
+                            if (category != activeCategory || page != SettingsPage.Root) {
+                                if (onDesktopCategoryChange != null) {
+                                    onDesktopCategoryChange(category.name)
+                                } else localCategory = category.name
+                                navBarScrollState?.expand()
+                                if (onDesktopCategoryChange == null && page != SettingsPage.Root) {
+                                    onPageChange(SettingsPage.Root)
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .focusProperties {
+                                if (category == SettingsCategory.entries.first()) {
+                                    up = FocusRequester.Cancel
+                                }
+                                if (category == SettingsCategory.entries.last()) {
+                                    down = FocusRequester.Cancel
+                                }
+                                right = ContentEntry.requester
+                            }
+                            .then(
+                                if (category == activeCategory) {
+                                    Modifier.focusRequester(categoryEntryRequester)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                }
+            }
+        }
+
+        saveableStateHolder.SaveableStateProvider(page.name) {
+            var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
+            var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
+            var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
+            val hapticFeedback = LocalHapticFeedback.current
+            val hapticScope = rememberCoroutineScope()
+            fun openSearchTarget(target: SettingsSearchTarget) {
+                when (target) {
+                    is SettingsSearchTarget.Page -> {
+                        if (target.page.isEnabledByPolicy()) {
+                            openInlinePage(target.page)
+                        }
+                    }
+                    SettingsSearchTarget.Collections -> onCollectionsClick()
+                    SettingsSearchTarget.SwitchProfile -> onSwitchProfile?.invoke()
+                    SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
+                }
+            }
+
+            val listState = rememberLazyListState()
+            ScreenActivityEffect(listState) { screenActive ->
+                if (!screenActive) listState.stopScroll()
+            }
+            val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
+            val rootSearchRevealConnection = rememberSettingsRootSearchRevealConnection(
+                page = page,
+                listState = listState,
+                query = settingsSearchQuery,
+                searchVisible = rootSearchVisible,
+            ) {
+                rootSearchVisible = true
+                rootSearchRevealAnimating = true
+                hapticScope.launch {
+                    delay(SettingsSearchRevealHapticDelayMillis)
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
+            LaunchedEffect(rootSearchRevealAnimating) {
+                if (rootSearchRevealAnimating) {
+                    delay(SettingsSearchRevealAnimationMillis)
+                    rootSearchRevealAnimating = false
+                }
+            }
+            LaunchedEffect(scrollToTopRequests) {
+                scrollToTopRequests.collect {
+                    listState.animateScrollToItem(0)
+                }
+            }
+            LaunchedEffect(listState, navBarScrollState) {
+                snapshotFlow {
+                    (listState.firstVisibleItemIndex * 80f) + listState.firstVisibleItemScrollOffset.toFloat()
+                }.collect { calculatedOffset ->
+                    if (calculatedOffset > 0f || listState.isScrollInProgress || listState.layoutInfo.totalItemsCount > 0) {
+                        navBarScrollState?.updateScrollOffset(AppScreenTab.Settings, calculatedOffset)
+                    }
+                }
+            }
+            val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+            Box(modifier = Modifier.fillMaxSize().nuvioContentEntry()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(rootSearchRevealConnection),
+                    contentPadding = PaddingValues(
+                        start = 40.dp,
+                        top = topOffset,
+                        end = 40.dp,
+                        bottom = 40.dp + bottomOverlayPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    if (showInternalHeader) {
+                        item {
+                            val previousPage = page.previousPage()
+                            TabletPageHeader(
+                                title = if (page == SettingsPage.Root) {
+                                    if (settingsSearchQuery.isBlank()) {
+                                        stringResource(activeCategory.labelRes)
+                                    } else {
+                                        stringResource(Res.string.compose_settings_page_root)
+                                    }
+                                } else {
+                                    stringResource(page.titleRes)
+                                },
+                                showBack = previousPage != null,
+                                onBack = onNavigateBack,
+                            )
+                        }
+                    }
+                    when (page) {
+                        SettingsPage.Root -> {
+                            settingsSearchRootContent(
+                                query = settingsSearchQuery,
+                                entries = {
+                                    settingsSearchEntries(
+                                        isTablet = true,
+                                        pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
+                                        notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
+                                        externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
+                                        supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
+                                        accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
+                                        personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
+                                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                                        switchProfileAvailable = onSwitchProfile != null,
+                                        checkForUpdatesAvailable = onCheckForUpdatesClick != null,
+                                    )
+                                },
+                                isTablet = true,
+                                showSearchField = rootSearchVisible,
+                                animateSearchField = rootSearchRevealAnimating,
+                                onQueryChange = { settingsSearchQuery = it },
+                                onTargetClick = { openSearchTarget(it) },
+                            )
+                            if (settingsSearchQuery.isBlank()) {
+                                settingsRootContent(
+                                    isTablet = true,
+                                    onPageClick = ::openInlinePage,
+                                    onSwitchProfileClick = onSwitchProfile,
+                                    onWatchPartyClick = watchPartyRowClick,
+                                    showNotificationsEntry = AppFeaturePolicy.notificationsEnabled,
+                                    category = activeCategory,
+                                )
+                            }
+                        }
+                        else -> legacyPageContent(page)
                     }
                 }
                 if (isDesktop) {

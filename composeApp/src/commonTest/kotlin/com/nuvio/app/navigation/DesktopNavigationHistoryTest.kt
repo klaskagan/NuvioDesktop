@@ -3,7 +3,9 @@ package com.nuvio.app.navigation
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.nuvio.app.AppScreenTab
-import com.nuvio.app.features.settings.SettingsCategory
+import com.nuvio.app.features.settings.desktop.DesktopSettingsDestination
+import com.nuvio.app.features.settings.desktop.desktopDestination
+import com.nuvio.app.features.settings.desktop.desktopParentPage
 import com.nuvio.app.features.settings.SettingsPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -99,48 +101,109 @@ class DesktopNavigationHistoryTest {
         assertEquals(listOf(TabsRoute), navigator.routes)
         assertEquals(AppScreenTab.Settings, history.current.tab)
         assertEquals(SettingsPage.PairedTvs, history.current.settingsPage)
-        // Back walks the Settings parents first, then lands on Details.
-        repeat(4) { if (navigator.routes != listOf(TabsRoute, movie)) navigator.popBackStack() }
+        // Paired TVs is a rail page now (no Advanced parent): one Back lands on Details.
+        navigator.popBackStack()
         assertEquals(listOf(TabsRoute, movie), navigator.routes)
     }
 
-    @Test fun settingsBackUsesParentsAndSkipsSiblingVisits() {
+    /** The rail is flat: Back walks the pages visited, then leaves Settings. */
+    @Test fun settingsBackWalksVisitedRailPages() {
         navigator.selectDesktopTab(AppScreenTab.Settings)
         navigator.openDesktopSettings("Appearance")
         navigator.openDesktopSettings("Playback")
+        assertEquals(SettingsPage.PlaybackPlayer, history.current.settingsPage)
+        navigator.popBackStack()
+        assertEquals(SettingsPage.Appearance, history.current.settingsPage)
+        navigator.goForward()
+        assertEquals(SettingsPage.PlaybackPlayer, history.current.settingsPage)
+        navigator.popBackStack()
         navigator.popBackStack()
         assertEquals(SettingsPage.Root, history.current.settingsPage)
-        navigator.goForward()
-        assertEquals(SettingsPage.Playback, history.current.settingsPage)
-        navigator.popBackStack()
         navigator.popBackStack()
         assertEquals(AppScreenTab.Home, history.current.tab)
         assertFalse(navigator.canPopBackStack())
     }
 
-    @Test fun directSettingsJumpSynthesizesParentChainAndRestoresCategory() {
-        navigator.openDesktopSettings("PairedTvs")
+    /** Sub-pages (Media server, Licenses, Supporters) keep Back to their rail page. */
+    @Test fun settingsSubPageBackReturnsToItsRailPage() {
+        navigator.openDesktopSettings("MediaServer")
+        assertEquals(SettingsPage.MediaServer, history.current.settingsPage)
         navigator.popBackStack()
-        assertEquals(SettingsPage.Advanced, history.current.settingsPage)
-        navigator.popBackStack()
-        assertEquals(SettingsPage.Root, history.current.settingsPage)
-        assertEquals(SettingsCategory.System, history.current.settingsCategory)
+        assertEquals(SettingsPage.MediaServers, history.current.settingsPage)
         navigator.goForward()
-        assertEquals(SettingsPage.Advanced, history.current.settingsPage)
-        navigator.goForward()
-        assertEquals(SettingsPage.PairedTvs, history.current.settingsPage)
-        navigator.openDesktopSettings("Root", "About")
-        navigator.selectDesktopTab(AppScreenTab.Library)
+        assertEquals(SettingsPage.MediaServer, history.current.settingsPage)
+        navigator.openDesktopSettings("LicensesAttributions")
         navigator.popBackStack()
-        assertEquals(SettingsCategory.System, history.current.settingsCategory)
-        assertEquals(SettingsPage.Root, history.current.settingsPage)
+        assertEquals(SettingsPage.About, history.current.settingsPage)
+    }
+
+    /** Design doc "Decisions and motion": every old SettingsPage name opens its new rail page. */
+    @Test fun oldSettingsPageNamesOpenTheirRailPage() {
+        val expected = mapOf(
+            "Root" to SettingsPage.Root,
+            "Account" to SettingsPage.Account,
+            "Layout" to SettingsPage.Homescreen,
+            "Homescreen" to SettingsPage.Homescreen,
+            "ContinueWatching" to SettingsPage.Homescreen,
+            "PosterCustomization" to SettingsPage.PosterCustomization,
+            "HoverPreview" to SettingsPage.PosterCustomization,
+            "MetaScreen" to SettingsPage.MetaScreen,
+            "Appearance" to SettingsPage.Appearance,
+            "Playback" to SettingsPage.PlaybackPlayer,
+            "PlaybackPlayer" to SettingsPage.PlaybackPlayer,
+            "PlaybackInterface" to SettingsPage.PlaybackPlayer,
+            "PlaybackStreamSelection" to SettingsPage.PlaybackStreamSelection,
+            "Streams" to SettingsPage.PlaybackStreamSelection,
+            "PlaybackUpNext" to SettingsPage.PlaybackUpNext,
+            "PlaybackSkipSegments" to SettingsPage.PlaybackUpNext,
+            "PlaybackAudio" to SettingsPage.PlaybackAudio,
+            "PlaybackSubtitles" to SettingsPage.PlaybackSubtitles,
+            "PlaybackVideo" to SettingsPage.PlaybackVideo,
+            "PlaybackBuffer" to SettingsPage.PlaybackVideo,
+            "PlaybackP2p" to SettingsPage.PlaybackP2p,
+            "ContentDiscovery" to SettingsPage.ContentDiscovery,
+            "Go3" to SettingsPage.Integrations,
+            "Addons" to SettingsPage.Addons,
+            "Plugins" to SettingsPage.Plugins,
+            "MediaServers" to SettingsPage.MediaServers,
+            "MediaServer" to SettingsPage.MediaServer,
+            "TraktAuthentication" to SettingsPage.TraktAuthentication,
+            "MdbListRatings" to SettingsPage.MdbListRatings,
+            "TmdbEnrichment" to SettingsPage.TmdbEnrichment,
+            "Debrid" to SettingsPage.Debrid,
+            "Integrations" to SettingsPage.Integrations,
+            "Notifications" to SettingsPage.Notifications,
+            "PairedTvs" to SettingsPage.PairedTvs,
+            "Advanced" to SettingsPage.Advanced,
+            "About" to SettingsPage.About,
+            "SupportersContributors" to SettingsPage.SupportersContributors,
+            "LicensesAttributions" to SettingsPage.LicensesAttributions,
+        )
+        for ((old, page) in expected) {
+            navigator.openDesktopSettings(old)
+            assertEquals(page, history.current.settingsPage, "old name $old")
+        }
+        // The rail lights the parent of a sub-page.
+        assertEquals(DesktopSettingsDestination.About, SettingsPage.LicensesAttributions.desktopParentPage?.desktopDestination)
+    }
+
+    /** Nothing is dropped: every old page is shown by its rail page, is a sub-page, or is a hub whose rows moved. */
+    @Test fun everyOldSettingsPageKeepsAPlaceInTheRail() {
+        val hubs = setOf(SettingsPage.Layout, SettingsPage.Playback, SettingsPage.PlaybackBuffer)
+        for (page in SettingsPage.entries) {
+            if (page in hubs || page == SettingsPage.Root || page.desktopParentPage != null) continue
+            assertTrue(page in page.desktopDestination.hosts, "$page is not shown by ${page.desktopDestination}")
+        }
+        for (destination in DesktopSettingsDestination.entries) {
+            assertEquals(destination, destination.page.desktopDestination)
+        }
     }
 
     @Test fun switchingTabsRetainsSettingsPage() {
         navigator.openDesktopSettings("HoverPreview")
         navigator.selectDesktopTab(AppScreenTab.Library)
         navigator.selectDesktopTab(AppScreenTab.Settings)
-        assertEquals(SettingsPage.HoverPreview, history.current.settingsPage)
+        assertEquals(SettingsPage.PosterCustomization, history.current.settingsPage)
     }
 
     @Test fun playbackCannotBeRestoredByForward() {

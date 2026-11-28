@@ -273,6 +273,28 @@ internal enum class SettingsPage(
         category = SettingsCategory.Services,
         parentPage = Root,
     ),
+
+    // Desktop rail pages with no page of their own before the Settings redesign (design doc "Pages").
+    Profiles(
+        titleRes = Res.string.settings_dest_profiles,
+        category = SettingsCategory.You,
+        parentPage = Root,
+    ),
+    WatchParty(
+        titleRes = Res.string.settings_dest_watch_party,
+        category = SettingsCategory.You,
+        parentPage = Root,
+    ),
+    NavigationBackground(
+        titleRes = Res.string.settings_dest_navigation,
+        category = SettingsCategory.Look,
+        parentPage = Root,
+    ),
+    Downloads(
+        titleRes = Res.string.settings_dest_downloads,
+        category = SettingsCategory.Watch,
+        parentPage = Root,
+    ),
 }
 
 internal val SettingsPage.opensInlineOnTablet: Boolean
@@ -327,4 +349,8 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.PlaybackVideo -> Icons.Default.VideoSettings
         SettingsPage.PlaybackBuffer -> Icons.Default.NetworkCheck
         SettingsPage.PlaybackP2p -> Icons.Default.Hub
+        SettingsPage.Profiles -> Icons.Default.Person
+        SettingsPage.WatchParty -> Icons.Default.Person
+        SettingsPage.NavigationBackground -> Icons.Default.GridView
+        SettingsPage.Downloads -> Icons.Default.Layers
     }

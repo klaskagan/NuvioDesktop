@@ -330,8 +330,23 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
     - New string keys with English fallback.
     - No semicolons in any user-facing text.
 - **Old page names must keep working.** Desktop history, deep links and `settingsCategoryForName`
-  store `SettingsPage` names. Map each old name to its new page; the table is in the doc's
-  "Decisions and motion". `DesktopNavigationHistoryTest` must cover the mapping.
+  store `SettingsPage` names. `features/settings/desktop/DesktopSettingsNavigation.kt` maps each
+  old name to its rail page (`desktopDestination`, `desktopCanonicalPage`), following the doc's
+  "Decisions and motion" table. `NuvioNavigator.openDesktopSettings` canonicalizes on the way in,
+  so history only holds rail pages. `DesktopNavigationHistoryTest` covers the whole table and
+  checks that every old page is hosted by its rail page (nothing dropped).
+- **Shell (build step 1):** `DesktopSettingsShell.kt` draws the rail (search, Overview pinned,
+  six groups, auto-scroll to the active page) and switches pages with the hero-carousel fade and
+  12 dp lift. Desktop always uses it, at any window width. A rail page not redrawn yet shows
+  today's page bodies (`DesktopSettingsDestination.hosts`, via `legacyPageContent` in
+  `SettingsScreen.kt`) inside `DesktopSettingsLegacyPageLayout`, which has the same title block
+  and column width. To redraw a page, give it a `DesktopSettingsPageLayout` body and drop it from
+  `legacyPageContent`. Back on desktop walks visited pages. Only sub-pages (`desktopParentPage`:
+  Media server, Supporters, Licenses) have a parent and a back link.
+- **Lazy-list effects must wait for layout.** The rail's auto-scroll first ran before the rail
+  was measured, saw an empty `visibleItemsInfo`, and scrolled every page to the top
+  (`DesktopTabHistoryUiTest` caught it). Wait for `layoutInfo.viewportSize` to be non-zero before
+  deciding whether an item is visible.
 - **Nothing is dropped.** Every control, action, count, badge, description and confirmation in
   today's Settings keeps a place in the redesign. Only Android or iOS-only rows are hidden on desktop.
   On 28 Nov the first page drafts dropped Addons' overview counts, version, badges, description,
@@ -350,8 +365,8 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   640 + 340 columns, scroll-spy "On this page", sticky preview, narrow strip and pills, the faded
   viewport under the bar) and `DesktopSettingsControls.kt` (row, toggle, segmented, dropdown,
   slider, swatches, dependent rows). A page joins by passing its `SettingsPage` to
-  `usesDesktopRedesignLayout()` in `SettingsScreen.kt`, which also turns the shell backdrop on for
-  it. Subtitles (`DesktopSubtitlesSettingsPage`) is the reference; `DesktopSubtitlesSettingsPageTest`
+  `usesDesktopRedesignLayout()` in `SettingsScreen.kt`. The shell backdrop is on for every desktop
+  Settings page. Subtitles (`DesktopSubtitlesSettingsPage`) is the reference; `DesktopSubtitlesSettingsPageTest`
   covers scroll-spy, preview updates and the narrow layout, and `SettingsSubtitlesCaptureTest`
   writes 1360 and 1100 wide PNGs to `build/reports/settings-subtitles`.
 - **Resolve strings outside lazy items.** A section's rows compose inside scroll handling

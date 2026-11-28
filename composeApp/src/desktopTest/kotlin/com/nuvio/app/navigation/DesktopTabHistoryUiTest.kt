@@ -22,6 +22,8 @@ import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.settings.SettingsPage
 import com.nuvio.app.features.settings.SettingsScreen
 import java.io.File
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsSelected
 import javax.imageio.ImageIO
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -64,19 +66,22 @@ class DesktopTabHistoryUiTest {
         compose.onNodeWithText("Search").assertExists()
         val searchInstance = instances[AppScreenTab.Search]
         compose.runOnIdle { navigator.openDesktopSettings("HoverPreview") }
-        compose.onNodeWithText("Enable Hover Preview").assertExists()
+        // An old page name opens its rail page: Hover preview lives on Posters & hover.
+        compose.onNodeWithTag("settings_rail_PostersHover").assertIsSelected()
         val directory = File("build/reports/tab-history").apply { mkdirs() }
         ImageIO.write(compose.onRoot().captureToImage().toAwtImage(), "png", File(directory, "settings-$width.png"))
         compose.runOnIdle { navigator.selectDesktopTab(AppScreenTab.Library) }
         compose.onNodeWithText("Library").assertExists()
         compose.runOnIdle { navigator.popBackStack() }
-        compose.onNodeWithText("Enable Hover Preview").assertExists()
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.runOnIdle { assertEquals(SettingsPage.Layout, history.current.settingsPage) }
+        compose.onNodeWithTag("settings_rail_PostersHover").assertIsSelected()
+        compose.onNodeWithTag("settings_rail_Appearance").performClick()
+        compose.runOnIdle { assertEquals(SettingsPage.Appearance, history.current.settingsPage) }
+        compose.onNodeWithTag("settings_rail_Appearance").assertIsSelected()
+        compose.runOnIdle { navigator.popBackStack() }
+        compose.onNodeWithTag("settings_rail_PostersHover").assertIsSelected()
         compose.runOnIdle { navigator.goForward() }
-        compose.onNodeWithText("Enable Hover Preview").assertExists()
+        compose.onNodeWithTag("settings_rail_Appearance").assertIsSelected()
         compose.runOnIdle {
-            navigator.popBackStack()
             navigator.popBackStack()
             navigator.popBackStack()
         }
