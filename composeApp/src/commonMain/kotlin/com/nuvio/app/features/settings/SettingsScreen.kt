@@ -107,6 +107,7 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_page_root
+import nuvio.composeapp.generated.resources.settings_redesign_group_watch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -123,6 +124,14 @@ private fun watchPartyRow(onClick: () -> Unit): (() -> Unit)? {
     val available by PartyRepository.available.collectAsStateWithLifecycle()
     return onClick.takeIf { available }
 }
+
+/** Desktop Settings pages already drawn in the redesign's page layout (design doc "Pages"). */
+internal fun SettingsPage.usesDesktopRedesignLayout(): Boolean =
+    isDesktop && this == SettingsPage.PlaybackSubtitles
+
+/** Whether the Settings tab draws the shell backdrop for [pageName] (redesigned pages only). */
+internal fun settingsPageUsesShellBackdrop(pageName: String?): Boolean =
+    pageName != null && runCatching { SettingsPage.valueOf(pageName) }.getOrNull()?.usesDesktopRedesignLayout() == true
 
 private fun SettingsPage.isEnabledByPolicy(): Boolean =
     when (this) {
@@ -991,6 +1000,17 @@ private fun TabletSettingsScreen(
         }
 
         saveableStateHolder.SaveableStateProvider(page.name) {
+            if (page.usesDesktopRedesignLayout()) {
+                // Settings redesign, milestone 1: only Subtitles uses the new page layout so far.
+                val parent = page.previousPage()
+                com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage(
+                    topInset = topOffset,
+                    onBack = if (parent != null) onNavigateBack else null,
+                    backLabel = stringResource(parent?.titleRes ?: Res.string.settings_redesign_group_watch),
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                return@SaveableStateProvider
+            }
             var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
             var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
             var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }

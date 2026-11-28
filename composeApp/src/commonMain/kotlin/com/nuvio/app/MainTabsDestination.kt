@@ -174,7 +174,12 @@ internal fun MainTabsDestination(
         val shellBackdropMode = LocalShellBackdropMode.current
         val shellBackdropController = remember { if (isDesktop) BackdropFocusController() else null }
         val shellBackdropEnabled = shellBackdropController != null && shellBackdropMode != ShellBackdropMode.Solid
-        val shellBackdropVisible = shellBackdropEnabled && selectedTab in ShellBackdropTabs
+        val shellBackdropVisible = shellBackdropEnabled && (
+            selectedTab in ShellBackdropTabs ||
+                // Redesigned Settings pages (Subtitles so far) sit on the backdrop too.
+                (selectedTab == AppScreenTab.Settings &&
+                    com.nuvio.app.features.settings.settingsPageUsesShellBackdrop(state.desktopSettingsPageName))
+            )
         val shellBackdropAlpha by animateFloatAsState(
             targetValue = if (shellBackdropVisible) 1f else 0f,
             animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),

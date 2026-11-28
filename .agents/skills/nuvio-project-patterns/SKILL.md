@@ -346,6 +346,19 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   and Option+↑/↓. No up/down arrow buttons.
 - **One setting registry** (id, page, label, control, search words) feeds the rail search, the Add
   popover and Overview card ids. Don't keep a second list.
+- **Page layout is shared:** `features/settings/desktop/DesktopSettingsPageLayout.kt` (title block,
+  640 + 340 columns, scroll-spy "On this page", sticky preview, narrow strip and pills, the faded
+  viewport under the bar) and `DesktopSettingsControls.kt` (row, toggle, segmented, dropdown,
+  slider, swatches, dependent rows). A page joins by passing its `SettingsPage` to
+  `usesDesktopRedesignLayout()` in `SettingsScreen.kt`, which also turns the shell backdrop on for
+  it. Subtitles (`DesktopSubtitlesSettingsPage`) is the reference; `DesktopSubtitlesSettingsPageTest`
+  covers scroll-spy, preview updates and the narrow layout, and `SettingsSubtitlesCaptureTest`
+  writes 1360 and 1100 wide PNGs to `build/reports/settings-subtitles`.
+- **Resolve strings outside lazy items.** A section's rows compose inside scroll handling
+  (`performScrollToKey`, a mouse wheel), and a first blocking `stringResource` load there never
+  finished: the UI test hung for 40 minutes on line 1 of a not yet shown section. Resolve every
+  string in the page's own composition and pass plain text into the section lambdas (formatted
+  values: resolve the pattern once with a placeholder). Regression: the page test's wheel scroll.
 - **Branch:** a worktree cut from `nuvio-redesign`, merged back there, never into develop.
 - **Finish:** check the frame in the running app, update its `STATUS` row and `CHANGELOG` in
   `gen_settings.py`, regenerate, republish both pages, and say what changed in the tracker.

@@ -1,0 +1,441 @@
+package com.nuvio.app.features.settings.desktop
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.RedesignColors
+import com.nuvio.app.core.ui.RedesignMenuButton
+import com.nuvio.app.core.ui.RedesignMenuOption
+import com.nuvio.app.core.ui.RedesignPillButton
+import com.nuvio.app.core.ui.RedesignPillGroup
+import com.nuvio.app.core.ui.RedesignSwitch
+import com.nuvio.app.core.ui.RedesignTileShape
+import com.nuvio.app.core.ui.redesignText
+import kotlin.math.roundToInt
+
+/*
+ * Rows and controls of the desktop Settings redesign (design doc "Pages" frames, `row()`, `grp()`,
+ * `tg()`, `seg()`, `dd()`, `slider()` and `swatches()` in the generator). Control rule: toggle for
+ * on/off, segmented for 2 to 4 short options, dropdown for 5 or more, slider with a value readout.
+ */
+
+/** The frosted group behind a section's rows (`.grp`). */
+internal val SettingsGroupFill = Color(0xFF18191D).copy(alpha = 0.62f)
+internal val SettingsGroupLine = Color.White.copy(alpha = 0.08f)
+
+/** One focus ring everywhere: 2 dp white at 70%, 3 dp outside the control's shape. */
+internal fun Modifier.settingsFocusRing(focused: Boolean, corner: Dp = 12.dp): Modifier = drawBehind {
+    if (!focused) return@drawBehind
+    val gap = 3.dp.toPx()
+    val stroke = 2.dp.toPx()
+    val inset = -(gap + stroke / 2f)
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.7f),
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - inset * 2, size.height - inset * 2),
+        cornerRadius = CornerRadius(corner.toPx() + gap),
+        style = Stroke(stroke),
+    )
+}
+
+/** A section's frosted group. Rows are separated by hairlines drawn by [SettingsRow]. */
+@Composable
+internal fun SettingsRowGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(RedesignTileShape).background(SettingsGroupFill)
+            .border(1.dp, SettingsGroupLine, RedesignTileShape),
+        content = content,
+    )
+}
+
+/**
+ * One settings row: label, optional description and a trailing control. [onClick] makes the whole
+ * row the hit target (toggles). A disabled row (for example while an external player owns
+ * subtitles) dims, the only case of dimming: rows that depend on another row on the page hide
+ * instead ([SettingsDependentRows]).
+ */
+@Composable
+internal fun SettingsRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    first: Boolean = false,
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    role: Role? = null,
+    rowSemantics: (androidx.compose.ui.semantics.SemanticsPropertyReceiver.() -> Unit)? = null,
+    tag: String? = null,
+    control: @Composable RowScope.() -> Unit = {},
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val hoverFill by animateColorAsState(
+        if (hovered && onClick != null && enabled) Color.White.copy(alpha = 0.05f) else Color.Transparent,
+        tween(160), label = "settings_row_hover",
+    )
+    val contentAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, tween(200), label = "settings_row_alpha")
+    Column(modifier.fillMaxWidth()) {
+        if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(SettingsGroupLine))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                .settingsFocusRing(focused, 12.dp)
+                .background(hoverFill)
+                .hoverable(interaction)
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
+                    } else Modifier,
+                )
+                .then(rowSemantics?.let { Modifier.semantics(properties = it) } ?: Modifier)
+                .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
+                .graphicsLayer { alpha = contentAlpha }
+                .padding(horizontal = 18.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = redesignText(14.5.sp, FontWeight.Medium))
+                if (description != null) {
+                    Text(
+                        description,
+                        style = redesignText(12.5.sp, color = RedesignColors.textMuted, lineHeight = 17.sp),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            control()
+        }
+    }
+}
+
+/** A toggle row: the whole row flips the switch. */
+@Composable
+internal fun SettingsToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
+    first: Boolean = false,
+    enabled: Boolean = true,
+    tag: String? = null,
+) {
+    SettingsRow(
+        title = title,
+        description = description,
+        first = first,
+        enabled = enabled,
+        role = Role.Switch,
+        onClick = { onCheckedChange(!checked) },
+        rowSemantics = { toggleableState = if (checked) ToggleableState.On else ToggleableState.Off },
+        tag = tag,
+    ) {
+        RedesignSwitch(checked)
+    }
+}
+
+/**
+ * Rows that only matter while [visible] (Patterns, "Dependent rows"): they expand under their parent
+ * in 200 ms, collapse when it changes back, and are tinted for a second when revealed so the eye
+ * finds them. Never greyed out.
+ */
+@Composable
+internal fun SettingsDependentRows(visible: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    val state = remember { MutableTransitionState(visible) }
+    state.targetState = visible
+    val tint = remember { Animatable(0f) }
+    LaunchedEffect(visible) {
+        if (visible && !state.currentState) {
+            tint.snapTo(1f)
+            tint.animateTo(0f, tween(1000, delayMillis = 200))
+        }
+    }
+    AnimatedVisibility(
+        visibleState = state,
+        enter = expandVertically(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+        exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(160)),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().drawBehind {
+                if (tint.value > 0f) drawRect(Color(0xFFBFE6D4).copy(alpha = 0.06f * tint.value))
+            },
+            content = content,
+        )
+    }
+}
+
+/** Segmented control for 2 to 4 short exclusive options. */
+@Composable
+internal fun <T> SettingsSegmented(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    tag: String? = null,
+) {
+    RedesignPillGroup(
+        options = options,
+        selected = selected,
+        label = label,
+        onSelect = onSelect,
+        optionTag = tag?.let { prefix -> { option: T -> "${prefix}_$option" } },
+    )
+}
+
+/** Dropdown for 5 or more, or long, values. The menu opens under the pill, end aligned. */
+@Composable
+internal fun <T> SettingsDropdown(
+    label: String,
+    options: List<RedesignMenuOption<T>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    tag: String? = null,
+) {
+    Box(Modifier.widthIn(max = 220.dp)) {
+        RedesignMenuButton(
+            label = label,
+            options = options,
+            selected = selected,
+            onSelect = onSelect,
+            alignEnd = true,
+            tag = tag,
+        )
+    }
+}
+
+/** A value pill that opens an editor (the font picker): looks like a dropdown. */
+@Composable
+internal fun SettingsValueButton(label: String, onClick: () -> Unit, tag: String? = null) {
+    Box(Modifier.widthIn(max = 220.dp)) {
+        RedesignPillButton(
+            label = label,
+            onClick = onClick,
+            trailing = Icons.Rounded.KeyboardArrowDown,
+            modifier = tag?.let { Modifier.testTag(it) } ?: Modifier,
+        )
+    }
+}
+
+@Composable
+internal fun SettingsButton(label: String, onClick: () -> Unit, tag: String? = null) {
+    RedesignPillButton(label = label, onClick = onClick, modifier = tag?.let { Modifier.testTag(it) } ?: Modifier)
+}
+
+/**
+ * The design's slider: a 140 dp, 4 dp track with a 16 dp white thumb and its value to the right.
+ * Click or drag anywhere on the track. With focus, ← → (and ↓ ↑) move one [step].
+ */
+@Composable
+internal fun SettingsSlider(
+    value: Int,
+    range: IntRange,
+    step: Int,
+    valueText: String,
+    contentDescription: String,
+    onValueChange: (Int) -> Unit,
+    enabled: Boolean = true,
+    tag: String? = null,
+) {
+    val span = (range.last - range.first).coerceAtLeast(1)
+    val latestValue by rememberUpdatedState(value)
+    val latestChange by rememberUpdatedState(onValueChange)
+    var widthPx by remember { mutableFloatStateOf(1f) }
+    fun snapped(raw: Float): Int {
+        val steps = ((raw - range.first) / step).roundToInt()
+        return (range.first + steps * step).coerceIn(range.first, range.last)
+    }
+    fun emit(next: Int) {
+        if (next != latestValue) latestChange(next)
+    }
+    fun fromX(x: Float) = snapped(range.first + (x / widthPx).coerceIn(0f, 1f) * span)
+    val fraction = ((value - range.first).toFloat() / span).coerceIn(0f, 1f)
+    val shown by animateFloatAsState(fraction, tween(90), label = "settings_slider")
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val thumb by animateDpAsState(if (focused) 18.dp else 16.dp, tween(140), label = "settings_slider_thumb")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        BoxWithConstraints(
+            Modifier.width(140.dp).height(24.dp)
+                .focusable(enabled, interaction)
+                .onKeyEvent { event ->
+                    if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    when (event.key) {
+                        Key.DirectionRight, Key.DirectionUp -> { emit((latestValue + step).coerceAtMost(range.last)); true }
+                        Key.DirectionLeft, Key.DirectionDown -> { emit((latestValue - step).coerceAtLeast(range.first)); true }
+                        else -> false
+                    }
+                }
+                .pointerInput(enabled, range, step) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        emit(fromX(down.position.x))
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            emit(fromX(change.position.x))
+                            change.consume()
+                        }
+                    }
+                }
+                .semantics {
+                    this.contentDescription = contentDescription
+                    stateDescription = valueText
+                    progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.first.toFloat()..range.last.toFloat(), (span / step - 1).coerceAtLeast(0))
+                    setProgress { target -> emit(snapped(target)); true }
+                }
+                .then(tag?.let { Modifier.testTag(it) } ?: Modifier),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+            val track = maxWidth
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)))
+            Box(Modifier.width(track * shown).height(4.dp).clip(CircleShape).background(RedesignColors.textPrimary))
+            Box(
+                Modifier.offset(x = track * shown - thumb / 2).size(thumb)
+                    .settingsFocusRing(focused, thumb / 2)
+                    .clip(CircleShape).background(Color.White),
+            )
+        }
+        Text(
+            valueText,
+            style = redesignText(13.5.sp, FontWeight.Medium, RedesignColors.textSecondary),
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.widthIn(min = 44.dp),
+        )
+    }
+}
+
+/** One colour choice for [SettingsSwatches]. */
+internal data class SettingsSwatch(val color: Color, val name: String)
+
+/** Colour swatches (26 dp circles, the selected one ringed), not chips. */
+@Composable
+internal fun SettingsSwatches(
+    swatches: List<SettingsSwatch>,
+    selected: Color,
+    onSelect: (Color) -> Unit,
+    tag: String? = null,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        swatches.forEachIndexed { index, swatch ->
+            val isSelected = swatch.color.sameRgb(selected)
+            val interaction = remember { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            val focused by interaction.collectIsFocusedAsState()
+            val ring by animateColorAsState(
+                when {
+                    isSelected -> RedesignColors.textPrimary
+                    hovered -> Color.White.copy(alpha = 0.35f)
+                    else -> Color.Transparent
+                },
+                tween(160), label = "swatch_ring",
+            )
+            Box(
+                Modifier.size(28.dp)
+                    .settingsFocusRing(focused, 14.dp)
+                    .border(2.dp, ring, CircleShape)
+                    .padding(4.dp)
+                    .clip(CircleShape)
+                    .background(swatch.color)
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton) { onSelect(swatch.color) }
+                    .semantics {
+                        contentDescription = swatch.name
+                        this.selected = isSelected
+                    }
+                    .then(tag?.let { Modifier.testTag("${it}_$index") } ?: Modifier),
+            )
+        }
+    }
+}
+
+internal fun Color.sameRgb(other: Color): Boolean =
+    (red * 255).roundToInt() == (other.red * 255).roundToInt() &&
+        (green * 255).roundToInt() == (other.green * 255).roundToInt() &&
+        (blue * 255).roundToInt() == (other.blue * 255).roundToInt()

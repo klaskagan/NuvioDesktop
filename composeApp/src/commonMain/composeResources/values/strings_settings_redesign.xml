@@ -1,0 +1,81 @@
+<resources>
+    <!-- Desktop Settings redesign: shared page layout. No semicolons in any of these. -->
+    <string name="settings_redesign_on_this_page">On this page</string>
+    <string name="settings_redesign_live_preview">Live preview</string>
+    <string name="settings_redesign_show_preview">Show the live preview</string>
+    <string name="settings_redesign_hide_preview">Hide the live preview</string>
+    <string name="settings_redesign_back_to">Back to %1$s</string>
+    <string name="settings_redesign_reset">Reset</string>
+    <string name="settings_redesign_value_percent">%1$d%</string>
+    <string name="settings_redesign_value_dp">%1$d dp</string>
+    <string name="settings_redesign_value_ms">%1$d ms</string>
+    <string name="settings_redesign_group_watch">Watch</string>
+
+    <!-- Subtitles page -->
+    <string name="settings_subtitles_page_description">Languages, automatic sync and how subtitles look.</string>
+    <string name="settings_subtitles_section_languages">Languages</string>
+    <string name="settings_subtitles_section_sync">Automatic sync</string>
+    <string name="settings_subtitles_section_style">Style</string>
+    <string name="settings_subtitles_section_rendering">Rendering</string>
+    <string name="settings_subtitles_external_player_note">You play in an external app, so it handles subtitles. These settings apply in the Nuvio player.</string>
+
+    <string name="settings_subtitles_preferred_language">Preferred language</string>
+    <string name="settings_subtitles_second_language">Second language</string>
+    <string name="settings_subtitles_second_language_description">Used when the preferred language isn’t available</string>
+    <string name="settings_subtitles_only_preferred">Only preferred languages</string>
+    <string name="settings_subtitles_only_preferred_description">Hide subtitles in other languages from the list</string>
+    <string name="settings_subtitles_forced">Forced subtitles</string>
+    <string name="settings_subtitles_forced_description">When the audio already matches your language. If there are none, no subtitles are picked.</string>
+    <string name="settings_subtitles_hide_sdh">Hide sound descriptions</string>
+    <string name="settings_subtitles_hide_sdh_description">Removes SDH labels like [door slams] and speaker names</string>
+    <string name="settings_subtitles_rewind">Show subtitles on rewind</string>
+    <string name="settings_subtitles_rewind_description">When subtitles are off or only forced ones show, regular subtitles appear until playback catches up</string>
+
+    <string name="settings_subtitles_sync">Sync add-on subtitles to the video</string>
+    <string name="settings_subtitles_sync_description">Matches their timing to the subtitles embedded in the video</string>
+    <string name="settings_subtitles_sync_search">Search</string>
+    <string name="settings_subtitles_sync_search_quick">Quick</string>
+    <string name="settings_subtitles_sync_search_thorough">Thorough</string>
+    <string name="settings_subtitles_sync_search_quick_description">Uses the first strong match. Only confident matches are applied.</string>
+    <string name="settings_subtitles_sync_search_thorough_description">Keeps comparing tracks for a closer match. Only confident matches are applied.</string>
+    <string name="settings_subtitles_tolerance">Tolerance</string>
+    <string name="settings_subtitles_tolerance_description">Leave timing alone when the shift is this small or smaller</string>
+
+    <string name="settings_subtitles_style_description">Applies to text subtitles. Styled ASS and image subtitles keep their own look.</string>
+    <string name="settings_subtitles_font">Font</string>
+    <string name="settings_subtitles_size">Size</string>
+    <string name="settings_subtitles_bold">Bold</string>
+    <string name="settings_subtitles_text_color">Text color</string>
+    <string name="settings_subtitles_text_opacity">Text opacity</string>
+    <string name="settings_subtitles_background_color">Background color</string>
+    <string name="settings_subtitles_background_opacity">Background opacity</string>
+    <string name="settings_subtitles_corner_roundness">Corner roundness</string>
+    <string name="settings_subtitles_outline">Outline</string>
+    <string name="settings_subtitles_outline_description">Draws a border around the text</string>
+    <string name="settings_subtitles_outline_color">Outline color</string>
+    <string name="settings_subtitles_outline_width">Outline width</string>
+    <string name="settings_subtitles_shadow">Drop shadow</string>
+    <string name="settings_subtitles_shadow_description">Separates text from bright scenes</string>
+    <string name="settings_subtitles_shadow_opacity">Shadow opacity</string>
+    <string name="settings_subtitles_shadow_size">Shadow size</string>
+    <string name="settings_subtitles_vertical_offset">Vertical offset</string>
+    <string name="settings_subtitles_vertical_offset_description">How far subtitles sit above the bottom of the video</string>
+    <string name="settings_subtitles_reset_style">Reset style</string>
+    <string name="settings_subtitles_reset_style_description">Back to the default font, size, colors and effects</string>
+
+    <string name="settings_subtitles_advanced_rendering">Advanced subtitle rendering</string>
+    <string name="settings_subtitles_advanced_rendering_description">Uses libass for ASS and SSA subtitles, with their styles, positions and animations. Experimental.</string>
+
+    <string name="settings_subtitles_preview_line">I don’t think we should be talking about this here.</string>
+
+    <string name="settings_color_white">White</string>
+    <string name="settings_color_yellow">Yellow</string>
+    <string name="settings_color_cyan">Cyan</string>
+    <string name="settings_color_red">Red</string>
+    <string name="settings_color_mint">Mint</string>
+    <string name="settings_color_purple">Purple</string>
+    <string name="settings_color_orange">Orange</string>
+    <string name="settings_color_green">Green</string>
+    <string name="settings_color_blue">Blue</string>
+    <string name="settings_color_black">Black</string>
+</resources>
