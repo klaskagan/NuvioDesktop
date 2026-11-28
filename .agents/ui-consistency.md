@@ -479,6 +479,14 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 
 ## Styling, meaning, and settings
 
+Never use a semicolon in user-facing text: strings, labels, descriptions, errors,
+toasts, or design-doc copy. Split the sentence, or use a comma or "and" (owner's
+rule, 28 Nov 2026). Three existing strings still have one:
+`settings_playback_subtitle_use_forced_description`,
+`settings_p2p_clear_cache_usage_pending` and `favorites_error_message`. Fix them
+when you next touch those strings. To check, grep the `composeResources/values`
+strings for `;` outside entities.
+
 When Settings categories or parent pages change, update desktop history defaults
 and retained category-name mappings as well as both responsive Settings screens.
 The grouped Settings reorganization exposed stale desktop enum references during

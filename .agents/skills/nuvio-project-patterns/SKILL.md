@@ -305,6 +305,51 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
   `CHANGELOG`, regenerate, republish both pages, and say what changed in the tracker.
 
+## Settings redesign: design doc and build tracker
+
+Applies to any change or bug in desktop Settings: the rail, Overview (tiles, cards, Add, Edit),
+every Settings page, its editors and sign-in dialogs, the live preview, and Settings search.
+
+- **Source of truth:** the Settings design artifact, https://claude.ai/artifact/Na9tMqZ1ybxL6WhrMaAUi7.
+  Read it and its comment threads first (a resolved thread is approved). Build to the **Overview page**
+  and **Pages** sections (the explored directions were removed on 28 Nov). Name the frame you build.
+- **Build status:** the Settings build tracker, https://claude.ai/artifact/CGsRYN59jVoRXq5bmohUko
+  ("Next up" is the build order). Sources: `~/Documents/Nuvio/design/settings-redesign/` (README).
+  `pages.py` and `pages2.py` hold every page, and `apage()` encodes the layout rules.
+- **Decided (28 Nov 2026):**
+  - Scope and layout:
+    - Desktop only. `MobileSettingsScreen` and `TabletSettingsScreen` stay as they are, and values stay shared.
+    - The rail lists every page and keeps Overview pinned under search.
+    - One settings column width on every page: 640 dp at 1240 dp and wider, with a 340 dp right column that always exists: the On this page list, plus the sticky live preview on pages that change a look (no summary or At a glance panels). Below 1240 there's a single column of up to 720 dp, with the preview as a strip. A column that changed width between pages was rejected.
+    - Titles scroll away.
+  - Overview:
+    - Every section can be a tile (generic tile), and any setting can be a card. The five starting tiles can be removed.
+    - Add is the only way on (a search popover). Edit is the only time handles show.
+    - There is no pin UI anywhere.
+  - Copy:
+    - New string keys with English fallback.
+    - No semicolons in any user-facing text.
+- **Old page names must keep working.** Desktop history, deep links and `settingsCategoryForName`
+  store `SettingsPage` names. Map each old name to its new page; the table is in the doc's
+  "Decisions and motion". `DesktopNavigationHistoryTest` must cover the mapping.
+- **Nothing is dropped.** Every control, action, count, badge, description and confirmation in
+  today's Settings keeps a place in the redesign. Only Android or iOS-only rows are hidden on desktop.
+  On 28 Nov the first page drafts dropped Addons' overview counts, version, badges, description,
+  refresh and remove, plus rows on 14 other pages. Before drawing or building a page, list its
+  existing strings and actions from the code and check each one off.
+- **No side sheets in Settings.** Short lists expand in place under their row. Long lists and
+  multi-part editors open as a sub-page in the content column with Back, so the rail and the live
+  preview stay visible. Only sign-in and confirmations use a centred dialog.
+- **Drag and drop for every reorderable list:** Addons, Home catalogs and collections, Hero
+  catalogs, Details tabs, Collections, Collection folders, seasonal sources, tracker lists that
+  support reordering, and Overview in Edit. All use `sh.calvin.reorderable` with Home's row lift
+  and Option+↑/↓. No up/down arrow buttons.
+- **One setting registry** (id, page, label, control, search words) feeds the rail search, the Add
+  popover and Overview card ids. Don't keep a second list.
+- **Branch:** a worktree cut from `nuvio-redesign`, merged back there, never into develop.
+- **Finish:** check the frame in the running app, update its `STATUS` row and `CHANGELOG` in
+  `gen_settings.py`, regenerate, republish both pages, and say what changed in the tracker.
+
 ## Integrate state and behavior
 
 Keep shared feature state and contracts in their existing commonMain layer;
