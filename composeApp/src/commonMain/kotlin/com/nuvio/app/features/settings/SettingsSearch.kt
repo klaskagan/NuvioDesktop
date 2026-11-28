@@ -801,38 +801,59 @@ internal fun settingsSearchEntries(
         ),
     )
 
-    addContinueWatchingRows(
-        addRow = ::addRow,
-        pageLabel = continueWatchingPage,
-        section = stringResource(Res.string.settings_continue_watching_section_visibility),
-        rows = listOf(
-            PlaybackSearchRow(
-                "show-continue-watching",
-                stringResource(Res.string.settings_continue_watching_show_title),
-                stringResource(Res.string.settings_continue_watching_show_description),
+    if (isDesktop) {
+        // Desktop's Home page (design doc Pages → Look → Home) holds Continue Watching under its own labels.
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = stringResource(Res.string.settings_dest_home),
+            section = stringResource(Res.string.settings_home_section_continue_watching),
+            rows = listOf(
+                PlaybackSearchRow("show-continue-watching", stringResource(Res.string.settings_home_show_continue_watching), stringResource(Res.string.settings_continue_watching_show_description)),
+                PlaybackSearchRow("card-style", stringResource(Res.string.settings_home_cw_card_style), stringResource(Res.string.settings_continue_watching_section_card_style)),
+                PlaybackSearchRow("click-action", stringResource(Res.string.settings_home_cw_on_select), stringResource(Res.string.settings_continue_watching_click_action_description)),
+                PlaybackSearchRow("sort-mode", stringResource(Res.string.settings_home_cw_sort), stringResource(Res.string.settings_continue_watching_sort_mode_split_upcoming)),
+                PlaybackSearchRow("unaired-next-up", stringResource(Res.string.settings_home_cw_unaired), stringResource(Res.string.settings_continue_watching_show_unaired_next_up_description)),
+                PlaybackSearchRow("up-next", stringResource(Res.string.settings_home_cw_furthest), stringResource(Res.string.settings_continue_watching_up_next_description)),
+                PlaybackSearchRow("episode-thumbnails", stringResource(Res.string.settings_home_cw_thumbnails), stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_description)),
+                PlaybackSearchRow("blur-next-up", stringResource(Res.string.settings_home_cw_blur), stringResource(Res.string.settings_continue_watching_blur_next_up_description)),
+                PlaybackSearchRow("resume-prompt", stringResource(Res.string.settings_home_cw_resume_prompt), stringResource(Res.string.settings_continue_watching_resume_prompt_description)),
             ),
-        ),
-    )
-    addContinueWatchingRows(
-        addRow = ::addRow,
-        pageLabel = continueWatchingPage,
-        section = stringResource(Res.string.settings_continue_watching_section_up_next_behavior),
-        rows = listOf(
-            PlaybackSearchRow("episode-thumbnails", stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_title), stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_description)),
-            PlaybackSearchRow("up-next", stringResource(Res.string.settings_continue_watching_up_next_title), stringResource(Res.string.settings_continue_watching_up_next_description)),
-            PlaybackSearchRow("unaired-next-up", stringResource(Res.string.settings_continue_watching_show_unaired_next_up_title), stringResource(Res.string.settings_continue_watching_show_unaired_next_up_description)),
-            PlaybackSearchRow("blur-next-up", stringResource(Res.string.settings_continue_watching_blur_next_up_title), stringResource(Res.string.settings_continue_watching_blur_next_up_description)),
-            PlaybackSearchRow("click-action", stringResource(Res.string.settings_continue_watching_click_action_title), stringResource(Res.string.settings_continue_watching_click_action_description)),
-        ),
-    )
-    addContinueWatchingRows(
-        addRow = ::addRow,
-        pageLabel = continueWatchingPage,
-        section = stringResource(Res.string.settings_continue_watching_section_on_launch),
-        rows = listOf(
-            PlaybackSearchRow("resume-prompt", stringResource(Res.string.settings_continue_watching_resume_prompt_title), stringResource(Res.string.settings_continue_watching_resume_prompt_description)),
-        ),
-    )
+        )
+    } else {
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = continueWatchingPage,
+            section = stringResource(Res.string.settings_continue_watching_section_visibility),
+            rows = listOf(
+                PlaybackSearchRow(
+                    "show-continue-watching",
+                    stringResource(Res.string.settings_continue_watching_show_title),
+                    stringResource(Res.string.settings_continue_watching_show_description),
+                ),
+            ),
+        )
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = continueWatchingPage,
+            section = stringResource(Res.string.settings_continue_watching_section_up_next_behavior),
+            rows = listOf(
+                PlaybackSearchRow("episode-thumbnails", stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_title), stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_description)),
+                PlaybackSearchRow("up-next", stringResource(Res.string.settings_continue_watching_up_next_title), stringResource(Res.string.settings_continue_watching_up_next_description)),
+                PlaybackSearchRow("unaired-next-up", stringResource(Res.string.settings_continue_watching_show_unaired_next_up_title), stringResource(Res.string.settings_continue_watching_show_unaired_next_up_description)),
+                PlaybackSearchRow("blur-next-up", stringResource(Res.string.settings_continue_watching_blur_next_up_title), stringResource(Res.string.settings_continue_watching_blur_next_up_description)),
+                PlaybackSearchRow("click-action", stringResource(Res.string.settings_continue_watching_click_action_title), stringResource(Res.string.settings_continue_watching_click_action_description)),
+            ),
+        )
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = continueWatchingPage,
+            section = stringResource(Res.string.settings_continue_watching_section_on_launch),
+            rows = listOf(
+                PlaybackSearchRow("resume-prompt", stringResource(Res.string.settings_continue_watching_resume_prompt_title), stringResource(Res.string.settings_continue_watching_resume_prompt_description)),
+            ),
+        )
+
+    }
 
     val posterSection = stringResource(Res.string.settings_poster_card_style)
     listOf(
@@ -868,7 +889,27 @@ internal fun settingsSearchEntries(
     }
 
     val homeLayoutSection = stringResource(Res.string.settings_homescreen_section_hero)
-    listOf(
+    if (isDesktop) {
+        val heroSection = stringResource(Res.string.settings_home_section_hero)
+        val rowsSection = stringResource(Res.string.settings_home_section_rows)
+        listOf(
+            PlaybackSearchRow("home-hero", stringResource(Res.string.settings_home_show_hero), stringResource(Res.string.settings_homescreen_show_hero_description), heroSection),
+            PlaybackSearchRow("home-hero-sources", stringResource(Res.string.settings_home_hero_catalogs), stringResource(Res.string.settings_home_hero_catalogs_description), heroSection),
+            PlaybackSearchRow("home-catalogs", stringResource(Res.string.settings_home_catalogs), stringResource(Res.string.settings_homescreen_summary_hint), rowsSection),
+            PlaybackSearchRow("home-catalog-type", stringResource(Res.string.settings_home_show_catalog_type), stringResource(Res.string.layout_catalog_type_sub), rowsSection),
+            PlaybackSearchRow("home-hide-unreleased", stringResource(Res.string.settings_home_hide_unreleased), stringResource(Res.string.layout_hide_unreleased_sub), rowsSection),
+            PlaybackSearchRow("home-reset", stringResource(Res.string.settings_home_reset), "", rowsSection),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.Homescreen,
+                key = row.key,
+                title = row.title,
+                description = row.description,
+                pageLabel = stringResource(Res.string.settings_dest_home),
+                section = row.sectionOverride.orEmpty(),
+            )
+        }
+    } else listOf(
         PlaybackSearchRow("home-hero", stringResource(Res.string.settings_homescreen_show_hero), stringResource(Res.string.settings_homescreen_show_hero_description)),
         PlaybackSearchRow("home-catalog-type", stringResource(Res.string.layout_catalog_type), stringResource(Res.string.layout_catalog_type_sub)),
         PlaybackSearchRow("home-hide-unreleased", stringResource(Res.string.layout_hide_unreleased), stringResource(Res.string.layout_hide_unreleased_sub)),

@@ -1,5 +1,11 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.settings.labelRes
+import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
+import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
+import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.settings.AppLanguage
 import com.nuvio.app.core.ui.DesktopNavigationPreference
 import androidx.compose.material.icons.Icons
@@ -214,6 +220,15 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
     val appLanguage by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
     val controllerNavigation by DesktopNavigationPreference.enabled.collectAsStateWithLifecycle()
     val languageOptions = AppLanguage.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
+    val home by remember { HomeCatalogSettingsRepository.snapshot(); HomeCatalogSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val cw by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsStateWithLifecycle()
+    val cwStyles = ContinueWatchingSectionStyle.entries.associate { it.name to stringResource(it.labelRes) }
+    val cwClickOptions = ContinueWatchingClickAction.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
+    val cwSortOptions = listOf(
+        RedesignMenuOption(ContinueWatchingSortMode.DEFAULT.name, stringResource(Res.string.settings_continue_watching_sort_mode_default)),
+        RedesignMenuOption(ContinueWatchingSortMode.STREAMING_STYLE.name, stringResource(Res.string.settings_continue_watching_sort_mode_streaming)),
+        RedesignMenuOption(ContinueWatchingSortMode.SPLIT_UPCOMING.name, stringResource(Res.string.settings_continue_watching_sort_mode_split_upcoming)),
+    )
     var p2pConsent by remember { mutableStateOf(false) }
     if (p2pConsent) {
         P2pConsentDialog(
@@ -313,6 +328,25 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         put("app-language", OverviewKeyedControl(menu(languageOptions, appLanguage.name) { name ->
             AppLanguage.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setAppLanguage)
         }))
+        // Home (redrawn in step 4). Hero catalogs and Catalogs and collections open their editors on the page.
+        put("home-hero", OverviewKeyedControl(OverviewControl.Toggle(home.heroEnabled, HomeCatalogSettingsRepository::setHeroEnabled)))
+        put("home-catalog-type", OverviewKeyedControl(OverviewControl.Toggle(home.showCatalogType, HomeCatalogSettingsRepository::setShowCatalogType)))
+        put("home-hide-unreleased", OverviewKeyedControl(OverviewControl.Toggle(home.hideUnreleasedContent, HomeCatalogSettingsRepository::setHideUnreleasedContent)))
+        put("continue-watching-show-continue-watching", OverviewKeyedControl(OverviewControl.Toggle(cw.isVisible, ContinueWatchingPreferencesRepository::setVisible)))
+        put("continue-watching-card-style", OverviewKeyedControl(OverviewControl.Choice(cwStyles.keys.toList(), cw.style.name, cwStyles) { name ->
+            ContinueWatchingSectionStyle.entries.firstOrNull { it.name == name }?.let(ContinueWatchingPreferencesRepository::setStyle)
+        }))
+        put("continue-watching-click-action", OverviewKeyedControl(menu(cwClickOptions, cw.clickAction.name) { name ->
+            ContinueWatchingClickAction.entries.firstOrNull { it.name == name }?.let(ContinueWatchingPreferencesRepository::setClickAction)
+        }))
+        put("continue-watching-sort-mode", OverviewKeyedControl(menu(cwSortOptions, cw.sortMode.name) { name ->
+            ContinueWatchingSortMode.entries.firstOrNull { it.name == name }?.let(ContinueWatchingPreferencesRepository::setSortMode)
+        }))
+        put("continue-watching-unaired-next-up", OverviewKeyedControl(OverviewControl.Toggle(cw.showUnairedNextUp, ContinueWatchingPreferencesRepository::setShowUnairedNextUp)))
+        put("continue-watching-up-next", OverviewKeyedControl(OverviewControl.Toggle(cw.upNextFromFurthestEpisode, ContinueWatchingPreferencesRepository::setUpNextFromFurthestEpisode)))
+        put("continue-watching-episode-thumbnails", OverviewKeyedControl(OverviewControl.Toggle(cw.useEpisodeThumbnails, ContinueWatchingPreferencesRepository::setUseEpisodeThumbnails)))
+        put("continue-watching-blur-next-up", OverviewKeyedControl(OverviewControl.Toggle(cw.blurNextUp, ContinueWatchingPreferencesRepository::setBlurNextUp)))
+        put("continue-watching-resume-prompt", OverviewKeyedControl(OverviewControl.Toggle(cw.showResumePromptOnLaunch, ContinueWatchingPreferencesRepository::setShowResumePromptOnLaunch)))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

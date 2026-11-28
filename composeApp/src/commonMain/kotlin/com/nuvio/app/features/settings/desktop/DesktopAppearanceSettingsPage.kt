@@ -1,6 +1,11 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -310,6 +315,7 @@ internal fun HomeLivePreview(
     height: Dp,
     rowTitle: String,
     buttonLabel: String,
+    showHero: Boolean = true,
 ) {
     val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
     var art by remember { mutableStateOf<PreviewArt?>(null) }
@@ -328,7 +334,7 @@ internal fun HomeLivePreview(
         Modifier.fillMaxWidth().height(height).clip(shape).background(Color(0xFF0B0C0E))
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .testTag("appearance_live_preview")
-            .semantics { stateDescription = "accent=${palette.secondary.value} pureBlack=$pureBlack" },
+            .semantics { stateDescription = "accent=${palette.secondary.value} pureBlack=$pureBlack hero=$showHero row=$rowTitle" },
     ) {
         Crossfade(pureBlack, animationSpec = tween(160), label = "preview_backdrop") { black ->
             if (black) {
@@ -341,7 +347,8 @@ internal fun HomeLivePreview(
             }
         }
         Column(Modifier.fillMaxSize().padding(12.dp)) {
-            Box(Modifier.fillMaxWidth().height(height * 0.45f).clip(RoundedCornerShape(12.dp))) {
+            AnimatedVisibility(showHero, enter = expandVertically(tween(200)) + fadeIn(tween(200)), exit = shrinkVertically(tween(200)) + fadeOut(tween(160))) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 12.dp).height(height * 0.45f).clip(RoundedCornerShape(12.dp))) {
                 PreviewBackdrop(shown.backdrop, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.7f), 0.7f to Color.Transparent)))
                 shown.logo?.let { logo ->
@@ -360,7 +367,10 @@ internal fun HomeLivePreview(
                     }
                 }
             }
-            Text(rowTitle, style = redesignText(11.5.sp, FontWeight.Bold), modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+            }
+            Crossfade(rowTitle, animationSpec = tween(160), label = "preview_row_title") { title ->
+                Text(title, style = redesignText(11.5.sp, FontWeight.Bold), modifier = Modifier.padding(bottom = 8.dp))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 repeat(5) { index ->
                     val poster = shown.posters.getOrNull(index)

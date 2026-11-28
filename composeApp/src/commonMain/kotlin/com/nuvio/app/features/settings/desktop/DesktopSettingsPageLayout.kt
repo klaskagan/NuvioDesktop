@@ -94,6 +94,8 @@ internal class DesktopSettingsSection(
     val key: String,
     val title: String,
     val description: String? = null,
+    /** False draws [content] as is, without the frosted row group (an editor that brings its own list). */
+    val grouped: Boolean = true,
     val content: @Composable ColumnScope.() -> Unit,
 )
 
@@ -237,7 +239,7 @@ internal fun DesktopSettingsPageLayout(
                                     modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                                 )
                             }
-                            SettingsRowGroup(content = section.content)
+                            if (section.grouped) SettingsRowGroup(content = section.content) else Column(content = section.content)
                         }
                     }
                 }

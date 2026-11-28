@@ -118,6 +118,7 @@ import com.nuvio.app.features.settings.desktop.DesktopSettingsLegacyPageLayout
 import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
 import com.nuvio.app.features.settings.desktop.DesktopAppearanceSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopHomeSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage
 import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
 import com.nuvio.app.features.settings.desktop.desktopDestination
@@ -148,6 +149,7 @@ internal fun SettingsPage.usesDesktopRedesignLayout(): Boolean =
 private val DesktopRedesignedPages = setOf(
     SettingsPage.PlaybackSubtitles,
     SettingsPage.Appearance,
+    SettingsPage.Homescreen,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1228,6 +1230,14 @@ private fun TabletSettingsScreen(
                     eyebrow = stringResource(Res.string.settings_rail_group_look),
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.Homescreen && shown.usesDesktopRedesignLayout() -> DesktopHomeSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    catalogsLoading = homescreenCatalogLoading,
+                    catalogsError = homescreenCatalogErrorMessage,
+                    onCollectionsClick = onCollectionsClick,
                 )
                 shown == SettingsPage.PlaybackSubtitles && shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
                     topInset = inset,
