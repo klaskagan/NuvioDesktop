@@ -1925,6 +1925,7 @@ internal fun MainAppContent(
                                 } else {
                                     null
                                 },
+                                updaterState = appUpdaterController.uiState.takeIf { AppFeaturePolicy.inAppUpdaterEnabled },
                                 onTestUpdateBannerClick = if (
                                     AppFeaturePolicy.inAppUpdaterEnabled && AppUpdaterPlatform.isDebugBuild
                                 ) {

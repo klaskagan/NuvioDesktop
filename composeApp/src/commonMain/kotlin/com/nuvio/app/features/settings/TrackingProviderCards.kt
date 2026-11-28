@@ -849,7 +849,7 @@ private fun TrackingBrandWordmark(
     )
 }
 
-private fun TrackingBrand.cardBrush(): Brush = when (this) {
+internal fun TrackingBrand.cardBrush(): Brush = when (this) {
     TrackingBrand.TRAKT -> Brush.linearGradient(
         colors = listOf(Color(0xFF7D279B), Color(0xFFD61F56), Color(0xFFF22125)),
     )

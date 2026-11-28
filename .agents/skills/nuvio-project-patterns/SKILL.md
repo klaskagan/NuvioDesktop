@@ -352,6 +352,11 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   On 28 Nov the first page drafts dropped Addons' overview counts, version, badges, description,
   refresh and remove, plus rows on 14 other pages. Before drawing or building a page, list its
   existing strings and actions from the code and check each one off.
+  Check the registry too: every row on the page needs a `settingsSearchEntries` entry, or search,
+  Overview's Add and the page's generic tile can't find it. P2P streaming's rows were missing until
+  29 Nov (found trying to add "Enable P2P" on Overview). When a page is redrawn, register its rows'
+  controls in `rememberOverviewControls` as well, unless the change needs a confirmation on the page
+  (turning P2P on asks for consent, so its card opens the page).
 - **No side sheets in Settings.** Short lists expand in place under their row. Long lists and
   multi-part editors open as a sub-page in the content column with Back, so the rail and the live
   preview stay visible. Only sign-in and confirmations use a centred dialog.
@@ -373,6 +378,24 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   SearchScreen types in). ⌘K always opens top-bar Search. `DesktopSettingsShellTest` covers results,
   close spellings, Esc and the hand-off. A setting row in the results opens its page. Rows don't
   work in place yet, and Return doesn't yet land on the row itself (that needs redrawn pages' row keys).
+- **Overview (build step 3):** `DesktopSettingsOverview.kt` is a `LazyVerticalStaggeredGrid` (three
+  lanes, two below 900 dp of content) so Downloads and Update stack in one lane and Services spans the
+  line. The layout is an ordered id list (`DesktopOverviewLayout`: `tile:<DesktopSettingsDestination>`,
+  `card:<registry key>`), per profile in `DesktopOverviewLayoutRepository` (bound to the profile it
+  loaded, like `HomeCatalogSettingsRepository`), synced as `settings_overview_layout` in the profile
+  settings blob. A pulled blob without that field (an older build) keeps the local board. Ids this build
+  can't show stay stored but aren't drawn. Tiles and cards are plain data built in the page's own
+  composition (`rememberOverviewModel`, `OverviewControl`), never `stringResource` inside grid items.
+  A setting works in place on a card when its key is in `rememberOverviewControls`; any other card shows
+  Open › to its page. Redrawn pages (step 4) should register their rows there, which also gives search
+  rows that work in place. Add reuses `BoardAnchoredPopover` (its own window root: UI tests and captures
+  must pick the root, `onAllNodes(isRoot())`). Edit uses `rememberReorderableLazyStaggeredGridState`,
+  Option+arrows, Delete, Return/Esc. Edit makes controls inert by consuming pointer events in the
+  Initial pass, but never `PointerEventType.Scroll`: swallowing it stopped the board scrolling under the
+  pointer (29 Nov, `editRemovesMovesAndResets` checks the wheel). A row named like its page ("P2P
+  Streaming") is a setting: only `playback-page-*` keys and addPage entries stand for a whole page. Desktop has no external player, so the design's Play with card is
+  replaced by Preferred audio language. `DesktopSettingsOverviewTest` covers the board, Add, Edit and a
+  live control, and writes 1360 and 1100 wide PNGs to `build/reports/settings-overview`.
 - **Page layout is shared:** `features/settings/desktop/DesktopSettingsPageLayout.kt` (title block,
   640 + 340 columns, scroll-spy "On this page", sticky preview, narrow strip and pills, the faded
   viewport under the bar) and `DesktopSettingsControls.kt` (row, toggle, segmented, dropdown,

@@ -115,7 +115,7 @@ import androidx.compose.material.icons.rounded.Groups
 import com.nuvio.app.features.downloads.DownloadsFolder
 import com.nuvio.app.features.settings.desktop.DesktopSettingsDestination
 import com.nuvio.app.features.settings.desktop.DesktopSettingsLegacyPageLayout
-import com.nuvio.app.features.settings.desktop.DesktopSettingsOverviewInterim
+import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
 import com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage
 import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
@@ -198,6 +198,8 @@ fun SettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
+    /** Desktop Overview's Update tile: whether an update is ready. */
+    updaterState: kotlinx.coroutines.flow.StateFlow<com.nuvio.app.features.updater.AppUpdaterUiState>? = null,
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -459,6 +461,7 @@ fun SettingsScreen(
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
                         onWatchPartyClick = onWatchPartyClick,
+                        updaterState = updaterState,
                     )
                 } else {
                     MobileSettingsScreen(
@@ -935,6 +938,7 @@ private fun TabletSettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
+    updaterState: kotlinx.coroutines.flow.StateFlow<com.nuvio.app.features.updater.AppUpdaterUiState>? = null,
 ) {
     val navBarScrollState = LocalNuvioNavBarScrollState.current
     var localCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
@@ -1174,25 +1178,28 @@ private fun TabletSettingsScreen(
             }
         }
         val desktopSearchAddons by AddonRepository.uiState.collectAsStateWithLifecycle()
+        // The one setting registry: rail search, Overview's cards and its Add popover.
+        val registry: @Composable () -> List<SettingsSearchEntry> = {
+            settingsSearchEntries(
+                isTablet = true,
+                pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
+                notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
+                externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
+                supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
+                accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
+                personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
+                liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                switchProfileAvailable = onSwitchProfile != null,
+                checkForUpdatesAvailable = onCheckForUpdatesClick != null,
+            )
+        }
+        val updater = updaterState?.collectAsStateWithLifecycle()?.value
         DesktopSettingsShell(
             page = page,
             destinations = destinations,
             topInset = topOffset,
             onOpenPage = openDesktopPage,
-            searchEntries = {
-                settingsSearchEntries(
-                    isTablet = true,
-                    pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-                    notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
-                    externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
-                    supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
-                    accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
-                    personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
-                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                    switchProfileAvailable = onSwitchProfile != null,
-                    checkForUpdatesAvailable = onCheckForUpdatesClick != null,
-                )
-            },
+            searchEntries = registry,
             onOpenSearchEntry = { entry -> openDesktopSearchTarget(entry.target) },
             searchAddons = desktopSearchAddons.addons,
             onAddonEnabledChange = { addon, enabled -> AddonRepository.setAddonEnabled(addon.manifestUrl, enabled) },
@@ -1200,11 +1207,15 @@ private fun TabletSettingsScreen(
             val destination = shown.desktopDestination
             val parent = shown.desktopParentPage
             when {
-                shown == SettingsPage.Root -> DesktopSettingsOverviewInterim(
+                shown == SettingsPage.Root -> DesktopSettingsOverview(
                     destinations = destinations,
+                    entries = registry(),
                     topInset = inset,
-                    onOpenPage = openDesktopPage,
+                    onOpenPage = { target -> openDesktopSearchTarget(SettingsSearchTarget.Page(target)) },
                     scrollToTopRequests = scrollToTopRequests,
+                    onSwitchProfile = onSwitchProfile,
+                    updater = updater,
+                    onCheckForUpdates = onCheckForUpdatesClick,
                 )
                 shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
                     topInset = inset,
