@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.settings.AppLanguage
+import com.nuvio.app.core.ui.DesktopNavigationPreference
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
@@ -208,6 +210,10 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
     val weTrakrSync by WeTrakrTracker.sync.state.collectAsStateWithLifecycle()
     val traktComments by remember { TraktCommentsSettings.ensureLoaded(); TraktCommentsSettings.enabled }.collectAsStateWithLifecycle()
     val p2p by remember { P2pSettingsRepository.ensureLoaded(); P2pSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val amoled by remember { ThemeSettingsRepository.ensureLoaded(); ThemeSettingsRepository.amoledEnabled }.collectAsStateWithLifecycle()
+    val appLanguage by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
+    val controllerNavigation by DesktopNavigationPreference.enabled.collectAsStateWithLifecycle()
+    val languageOptions = AppLanguage.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
     var p2pConsent by remember { mutableStateOf(false) }
     if (p2pConsent) {
         P2pConsentDialog(
@@ -301,6 +307,12 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
                 OverviewKeyedControl(OverviewControl.Action(connect, onOpenTracking), sub = notConnected)
             },
         )
+        // Appearance (redrawn in step 4). App icon opens its picker on the page, so its card shows Open ›.
+        put("amoled", OverviewKeyedControl(OverviewControl.Toggle(amoled, ThemeSettingsRepository::setAmoled)))
+        put("controller-navigation", OverviewKeyedControl(OverviewControl.Toggle(controllerNavigation, DesktopNavigationPreference::setEnabled)))
+        put("app-language", OverviewKeyedControl(menu(languageOptions, appLanguage.name) { name ->
+            AppLanguage.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setAppLanguage)
+        }))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

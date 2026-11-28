@@ -208,4 +208,15 @@
     <string name="settings_overview_off">Off</string>
     <string name="settings_overview_skip_ask">Ask</string>
     <string name="settings_overview_skip_auto">Auto</string>
+    <!-- Appearance page -->
+    <string name="settings_appearance_theme_section">Theme</string>
+    <string name="settings_appearance_app_section">App</string>
+    <string name="settings_appearance_pure_black">Pure black</string>
+    <string name="settings_appearance_pure_black_description">Black instead of the backdrop behind pages (OLED)</string>
+    <string name="settings_appearance_app_icon_row">App icon</string>
+    <string name="settings_appearance_language_row">Language</string>
+    <string name="settings_appearance_controller_navigation">Arrow-key and controller navigation</string>
+    <string name="settings_appearance_controller_navigation_description">Move between items with arrows or a gamepad</string>
+    <string name="settings_appearance_preview_row">Continue Watching</string>
+    <string name="settings_appearance_preview_button">View Details</string>
 </resources>

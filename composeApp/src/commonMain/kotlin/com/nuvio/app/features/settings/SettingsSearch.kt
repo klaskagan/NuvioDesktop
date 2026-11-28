@@ -392,29 +392,32 @@ internal fun settingsSearchEntries(
         )
     }
 
+    // Desktop's redesigned Appearance page (design doc Pages → Look) has its own labels and sections.
+    val appearanceThemeSection = stringResource(if (isDesktop) Res.string.settings_appearance_theme_section else Res.string.settings_appearance_section_theme)
+    val appearanceAppSection = stringResource(if (isDesktop) Res.string.settings_appearance_app_section else Res.string.settings_appearance_section_display)
     addRow(
         page = SettingsPage.Appearance,
         key = "theme",
-        title = stringResource(Res.string.settings_appearance_section_theme),
+        title = appearanceThemeSection,
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_theme),
+        section = appearanceThemeSection,
     )
     addRow(
         page = SettingsPage.Appearance,
         key = "amoled",
-        title = stringResource(Res.string.settings_appearance_amoled_black),
-        description = stringResource(Res.string.settings_appearance_amoled_description),
+        title = stringResource(if (isDesktop) Res.string.settings_appearance_pure_black else Res.string.settings_appearance_amoled_black),
+        description = stringResource(if (isDesktop) Res.string.settings_appearance_pure_black_description else Res.string.settings_appearance_amoled_description),
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
+        section = if (isDesktop) appearanceThemeSection else appearanceAppSection,
     )
     if (com.nuvio.app.isDesktop) {
         addRow(
             page = SettingsPage.Appearance,
             key = "controller-navigation",
-            title = stringResource(Res.string.settings_controller_navigation),
-            description = stringResource(Res.string.settings_controller_navigation_description),
+            title = stringResource(Res.string.settings_appearance_controller_navigation),
+            description = stringResource(Res.string.settings_appearance_controller_navigation_description),
             pageLabel = appearancePage,
-            section = stringResource(Res.string.settings_appearance_section_display),
+            section = appearanceAppSection,
         )
     }
     if (liquidGlassNativeTabBarSupported) {
@@ -430,9 +433,9 @@ internal fun settingsSearchEntries(
     addRow(
         page = SettingsPage.Appearance,
         key = "app-icon",
-        title = stringResource(Res.string.settings_appearance_app_icon),
+        title = stringResource(if (isDesktop) Res.string.settings_appearance_app_icon_row else Res.string.settings_appearance_app_icon),
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
+        section = appearanceAppSection,
     )
     if (!isIos) {
         addRow(
@@ -446,9 +449,9 @@ internal fun settingsSearchEntries(
     addRow(
         page = SettingsPage.Appearance,
         key = "app-language",
-        title = stringResource(Res.string.settings_appearance_app_language),
+        title = stringResource(if (isDesktop) Res.string.settings_appearance_language_row else Res.string.settings_appearance_app_language),
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
+        section = appearanceAppSection,
     )
     addRow(
         page = SettingsPage.Advanced,
