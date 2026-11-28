@@ -269,7 +269,7 @@ internal fun DesktopSettingsPageLayout(
 }
 
 @Composable
-private fun SettingsEyebrow(text: String, modifier: Modifier = Modifier) {
+internal fun SettingsEyebrow(text: String, modifier: Modifier = Modifier) {
     Text(text, style = redesignText(12.sp, FontWeight.SemiBold, RedesignColors.textMuted, letterSpacing = 0.02.em), modifier = modifier)
 }
 
@@ -372,7 +372,7 @@ private fun SettingsPreviewStrip(open: Boolean, onToggle: () -> Unit, label: Str
 
 /** Every desktop Settings page: the shell's theme mesh behind it, and nothing passes under the bar. */
 @Composable
-private fun SettingsPageChromeEffects() {
+internal fun SettingsPageChromeEffects() {
     val navBarScrollState = LocalNuvioNavBarScrollState.current
     val backdrop = LocalBackdropFocusController.current
     LaunchedEffect(backdrop) {

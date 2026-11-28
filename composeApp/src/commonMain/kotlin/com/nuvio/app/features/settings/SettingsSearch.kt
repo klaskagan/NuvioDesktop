@@ -509,6 +509,14 @@ internal fun settingsSearchEntries(
             title = hoverPreviewPage,
             description = stringResource(Res.string.settings_appearance_hover_preview_description),
         )
+        addRow(
+            page = SettingsPage.HoverPreview,
+            key = "poster-hover-mode",
+            title = stringResource(Res.string.settings_hover_style),
+            description = stringResource(Res.string.settings_hover_style_description),
+            pageLabel = hoverPreviewPage,
+            section = "",
+        )
     }
 
     addPage(
@@ -762,6 +770,18 @@ internal fun settingsSearchEntries(
             PlaybackSearchRow("anime-skip-client", stringResource(Res.string.settings_playback_anime_skip_client_id), stringResource(Res.string.settings_playback_anime_skip_client_id_description)),
             PlaybackSearchRow("intro-submit", stringResource(Res.string.settings_playback_intro_submit_enabled), stringResource(Res.string.settings_playback_intro_submit_enabled_description)),
             PlaybackSearchRow("introdb-key", stringResource(Res.string.settings_playback_introdb_api_key), stringResource(Res.string.settings_playback_introdb_api_key_description)),
+        ),
+    )
+    // P2P streaming's rows (missing from search until the Overview check, 29 Nov).
+    addPlaybackRows(
+        addRow = ::addRow,
+        pageLabel = playbackPage,
+        section = stringResource(Res.string.settings_playback_section_p2p),
+        page = SettingsPage.PlaybackP2p,
+        rows = listOf(
+            PlaybackSearchRow("p2p-enabled", stringResource(Res.string.settings_p2p_title), stringResource(Res.string.settings_p2p_subtitle)),
+            PlaybackSearchRow("p2p-hide-stats", stringResource(Res.string.settings_p2p_hide_stats_title), stringResource(Res.string.settings_p2p_hide_stats_subtitle)),
+            PlaybackSearchRow("p2p-clear-cache", stringResource(Res.string.settings_p2p_clear_cache_title)),
         ),
     )
     addPlaybackRows(
@@ -1031,6 +1051,15 @@ internal fun settingsSearchEntries(
         key = "mdblist-authentication",
         title = stringResource(Res.string.tracking_source_mdblist),
         description = stringResource(Res.string.settings_mdblist_sign_in_description),
+        pageLabel = trackingPage,
+        section = stringResource(Res.string.settings_tracking_services),
+        category = accountCategory,
+    )
+    addRow(
+        page = SettingsPage.TraktAuthentication,
+        key = "wetrakr-sync-now",
+        title = stringResource(Res.string.tracking_source_wetrakr),
+        description = stringResource(Res.string.settings_wetrakr_sync_now),
         pageLabel = trackingPage,
         section = stringResource(Res.string.settings_tracking_services),
         category = accountCategory,

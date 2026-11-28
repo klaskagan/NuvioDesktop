@@ -75,7 +75,7 @@ class DesktopSettingsShellTest {
         // Settings opens on Overview, pinned under search.
         onNodeWithTag("settings_rail").assertExists()
         onNodeWithTag("settings_rail_Overview").assertIsSelected()
-        onNodeWithTag("settings_overview_Appearance").assertExists()
+        onNodeWithTag("settings_overview_grid").assertExists()
 
         onNodeWithTag("settings_rail_Appearance").performClick()
         settle()
@@ -111,7 +111,7 @@ class DesktopSettingsShellTest {
         onNodeWithTag("settings_rail_search_clear").performClick()
         settle()
         onNodeWithTag("settings_rail_Overview").assertIsSelected()
-        onNodeWithTag("settings_overview_Appearance").assertExists()
+        onNodeWithTag("settings_overview_grid").assertExists()
     }
 
     @Test fun searchResultOpensItsPageAndClearsTheQuery() = runDesktopComposeUiTest(width = 1360, height = 850) {

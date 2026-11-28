@@ -211,6 +211,7 @@ object ProfileSettingsSync {
             TrackingSettingsRepository.uiState.map { "trakt_settings" },
             TraktCommentsSettings.enabled.map { "trakt_comments" },
             EpisodeReleaseNotificationsRepository.uiState.map { "episode_release_alerts" },
+            com.nuvio.app.features.settings.desktop.DesktopOverviewLayoutRepository.layout.map { "settings_overview" },
         )
 
         observeJob = scope.launch {
@@ -278,6 +279,7 @@ object ProfileSettingsSync {
                 notificationsSettings = NotificationsSettingsPayload(
                     episodeReleaseAlertsEnabled = EpisodeReleaseNotificationsRepository.uiState.value.isEnabled,
                 ),
+                settingsOverviewLayout = com.nuvio.app.features.settings.desktop.DesktopOverviewLayoutRepository.exportForSync(),
             ),
         )
     }
@@ -360,6 +362,8 @@ object ProfileSettingsSync {
         TraktCommentsSettings.onProfileChanged()
 
         EpisodeReleaseNotificationsRepository.applyFromSyncEnabled(blob.features.notificationsSettings.episodeReleaseAlertsEnabled)
+
+        com.nuvio.app.features.settings.desktop.DesktopOverviewLayoutRepository.applyFromSync(blob.features.settingsOverviewLayout)
     }
 
     private fun ensureRepositoriesLoaded() {
@@ -378,6 +382,7 @@ object ProfileSettingsSync {
         TrackingSettingsRepository.ensureLoaded()
         TraktCommentsSettings.ensureLoaded()
         EpisodeReleaseNotificationsRepository.ensureLoaded()
+        com.nuvio.app.features.settings.desktop.DesktopOverviewLayoutRepository.ensureLoaded()
     }
 
     private fun buildSignature(blob: MobileProfileSettingsBlob): String =
@@ -408,6 +413,7 @@ object ProfileSettingsSync {
         "trakt_settings=${TrackingSettingsRepository.uiState.value}",
         "trakt_comments=${TraktCommentsSettings.enabled.value}",
         "episode_release_alerts=${EpisodeReleaseNotificationsRepository.uiState.value.isEnabled}",
+        "settings_overview=${com.nuvio.app.features.settings.desktop.DesktopOverviewLayoutRepository.layout.value.ids}",
     ).joinToString(separator = "||")
 
 }
@@ -436,6 +442,8 @@ private data class MobileProfileSettingsFeatures(
     @SerialName("trakt_settings_payload") val traktSettingsPayload: String = "",
     @SerialName("trakt_comments_settings") val traktCommentsSettings: JsonObject = JsonObject(emptyMap()),
     @SerialName("notifications_settings") val notificationsSettings: NotificationsSettingsPayload = NotificationsSettingsPayload(),
+    /** Desktop Settings' Overview board (ids). Null from builds that don't know it: keep the local board. */
+    @SerialName("settings_overview_layout") val settingsOverviewLayout: List<String>? = null,
 )
 
 @Serializable
