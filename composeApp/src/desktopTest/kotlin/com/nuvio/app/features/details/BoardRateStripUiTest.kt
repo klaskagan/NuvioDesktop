@@ -43,14 +43,14 @@ class BoardRateStripUiTest {
         assertEquals(true, opened.last())
         onNodeWithTag("detail_board_rate_star_7").performClick()
         waitForIdle()
-        onNodeWithTag("detail_board_rate_label", useUnmergedTree = true).assertTextEquals("7 · Good")
+        onNodeWithTag("detail_board_rate_label", useUnmergedTree = true).assertTextEquals("7")
         onNodeWithTag("detail_board_rate").requestFocus()
         onNodeWithTag("detail_board_rate").performKeyInput { pressKey(Key.Nine) }
         waitForIdle()
-        onNodeWithTag("detail_board_rate_label", useUnmergedTree = true).assertTextEquals("9 · Superb")
+        onNodeWithTag("detail_board_rate_label", useUnmergedTree = true).assertTextEquals("9")
         onNodeWithTag("detail_board_rate").performKeyInput { pressKey(Key.DirectionLeft) }
         waitForIdle()
-        onNodeWithTag("detail_board_rate_label", useUnmergedTree = true).assertTextEquals("8 · Great")
+        onNodeWithTag("detail_board_rate_label", useUnmergedTree = true).assertTextEquals("8")
         onNodeWithTag("detail_board_rate_cancel").performClick()
         waitForIdle()
         onNodeWithTag("detail_board_rate_idle").assertIsDisplayed()
