@@ -83,6 +83,30 @@ class DetailNavigationFrameTest {
         assertEquals(root.left, details.left, 1f)
     }
 
+    /**
+     * The stream page's frame drew its bar on top of the playback opening, covering the opening's
+     * own Back button, then dropped it at once when the player took over.
+     */
+    @Test fun topBarFadesOutWhileThePageCoversTheWindow() {
+        val hidden = mutableStateOf(false)
+        showFrame(topBarHidden = hidden)
+        compose.onNodeWithContentDescription("Search").assertExists()
+        compose.runOnIdle { hidden.value = true }
+        compose.mainClock.advanceTimeBy(80)
+        compose.onNodeWithContentDescription("Search").assertExists()
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithContentDescription("Search").assertDoesNotExist()
+        compose.runOnIdle { hidden.value = false }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithContentDescription("Search").assertExists()
+    }
+
+    @Test fun pageThatOpensOnThePlaybackOpeningNeverShowsTheTopBar() {
+        showFrame(topBarHidden = mutableStateOf(true))
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithContentDescription("Search").assertDoesNotExist()
+    }
+
     @Test fun sidebarRemainsVisibleWithoutMouseMovement() {
         ThemeSettingsRepository.setDesktopNavigationLayout(DesktopNavigationLayout.Sidebar)
         showFrame()
@@ -90,7 +114,7 @@ class DetailNavigationFrameTest {
         compose.onNodeWithContentDescription("Search").assertExists()
     }
 
-    private fun showFrame(reference: State<Boolean>? = null) {
+    private fun showFrame(reference: State<Boolean>? = null, topBarHidden: State<Boolean>? = null) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             NuvioTheme {
@@ -120,6 +144,7 @@ class DetailNavigationFrameTest {
                         onTabSelected = {},
                         onProfileSelected = {},
                         onAddProfileRequested = {},
+                        topBarHidden = topBarHidden?.value == true,
                     ) { Box(Modifier.fillMaxSize()) }
                 }
             }

@@ -75,6 +75,11 @@ internal fun DetailNavigationFrame(
     sidebarHandedOff: Boolean = false,
     /** False on pages that have their own All / Movies / Shows filter, so the bar doesn't show a second selection. */
     highlightHomeTab: Boolean = true,
+    /**
+     * True while the page covers the whole window (the playback opening): the top bar fades out, so
+     * it neither sits on the opening nor vanishes at once when the player takes over.
+     */
+    topBarHidden: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     if (!isDesktop) {
@@ -132,7 +137,13 @@ internal fun DetailNavigationFrame(
                 )
             } else {
                 // Always shown, like the tabs' bar: one bar that looks and behaves the same everywhere.
-                Box(Modifier.align(Alignment.TopCenter)) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !topBarHidden,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    enter = androidx.compose.animation.fadeIn(tween(160)),
+                    exit = androidx.compose.animation.fadeOut(tween(160)),
+                ) {
+                Box {
                     val items = listOf(
                         FloatingNavigationItem(
                             selected = selectedTab == AppScreenTab.Search,
@@ -195,6 +206,7 @@ internal fun DetailNavigationFrame(
                         scrolled = topBarState.scrolled,
                         tint = topBarState.tint,
                     )
+                }
                 }
             }
         }

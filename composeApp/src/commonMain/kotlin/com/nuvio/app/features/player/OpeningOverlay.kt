@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -341,6 +342,18 @@ private fun DesktopOpeningOverlay(
     }
 }
 
+/**
+ * The opening's backdrop paints the moment it loads, with no crossfade. Its onSuccess opens the
+ * reveal gate; the app loader's default 200 ms fade from the opening's black background was then
+ * shown over the page playback starts from, as a dark dip (known bug "Dark flash when playback
+ * starts from Home").
+ */
+internal fun openingArtworkRequest(context: coil3.PlatformContext, url: String): coil3.request.ImageRequest =
+    coil3.request.ImageRequest.Builder(context)
+        .data(url)
+        .crossfade(false)
+        .build()
+
 /** The last opening's fill, so the next screen of the same start picks it up instead of restarting. */
 private object OpeningFillMemory {
     private var key: String? = null
@@ -419,8 +432,10 @@ private fun DesktopOpeningOverlayContent(
             .background(Color.Black),
     ) {
         if (artwork != null) {
+            val platformContext = coil3.compose.LocalPlatformContext.current
+            val artworkRequest = remember(artwork, platformContext) { openingArtworkRequest(platformContext, artwork) }
             AsyncImage(
-                model = artwork,
+                model = artworkRequest,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
@@ -449,6 +464,12 @@ private fun DesktopOpeningOverlayContent(
                 }
             },
         )
+        // controls.css `--header-icon`: 22 px, 24 px from 1024 px wide, 26 px from 1440 px.
+        val headerIcon = when {
+            maxWidth >= 1440.dp -> 26.dp
+            maxWidth >= 1024.dp -> 24.dp
+            else -> 22.dp
+        }
         NuvioBackButton(
             onClick = onBack,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 32.dp, top = 28.dp).then(buttonBorder),
@@ -457,15 +478,18 @@ private fun DesktopOpeningOverlayContent(
             containerColor = buttonColor,
             contentColor = Color(0xFFF5F6F7),
             buttonSize = 44.dp,
-            iconSize = 22.dp,
+            iconSize = headerIcon,
             contentDescription = stringResource(Res.string.compose_player_close),
+            // The page's own glyphs: Material's arrow showed as a different icon at the handoff.
+            icon = com.nuvio.app.core.ui.PlayerOutlineIcons.Back,
         )
         FullscreenActionButton(
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 32.dp, top = 28.dp).then(buttonBorder),
             buttonSize = 44.dp,
-            iconSize = 22.dp,
+            iconSize = headerIcon,
             containerColor = buttonColor,
             contentColor = Color(0xFFF5F6F7),
+            outlineIcons = true,
         )
         val logoWidth = minOf(400.dp, maxWidth * 0.8f)
         Column(

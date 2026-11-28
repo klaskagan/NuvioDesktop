@@ -83,6 +83,8 @@ internal fun StreamDestination(
     openExternalPlayback: suspend (PlayerLaunch) -> Boolean,
     openExternalStreamUrl: (String) -> Boolean,
     onLandscapeLoadingChanged: (Boolean) -> Unit,
+    /** Whether the page shows the playback opening (true) or the Sources list (false). */
+    onOpeningShownChanged: (Boolean) -> Unit = {},
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val launch = remember(route.launchId) {
@@ -438,7 +440,10 @@ internal fun StreamDestination(
         settings = playerSettings,
         manualSelection = launch.manualSelection,
     )
-    SideEffect { onLandscapeLoadingChanged(useLandscapeLoading) }
+    SideEffect {
+        onLandscapeLoadingChanged(useLandscapeLoading)
+        onOpeningShownChanged(showLoadingScreen)
+    }
     // Desktop: the page stays invisible over the one it opened from until it knows what it shows; a
     // page that settles on the Sources list (not the opening) reveals itself after a moment.
     val openingRevealGate = com.nuvio.app.features.player.LocalOpeningRevealGate.current

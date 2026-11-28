@@ -310,6 +310,7 @@ fun NuvioBackButton(
     buttonSize: Dp = NuvioTokens.Space.s40,
     iconSize: Dp = NuvioTokens.Icon.md,
     contentDescription: String = stringResource(Res.string.action_back),
+    icon: ImageVector = Icons.AutoMirrored.Rounded.ArrowBack,
 ) {
     if (LocalUseNativeNavigation.current && !LocalNativeNavigationBarHidden.current) return
     val effectiveContainerColor = if (isDesktop && !showContainerOnDesktop) Color.Transparent else containerColor
@@ -324,7 +325,7 @@ fun NuvioBackButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            imageVector = icon,
             contentDescription = contentDescription,
             tint = contentColor,
             modifier = Modifier.size(iconSize),

@@ -2069,6 +2069,7 @@ internal fun MainAppContent(
                     },
                 ) { route ->
                     val openingRevealGate = remember(route) { com.nuvio.app.features.player.OpeningRevealGate() }
+                    var streamOpeningShown by remember(route) { mutableStateOf(false) }
                     if (isDesktop) com.nuvio.app.core.ui.NavLayerExitHold.While()
                     LaunchedEffect(openingRevealGate) {
                         delay(650)
@@ -2092,12 +2093,14 @@ internal fun MainAppContent(
                         onProfileSelected = selectNavigationProfile,
                         onAddProfileRequested = onSwitchProfile,
                         frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
+                        topBarHidden = streamOpeningShown,
                     ) {
                         StreamDestination(
                             route = route,
                             onLandscapeLoadingChanged = { visible ->
                                 if (currentRoute == route) streamLandscapeLoadingVisible = visible
                             },
+                            onOpeningShownChanged = { streamOpeningShown = it },
                             navController = navController,
                             p2pEnabled = p2pSettingsUiState.p2pEnabled,
                             openExternalPlayback = ::openExternalPlayback,

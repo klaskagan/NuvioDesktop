@@ -5671,14 +5671,17 @@ button.tracks-step-value:disabled {
    "Buffering", "Playback error"). One frosted surface, white pills.
    ====================================================================== */
 
-/* Opening: the backdrop under a vignette drifting slowly; the logo is the progress bar. */
+/* Opening: the backdrop holds still under a vignette; the logo is the progress bar. It continues
+   the app's own opening (OpeningOverlay.kt), which is static, so the picture stays identical from
+   the press of play to the first video frame: no zoom, drift or blur-in (owner's rule, 28 Nov 2026;
+   a 20 s Ken Burns made it shrink and grow across the hand-over). */
+.opening-overlay .opening-artwork,
+.opening-overlay .opening-artwork.image-loaded,
 .opening-overlay.has-artwork .opening-artwork.image-loaded {
-  animation: opening-ken-burns 20000ms linear forwards;
-}
-
-@keyframes opening-ken-burns {
-  from { transform: scale(1); }
-  to { transform: scale(1.04); }
+  animation: none;
+  filter: none;
+  transform: none;
+  transition: opacity 260ms ease;
 }
 
 .opening-overlay .opening-scrim,

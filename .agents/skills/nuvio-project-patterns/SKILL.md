@@ -265,14 +265,39 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   advanced 250 ms past any pending resume seek (`moments.awaitingInitialSeek`), not merely until
   loading ends, and it does not come back for the same load. Do not paint the host canvas black,
   re-suppress the Compose opening when a source arrives, or hide the opening on `isLoading` alone.
-  Check with a screen recording (`screencapture -v`) and per-frame brightness, from Home and from
-  a percentage resume: no black frames between the openings and the first video frame.
+  The page fades in over 0.25 s, and `nativeOpeningPainted` (Compose then grows the black host
+  canvas to full size) is sent only when that fade completes (`revealAfterFirstPaintAnimated`).
+  Sent at its start, the black host showed through the half-transparent page as a ~100 ms dark dip
+  at the handoff (28 Nov 2026). The Compose opening reveals itself once its backdrop loads, so the
+  backdrop uses `openingArtworkRequest` (no crossfade, `OpeningArtworkRequestTest`): the app's
+  image loader crossfades by default, and the half-black backdrop dimmed Home for ~150 ms. The
+  stream page's frame hides its top bar while it shows the opening
+  (`DetailNavigationFrame(topBarHidden)`), so the bar neither covers the opening's Back button
+  nor drops out when the player takes over. The picture stays identical from the press of play to
+  the first video frame (owner's rule, 28 Nov 2026): only the logo fill, the steps and the Resuming
+  pill change. So the page's `.opening-artwork` is static like the Compose copy (no Ken Burns,
+  drift or blur-in). Its 20 s zoom made the backdrop shrink ~0.4% at the handoff and then grow.
+  Colour: the Compose layer (AWTMetalLayer) and the video layer are tagged sRGB and colour-matched
+  to the display. WebKit renders against the window's colour space, which AWT leaves at the
+  display profile, so the page's shadows were darker (page/app 0.86 at luma 30). Every web view's
+  window is set to sRGB (`useSrgbWindowColorSpace` in `player_bridge.mm`, player and trailers).
+  Don't colour-convert Compose images instead: the owner keeps the app's look, and the app was
+  already the matched one. The opening's Back and fullscreen buttons use
+  the page's glyphs (`PlayerOutlineIcons`) at the page's `--header-icon` size (22/24/26 px at
+  <1024/<1440/≥1440 wide). Material's arrow showed as a different, smaller icon at the handoff.
+  Check with a full-display recording at 30 fps (`ffmpeg -f avfoundation -i "3:none"`, crop out
+  the update banner) and per-frame brightness (`signalstats` YAVG), from Home and from a
+  percentage resume: no frame darker than both openings. A per-window capture dropped exactly
+  those frames. Try a title whose backdrop is not in Coil's memory cache (a cache hit skips the
+  crossfade) and one whose stream page shows its own opening before the player.
   On desktop the Compose opening (`DesktopOpeningOverlay` in `OpeningOverlay.kt`) is a copy of the
   page's `.opening-overlay` (sizes measured in the harness at 1389×868: 400×110 logo, 18/28 dp
   gaps, 20/15 sp line heights, 44 dp buttons at 32/28 dp) so the handoff is invisible; change both
   together. It renders at `LocalNuvioPlatformDensity` (the page ignores the app's desktop UI and
-  font scale; with them the logo and text shrank at the handoff). Playback screens hide the update
-  banner (`AppUpdateBannerSuppression`) so both fill the window. The logo fill only moves forward
+  font scale; with them the logo and text shrank at the handoff). The update banner stays (hiding
+  it re-laid out Home). The Compose opening is laid out up over it (`LocalAppBannerHeightPx`), but
+  `DesktopHistoryNavigationHost`'s `clipToBounds()` still clips it, so the banner shows until the
+  page covers it (open, see known bugs). The logo fill only moves forward
   across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
   rest with P2P progress or mpv's buffer percent; full once mpv is ready.
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign

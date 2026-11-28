@@ -37,6 +37,16 @@ Person Details opening with no transition). Apply these to every redesigned scre
   title keeps its exact position when Known For arrives late.
 - **State changes crossfade:** loading → content → error (`AnimatedContent` keyed on the state
   class), and a late-arriving section fades in (Person Known For).
+- **A reveal that waits for an image loads it without crossfade.** The app's image loader
+  crossfades by default (`App.kt`), so `onSuccess` fires while the image is still fading in from
+  what is behind it. The playback opening revealed itself over Home on its backdrop's `onSuccess`
+  and dimmed the screen for ~150 ms (`openingArtworkRequest`, `OpeningArtworkRequestTest`).
+- **Web views share the app's colour handling.** On macOS the Compose layer and the video layer
+  are tagged sRGB, and WebKit matches to its window's colour space. With AWT's default (the
+  display profile), a picture in a web view showed darker shadows than the same picture in
+  Compose. Any native web view sets its window to sRGB first (`useSrgbWindowColorSpace`). To
+  check, compare the same image in both per brightness level, not per region: a tone curve
+  looks like a vignette.
 - **Lists move, they don't jump:** give list items `Modifier.animateItem()` (fade plus
   placement), so inserted or removed sections slide instead of shifting the page.
 - **Refetches never flash placeholders:** keep the previous results on screen, dimmed, until new

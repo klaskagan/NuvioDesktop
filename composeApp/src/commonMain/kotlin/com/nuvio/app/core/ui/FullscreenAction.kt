@@ -49,6 +49,8 @@ internal fun FullscreenActionButton(
     expandedOverride: Boolean? = null,
     onClickOverride: (() -> Unit)? = null,
     labelOverride: String? = null,
+    /** The player page's outline glyphs ([PlayerOutlineIcons]), where this must match the page. */
+    outlineIcons: Boolean = false,
 ) {
     if (onClickOverride == null && !isFullscreenActionSupported) return
 
@@ -77,11 +79,21 @@ internal fun FullscreenActionButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        PlayerFullscreenIcon(
-            isExit = isActive,
-            tint = contentColor.copy(alpha = if (enabled) 1f else 0.38f),
-            modifier = Modifier.size(iconSize),
-        )
+        val tint = contentColor.copy(alpha = if (enabled) 1f else 0.38f)
+        if (outlineIcons) {
+            androidx.compose.material3.Icon(
+                imageVector = if (isActive) PlayerOutlineIcons.FullscreenExit else PlayerOutlineIcons.Fullscreen,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(iconSize),
+            )
+        } else {
+            PlayerFullscreenIcon(
+                isExit = isActive,
+                tint = tint,
+                modifier = Modifier.size(iconSize),
+            )
+        }
     }
 }
 

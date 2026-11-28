@@ -249,6 +249,17 @@ static double doubleWithSelector(id target, NSString *selectorName, double fallb
     return getter(target, selector);
 }
 
+// The app's Compose layer (AWTMetalLayer) is tagged sRGB, so Core Animation colour-matches it to
+// the display. WebKit renders against the window's colour space, which AWT leaves at the display
+// profile, so a web view's pixels reached the screen unconverted: the player page's opening showed
+// darker shadows than the same picture in the app's own opening and in the sRGB video layer
+// (measured page/app 0.86 at luma 30, the display profile's sRGB curve). An sRGB window makes
+// WebKit output sRGB too; the Compose layer keeps its own tag, so the app itself does not change.
+static void useSrgbWindowColorSpace(NSWindow *window) {
+    NSColorSpace *srgb = NSColorSpace.sRGBColorSpace;
+    if (window && ![window.colorSpace isEqual:srgb]) window.colorSpace = srgb;
+}
+
 static BOOL setLayerColorSpace(CALayer *layer, CGColorSpaceRef colorSpace) {
     SEL selector = NSSelectorFromString(@"setColorspace:");
     if (!layer || !colorSpace || ![layer respondsToSelector:selector]) {
@@ -1240,6 +1251,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     WKUserContentController *contentController = [WKUserContentController new];
     [contentController addScriptMessageHandler:_scriptHandler name:@"player"];
 
+    useSrgbWindowColorSpace(_hostView.window);
     WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
     configuration.userContentController = contentController;
     _webView = [[PlayerControlsWebView alloc] initWithFrame:_hostView.bounds configuration:configuration];
@@ -2218,8 +2230,6 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
 - (void)revealAfterFirstPaintAnimated:(BOOL)animated {
     if (!_awaitingFirstPaint) return;
     _awaitingFirstPaint = NO;
-    // Compose keeps its own opening visible (the AWT host canvas stays tiny) until this arrives.
-    if (animated) [self sendPlayerEvent:@"nativeOpeningPainted" value:0];
     NSView *videoView = _videoView;
     NSView *webView = _webView;
     if (!animated) {
@@ -2229,12 +2239,18 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     }
     // Only the page fades: its opening is opaque, and fading the black video view in with it
     // dimmed the screen for a moment (the two half-transparent layers over the app's opening).
+    // Compose keeps its own opening visible (the AWT host canvas stays tiny) until
+    // "nativeOpeningPainted" arrives, so it is sent once the page is fully opaque: sent at the
+    // start of the fade, the black host grew over the app's opening under a still-transparent page
+    // and the screen dipped dark for ~100 ms.
+    __weak MpvWebPlayer *weakSelf = self;
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
         context.duration = 0.25;
         context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
         webView.animator.alphaValue = 1.0;
     } completionHandler:^{
         videoView.alphaValue = 1.0;
+        [weakSelf sendPlayerEvent:@"nativeOpeningPainted" value:0];
     }];
 }
 
@@ -4391,6 +4407,7 @@ Java_com_nuvio_app_features_trailer_YouTubeNativeBridge_create(JNIEnv *env, jobj
         player.webView.navigationDelegate = player; player.webView.UIDelegate = player;
         [player.container addSubview:player.webView];
         NSView *parent = (__bridge NSView *)(void *)(intptr_t)parentPtr;
+        useSrgbWindowColorSpace(parent.window);
         layoutYouTube(player,parent,bounds,YES);
         NSString *identity = [NSString stringWithFormat:@"https://%@", NSBundle.mainBundle.bundleIdentifier ?: @"com.nuvio.media"];
         NSString *html = @R"HTML(<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head><body><div id="player"></div><script>
