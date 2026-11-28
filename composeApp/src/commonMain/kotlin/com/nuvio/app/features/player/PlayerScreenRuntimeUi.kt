@@ -376,6 +376,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         ),
         moments = PlayerControlMoments(
             resumePositionMs = openingResumePositionMs(),
+            awaitingInitialSeek = !initialSeekApplied,
             resumeTemplate = stringResource(Res.string.compose_player_resuming_from, "{time}"),
             sourceStatus = if (initialLoadCompleted) "" else sourceFallbackStatus,
             chooseSourceLabel = stringResource(Res.string.compose_player_choose_source),
@@ -817,7 +818,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 showP2pRebufferStats = showP2pRebufferStats,
                 p2pRebufferMessage = p2pRebufferMessage,
                 p2pRebufferProgress = p2pRebufferProgress,
-                suppressOpeningOverlay = isDesktop && playerSurfaceSourceUrl != null,
                 folded = fold != null,
             )
         }
@@ -2182,7 +2182,6 @@ private fun BoxScope.RenderPlaybackOverlays(
     showP2pRebufferStats: Boolean,
     p2pRebufferMessage: String?,
     p2pRebufferProgress: Float?,
-    suppressOpeningOverlay: Boolean,
     folded: Boolean,
 ) {
     runtime.run {
@@ -2198,8 +2197,9 @@ private fun BoxScope.RenderPlaybackOverlays(
             onUnlock = { unlockPlayerControls() },
             showOpeningOverlay = playerSettingsUiState.showLoadingOverlay &&
                 !initialLoadCompleted &&
-                errorMessage == null &&
-                !suppressOpeningOverlay,
+                // Desktop keeps this under the native player, which stays invisible until its own
+                // opening has painted; hiding this when the source arrived left seconds of black.
+                errorMessage == null,
             backdropArtwork = background ?: poster,
             logo = logo,
             title = title,
@@ -2212,6 +2212,7 @@ private fun BoxScope.RenderPlaybackOverlays(
                 )
             } else null,
             p2pInitialLoadingProgress = p2pInitialLoadingProgress,
+            openingEpisodeText = openingEpisodeText(activeSeasonNumber, activeEpisodeNumber, activeEpisodeTitle),
             showP2pRebufferStats = showP2pRebufferStats,
             p2pRebufferMessage = p2pRebufferMessage,
             p2pRebufferProgress = p2pRebufferProgress,

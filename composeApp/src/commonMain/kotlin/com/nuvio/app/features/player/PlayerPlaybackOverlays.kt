@@ -35,6 +35,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     onBackWithProgress: () -> Unit,
     openingLoadingMessage: String?,
     p2pInitialLoadingProgress: Float?,
+    openingEpisodeText: String? = null,
     showP2pRebufferStats: Boolean,
     p2pRebufferMessage: String?,
     p2pRebufferProgress: Float?,
@@ -93,6 +94,8 @@ internal fun BoxScope.PlayerPlaybackOverlays(
             modifier = Modifier.fillMaxSize(),
             message = openingLoadingMessage,
             progress = p2pInitialLoadingProgress,
+            episodeText = openingEpisodeText,
+            step = if ((p2pInitialLoadingProgress ?: 0f) > 0f) OpeningStep.Buffer else OpeningStep.Connect,
         )
     }
 

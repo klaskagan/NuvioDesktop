@@ -169,6 +169,11 @@ data class PlayerControlMoments(
     val bufferingPercentTemplate: String = "Buffering {percent} %",
     /** The title's age rating (TV-MA, 15), shown above the parental guide reasons. */
     val rating: String = "",
+    /**
+     * The resume point is still to be applied (a percentage resume waits for the duration), so
+     * the opening stays up instead of showing the start of the video and then jumping.
+     */
+    val awaitingInitialSeek: Boolean = false,
 )
 
 data class PlayerControlsState(

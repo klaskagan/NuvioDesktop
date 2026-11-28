@@ -184,6 +184,10 @@ private fun NativePlayerSurface(
     DisposableEffect(playbackSource) {
         onDispose { playbackSource.close() }
     }
+    // macOS: the host canvas stays the 1 dp placeholder (so the app's opening stays visible) until
+    // the native player has painted its own opening; each new source starts over.
+    val nativeOpeningPainted = remember(host, playbackSource) { mutableStateOf(!host.drawsUnderNativeViews) }
+    val latestNativeOpeningPainted = rememberUpdatedState(nativeOpeningPainted)
     SideEffect {
         host.presentationFullscreen = playerControlsState.presentationFullscreen == true && !lineupsOpen
         host.cornerRadius = if (playerControlsState.presentationFullscreen == true) 0.0 else 18.0
@@ -253,6 +257,9 @@ private fun NativePlayerSurface(
         }
         host.onFirstFullSizePaint = {
             hostFirstFullSizePaintComplete.value = true
+        }
+        host.onNativeOpeningPainted = {
+            latestNativeOpeningPainted.value.value = true
         }
         onDispose {
             DesktopPlayerPictureInPicture.release()
@@ -407,7 +414,7 @@ private fun NativePlayerSurface(
                         .requiredSize(1.dp)
                 } else if (lineupsOpen && hostFirstPaintComplete.value) {
                     Modifier.align(Alignment.TopEnd).padding(12.dp).width(416.dp).height(234.dp)
-                } else if (hostFirstPaintComplete.value) {
+                } else if (hostFirstPaintComplete.value && nativeOpeningPainted.value) {
                     Modifier.fillMaxSize()
                 } else {
                     Modifier

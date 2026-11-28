@@ -5,11 +5,16 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import com.nuvio.app.isDesktop
@@ -53,6 +58,34 @@ enum class NavSide { Underneath, Above }
 /** The nav entry's AnimatedVisibilityScope; null outside a NavDisplay (tests, previews) means no motion. */
 val LocalNavLayerScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
+/**
+ * While playback opens (the stream page's opening fades in over the page it starts from), the page
+ * being left keeps its layers still: their usual drift and fade showed it darkening over black
+ * before the opening had painted.
+ */
+object NavLayerExitHold {
+    private var armed by mutableStateOf(false)
+    private var count by mutableStateOf(0)
+    val active: Boolean get() = armed || count > 0
+
+    /** Call in the same step as the navigation, so the page being left gets the held exit at once. */
+    fun arm() {
+        armed = true
+    }
+
+    /** Keeps the hold while the page that opens playback is shown; ends it when that page closes. */
+    @Composable
+    fun While() {
+        DisposableEffect(Unit) {
+            count += 1
+            onDispose {
+                count -= 1
+                armed = false
+            }
+        }
+    }
+}
+
 /** Home hero's pager spring: no bounce, medium-low stiffness. */
 private fun <T> navSpring() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
 
@@ -78,5 +111,6 @@ fun Modifier.navTransitionLayer(layer: NavLayer, side: NavSide): Modifier {
             slideOutHorizontally(navSpring()) { it * direction },
         )
     }
-    return then(with(scope) { Modifier.animateEnterExit(enter = enter, exit = exit) })
+    val effectiveExit = if (NavLayerExitHold.active) fadeOut(tween(durationMillis = 160, delayMillis = 820)) else exit
+    return then(with(scope) { Modifier.animateEnterExit(enter = enter, exit = effectiveExit) })
 }

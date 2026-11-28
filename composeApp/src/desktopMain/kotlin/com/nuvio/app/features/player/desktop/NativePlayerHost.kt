@@ -23,6 +23,10 @@ internal class NativePlayerHost(val embedded: Boolean = false) : Canvas() {
     var onFirstPaint: (() -> Unit)? = null
     var onFirstFullSizePaint: (() -> Unit)? = null
     var onCursorActivity: (() -> Unit)? = null
+    /** The native player has drawn its own opening and faded in over the app's one. */
+    var onNativeOpeningPainted: (() -> Unit)? = null
+    /** macOS (not embedded): the native player's views cover the whole window above this canvas. */
+    val drawsUnderNativeViews: Boolean get() = !embedded && DesktopHostOs.current == DesktopHostOs.MACOS
     private var firstPaintNotified = false
     private var firstFullSizePaintNotified = false
     private var controlsVisible = true
@@ -99,7 +103,9 @@ internal class NativePlayerHost(val embedded: Boolean = false) : Canvas() {
             firstPaintNotified = true
             onFirstPaint?.invoke()
         }
-        if (!firstFullSizePaintNotified && width > 1 && height > 1) {
+        // macOS (not embedded): the player's views fill the window's own AWT view, whatever this
+        // canvas's size, so playback can start while the canvas is still the 1 dp placeholder.
+        if (!firstFullSizePaintNotified && (width > 1 && height > 1 || drawsUnderNativeViews)) {
             firstFullSizePaintNotified = true
             onFirstFullSizePaint?.invoke()
         }
@@ -130,8 +136,10 @@ internal class NativePlayerHost(val embedded: Boolean = false) : Canvas() {
     }
 
     override fun paint(graphics: Graphics) {
-        graphics.color = Color.BLACK
-        graphics.fillRect(0, 0, width, height)
+        if (!drawsUnderNativeViews) {
+            graphics.color = Color.BLACK
+            graphics.fillRect(0, 0, width, height)
+        }
         updateEmbeddedBounds()
         notifyFirstPaints()
     }

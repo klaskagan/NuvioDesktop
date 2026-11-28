@@ -625,6 +625,7 @@ internal class NativePlayerController(
             }
             "resumeTvHandoff" -> com.nuvio.app.features.handoff.resumeTvHandoffPlayback()
             "cursorActivity" -> host.noteCursorActivity()
+            "nativeOpeningPainted" -> host.onNativeOpeningPainted?.invoke()
             "seekPreviewWarm" -> seekPreviewThumbnailerForEvent()?.let { thumbnailer ->
                 currentDurationMs()?.let { duration -> thumbnailer.warmUp(value.toLong(), duration) }
             }
@@ -1859,6 +1860,7 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         appendJsonField("pictureLabel", picture.label)
         append(",\"moments\":{")
         appendJsonField("resumePositionMs", moments.resumePositionMs); append(',')
+        appendJsonField("awaitingInitialSeek", moments.awaitingInitialSeek); append(',')
         appendJsonField("resumeTemplate", moments.resumeTemplate); append(',')
         appendJsonField("sourceStatus", moments.sourceStatus); append(',')
         appendJsonField("chooseSourceLabel", moments.chooseSourceLabel); append(',')

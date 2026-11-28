@@ -135,6 +135,7 @@ static constexpr double kMaxVolumePercent = 200.0;
                           staging:(BOOL)staging;
 - (void)shutdown;
 - (void)setStaging:(BOOL)staging;
+- (void)revealAfterFirstPaintAnimated:(BOOL)animated;
 - (void)adoptEmbeddedContainer:(NSView *)container;
 - (void)updateEmbeddedBounds:(const double *)bounds visible:(BOOL)visible;
 - (NSRect)embeddedFrame;
@@ -1104,6 +1105,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     NSView *_embeddedContainer;
     BOOL _nativeControlsVisible;
     BOOL _isStaging;
+    BOOL _awaitingFirstPaint;
     PlayerMetalView *_videoView;
     WKWebView *_webView;
     PlayerScriptHandler *_scriptHandler;
@@ -1217,6 +1219,16 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     _nativeControlsVisible = YES;
     _hostView.wantsLayer = YES;
     _hostView.layer.backgroundColor = NSColor.blackColor.CGColor;
+    // Smooth start: stay invisible over the app's own opening screen until the controls page has
+    // painted its opening (it sends "firstPaint"), then fade in. Without this the empty black host
+    // and the half-loaded page showed for seconds between the two openings.
+    if (!staging) {
+        _awaitingFirstPaint = YES;
+        __weak MpvWebPlayer *weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [weakSelf revealAfterFirstPaintAnimated:YES];
+        });
+    }
     [_hostView setPostsFrameChangedNotifications:YES];
     [_hostView setPostsBoundsChangedNotifications:YES];
 
@@ -1235,6 +1247,12 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     _webView.wantsLayer = YES;
     [_webView setValue:@NO forKey:@"drawsBackground"];
     [_hostView addSubview:_webView positioned:NSWindowAbove relativeTo:_videoView];
+    if (_awaitingFirstPaint) {
+        // The host is the window's AWT view, which also draws the app's own opening; only the
+        // player's own views are held back.
+        _videoView.alphaValue = 0.0;
+        _webView.alphaValue = 0.0;
+    }
     NSURL *controlsURL = [NSURL URLWithString:controlsUrl ?: @""];
     if (!controlsURL) {
         @throw [NSException exceptionWithName:@"PlayerBridgeError"
@@ -1332,6 +1350,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     [[NSNotificationCenter defaultCenter] removeObserver:self
                                                       name:NSViewBoundsDidChangeNotification
                                                     object:oldHostView];
+    [self revealAfterFirstPaintAnimated:NO];
     [_videoView removeFromSuperview];
     [_webView removeFromSuperview];
     _hostView = newHostView;
@@ -2196,6 +2215,29 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     }];
 }
 
+- (void)revealAfterFirstPaintAnimated:(BOOL)animated {
+    if (!_awaitingFirstPaint) return;
+    _awaitingFirstPaint = NO;
+    // Compose keeps its own opening visible (the AWT host canvas stays tiny) until this arrives.
+    if (animated) [self sendPlayerEvent:@"nativeOpeningPainted" value:0];
+    NSView *videoView = _videoView;
+    NSView *webView = _webView;
+    if (!animated) {
+        videoView.alphaValue = 1.0;
+        webView.alphaValue = 1.0;
+        return;
+    }
+    // Only the page fades: its opening is opaque, and fading the black video view in with it
+    // dimmed the screen for a moment (the two half-transparent layers over the app's opening).
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = 0.25;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        webView.animator.alphaValue = 1.0;
+    } completionHandler:^{
+        videoView.alphaValue = 1.0;
+    }];
+}
+
 - (void)setStaging:(BOOL)staging {
     if (staging) {
         [self deactivateRemoteCommands];
@@ -2203,10 +2245,13 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     } else {
         _isStaging = NO;
         [self activateRemoteCommands];
+        // A promoted staging player was never held back; let Compose drop its opening too.
+        [self sendPlayerEvent:@"nativeOpeningPainted" value:0];
     }
 }
 
 - (void)shutdown {
+    [self revealAfterFirstPaintAnimated:NO];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_timer invalidate];
     _timer = nil;
@@ -2577,7 +2622,7 @@ static void nuvioMpvWakeup(void *ctx) {
                        speed:(double)speed {
     _cachedDurationSeconds.store(std::isfinite(duration) ? fmax(duration, 0.0) : 0.0);
     _cachedCacheAheadSeconds.store(std::isfinite(cacheAhead) ? fmax(cacheAhead, 0.0) : 0.0);
-    _cachedLoading.store(loading);
+    if (_cachedLoading.load() != loading)    _cachedLoading.store(loading);
     _cachedEnded.store(ended);
     std::lock_guard<std::mutex> guard(_cachedPositionLock);
     if (_cachedPositionGeneration != positionGeneration) return;
@@ -2999,6 +3044,10 @@ static id qualityNodeObject(const mpv_node &node) {
 
     id rawValue = message[@"value"];
     NSNumber *value = [rawValue isKindOfClass:[NSNumber class]] ? rawValue : nil;
+    if ([type isEqualToString:@"firstPaint"]) {
+        [self revealAfterFirstPaintAnimated:YES];
+        return;
+    }
     if ([type isEqualToString:@"controlsReady"]) {
         _controlsWebReady = YES;
         [self flushPendingControlsJsonIfReady];

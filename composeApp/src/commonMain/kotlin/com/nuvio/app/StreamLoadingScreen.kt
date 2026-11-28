@@ -3,6 +3,8 @@ package com.nuvio.app
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.OpeningOverlay
+import com.nuvio.app.features.player.OpeningStep
+import com.nuvio.app.features.player.openingEpisodeText
 import com.nuvio.app.features.player.subtitleLoadingStatusMessage
 import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.streams.StreamsUiState
@@ -41,5 +43,12 @@ internal fun StreamLoadingScreen(
         onBack = onBack,
         horizontalSafePadding = 0.dp,
         message = message,
+        episodeText = openingEpisodeText(launch.seasonNumber, launch.episodeNumber, launch.episodeTitle),
+        // Still looking for a stream until one is chosen; then the link is being opened.
+        step = if (resolvingDebridStream || resolvingYouTubeStream || preparingPlayback || state.autoPlayStream != null) {
+            OpeningStep.Connect
+        } else {
+            OpeningStep.Find
+        },
     )
 }

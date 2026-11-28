@@ -6573,3 +6573,28 @@ button.tracks-step-value:disabled {
   opacity: 1;
   pointer-events: auto;
 }
+
+/* Smooth start: before the native view fades in, the opening is already fully drawn. */
+.opening-overlay.instant,
+.opening-overlay.instant .opening-artwork,
+.opening-overlay.instant::before {
+  transition: none !important;
+}
+.opening-overlay.instant .opening-logo-fill-clip {
+  transition: none !important;
+}
+/* While connecting, the fill creeps; the long transition smooths the steps between renders. */
+.opening-overlay .opening-logo-fill-clip {
+  transition: width 900ms linear;
+}
+/* Status, "Resuming from" and Choose source hang below the steps without taking space, so the
+   centred logo, episode and steps never move when one appears (and stay where the app's opening
+   put them). */
+.opening-below {
+  width: 100%;
+  height: 0;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}

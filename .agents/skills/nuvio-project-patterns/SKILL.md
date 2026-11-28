@@ -258,6 +258,25 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).
   The browser pane is often hidden, which pauses `requestAnimationFrame`: focus moves put behind
   rAF looked broken there (27 Nov 2026). Focus synchronously once the layer is unhidden.
+- **Start of playback is one continuous picture** (28 Nov 2026: seconds of black, then a hard cut).
+  The Compose `OpeningOverlay` stays up under the player; on macOS the AWT host canvas stays the
+  1 dp placeholder and the native video/web views stay at alpha 0 until the page sends `firstPaint`
+  (its opening drawn with backdrop), then fade in. The page's opening stays until playback has
+  advanced 250 ms past any pending resume seek (`moments.awaitingInitialSeek`), not merely until
+  loading ends, and it does not come back for the same load. Do not paint the host canvas black,
+  re-suppress the Compose opening when a source arrives, or hide the opening on `isLoading` alone.
+  Check with a screen recording (`screencapture -v`) and per-frame brightness, from Home and from
+  a percentage resume: no black frames between the openings and the first video frame.
+  On desktop the Compose opening (`DesktopOpeningOverlay` in `OpeningOverlay.kt`) is a copy of the
+  page's `.opening-overlay` (sizes measured in the harness at 1389×868: 400×110 logo, 18/28 dp
+  gaps, 20/15 sp line heights, 44 dp buttons at 32/28 dp) so the handoff is invisible; change both
+  together. It renders at `LocalNuvioPlatformDensity` (the page ignores the app's desktop UI and
+  font scale; with them the logo and text shrank at the handoff). Playback screens hide the update
+  banner (`AppUpdateBannerSuppression`) so both fill the window. The logo fill only moves forward
+  across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
+  rest with P2P progress or mpv's buffer percent; full once mpv is ready.
+- **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
+  because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
   `CHANGELOG`, regenerate, republish both pages, and say what changed in the tracker.
 

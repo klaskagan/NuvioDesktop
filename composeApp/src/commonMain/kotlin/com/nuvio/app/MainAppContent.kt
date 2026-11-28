@@ -9,7 +9,10 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeOut
@@ -1172,6 +1175,7 @@ internal fun MainAppContent(
                     downloadMode = downloadMode,
                 ),
             )
+            if (isDesktop) com.nuvio.app.core.ui.NavLayerExitHold.arm()
             navController.navigate(
                 StreamRoute(launchId = streamLaunchId, title = title),
             )
@@ -2045,9 +2049,17 @@ internal fun MainAppContent(
                 }
                 entry<StreamRoute>(
                     metadata = if (isDesktop) {
+                        // The page it opens from stays fully drawn underneath until the opening
+                        // (which appears once its backdrop has painted, ≤ 600 ms) covers it; fading
+                        // both at once dipped through black.
+                        // Drawn above the page it leaves (no clip, so the opening can cover the update banner).
                         NavDisplay.transitionSpec {
-                            fadeIn(animationSpec = tween(160)) togetherWith
-                                fadeOut(animationSpec = tween(160))
+                            ContentTransform(
+                                targetContentEnter = EnterTransition.None,
+                                initialContentExit = fadeOut(animationSpec = tween(160, delayMillis = 820)),
+                                targetContentZIndex = 1f,
+                                sizeTransform = null,
+                            )
                         } + NavDisplay.popTransitionSpec {
                             fadeIn(animationSpec = tween(160)) togetherWith
                                 fadeOut(animationSpec = tween(160))
@@ -2056,10 +2068,23 @@ internal fun MainAppContent(
                         emptyMap()
                     },
                 ) { route ->
+                    val openingRevealGate = remember(route) { com.nuvio.app.features.player.OpeningRevealGate() }
+                    if (isDesktop) com.nuvio.app.core.ui.NavLayerExitHold.While()
+                    LaunchedEffect(openingRevealGate) {
+                        delay(650)
+                        openingRevealGate.ready = true
+                    }
+                    val openingRevealAlpha by animateFloatAsState(
+                        targetValue = if (!isDesktop || openingRevealGate.ready) 1f else 0f,
+                        animationSpec = tween(160),
+                        label = "streamRouteReveal",
+                    )
                     // The desktop Sources sheet draws the ambient backdrop, like the Details board it opens from.
                     CompositionLocalProvider(
                         com.nuvio.app.core.ui.LocalShellBackdropMode provides shellBackdropMode,
+                        com.nuvio.app.features.player.LocalOpeningRevealGate provides openingRevealGate.takeIf { isDesktop },
                     ) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = openingRevealAlpha }) {
                     DetailNavigationFrame(
                         route = route,
                         selectedTab = selectedTab,
@@ -2078,6 +2103,7 @@ internal fun MainAppContent(
                             openExternalPlayback = ::openExternalPlayback,
                             openExternalStreamUrl = ::openExternalStreamUrl,
                         )
+                    }
                     }
                     }
                 }

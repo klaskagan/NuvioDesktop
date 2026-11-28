@@ -31,6 +31,17 @@ class NativePlayerControlsJsonTest {
     }
 
     @Test
+    fun `a pending resume seek keeps the opening up`() {
+        fun awaiting(value: Boolean) = Json.parseToJsonElement(
+            PlayerControlsState(
+                moments = com.nuvio.app.features.player.PlayerControlMoments(awaitingInitialSeek = value),
+            ).toControlsJson(false) {},
+        ).jsonObject.getValue("moments").jsonObject.getValue("awaitingInitialSeek").jsonPrimitive.content
+        assertEquals("true", awaiting(true))
+        assertEquals("false", awaiting(false))
+    }
+
+    @Test
     fun `moments reach the opening, error card, buffering and parental guide`() {
         val moments = com.nuvio.app.features.player.PlayerControlMoments(
             resumePositionMs = 1_347_000L,

@@ -3072,6 +3072,97 @@ const trackListSignature = tracks =>
 
 let openingHideTimer = 0;
 
+// Smooth start. The opening stays until the video is really moving (not merely "not loading"):
+// mpv reports ready before the first frame is on screen, and a resume seek can flip loading back
+// on, which used to drop the opening to black and flash it back. Once released, it stays released
+// for this load. The native player stays invisible over the Compose opening until this page has
+// painted its opening (with its backdrop), then fades in, so there is no black frame between them.
+let openingHeld = false;
+let openingHeldByPlayer = false;
+let openingLogoFillMax = 0;
+let openingFillStartedAt = 0;
+let openingCreepTimer = 0;
+// Set once playback is confirmed; the player's own state lags a moment behind (it still says
+// loading), which would otherwise bring the opening straight back. Cleared when it catches up.
+let openingDoneForLoad = false;
+let openingPlaybackStartMs = null;
+let openingPlaybackConfirmed = false;
+let openingPausedTimer = 0;
+let firstPaintReported = false;
+let firstPaintTimer = 0;
+let firstControlsAt = 0;
+const OPENING_CONFIRM_ADVANCE_MS = 250;
+const FIRST_PAINT_ARTWORK_WAIT_MS = 1500;
+
+const resetOpeningPlayback = () => {
+  openingPlaybackStartMs = null;
+  openingPlaybackConfirmed = false;
+  window.clearTimeout(openingPausedTimer);
+  openingPausedTimer = 0;
+};
+
+const trackOpeningPlayback = (positionMs, isLoading, isPlaying) => {
+  if (!openingHeld || openingPlaybackConfirmed) return;
+  // The resume point is still to come: whatever plays now is the start, not where we resume.
+  if (isLoading || moments().awaitingInitialSeek) {
+    resetOpeningPlayback();
+    return;
+  }
+  if (!isPlaying) {
+    // Opened paused: the first frame is up once loading ends; give it a moment to draw.
+    openingPlaybackStartMs = null;
+    if (!openingPausedTimer) {
+      openingPausedTimer = window.setTimeout(() => {
+        openingPausedTimer = 0;
+        if (openingHeld && !state.isLoading && !state.isPlaying) {
+          openingPlaybackConfirmed = true;
+          renderChrome();
+        }
+      }, 700);
+    }
+    return;
+  }
+  window.clearTimeout(openingPausedTimer);
+  openingPausedTimer = 0;
+  const advance = openingPlaybackStartMs === null ? null : positionMs - openingPlaybackStartMs;
+  // A jump (the resume seek landing) restarts the count instead of confirming playback.
+  if (advance === null || advance < 0 || advance > 5000) {
+    openingPlaybackStartMs = positionMs;
+    return;
+  }
+  if (advance >= OPENING_CONFIRM_ADVANCE_MS) openingPlaybackConfirmed = true;
+};
+
+const openingImageSettled = (element, url) =>
+  !url || element.classList.contains("image-loaded") || element.classList.contains("image-error");
+
+const reportFirstPaint = () => {
+  if (firstPaintReported) return;
+  firstPaintReported = true;
+  window.clearTimeout(firstPaintTimer);
+  // Two frames: the opening's backdrop is composited before the native view fades in.
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+    send("firstPaint", 0);
+    window.setTimeout(() => openingOverlay.classList.remove("instant"), 400);
+  }));
+};
+
+const maybeReportFirstPaint = (showOpening, artworkUrl, logoUrl) => {
+  if (firstPaintReported || !hasReceivedPlayerControls) return;
+  if (!firstControlsAt) firstControlsAt = Date.now();
+  const imagesReady = openingImageSettled(openingArtwork, artworkUrl) && openingImageSettled(openingLogoBase, logoUrl);
+  if (!showOpening || imagesReady || Date.now() - firstControlsAt >= FIRST_PAINT_ARTWORK_WAIT_MS) {
+    reportFirstPaint();
+    return;
+  }
+  if (!firstPaintTimer) {
+    firstPaintTimer = window.setTimeout(() => {
+      firstPaintTimer = 0;
+      renderChrome();
+    }, 120);
+  }
+};
+
 const renderOpeningOverlay = suppress => {
   const progress = normalizedOpeningProgress();
   const artworkUrl = setImageSource(openingArtwork, state.openingArtwork);
@@ -3081,7 +3172,29 @@ const renderOpeningOverlay = suppress => {
   const hasProgress = progress !== null;
   const openingBootstrap = !hasReceivedPlayerControls;
   const wantsOpening = Boolean(openingBootstrap || state.showOpeningOverlay);
-  const showOpening = Boolean(!suppress && wantsOpening && state.isLoading);
+  if (openingDoneForLoad && hasReceivedPlayerControls && !state.showOpeningOverlay) {
+    openingDoneForLoad = false;
+    openingLogoFillMax = 0;
+    openingFillStartedAt = 0;
+  }
+  const loadingOpening = Boolean(wantsOpening && state.isLoading && !openingDoneForLoad);
+  if (loadingOpening && !openingHeld) {
+    openingHeld = true;
+    resetOpeningPlayback();
+  }
+  // Only an opening the player asked for is held; the bootstrap one (before the first state, or
+  // with the loading screen turned off in Settings) still leaves as soon as loading ends.
+  if (openingHeld && hasReceivedPlayerControls && state.showOpeningOverlay) openingHeldByPlayer = true;
+  const releaseUnrequested = hasReceivedPlayerControls && !openingHeldByPlayer && !loadingOpening;
+  if (openingHeld && (openingPlaybackConfirmed || suppress || releaseUnrequested)) {
+    if (openingPlaybackConfirmed && openingHeldByPlayer) openingDoneForLoad = true;
+    openingHeldByPlayer = false;
+    openingHeld = false;
+    resetOpeningPlayback();
+  }
+  const showOpening = Boolean(!suppress && (loadingOpening || openingHeld));
+  // Until the native view has faded in, the opening appears at once (no fade from black).
+  if (!firstPaintReported && showOpening) openingOverlay.classList.add("instant");
   const titleText = String(state.openingTitle || state.title || "").trim();
   const messageText = String(state.openingMessage || "").trim();
   const showHorizontalProgress = hasProgress && !logoUrl;
@@ -3104,7 +3217,23 @@ const renderOpeningOverlay = suppress => {
   syncFullscreenButtons();
 
   openingLogoSlot.hidden = !logoUrl;
-  openingLogoFillClip.style.width = `${(progress || 0) * 100}%`;
+  // The logo fills as playback gets ready and never runs backwards. It continues from the app's
+  // own opening (OpeningOverlay.kt `openingLogoFillTarget`): 30 % when connecting, creeping to
+  // 40 %, then the rest with P2P progress or mpv's buffer fill; full as the video takes over.
+  const cacheFill = Number(bufferingInfo.percent) > 0 ? Math.min(1, Number(bufferingInfo.percent) / 100) : 0;
+  const readyFill = Math.max(progress || 0, cacheFill);
+  if (showOpening && !openingFillStartedAt) openingFillStartedAt = Date.now();
+  const creep = openingFillStartedAt ? Math.min(1, (Date.now() - openingFillStartedAt) / 4000) : 0;
+  const stageFill = readyFill > 0 ? 0.4 + 0.6 * readyFill : 0.3 + 0.1 * creep;
+  if (showOpening) openingLogoFillMax = Math.max(openingLogoFillMax, state.isLoading ? stageFill : 1);
+  const logoFill = showOpening ? openingLogoFillMax : 1;
+  if (showOpening && state.isLoading && creep < 1 && !openingCreepTimer) {
+    openingCreepTimer = window.setTimeout(() => {
+      openingCreepTimer = 0;
+      renderChrome();
+    }, 500);
+  }
+  openingLogoFillClip.style.width = `${logoFill * 100}%`;
 
   openingTitle.textContent = titleText;
   openingTitle.hidden = Boolean(logoUrl || !titleText);
@@ -3117,8 +3246,13 @@ const renderOpeningOverlay = suppress => {
   openingEpisode.textContent = episodeText;
   openingEpisode.hidden = !episodeText;
   const cachePercent = Number(bufferingInfo.percent);
-  const buffering = (hasProgress && progress > 0) || cachePercent > 0;
-  const stepState = { find: "done", connect: buffering ? "done" : "now", buffer: buffering ? "now" : "" };
+  // Connecting until mpv has opened the file (its length is known), then Buffering; all three are
+  // done once it is ready to play and the opening waits only for the first frames.
+  const ready = !state.isLoading && hasReceivedPlayerControls;
+  const buffering = (hasProgress && progress > 0) || cachePercent > 0 || Number(state.durationMs) > 0;
+  const stepState = ready
+    ? { find: "done", connect: "done", buffer: "done" }
+    : { find: "done", connect: buffering ? "done" : "now", buffer: buffering ? "now" : "" };
   openingSteps.querySelectorAll(".opening-step").forEach(step => {
     const value = stepState[step.dataset.step] || "";
     step.classList.toggle("done", value === "done");
@@ -3126,9 +3260,8 @@ const renderOpeningOverlay = suppress => {
   });
   document.getElementById("openingStepFind").textContent = state.openingStepFindLabel || "Finding a source";
   document.getElementById("openingStepConnect").textContent = state.openingStepConnectLabel || "Connecting";
-  document.getElementById("openingStepBuffer").textContent = buffering
-    ? `${state.openingStepBufferLabel || "Buffering"} ${Math.round(hasProgress && progress > 0 ? progress * 100 : cachePercent)} %`
-    : (state.openingStepBufferLabel || "Buffering");
+  // No percent here: the logo fill shows progress, and a growing label re-centred the row.
+  document.getElementById("openingStepBuffer").textContent = state.openingStepBufferLabel || "Buffering";
   // Player design: "Opening · resuming and switching sources".
   const sourceStatus = String(moments().sourceStatus || "").trim();
   const statusText = sourceStatus || messageText;
@@ -3156,6 +3289,7 @@ const renderOpeningOverlay = suppress => {
   openingProgressTrack.hidden = !showHorizontalProgress;
   openingProgressBar.style.width = `${(progress || 0) * 100}%`;
 
+  maybeReportFirstPaint(showOpening, artworkUrl, logoUrl);
   return showOpening;
 };
 
@@ -3426,7 +3560,7 @@ const renderNativePlaybackPrompts = () => {
 let nextEpisodeHiddenFor = "";
 
 const isOpeningOverlayActive = () =>
-  Boolean((!hasReceivedPlayerControls || state.showOpeningOverlay) && state.isLoading);
+  Boolean(openingHeld || (!openingDoneForLoad && (!hasReceivedPlayerControls || state.showOpeningOverlay) && state.isLoading));
 
 const isChromeInteractionTarget = target =>
   Boolean(target && target.closest && target.closest(chromeInteractionSelector));
@@ -4649,7 +4783,8 @@ window.playerUpdate = update => {
       pendingSubtitleOptionId = selected.id;
     }
   }
-  if (unchanged) return;
+  trackOpeningPlayback(positionMs, nextIsLoading, nextIsPlaying);
+  if (unchanged && !(openingHeld && openingPlaybackConfirmed)) return;
   renderChrome();
   if (((audioTracksChanged || subtitleTracksChanged) && activeModal === "subtitles") ||
       (nativeIsPlaying && activeModal === "chapters")) {
@@ -4739,10 +4874,11 @@ const isControlsSurfaceEvent = event => {
     return true;
   }
 
-  const metaRow = document.querySelector(".meta-row");
-  const mediaInfo = [title, episode, metaRow, playerBadges, chapterTitle];
+  // The redesign replaced .meta-row with #metaLine; a missing element used to throw here, which
+  // stopped every click on the video from pausing or playing.
+  const mediaInfo = [title, episode, document.getElementById("metaLine"), document.getElementById("titleLogo"), playerBadges, chapterTitle];
 
-  const infoClick = mediaInfo.some(info => info.checkVisibility() && info.contains(event.target));
+  const infoClick = mediaInfo.some(info => info && info.checkVisibility() && info.contains(event.target));
   if (infoClick) return true;
 
   const header = document.querySelector(".header");

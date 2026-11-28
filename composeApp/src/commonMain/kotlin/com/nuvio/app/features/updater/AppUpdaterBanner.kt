@@ -35,6 +35,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,9 +104,11 @@ fun AppUpdaterHost(
 
     val update = state.update
     val showBanner = state.showDialog && update != null
+    var bannerHeightPx by remember { mutableStateOf(0) }
 
     Column(modifier = modifier) {
         AnimatedVisibility(
+            modifier = Modifier.onSizeChanged { bannerHeightPx = it.height },
             visible = showBanner,
             enter = expandVertically(
                 expandFrom = Alignment.Top,
@@ -137,7 +143,7 @@ fun AppUpdaterHost(
                     },
                 ),
         ) {
-            content()
+            CompositionLocalProvider(LocalAppBannerHeightPx provides bannerHeightPx, content = content)
         }
     }
 
@@ -387,3 +393,11 @@ private fun UnknownSourcesDialog(
         }
     }
 }
+
+/** Screens that cover the whole window (playback and its opening) hide the update banner. */
+/**
+ * Height of the update banner above the page, in pixels (0 when hidden). Full-window screens (the
+ * desktop playback opening) extend up over it, so they cover the same area as the native player
+ * and the page they open from keeps its layout.
+ */
+internal val LocalAppBannerHeightPx = compositionLocalOf { 0 }

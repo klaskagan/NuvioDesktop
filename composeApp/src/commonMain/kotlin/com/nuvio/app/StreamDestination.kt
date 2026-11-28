@@ -439,6 +439,15 @@ internal fun StreamDestination(
         manualSelection = launch.manualSelection,
     )
     SideEffect { onLandscapeLoadingChanged(useLandscapeLoading) }
+    // Desktop: the page stays invisible over the one it opened from until it knows what it shows; a
+    // page that settles on the Sources list (not the opening) reveals itself after a moment.
+    val openingRevealGate = com.nuvio.app.features.player.LocalOpeningRevealGate.current
+    LaunchedEffect(openingRevealGate, showLoadingScreen) {
+        if (openingRevealGate != null && !showLoadingScreen) {
+            kotlinx.coroutines.delay(250)
+            openingRevealGate.ready = true
+        }
+    }
     var autoPlayHandled by rememberSaveable(launch.videoId, effectiveVideoId) { mutableStateOf(false) }
     LaunchedEffect(
         streamsUiState.autoPlayStream,
