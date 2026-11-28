@@ -69,7 +69,8 @@
 
 @media (min-width: 1024px) {
   :root {
-    --hp: 24px;
+    /* One edge inset for the top row, the bar and the side panels (Player design). */
+    --hp: 40px;
     --vp: 20px;
     --title: 24px;
     --episode: 15px;
@@ -91,7 +92,7 @@
 
 @media (min-width: 1440px) {
   :root {
-    --hp: 28px;
+    --hp: 40px;
     --vp: 24px;
     --title: 28px;
     --episode: 16px;
@@ -196,12 +197,7 @@ button:disabled {
 .player.chrome-hidden .metadata,
 .player.chrome-hidden .header-actions,
 .player.chrome-hidden .center-controls,
-.player.chrome-hidden .progress,
-.player.info-open .top-gradient,
-.player.info-open .bottom-gradient,
-.player.info-open .metadata,
-.player.info-open .center-controls,
-.player.info-open .progress {
+.player.chrome-hidden .progress {
   opacity: 0;
   pointer-events: none;
 }
@@ -3046,92 +3042,6 @@ svg {
   .movie-recommendation-card, .player .progress { transition: none; }
 }
 
-.stream-info-modal {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding: 20px 44px;
-  background:
-    linear-gradient(to top, rgba(0, 0, 0, .6), rgba(0, 0, 0, .4) 30%, rgba(0, 0, 0, .2) 60%, transparent),
-    linear-gradient(to right, rgba(0, 0, 0, .88), transparent),
-    rgba(0, 0, 0, .34);
-}
-
-.stream-info-content {
-  display: flex;
-  max-width: 100%;
-  max-height: 100%;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  color: #fff;
-}
-
-.stream-info-section-title {
-  margin-bottom: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: .5px;
-  color: rgba(255, 255, 255, .5);
-}
-
-.stream-info-source {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.stream-info-logo {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 6px;
-  object-fit: contain;
-}
-
-.stream-info-names {
-  min-width: 0;
-}
-
-.stream-info-name {
-  overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stream-info-secondary {
-  overflow: hidden;
-  font-size: 14px;
-  color: rgba(255, 255, 255, .7);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stream-info-source + .stream-info-secondary {
-  margin-top: 2px;
-}
-
-.stream-info-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin-top: 6px;
-}
-
-.stream-info-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, .5);
-}
-
-.stream-info-value {
-  overflow: hidden;
-  font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Keep the existing quality badge geometry while a replacement buffers. */
 .quality-loading svg.settings-quality-icon { animation: qualityBreath 1.4s ease-in-out infinite; }
 @keyframes qualityBreath {
@@ -3184,11 +3094,12 @@ svg {
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, .5) 45%, rgba(0, 0, 0, .82));
 }
 
-/* Top row: round frosted Back on the left, party / TV / PiP / fullscreen on the right. */
+/* Top row: round frosted Back on the left, party / TV / PiP / fullscreen on the right,
+   on the same edge inset as the bar. */
 .header {
   top: calc(28px + env(safe-area-inset-top));
-  left: 32px;
-  right: 32px;
+  left: var(--hp);
+  right: var(--hp);
   justify-content: space-between;
   align-items: center;
 }
@@ -3852,14 +3763,6 @@ svg {
   background: rgba(255, 255, 255, .12);
 }
 
-.stream-info-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-  padding: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .seek-track,
   .seek-knob,
@@ -4026,125 +3929,9 @@ svg {
   display: none;
 }
 
-/* Stream info: a frosted card top left; the video stays in view. */
-.stream-info-modal {
-  display: block;
-  padding: 0;
-  background: transparent;
-}
-
-.stream-info-card {
-  position: absolute;
-  left: 32px;
-  top: calc(28px + env(safe-area-inset-top));
-  width: min(460px, calc(100% - 64px));
-  max-height: calc(100% - 56px);
-  display: flex;
-  flex-direction: column;
-  padding: 16px 20px 18px;
-  border: 1px solid rgba(255, 255, 255, .12);
-  border-radius: 18px;
-  background: rgba(22, 23, 26, .80);
-  -webkit-backdrop-filter: blur(30px) saturate(1.4);
-  backdrop-filter: blur(30px) saturate(1.4);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
-  opacity: 0;
-  transform: translateY(-6px) scale(.98);
-  transform-origin: 0 0;
-  transition: opacity 160ms ease, transform 160ms var(--ease-out);
-}
-
-.stream-info-modal.modal-visible .stream-info-card {
-  opacity: 1;
-  transform: none;
-}
-
-.stream-info-modal.modal-closing .stream-info-card {
-  opacity: 0;
-  transform: translateY(-4px) scale(.99);
-}
-
-.stream-info-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.stream-info-title {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.stream-info-close {
-  width: 30px;
-  height: 30px;
-  margin-left: auto;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .09);
-  color: #fff;
-}
-
-.stream-info-close:hover {
-  background: rgba(255, 255, 255, .16);
-}
-
-.stream-info-close svg {
-  width: 15px;
-  height: 15px;
-}
-
-.stream-info-card .stream-info-content {
-  gap: 14px;
-  min-height: 0;
-}
-
-.stream-info-card .stream-info-section-title {
-  margin-bottom: 6px;
-  font-size: 11px;
-  letter-spacing: .1em;
-}
-
-.stream-info-card .stream-info-name {
-  font-size: 14px;
-}
-
-.stream-info-card .stream-info-secondary {
-  font-size: 12.5px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.stream-info-card .stream-info-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 12px;
-}
-
-.stream-info-card .stream-info-label {
-  font-size: 11.5px;
-}
-
-.stream-info-card .stream-info-value {
-  font-size: 13.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.stream-info-card .player-badge {
-  height: 24px;
-}
-
-.stream-info-card .player-badge img {
-  height: 18px;
-  min-width: 36px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .settings-menu,
-  .stream-info-card {
+  .stream-info-overlay {
     transition-duration: 1ms;
   }
 
@@ -4587,10 +4374,10 @@ button.tracks-step-value:disabled {
 /* Subtitle style: a side panel on the right so captions stay in view. */
 .subtitle-style-panel {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
-  width: min(440px, calc(100% - 24px));
+  top: var(--side-panel-top);
+  right: var(--hp);
+  bottom: var(--side-panel-bottom);
+  width: min(440px, calc(100% - 2 * var(--hp)));
   display: flex;
   flex-direction: column;
   padding: 22px 20px 20px;
@@ -4857,9 +4644,23 @@ button.tracks-step-value:disabled {
 /* ======================================================================
    Redesign · Side panels (Episodes, Sources, Watch party) and the
    Chapters and On TV popovers (Player design: "Episodes", "Sources",
-   "Watch party", "Chapters", "On TV"). One frosted shell, 440 wide, 12 from
-   the window edges; the video keeps playing and is not resized.
+   "Watch party", "Chapters", "On TV"). One frosted shell, 440 wide; the video
+   keeps playing and is not resized. Like the Settings and Audio & subtitles
+   popovers it never covers the controls: it sits 12 below the top buttons and
+   12 above the seek track, on the bar's edge inset.
    ====================================================================== */
+:root {
+  --side-panel-top: calc(28px + 44px + 12px + env(safe-area-inset-top));
+  --side-panel-bottom: calc(var(--slider-bottom) + var(--recommendation-lift, 0px) + 88px);
+}
+
+/* The top buttons stay in view beside an open side panel (a click outside still closes it). */
+.player.modal-open.side-open .header-actions,
+.player.modal-open.side-open .back-button {
+  opacity: 1;
+  pointer-events: none;
+}
+
 .side-layer,
 .popover-layer {
   display: block;
@@ -4879,10 +4680,10 @@ button.tracks-step-value:disabled {
 
 .side-panel {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
-  width: min(440px, calc(100% - 24px));
+  top: var(--side-panel-top);
+  right: var(--hp);
+  bottom: var(--side-panel-bottom);
+  width: min(440px, calc(100% - 2 * var(--hp)));
   max-height: none;
   display: flex;
   flex-direction: column;
@@ -6600,4 +6401,83 @@ button.tracks-step-value:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+/* ======================================================================
+   Redesign · Stream info (Player design: "Stream info"). Stays on while you
+   watch, so it is plain text in the top strip beside Back, two columns of
+   three lines: it fits the black bar above a wide film, takes no clicks and
+   does not move when the controls show or hide.
+   ====================================================================== */
+.stream-info-overlay {
+  position: absolute;
+  z-index: 4;
+  top: calc(28px + env(safe-area-inset-top));
+  left: calc(var(--hp) + 44px + 16px);
+  right: calc(var(--hp) + 240px);
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  gap: 0 36px;
+  color: #f5f6f7;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .6);
+  pointer-events: none;
+  user-select: none;
+  animation: streamInfoIn 200ms ease both;
+}
+
+.stream-info-overlay[hidden] {
+  display: none;
+}
+
+/* A faint soft-edged shade for a full-height picture; on a letterbox bar it is invisible. */
+.stream-info-overlay::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -80px;
+  top: -40px;
+  width: 760px;
+  height: 160px;
+  background: radial-gradient(ellipse 60% 55% at 35% 45%, rgba(0, 0, 0, .55), rgba(0, 0, 0, .25) 50%, transparent 75%);
+}
+
+.stream-info-col {
+  min-width: 0;
+}
+
+.stream-info-col > div {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stream-info-head {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.stream-info-release {
+  color: #c3c8cd;
+  font: 500 11.5px/1.75 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.stream-info-format {
+  color: #c3c8cd;
+}
+
+.stream-info-label {
+  display: inline-block;
+  width: 66px;
+  color: #8f959c;
+  font-size: 10.5px;
+  letter-spacing: .1em;
+}
+
+@keyframes streamInfoIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

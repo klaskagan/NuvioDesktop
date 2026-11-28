@@ -319,6 +319,10 @@ internal class PlayerScreenRuntime(
     var showSubtitleModal by mutableStateOf(false)
     var showVideoSettingsModal by mutableStateOf(false)
     var showStreamInfo by mutableStateOf(false)
+    /** Desktop: the Stream info overlay is on, so its numbers refresh once a second. */
+    var streamInfoLive by mutableStateOf(false)
+    /** Desktop: share of the window width the docked party chat takes from the video (0 when closed). */
+    var chatDockFraction by mutableStateOf(0f)
     var showPartyPanel by mutableStateOf(false)
     var partyPanelToken by mutableStateOf(0L)
     var partyMessage by mutableStateOf("")

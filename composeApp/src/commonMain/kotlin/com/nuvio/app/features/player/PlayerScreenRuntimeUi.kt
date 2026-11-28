@@ -65,6 +65,7 @@ import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.isIos
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -331,8 +332,23 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             audioTrack = audioTracks.firstOrNull { it.index == selectedAudioIndex },
             subtitleTrack = subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }.takeIf { !useCustomSubtitles },
             addonSubtitle = selectedAddonSubtitle.takeIf { useCustomSubtitles },
+            bufferedSeconds = if (streamInfoLive) bufferedAheadMs / 1000L else null,
         )
     } else emptyList()
+    if (isDesktop) {
+        LaunchedEffect(playerController, chatDockFraction) {
+            playerController?.setVideoMarginRight(chatDockFraction)
+        }
+    }
+    if (isDesktop && streamInfoLive) {
+        // Bitrate and dropped frames change while the overlay stays on.
+        LaunchedEffect(playerController) {
+            while (true) {
+                playerController?.getMediaInfo()?.let { streamMediaInfo = it }
+                delay(1_000L)
+            }
+        }
+    }
     val controlChapters = chapters.mapIndexed { index, chapter ->
         PlayerControlChapter(
             startMs = chapter.startMs,
@@ -1212,7 +1228,11 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             if (!isPartySynced) return false
             selectPlaybackSpeed(value.toFloat())
         }
-        "streamInfo" -> refreshStreamInfo()
+        "chatDock" -> chatDockFraction = value.toFloat()
+        "streamInfo" -> {
+            streamInfoLive = value >= 0.5
+            if (streamInfoLive) refreshStreamInfo()
+        }
         "selectChapter" -> {
             selectChapter(value.toInt())
         }

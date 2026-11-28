@@ -45,6 +45,8 @@ interface PlayerEngineController {
         useCustomSubtitles: Boolean = false,
     ) {}
     fun setSubtitleVisible(visible: Boolean) {}
+    /** Desktop: keeps the right [fraction] of the window free of picture (the docked party chat). */
+    fun setVideoMarginRight(fraction: Float) {}
     fun setSubtitleDelayMs(delayMs: Int) {}
     /** Whether [setAudioDelayMs] has an effect; the player hides the audio delay control otherwise. */
     val supportsAudioDelay: Boolean get() = false

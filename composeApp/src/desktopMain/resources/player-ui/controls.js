@@ -130,8 +130,9 @@ const seekPreviewLoadingIndicator = window.createLoadingIndicator(seekPreviewSpi
 const chaptersModal = document.getElementById("chaptersModal");
 const streamInfoButton = document.getElementById("streamInfoButton");
 const streamInfoLabel = document.getElementById("streamInfoLabel");
-const streamInfoModal = document.getElementById("streamInfoModal");
-const streamInfoContent = document.getElementById("streamInfoContent");
+const streamInfoOverlay = document.getElementById("streamInfoOverlay");
+const streamInfoSource = document.getElementById("streamInfoSource");
+const streamInfoTracks = document.getElementById("streamInfoTracks");
 const chaptersPanelTitle = document.getElementById("chaptersPanelTitle");
 const chaptersCount = document.getElementById("chaptersCount");
 const tvHandoffContext = document.getElementById("tvHandoffContext");
@@ -1183,10 +1184,8 @@ const modalByName = {
   sources: sourceModal,
   episodes: episodesModal,
   chapters: chaptersModal,
-  streamInfo: streamInfoModal,
   submitIntro: submitIntroModal,
   p2pConsent: p2pConsentModal,
-  party: partyModal,
   settings: settingsModal,
 };
 const modalElements = Object.values(modalByName);
@@ -1244,11 +1243,15 @@ const closePlayerModal = (notifyDismiss = false, animated = true) => {
   if (closingModal === "settings") resetSettingsPage();
 
   if (closingModal === "episodes") onEpisodesModalClosed();
-  if (closingModal === "party") onPartyModalClosed();
   renderChrome();
 };
 
 const openPlayerModal = requestedModal => {
+  // The Watch party column stays open beside the video while menus come and go.
+  if (requestedModal === "party") {
+    openPartyColumn();
+    return;
+  }
   // Audio (T / A) and Subtitles (S) share one popover; "audio" only moves focus to the Audio column.
   const modal = requestedModal === "audio" ? "subtitles" : requestedModal;
   const targetModal = modalByName[modal];
@@ -1257,8 +1260,6 @@ const openPlayerModal = requestedModal => {
     return;
   }
   if (activeModal === "tvHandoff" && modal !== "tvHandoff") send("dismissTvHandoff", 0);
-  if (activeModal === "party" && modal !== "party") onPartyModalClosed();
-  if (modal === "party" && activeModal !== "party") onPartyModalOpened();
   const reopeningTracks = modal === "subtitles" && activeModal === "subtitles";
   activeModal = modal;
   if (modal === "submitIntro") {
@@ -1857,6 +1858,7 @@ const setTracksView = (view, animated = true) => {
   subtitleModal.classList.toggle("no-view-motion", !animated);
   subtitleModal.classList.toggle("style-open", tracksView === "style");
   root.classList.toggle("style-panel-open", activeModal === "subtitles" && tracksView === "style");
+  root.classList.toggle("side-open", activeModal === "subtitles" && tracksView === "style");
   if (!animated) window.requestAnimationFrame(() => subtitleModal.classList.remove("no-view-motion"));
   if (tracksView === "style") {
     setAutoSyncOpen(false);
@@ -2579,99 +2581,68 @@ const currentChapterIndex = chapters => {
 let chapterListSignature = "";
 
 let streamInfoSignature = "";
+let streamInfoOn = false;
 
-const renderStreamInfoModal = () => {
-  setTextContent(document.getElementById("streamInfoTitle"), state.streamInfoLabel || "Stream info");
-  setAttr(document.getElementById("streamInfoClose"), "aria-label", state.panelCloseLabel || "Close");
+const infoLine = (className, text) => {
+  const line = document.createElement("div");
+  line.className = className;
+  line.textContent = text;
+  return line;
+};
+
+// Stream info stays on while you watch, so it is plain text in the top strip beside Back rather
+// than a card: the source, its release name and format on the left, then one line each for Video,
+// Audio and Subtitle. The addon's description (language flags, seeders) is left out, the playing
+// languages are on the Audio and Subtitle lines, and Video carries live bitrate, drops and buffer.
+const renderStreamInfoOverlay = () => {
+  const visible = streamInfoOn && !state.isInPip;
+  streamInfoOverlay.hidden = !visible;
+  setAttr(streamInfoButton, "aria-pressed", String(streamInfoOn));
+  if (!visible) return;
+  // The right column runs up to whichever top buttons are shown (party and On TV come and go).
+  const actions = document.querySelector(".header-actions");
+  const actionsLeft = actions ? actions.getBoundingClientRect().left : 0;
+  const rootRight = root.getBoundingClientRect().right;
+  if (actionsLeft > 0) streamInfoOverlay.style.right = `${Math.max(0, rootRight - actionsLeft + 16)}px`;
   const sections = Array.isArray(state.streamInfoSections) ? state.streamInfoSections : [];
-  const signature = JSON.stringify([sections, Array.isArray(state.badges) ? state.badges : []]);
+  const current = normalizeItems(state.sourceItems).find(item => item.isCurrent) || null;
+  const signature = JSON.stringify([sections, current]);
   if (signature === streamInfoSignature) return;
   streamInfoSignature = signature;
-  streamInfoContent.textContent = "";
-  sections.forEach(section => {
-    const block = document.createElement("div");
-    block.className = "stream-info-section";
-    const title = document.createElement("div");
-    title.className = "stream-info-section-title";
-    title.textContent = String(section.title || "").toUpperCase();
-    block.appendChild(title);
-    if (section.name) {
-      const head = document.createElement("div");
-      head.className = "stream-info-source";
-      if (section.logo) {
-        const logo = document.createElement("img");
-        logo.className = "stream-info-logo";
-        logo.alt = "";
-        logo.draggable = false;
-        logo.addEventListener("error", () => logo.remove());
-        logo.src = section.logo;
-        head.appendChild(logo);
-      }
-      const names = document.createElement("div");
-      names.className = "stream-info-names";
-      const name = document.createElement("div");
-      name.className = "stream-info-name";
-      name.textContent = section.name;
-      names.appendChild(name);
-      if (section.subtitle) {
-        const subtitle = document.createElement("div");
-        subtitle.className = "stream-info-secondary";
-        subtitle.textContent = section.subtitle;
-        names.appendChild(subtitle);
-      }
-      head.appendChild(names);
-      block.appendChild(head);
-      if (section.description) {
-        const description = document.createElement("div");
-        description.className = "stream-info-secondary";
-        description.textContent = section.description;
-        block.appendChild(description);
-      }
-    }
-    if (Array.isArray(section.items) && section.items.length) {
-      const row = document.createElement("div");
-      row.className = "stream-info-row";
-      section.items.forEach(item => {
-        const cell = document.createElement("div");
-        cell.className = "stream-info-item";
-        const label = document.createElement("div");
-        label.className = "stream-info-label";
-        label.textContent = item.label;
-        const value = document.createElement("div");
-        value.className = "stream-info-value";
-        value.textContent = item.value;
-        cell.append(label, value);
-        row.appendChild(cell);
-      });
-      block.appendChild(row);
-    }
-    streamInfoContent.appendChild(block);
-    // The full badge row sits with the source (it left the control bar in the redesign).
-    if (block === streamInfoContent.firstElementChild && Array.isArray(state.badges) && state.badges.length) {
-      const badges = document.createElement("div");
-      badges.className = "player-badges stream-info-badges";
-      state.badges.forEach(badge => {
-        if (!badge || !badge.imageUrl) return;
-        const chip = document.createElement("span");
-        chip.className = "player-badge";
-        if (String(badge.tagStyle || "").toLowerCase() === "filled") {
-          const bg = formatCssColor(badge.tagColor);
-          if (bg) chip.style.background = bg;
-        }
-        const borderColor = formatCssColor(badge.borderColor);
-        if (borderColor) chip.style.borderColor = borderColor;
-        const image = document.createElement("img");
-        image.alt = badge.name || "";
-        image.title = badge.name || "";
-        image.draggable = false;
-        image.addEventListener("error", () => chip.remove());
-        image.src = badge.imageUrl;
-        chip.appendChild(image);
-        badges.appendChild(chip);
-      });
-      if (badges.childElementCount) block.appendChild(badges);
-    }
-  });
+  const [source, ...tracks] = sections;
+  const head = [source?.name, source?.subtitle].map(part => String(part || "").trim()).filter(Boolean);
+  const release = String(current?.releaseName || "").trim();
+  const format = [current?.headline, current?.formattedSize].map(part => String(part || "").trim()).filter(Boolean);
+  streamInfoSource.replaceChildren(
+    ...[
+      head.length ? infoLine("stream-info-head", [...new Set(head)].join(" · ")) : null,
+      release ? infoLine("stream-info-release", release) : null,
+      format.length ? infoLine("stream-info-format", format.join(" · ")) : null,
+    ].filter(Boolean),
+  );
+  streamInfoTracks.replaceChildren(
+    ...tracks.map(section => {
+      const values = (Array.isArray(section.items) ? section.items : [])
+        .map(item => String(item.value || "").trim())
+        .filter(Boolean);
+      if (!values.length) return null;
+      const line = document.createElement("div");
+      line.className = "stream-info-line";
+      const label = document.createElement("span");
+      label.className = "stream-info-label";
+      label.textContent = String(section.title || "").toUpperCase();
+      line.append(label, document.createTextNode(values.join(" · ")));
+      return line;
+    }).filter(Boolean),
+  );
+};
+
+const setStreamInfoOn = on => {
+  if (streamInfoOn === on) return;
+  streamInfoOn = on;
+  streamInfoSignature = "";
+  send("streamInfo", on ? 1 : 0);
+  renderStreamInfoOverlay();
 };
 
 // Chapters: a popover above the chapter name (Player design: "Chapters"). Name, start time; the
@@ -3034,10 +3005,9 @@ const renderActiveModal = (modalOpened = false) => {
   if (activeModal === "sources") renderSourceModal(modalOpened);
   if (activeModal === "episodes") renderEpisodesModal(modalOpened);
   if (activeModal === "chapters") renderChaptersModal(modalOpened);
-  if (activeModal === "streamInfo") renderStreamInfoModal();
   if (activeModal === "submitIntro") renderSubmitIntroModal();
   if (activeModal === "p2pConsent") renderP2pConsentModal();
-  if (activeModal === "party") renderPartyModal();
+  if (partyColumnOpen) renderPartyModal();
 };
 
 window.nuvioNativeViewportChanged = () => {
@@ -3730,8 +3700,9 @@ const renderChrome = () => {
   root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
   root.classList.toggle("modal-open", Boolean(activeModal));
   root.classList.toggle("popover-open", activeModal === "tvHandoff" || activeModal === "chapters");
+  root.classList.toggle("side-open", activeModal === "sources" || activeModal === "episodes" || (activeModal === "subtitles" && tracksView === "style"));
   root.classList.toggle("style-panel-open", activeModal === "subtitles" && tracksView === "style");
-  root.classList.toggle("info-open", activeModal === "streamInfo");
+  renderStreamInfoOverlay();
   root.classList.toggle("source-visible", Boolean(!showError && !isPlaying && !state.isLoading && (state.streamTitle || state.providerName)));
   syncHiddenCursor();
   const showOpening = renderOpeningOverlay(showError);
@@ -3861,6 +3832,8 @@ const renderChrome = () => {
   }
   renderMovieRecommendations();
   renderPartyChrome();
+  syncPartyChatDock();
+  renderPartyFeed();
   syncChromeAutoHideTimer(showOpening);
 };
 
@@ -3868,6 +3841,7 @@ const render = (modalOpened = false) => {
   applyTheme();
   renderChrome();
   renderActiveModal(modalOpened);
+  if (partyColumnOpen) renderPartyModal();
 };
 
 const focusShortcutRoot = () => {
@@ -4259,9 +4233,7 @@ document.querySelectorAll("[data-command]").forEach(button => {
       return;
     }
     if (command === "streamInfo") {
-      streamInfoSignature = "";
-      send("streamInfo", 0);
-      openPlayerModal("streamInfo");
+      setStreamInfoOn(!streamInfoOn);
       return;
     }
     if (command === "submitIntro") {
@@ -5257,10 +5229,20 @@ document.addEventListener("keydown", event => {
     focusShortcutRoot();
     return;
   }
+  if (event.key === "Escape" && partyColumnOpen) {
+    event.preventDefault();
+    closePartyColumn();
+    return;
+  }
   if (event.key === "Escape" && state.lineupsActive) { send("lineups"); event.preventDefault(); return; }
   if (event.key === "Escape" && root.classList.contains("recommendations-open")) {
     event.preventDefault();
     dismissMovieRecommendations();
+    return;
+  }
+  if (event.key === "Escape" && streamInfoOn && !state.isInPip) {
+    event.preventDefault();
+    setStreamInfoOn(false);
     return;
   }
   if (event.key === "Escape") {
@@ -5290,6 +5272,12 @@ document.addEventListener("keydown", event => {
     return;
   }
   if (isTextEntryTarget(event.target)) {
+    return;
+  }
+  // In a party, Enter opens a one-line chat reply, unless it would press a focused button or skip.
+  if (event.key === "Enter" && !event.shiftKey && !event.target.closest?.("button, a, input, [role]") && !skipPrompt.classList.contains("visible") && canOpenPartyQuickReply()) {
+    event.preventDefault();
+    openPartyQuickReply();
     return;
   }
 
@@ -5973,7 +5961,3 @@ settingsBack.addEventListener("click", event => {
   showSettingsPage("root", { focus: event.detail === 0 || settingsMenu.classList.contains("keyboard-focus") });
 });
 
-document.getElementById("streamInfoClose").addEventListener("click", event => {
-  event.stopPropagation();
-  closePlayerModal(true);
-});

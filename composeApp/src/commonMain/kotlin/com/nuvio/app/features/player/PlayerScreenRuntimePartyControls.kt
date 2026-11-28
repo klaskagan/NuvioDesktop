@@ -183,7 +183,25 @@ internal fun PlayerScreenRuntime.rememberPartyControlsState(): PlayerControlPart
             },
         )
     } else {
-        PlayerControlChatState(unread = unread)
+        PlayerControlChatState(
+            unread = unread,
+            recent = chatMessages
+                .filter { !it.mine && it.status == PartyChatStatus.Sent }
+                .takeLast(3)
+                .map { message ->
+                    val member = party.member(message.memberId)
+                    val name = member?.displayName ?: message.name
+                    PlayerControlChatMessage(
+                        key = message.key,
+                        memberId = message.memberId,
+                        name = name,
+                        initial = name.initial(),
+                        imageUrl = (member?.avatarUrl ?: message.avatarUrl)?.takeIf { it.startsWith(storage) }.orEmpty(),
+                        color = (member?.avatarColor ?: message.avatarColor).orEmpty(),
+                        body = message.body,
+                    )
+                },
+        )
     }
     val canSwitch = elsewhere && party.isHost
     return base.copy(
