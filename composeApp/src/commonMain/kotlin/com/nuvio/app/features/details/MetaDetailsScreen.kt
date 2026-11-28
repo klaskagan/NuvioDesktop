@@ -606,7 +606,8 @@ fun MetaDetailsScreen(
             val boardMenuSurface = rememberRedesignMenuSurface(boardBackdrop)
             val detailTopBarState = LocalDetailTopBarState.current
             // With the merged top bar the board starts under it; the sidebar layout has no bar to clear.
-            val boardTopGap = if (detailTopBarState != null) DesktopTopBarContentGap else 16.dp
+            // Home's board adds 4 dp above itself, so the hero sits at the same height on both pages.
+            val boardTopGap = (if (detailTopBarState != null) DesktopTopBarContentGap else 16.dp) + 4.dp
             // The list itself starts right at the bar's bottom edge, so its pinned tabs row meets the bar
             // with no strip between them; the board item carries [boardTopGap] above itself.
             val boardListTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
@@ -614,6 +615,7 @@ fun MetaDetailsScreen(
             val boardTopPadding = boardListTopPadding + boardTopGap
             val boardStartInset = LocalBackdropContentStartInset.current
             val detailsMaxWidth = maxWidth
+            val detailsMaxHeight = maxHeight
             // Loading, error and content crossfade, as Home's hero does; the backdrop above stays put.
             val detailContentState = when {
                 displayedMeta == null && uiState.isLoading -> DetailContentState.Loading
@@ -636,6 +638,7 @@ fun MetaDetailsScreen(
                             horizontalPadding = desktopPageHorizontalPaddingForWidth((detailsMaxWidth - boardStartInset).value),
                             onBack = onBack,
                             isSeries = type == "series",
+                            viewportHeight = detailsMaxHeight,
                             modifier = Modifier.padding(start = boardStartInset, top = boardTopPadding),
                         )
                     }
