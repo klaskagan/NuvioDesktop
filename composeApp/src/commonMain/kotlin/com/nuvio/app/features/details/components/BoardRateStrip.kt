@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -66,6 +65,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,26 +88,9 @@ import nuvio.composeapp.generated.resources.action_save
 import nuvio.composeapp.generated.resources.rating_failed
 import nuvio.composeapp.generated.resources.rating_favorite
 import nuvio.composeapp.generated.resources.rating_rate
-import nuvio.composeapp.generated.resources.rating_word_1
-import nuvio.composeapp.generated.resources.rating_word_10
-import nuvio.composeapp.generated.resources.rating_word_2
-import nuvio.composeapp.generated.resources.rating_word_3
-import nuvio.composeapp.generated.resources.rating_word_4
-import nuvio.composeapp.generated.resources.rating_word_5
-import nuvio.composeapp.generated.resources.rating_word_6
-import nuvio.composeapp.generated.resources.rating_word_7
-import nuvio.composeapp.generated.resources.rating_word_8
-import nuvio.composeapp.generated.resources.rating_word_9
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-
-private val ratingWords: List<StringResource> = listOf(
-    Res.string.rating_word_1, Res.string.rating_word_2, Res.string.rating_word_3, Res.string.rating_word_4,
-    Res.string.rating_word_5, Res.string.rating_word_6, Res.string.rating_word_7, Res.string.rating_word_8,
-    Res.string.rating_word_9, Res.string.rating_word_10,
-)
 
 private const val RateHoverCloseDelayMillis = 420L
 private val RatingGold = Color(0xFFF5C518)
@@ -307,10 +290,12 @@ internal fun BoardRateControl(
                                 )
                             }
                             Text(
-                                if (shown > 0) "$shown · ${stringResource(ratingWords[shown - 1])}" else "–",
+                                if (shown > 0) "$shown" else "–",
                                 style = redesignText(13.sp, FontWeight.SemiBold, if (shown > 0) RedesignColors.textPrimary else RedesignColors.textMuted),
                                 maxLines = 1,
-                                modifier = Modifier.padding(start = 10.dp, end = 6.dp).widthIn(min = 96.dp).testTag("detail_board_rate_label"),
+                                // Fixed width (just the number): a word label changed the strip's width as stars were hovered.
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(start = 6.dp, end = 6.dp).width(28.dp).testTag("detail_board_rate_label"),
                             )
                         }
                         if (favorite.isAvailable) {
