@@ -107,7 +107,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
-import com.nuvio.app.features.home.HOME_BOARD_EXPANDED_MARGIN
+import com.nuvio.app.features.home.homeBoardHeroHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -166,7 +166,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextDecoration
 
-/** The board's height; the loading skeleton uses the same value so nothing moves when data arrives. */
+/** The board's height when the viewport is unknown. Otherwise it is Home's board height. */
 internal val DetailBoardHeight = 440.dp
 
 /**
@@ -175,11 +175,7 @@ internal val DetailBoardHeight = 440.dp
  * viewport keeps the collapsed height.
  */
 internal fun detailBoardHeight(viewportHeight: Dp, expanded: Boolean): Dp =
-    if (expanded && viewportHeight.isSpecified) {
-        (viewportHeight - HOME_BOARD_EXPANDED_MARGIN).coerceAtLeast(DetailBoardHeight)
-    } else {
-        DetailBoardHeight
-    }
+    if (viewportHeight.isSpecified) homeBoardHeroHeight(viewportHeight, expanded) else DetailBoardHeight
 
 /** The pinned tabs row's height. */
 internal val DetailBoardTabsHeight = 56.dp
@@ -1094,11 +1090,12 @@ private fun SkeletonBar(width: Dp, height: Dp, modifier: Modifier = Modifier) {
  * with blank content, so nothing moves when the data arrives.
  */
 @Composable
-internal fun DetailBoardSkeleton(horizontalPadding: Dp, onBack: () -> Unit, isSeries: Boolean, modifier: Modifier = Modifier) {
+internal fun DetailBoardSkeleton(horizontalPadding: Dp, onBack: () -> Unit, isSeries: Boolean, modifier: Modifier = Modifier, viewportHeight: Dp = Dp.Unspecified) {
     Column(modifier.fillMaxWidth().testTag("detail_board_skeleton")) {
         DetailBoard(
             expanded = false,
             hasSide = true,
+            viewportHeight = viewportHeight,
             modifier = Modifier.padding(horizontal = horizontalPadding),
             // The same column the board builds: Up next, Your progress, Watch it your way for a
             // series; Collection, Tonight, Watch it your way for a film.

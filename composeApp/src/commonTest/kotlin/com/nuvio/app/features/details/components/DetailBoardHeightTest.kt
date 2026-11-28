@@ -7,8 +7,10 @@ import kotlin.test.assertEquals
 
 class DetailBoardHeightTest {
     @Test
-    fun collapsedBoardKeepsItsHeightWhateverTheWindow() {
-        assertEquals(DetailBoardHeight, detailBoardHeight(1000.dp, expanded = false))
+    fun collapsedBoardIsHomesBoardHeight() {
+        assertEquals(540.dp, detailBoardHeight(1000.dp, expanded = false))
+        assertEquals(430.dp, detailBoardHeight(700.dp, expanded = false))
+        assertEquals(DetailBoardHeight, detailBoardHeight(Dp.Unspecified, expanded = false))
     }
 
     @Test
@@ -25,7 +27,7 @@ class DetailBoardHeightTest {
 
     @Test
     fun expandedBoardNeverShrinksBelowTheCollapsedHeight() {
-        assertEquals(DetailBoardHeight, detailBoardHeight(500.dp, expanded = true))
+        assertEquals(430.dp, detailBoardHeight(500.dp, expanded = true))
         assertEquals(DetailBoardHeight, detailBoardHeight(Dp.Unspecified, expanded = true))
     }
 }
