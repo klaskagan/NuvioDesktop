@@ -81,9 +81,45 @@ object AppKeyboardShortcuts {
     private val focusSearch = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val focusSearchRequests: SharedFlow<Unit> = focusSearch.asSharedFlow()
 
-    /** ⌘F / Ctrl+F: open Search and focus its field. */
-    fun requestSearchFocus() {
+    // Text to put in top-bar Search when it next takes focus (Settings hands its query over).
+    private var pendingSearchQuery: String? = null
+
+    /** ⌘K, or ⌘F where no screen claims find: open Search and focus its field, typing [query] if given. */
+    fun requestSearchFocus(query: String? = null) {
+        pendingSearchQuery = query?.takeIf { it.isNotBlank() }
         focusSearch.tryEmit(Unit)
+    }
+
+    internal fun consumePendingSearchQuery(): String? = pendingSearchQuery.also { pendingSearchQuery = null }
+
+    // ⌘F finds in the current screen: the innermost claim (Settings' own search) takes it before
+    // top-bar Search does.
+    private val findHandlers = ArrayList<() -> Boolean>()
+
+    internal fun claimFind(handler: () -> Boolean) {
+        findHandlers.remove(handler)
+        findHandlers.add(handler)
+    }
+
+    internal fun releaseFind(handler: () -> Boolean) {
+        findHandlers.remove(handler)
+    }
+
+    /** ⌘F / Ctrl+F from the window: a screen's find claim, else top-bar Search. */
+    fun handleFind() {
+        if (findHandlers.lastOrNull()?.invoke() != true) requestSearchFocus()
+    }
+}
+
+/** Claims ⌘F for a screen's own search while [enabled]. [onFind] returns whether it used the key. */
+@Composable
+internal fun FindShortcutHandler(enabled: Boolean = true, onFind: () -> Boolean) {
+    if (!enabled) return
+    val current by rememberUpdatedState(onFind)
+    DisposableEffect(Unit) {
+        val handler: () -> Boolean = { current() }
+        AppKeyboardShortcuts.claimFind(handler)
+        onDispose { AppKeyboardShortcuts.releaseFind(handler) }
     }
 }
 

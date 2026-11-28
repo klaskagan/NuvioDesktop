@@ -150,11 +150,21 @@ fun main(args: Array<String>) {
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),
             onPreviewKeyEvent = { event ->
-                val find = event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
-                    event.key == androidx.compose.ui.input.key.Key.F &&
+                val command = event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
                     (event.isMetaPressed || event.isCtrlPressed) && !event.isShiftPressed && !event.isAltPressed
-                if (find) AppKeyboardShortcuts.requestSearchFocus()
-                find
+                when {
+                    // ⌘F finds in the current screen (Settings claims it for its own search).
+                    command && event.key == androidx.compose.ui.input.key.Key.F -> {
+                        AppKeyboardShortcuts.handleFind()
+                        true
+                    }
+                    // ⌘K always opens top-bar Search.
+                    command && event.key == androidx.compose.ui.input.key.Key.K -> {
+                        AppKeyboardShortcuts.requestSearchFocus()
+                        true
+                    }
+                    else -> false
+                }
             },
             init = ::configureMacosWindowBeforePeer,
         ) {

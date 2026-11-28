@@ -155,8 +155,11 @@ fun SearchScreen(
         }
     }
 
+    var handedOffQuery by remember { mutableStateOf<String?>(null) }
     ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
         if (screenActive && searchFocusRequestCount > 0) {
+            // Settings' ⌘F again hands its query over.
+            AppKeyboardShortcuts.consumePendingSearchQuery()?.let { handedOffQuery = it }
             focusRequester.requestFocus()
         }
     }
@@ -187,6 +190,12 @@ fun SearchScreen(
     fun updateQuery(value: String) {
         if (query != value) discoverySession.select(null)
         query = value
+    }
+    LaunchedEffect(handedOffQuery) {
+        handedOffQuery?.let {
+            updateQuery(it)
+            handedOffQuery = null
+        }
     }
     var showClearHistory by remember { mutableStateOf(false) }
     val dismissClearHistory: () -> Unit = {

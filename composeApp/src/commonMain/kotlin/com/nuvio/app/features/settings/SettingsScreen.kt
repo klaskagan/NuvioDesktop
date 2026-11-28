@@ -1173,39 +1173,29 @@ private fun TabletSettingsScreen(
                 SettingsSearchTarget.CheckForUpdates -> onCheckForUpdatesClick?.invoke()
             }
         }
+        val desktopSearchAddons by AddonRepository.uiState.collectAsStateWithLifecycle()
         DesktopSettingsShell(
             page = page,
             destinations = destinations,
             topInset = topOffset,
             onOpenPage = openDesktopPage,
-            searchResults = { query, onDone ->
-                settingsSearchRootContent(
-                    query = query,
-                    entries = {
-                        settingsSearchEntries(
-                            isTablet = true,
-                            pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-                            notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
-                            externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
-                            supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
-                            accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
-                            personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
-                            liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                            switchProfileAvailable = onSwitchProfile != null,
-                            checkForUpdatesAvailable = onCheckForUpdatesClick != null,
-                        )
-                    },
+            searchEntries = {
+                settingsSearchEntries(
                     isTablet = true,
-                    showSearchField = false,
-                    animateSearchField = false,
-                    onQueryChange = {},
-                    onTargetClick = { target ->
-                        onDone()
-                        openDesktopSearchTarget(target)
-                    },
-                    fieldWhileQuerying = false,
+                    pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
+                    notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
+                    externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
+                    supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
+                    accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
+                    personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
+                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
+                    switchProfileAvailable = onSwitchProfile != null,
+                    checkForUpdatesAvailable = onCheckForUpdatesClick != null,
                 )
             },
+            onOpenSearchEntry = { entry -> openDesktopSearchTarget(entry.target) },
+            searchAddons = desktopSearchAddons.addons,
+            onAddonEnabledChange = { addon, enabled -> AddonRepository.setAddonEnabled(addon.manifestUrl, enabled) },
         ) { shown, inset ->
             val destination = shown.desktopDestination
             val parent = shown.desktopParentPage

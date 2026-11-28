@@ -146,4 +146,24 @@
     <string name="settings_dest_advanced_description">Diagnostics, graphics and caches.</string>
     <string name="settings_dest_about">About</string>
     <string name="settings_dest_about_description">Version, updates and credits.</string>
+
+    <!-- Settings search (design doc "Pages", Settings search frames). -->
+    <string name="settings_search_eyebrow">Search</string>
+    <plurals name="settings_search_count_settings">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <plurals name="settings_search_count_addons">
+        <item quantity="one">%1$d addon</item>
+        <item quantity="other">%1$d addons</item>
+    </plurals>
+    <string name="settings_search_match_title">%1$s match “%2$s”</string>
+    <string name="settings_search_match_title_both">%1$s and %2$s match “%3$s”</string>
+    <string name="settings_search_hint">↓ moves into the results · Return opens the page at that row</string>
+    <string name="settings_search_no_match_title">No settings match “%1$s”</string>
+    <string name="settings_search_no_match_hint">Esc clears the search</string>
+    <string name="settings_search_did_you_mean">Did you mean</string>
+    <string name="settings_search_hand_off">Search films, shows and people for “%1$s”</string>
+    <string name="settings_search_hand_off_again">again</string>
+    <string name="settings_search_addon_kind">Addon</string>
 </resources>

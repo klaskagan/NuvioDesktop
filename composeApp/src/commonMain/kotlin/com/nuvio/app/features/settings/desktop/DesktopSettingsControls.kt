@@ -79,7 +79,13 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -147,6 +153,10 @@ internal fun SettingsRow(
     role: Role? = null,
     rowSemantics: (androidx.compose.ui.semantics.SemanticsPropertyReceiver.() -> Unit)? = null,
     tag: String? = null,
+    /** Search terms to mark in the label and description (Settings search results). */
+    highlight: List<String> = emptyList(),
+    /** Lets Settings search move keyboard focus into its first result. */
+    focusRequester: FocusRequester? = null,
     control: @Composable RowScope.() -> Unit = {},
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -164,6 +174,7 @@ internal fun SettingsRow(
                 .settingsFocusRing(focused, 12.dp)
                 .background(hoverFill)
                 .hoverable(interaction)
+                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
@@ -177,16 +188,43 @@ internal fun SettingsRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = redesignText(14.5.sp, FontWeight.Medium))
+                Text(settingsSearchMarked(title, highlight), style = redesignText(14.5.sp, FontWeight.Medium))
                 if (description != null) {
                     Text(
-                        description,
+                        settingsSearchMarked(description, highlight),
                         style = redesignText(12.5.sp, color = RedesignColors.textMuted, lineHeight = 17.sp),
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
             control()
+        }
+    }
+}
+
+private val SearchMark = SpanStyle(background = Color.White.copy(alpha = 0.18f), color = Color.White)
+
+/** [text] with every occurrence of [terms] marked, as search results show them (`<mark>`). */
+internal fun settingsSearchMarked(text: String, terms: List<String>): AnnotatedString {
+    if (terms.isEmpty()) return AnnotatedString(text)
+    val lower = text.lowercase()
+    val marked = BooleanArray(text.length)
+    for (term in terms) {
+        if (term.isEmpty()) continue
+        var at = lower.indexOf(term)
+        while (at >= 0) {
+            for (i in at until (at + term.length).coerceAtMost(text.length)) marked[i] = true
+            at = lower.indexOf(term, at + term.length)
+        }
+    }
+    return buildAnnotatedString {
+        var i = 0
+        while (i < text.length) {
+            val on = marked[i]
+            var end = i
+            while (end < text.length && marked[end] == on) end++
+            if (on) withStyle(SearchMark) { append(text.substring(i, end)) } else append(text.substring(i, end))
+            i = end
         }
     }
 }
@@ -201,12 +239,16 @@ internal fun SettingsToggleRow(
     first: Boolean = false,
     enabled: Boolean = true,
     tag: String? = null,
+    highlight: List<String> = emptyList(),
+    focusRequester: FocusRequester? = null,
 ) {
     SettingsRow(
         title = title,
         description = description,
         first = first,
         enabled = enabled,
+        highlight = highlight,
+        focusRequester = focusRequester,
         role = Role.Switch,
         onClick = { onCheckedChange(!checked) },
         rowSemantics = { toggleableState = if (checked) ToggleableState.On else ToggleableState.Off },

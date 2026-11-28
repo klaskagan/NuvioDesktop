@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -77,6 +76,22 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.nuvio.app.AppKeyboardShortcuts
+import com.nuvio.app.FindShortcutHandler
+import com.nuvio.app.OverlayEscapeHandler
+import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.typingField
+import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.settings.SettingsSearchEntry
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignTypography
 import com.nuvio.app.core.ui.redesignText
@@ -86,7 +101,6 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_rail_eyebrow_settings
 import nuvio.composeapp.generated.resources.settings_rail_overview
 import nuvio.composeapp.generated.resources.settings_rail_search
-import nuvio.composeapp.generated.resources.settings_search_results_section
 import org.jetbrains.compose.resources.stringResource
 
 private val RailOuterPadding = 20.dp
@@ -124,7 +138,12 @@ private sealed interface ShellContent {
  * (Home's hero carousel, 280 ms).
  *
  * [page] is already canonical (`desktopCanonicalPage`). [pageContent] draws one page, redrawn or
- * not. [searchResults] draws today's search results for the rail's query.
+ * not. Typing in the rail's field replaces the page with [DesktopSettingsSearchResults] over the
+ * setting registry ([searchEntries]) and the installed [searchAddons].
+ *
+ * Shortcuts (design doc "Settings search"): ⌘F finds in the current screen, so here it focuses the
+ * rail's field. ⌘F again, or the results' last row, hands the text to top-bar Search, and ⌘K always
+ * opens it (Main.kt). ↓ moves into the results, Return opens the first one, Esc clears.
  */
 @Composable
 internal fun DesktopSettingsShell(
@@ -132,10 +151,40 @@ internal fun DesktopSettingsShell(
     destinations: List<DesktopSettingsDestination>,
     topInset: Dp,
     onOpenPage: (SettingsPage) -> Unit,
-    searchResults: LazyListScope.(query: String, onDone: () -> Unit) -> Unit,
+    searchEntries: @Composable () -> List<SettingsSearchEntry>,
+    onOpenSearchEntry: (SettingsSearchEntry) -> Unit,
+    searchAddons: List<ManagedAddon> = emptyList(),
+    onAddonEnabledChange: (ManagedAddon, Boolean) -> Unit = { _, _ -> },
     pageContent: @Composable (page: SettingsPage, contentTopInset: Dp) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val fieldRequester = remember { FocusRequester() }
+    val firstResult = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
+    val handOff = {
+        val text = query
+        query = ""
+        AppKeyboardShortcuts.requestSearchFocus(text)
+    }
+    FindShortcutHandler(enabled = LocalScreenActive.current) {
+        if (fieldFocused) handOff() else runCatching { fieldRequester.requestFocus() }
+        true
+    }
+    OverlayEscapeHandler(enabled = query.isNotEmpty()) { query = "" }
+    val railTitles = destinations.associateWith { stringResource(it.titleRes) }
+    val groupLabels = DesktopSettingsGroup.entries.associateWith { stringResource(it.labelRes) }
+    // Read the registry only while searching: it resolves a few hundred strings.
+    val entries = if (query.isBlank()) emptyList() else searchEntries()
+    val results = remember(query, entries, searchAddons, destinations) {
+        desktopSettingsSearch(query, entries, destinations, railTitles, searchAddons)
+    }
+    val openFirst = {
+        val entry = results.groups.firstOrNull()?.entries?.firstOrNull()
+        if (entry != null) {
+            query = ""
+            onOpenSearchEntry(entry)
+        }
+    }
     val pageStates = rememberSaveableStateHolder()
     val density = LocalDensity.current
     val windowWidthPx = LocalWindowInfo.current.containerSize.width
@@ -150,6 +199,10 @@ internal fun DesktopSettingsShell(
                 destinations = destinations,
                 query = query,
                 onQueryChange = { query = it },
+                fieldRequester = fieldRequester,
+                onFieldFocusChange = { fieldFocused = it },
+                onMoveIntoResults = { runCatching { firstResult.requestFocus() } },
+                onSubmit = openFirst,
                 onSelect = { destination ->
                     query = ""
                     if (destination.page != page) onOpenPage(destination.page)
@@ -178,14 +231,26 @@ internal fun DesktopSettingsShell(
                 is ShellContent.Page -> pageStates.SaveableStateProvider(shown.page.name) {
                     pageContent(shown.page, topInset)
                 }
-                ShellContent.Search -> DesktopSettingsLegacyPageLayout(
-                    eyebrow = stringResource(Res.string.settings_rail_eyebrow_settings),
-                    title = stringResource(Res.string.settings_search_results_section),
-                    description = query,
+                ShellContent.Search -> DesktopSettingsSearchResults(
+                    query = query,
+                    results = results,
+                    suggestions = if (results.isEmpty) settingsSearchSuggestions(query, entries, railTitles.values) else emptyList(),
+                    railTitles = railTitles,
+                    groupLabels = groupLabels,
                     topInset = topInset,
-                ) {
-                    searchResults(query) { query = "" }
-                }
+                    firstResult = firstResult,
+                    onOpenEntry = { entry ->
+                        query = ""
+                        onOpenSearchEntry(entry)
+                    },
+                    onOpenPage = { destination ->
+                        query = ""
+                        if (destination.page != page) onOpenPage(destination.page)
+                    },
+                    onAddonEnabledChange = onAddonEnabledChange,
+                    onSuggestion = { query = it },
+                    onHandOff = handOff,
+                )
             }
         }
     }
@@ -197,6 +262,10 @@ private fun SettingsRail(
     destinations: List<DesktopSettingsDestination>,
     query: String,
     onQueryChange: (String) -> Unit,
+    fieldRequester: FocusRequester,
+    onFieldFocusChange: (Boolean) -> Unit,
+    onMoveIntoResults: () -> Unit,
+    onSubmit: () -> Unit,
     onSelect: (DesktopSettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -219,7 +288,16 @@ private fun SettingsRail(
             .padding(start = 8.dp, end = 8.dp, top = 14.dp)
             .testTag("settings_rail"),
     ) {
-        RailSearchField(query, onQueryChange, searchPlaceholder, Modifier.padding(horizontal = 6.dp).padding(bottom = 10.dp))
+        RailSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = searchPlaceholder,
+            fieldRequester = fieldRequester,
+            onFocusChange = onFieldFocusChange,
+            onMoveIntoResults = onMoveIntoResults,
+            onSubmit = onSubmit,
+            modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 10.dp),
+        )
         RailEntry(
             label = labels[DesktopSettingsDestination.Overview] ?: stringResource(Res.string.settings_rail_overview),
             selected = active == DesktopSettingsDestination.Overview,
@@ -342,9 +420,20 @@ private fun RailEntry(
 }
 
 @Composable
-private fun RailSearchField(query: String, onQueryChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+private fun RailSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    fieldRequester: FocusRequester,
+    onFocusChange: (Boolean) -> Unit,
+    onMoveIntoResults: () -> Unit,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val currentFocusChange by rememberUpdatedState(onFocusChange)
+    LaunchedEffect(focused) { currentFocusChange(focused) }
     val line by animateColorAsState(
         if (focused || query.isNotEmpty()) RedesignColors.hairlineFocused else RedesignColors.hairline,
         tween(160), label = "rail_search_line",
@@ -368,8 +457,20 @@ private fun RailSearchField(query: String, onQueryChange: (String) -> Unit, plac
                 textStyle = redesignText(13.5.sp),
                 cursorBrush = SolidColor(RedesignColors.textPrimary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                 interactionSource = interaction,
-                modifier = Modifier.fillMaxWidth().testTag("settings_rail_search"),
+                modifier = Modifier.fillMaxWidth()
+                    .focusRequester(fieldRequester)
+                    .typingField()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown || query.isBlank()) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionDown -> { onMoveIntoResults(); true }
+                            Key.Enter, Key.NumPadEnter -> { onSubmit(); true }
+                            else -> false
+                        }
+                    }
+                    .testTag("settings_rail_search"),
             )
         }
         if (query.isNotEmpty()) {

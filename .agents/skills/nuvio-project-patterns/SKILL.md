@@ -360,7 +360,19 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   support reordering, and Overview in Edit. All use `sh.calvin.reorderable` with Home's row lift
   and Option+↑/↓. No up/down arrow buttons.
 - **One setting registry** (id, page, label, control, search words) feeds the rail search, the Add
-  popover and Overview card ids. Don't keep a second list.
+  popover and Overview card ids. Don't keep a second list. It is `settingsSearchEntries` in
+  `SettingsSearch.kt` (mobile search reads it too). `SettingsSearchEntry.desktopDestination` and
+  `desktopSettingsSearch` (`desktop/DesktopSettingsSearchIndex.kt`) group it by rail page, and
+  `settingsSearchSuggestions` gives the no-match close spellings. New rows go into the registry.
+- **Settings search (build step 2):** `DesktopSettingsSearchResults` replaces the page while the
+  rail's field has text: rows grouped under "Group › Page", the query marked (`SettingsRow(highlight)`),
+  installed addons counted separately with their toggle working in place, and a hand-off row.
+  ⌘F finds in the current screen: a screen claims it with `FindShortcutHandler`, and unclaimed it
+  falls back to top-bar Search (`AppKeyboardShortcuts.handleFind`, Main.kt). In Settings ⌘F
+  focuses the rail's field, and ⌘F again hands the text over (`requestSearchFocus(query)`, which
+  SearchScreen types in). ⌘K always opens top-bar Search. `DesktopSettingsShellTest` covers results,
+  close spellings, Esc and the hand-off. A setting row in the results opens its page. Rows don't
+  work in place yet, and Return doesn't yet land on the row itself (that needs redrawn pages' row keys).
 - **Page layout is shared:** `features/settings/desktop/DesktopSettingsPageLayout.kt` (title block,
   640 + 340 columns, scroll-spy "On this page", sticky preview, narrow strip and pills, the faded
   viewport under the bar) and `DesktopSettingsControls.kt` (row, toggle, segmented, dropdown,
