@@ -1,5 +1,16 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.core.ui.TopBarBackground
+import com.nuvio.app.features.settings.NavBarStyle
+import com.nuvio.app.features.settings.DesktopNavigationLayout
+import com.nuvio.app.features.trailer.TrailerPlayerBackend
+import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
+import com.nuvio.app.features.details.EpisodeRatingsVisibility
+import com.nuvio.app.features.details.MetaEpisodeCardStyle
+import com.nuvio.app.features.details.MetaScreenBackgroundMode
+import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.core.ui.AnimatedArtworkMode
+import com.nuvio.app.core.ui.CardDepthStyleRepository
 import com.nuvio.app.features.settings.labelRes
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
@@ -229,6 +240,65 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         RedesignMenuOption(ContinueWatchingSortMode.STREAMING_STYLE.name, stringResource(Res.string.settings_continue_watching_sort_mode_streaming)),
         RedesignMenuOption(ContinueWatchingSortMode.SPLIT_UPCOMING.name, stringResource(Res.string.settings_continue_watching_sort_mode_split_upcoming)),
     )
+    val depth by remember { CardDepthStyleRepository.ensureLoaded(); CardDepthStyleRepository.uiState }.collectAsStateWithLifecycle()
+    val widthOptions = listOf(
+        RedesignMenuOption("104", stringResource(Res.string.settings_poster_width_compact)),
+        RedesignMenuOption("112", stringResource(Res.string.settings_poster_width_dense)),
+        RedesignMenuOption("120", stringResource(Res.string.settings_poster_width_standard)),
+        RedesignMenuOption("126", stringResource(Res.string.settings_poster_width_balanced)),
+        RedesignMenuOption("134", stringResource(Res.string.settings_poster_width_comfort)),
+        RedesignMenuOption("140", stringResource(Res.string.settings_poster_width_large)),
+    )
+    val radiusOptions = listOf(
+        RedesignMenuOption("0", stringResource(Res.string.settings_poster_radius_sharp)),
+        RedesignMenuOption("4", stringResource(Res.string.settings_poster_radius_subtle)),
+        RedesignMenuOption("8", stringResource(Res.string.settings_poster_radius_classic)),
+        RedesignMenuOption("12", stringResource(Res.string.settings_poster_radius_rounded)),
+        RedesignMenuOption("16", stringResource(Res.string.settings_poster_radius_pill)),
+    )
+    val artworkLabels = mapOf(
+        AnimatedArtworkMode.Always.name to stringResource(Res.string.settings_poster_animated_artwork_always),
+        AnimatedArtworkMode.OnHover.name to stringResource(Res.string.settings_poster_animated_artwork_on_hover),
+        AnimatedArtworkMode.Off.name to stringResource(Res.string.settings_poster_animated_artwork_off),
+    )
+    val edgeLabels = mapOf(
+        "28" to stringResource(Res.string.settings_card_depth_edge_subtle),
+        "42" to stringResource(Res.string.settings_card_depth_edge_balanced),
+        "56" to stringResource(Res.string.settings_card_depth_edge_bold),
+    )
+    val sheenLabels = mapOf(
+        "0" to stringResource(Res.string.settings_card_depth_sheen_off),
+        "10" to stringResource(Res.string.settings_card_depth_sheen_soft),
+        "16" to stringResource(Res.string.settings_card_depth_sheen_bright),
+    )
+    val coverageLabels = mapOf(
+        "0" to stringResource(Res.string.settings_card_depth_coverage_top),
+        "50" to stringResource(Res.string.settings_card_depth_coverage_half),
+        "100" to stringResource(Res.string.settings_card_depth_coverage_full),
+    )
+    val meta by remember { MetaScreenSettingsRepository.ensureLoaded(); MetaScreenSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val shuffle by remember { EpisodeShuffleRepository.ensureLoaded(); EpisodeShuffleRepository.uiState }.collectAsStateWithLifecycle()
+    val navLayout by ThemeSettingsRepository.desktopNavigationLayout.collectAsStateWithLifecycle()
+    val navStyle by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
+    val topBar by ThemeSettingsRepository.topBarBackground.collectAsStateWithLifecycle()
+    val shellBackdrop by ThemeSettingsRepository.shellBackdrop.collectAsStateWithLifecycle()
+    val pageTransition by ThemeSettingsRepository.pageTransition.collectAsStateWithLifecycle()
+    val metaBackgrounds = MetaScreenBackgroundMode.entries.associate { it.name to stringResource(it.labelRes) }
+    val metaCards = MetaEpisodeCardStyle.entries.associate { it.name to stringResource(it.labelRes) }
+    val metaRatings = mapOf(
+        EpisodeRatingsVisibility.SHOW_ALL.name to stringResource(Res.string.layout_ratings_show),
+        EpisodeRatingsVisibility.HIDE_EPISODES.name to stringResource(Res.string.layout_ratings_hide),
+        EpisodeRatingsVisibility.HIDE_UNWATCHED_EPISODES.name to stringResource(Res.string.layout_ratings_hide_unwatched),
+    )
+    val trailerPlayers = mapOf(
+        TrailerPlayerBackend.YouTube.name to stringResource(Res.string.settings_trailer_player_youtube),
+        TrailerPlayerBackend.Native.name to stringResource(Res.string.settings_trailer_player_native),
+    )
+    val navLayouts = DesktopNavigationLayout.entries.associate { it.name to stringResource(it.labelRes) }
+    val navStyles = listOf(NavBarStyle.ADAPTIVE, NavBarStyle.EXPANDED, NavBarStyle.COMPACT).associate { it.name to stringResource(it.labelRes) }
+    val topBarOptions = TopBarBackground.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
+    val backdrops = ShellBackdropMode.entries.associate { it.name to stringResource(it.labelRes) }
+    val transitions = NavTransitionStyle.entries.associate { it.name to stringResource(it.labelRes) }
     var p2pConsent by remember { mutableStateOf(false) }
     if (p2pConsent) {
         P2pConsentDialog(
@@ -347,6 +417,57 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         put("continue-watching-episode-thumbnails", OverviewKeyedControl(OverviewControl.Toggle(cw.useEpisodeThumbnails, ContinueWatchingPreferencesRepository::setUseEpisodeThumbnails)))
         put("continue-watching-blur-next-up", OverviewKeyedControl(OverviewControl.Toggle(cw.blurNextUp, ContinueWatchingPreferencesRepository::setBlurNextUp)))
         put("continue-watching-resume-prompt", OverviewKeyedControl(OverviewControl.Toggle(cw.showResumePromptOnLaunch, ContinueWatchingPreferencesRepository::setShowResumePromptOnLaunch)))
+        // Posters & hover (redrawn in step 4). Fine-tune, Apply to and the custom source open the page.
+        put("poster-poster-width", OverviewKeyedControl(menu(widthOptions, poster.widthDp.toString()) { it.toIntOrNull()?.let(PosterCardStyleRepository::setWidthDp) }))
+        put("poster-poster-radius", OverviewKeyedControl(menu(radiusOptions, poster.cornerRadiusDp.toString()) { it.toIntOrNull()?.let(PosterCardStyleRepository::setCornerRadiusDp) }))
+        put("poster-poster-hide-labels", OverviewKeyedControl(OverviewControl.Toggle(!poster.hideLabelsEnabled) { PosterCardStyleRepository.setHideLabelsEnabled(!it) }))
+        put("poster-poster-landscape", OverviewKeyedControl(OverviewControl.Toggle(poster.catalogLandscapeModeEnabled, PosterCardStyleRepository::setCatalogLandscapeModeEnabled)))
+        put("poster-poster-landscape-logo", OverviewKeyedControl(OverviewControl.Toggle(poster.alwaysShowLandscapeClearlogo, PosterCardStyleRepository::setAlwaysShowLandscapeClearlogo)))
+        put("poster-poster-animated-artwork", OverviewKeyedControl(OverviewControl.Choice(artworkLabels.keys.toList(), poster.animatedArtworkMode.name, artworkLabels) { name ->
+            AnimatedArtworkMode.entries.firstOrNull { it.name == name }?.let(PosterCardStyleRepository::setAnimatedArtworkMode)
+        }))
+        put("poster-card-depth-effect", OverviewKeyedControl(OverviewControl.Toggle(depth.enabled, CardDepthStyleRepository::setEnabled)))
+        put("poster-card-depth-edge", OverviewKeyedControl(OverviewControl.Choice(edgeLabels.keys.toList(), depth.edgeStrength.toString(), edgeLabels) { it.toIntOrNull()?.let(CardDepthStyleRepository::setEdgeStrength) }))
+        put("poster-card-depth-sheen", OverviewKeyedControl(OverviewControl.Choice(sheenLabels.keys.toList(), depth.sheenStrength.toString(), sheenLabels) { it.toIntOrNull()?.let(CardDepthStyleRepository::setSheenStrength) }))
+        put("poster-card-depth-coverage", OverviewKeyedControl(OverviewControl.Choice(coverageLabels.keys.toList(), depth.edgeCoverage.toString(), coverageLabels) { it.toIntOrNull()?.let(CardDepthStyleRepository::setEdgeCoverage) }))
+        put("hover-preview-enabled", OverviewKeyedControl(OverviewControl.Toggle(poster.hoverPreviewEnabled, PosterCardStyleRepository::setHoverPreviewEnabled)))
+        put("hover-trailers", OverviewKeyedControl(OverviewControl.Toggle(poster.hoverPreviewTrailerEnabled, PosterCardStyleRepository::setHoverPreviewTrailerEnabled)))
+        put("hover-trailer-sound", OverviewKeyedControl(OverviewControl.Toggle(poster.hoverPreviewTrailerSoundEnabled, PosterCardStyleRepository::setHoverPreviewTrailerSoundEnabled)))
+        // Details page (redrawn in step 4). Tabs and order opens its editor on the page.
+        put("meta-background-mode", OverviewKeyedControl(OverviewControl.Choice(metaBackgrounds.keys.toList(), meta.backgroundMode.name, metaBackgrounds) { name ->
+            MetaScreenBackgroundMode.entries.firstOrNull { it.name == name }?.let(MetaScreenSettingsRepository::setBackgroundMode)
+        }))
+        put("meta-poster-transition", OverviewKeyedControl(OverviewControl.Toggle(meta.posterTransitionEnabled, MetaScreenSettingsRepository::setPosterTransitionEnabled)))
+        put("meta-tabs", OverviewKeyedControl(OverviewControl.Toggle(meta.tabLayout) { MetaScreenSettingsRepository.setTabLayout(it) }))
+        put("meta-episode-cards", OverviewKeyedControl(OverviewControl.Choice(metaCards.keys.toList(), meta.episodeCardStyle.name, metaCards) { name ->
+            MetaEpisodeCardStyle.entries.firstOrNull { it.name == name }?.let(MetaScreenSettingsRepository::setEpisodeCardStyle)
+        }))
+        put("meta-blur-episodes", OverviewKeyedControl(OverviewControl.Toggle(meta.blurUnwatchedEpisodes) { MetaScreenSettingsRepository.setBlurUnwatchedEpisodes(it) }))
+        put("meta-episode-ratings", OverviewKeyedControl(OverviewControl.Choice(metaRatings.keys.toList(), meta.episodeRatingsVisibility.name, metaRatings) { name ->
+            EpisodeRatingsVisibility.entries.firstOrNull { it.name == name }?.let(MetaScreenSettingsRepository::setEpisodeRatingsVisibility)
+        }))
+        put("meta-shuffle", OverviewKeyedControl(OverviewControl.Toggle(shuffle.available) { EpisodeShuffleRepository.setAvailable(it) }))
+        put("meta-hero-trailer", OverviewKeyedControl(OverviewControl.Toggle(meta.heroTrailerPlayback) { MetaScreenSettingsRepository.setHeroTrailerPlayback(it) }))
+        put("meta-trailer-player", OverviewKeyedControl(OverviewControl.Choice(trailerPlayers.keys.toList(), meta.trailerPlayerBackend.name, trailerPlayers) { name ->
+            TrailerPlayerBackend.entries.firstOrNull { it.name == name }?.let(MetaScreenSettingsRepository::setTrailerPlayerBackend)
+        }))
+        put("meta-overall-ratings", OverviewKeyedControl(OverviewControl.Toggle(meta.showOverallRatings, MetaScreenSettingsRepository::setShowOverallRatings)))
+        // Navigation & background (redrawn in step 4).
+        put("navigation-layout", OverviewKeyedControl(OverviewControl.Choice(navLayouts.keys.toList(), navLayout.name, navLayouts) { name ->
+            DesktopNavigationLayout.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setDesktopNavigationLayout)
+        }))
+        put("navigation-bar", OverviewKeyedControl(OverviewControl.Choice(navStyles.keys.toList(), navStyle.name, navStyles) { name ->
+            NavBarStyle.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setNavBarStyle)
+        }))
+        put("navigation-top-bar-background", OverviewKeyedControl(menu(topBarOptions, topBar.name) { name ->
+            TopBarBackground.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setTopBarBackground)
+        }))
+        put("navigation-backdrop", OverviewKeyedControl(OverviewControl.Choice(backdrops.keys.toList(), shellBackdrop.name, backdrops) { name ->
+            ShellBackdropMode.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setShellBackdrop)
+        }))
+        put("navigation-page-transition", OverviewKeyedControl(OverviewControl.Choice(transitions.keys.toList(), pageTransition.name, transitions) { name ->
+            NavTransitionStyle.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setPageTransition)
+        }))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

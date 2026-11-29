@@ -118,7 +118,10 @@ import com.nuvio.app.features.settings.desktop.DesktopSettingsLegacyPageLayout
 import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
 import com.nuvio.app.features.settings.desktop.DesktopAppearanceSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopDetailsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopHomeSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopNavigationSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopPostersSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage
 import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
 import com.nuvio.app.features.settings.desktop.desktopDestination
@@ -150,6 +153,9 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.PlaybackSubtitles,
     SettingsPage.Appearance,
     SettingsPage.Homescreen,
+    SettingsPage.PosterCustomization,
+    SettingsPage.MetaScreen,
+    SettingsPage.NavigationBackground,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1238,6 +1244,21 @@ private fun TabletSettingsScreen(
                     catalogsLoading = homescreenCatalogLoading,
                     catalogsError = homescreenCatalogErrorMessage,
                     onCollectionsClick = onCollectionsClick,
+                )
+                shown == SettingsPage.PosterCustomization && shown.usesDesktopRedesignLayout() -> DesktopPostersSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.MetaScreen && shown.usesDesktopRedesignLayout() -> DesktopDetailsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.NavigationBackground && shown.usesDesktopRedesignLayout() -> DesktopNavigationSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
                 )
                 shown == SettingsPage.PlaybackSubtitles && shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
                     topInset = inset,

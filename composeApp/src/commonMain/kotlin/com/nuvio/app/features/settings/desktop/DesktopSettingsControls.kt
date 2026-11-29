@@ -481,3 +481,98 @@ internal fun Color.sameRgb(other: Color): Boolean =
     (red * 255).roundToInt() == (other.red * 255).roundToInt() &&
         (green * 255).roundToInt() == (other.green * 255).roundToInt() &&
         (blue * 255).roundToInt() == (other.blue * 255).roundToInt()
+
+/**
+ * Toggle chips for multi-select (design doc Patterns, control rule): selected chips are white
+ * filled like a segmented option, the rest are ghost outlines. Not status chips. Wraps onto
+ * further lines, end aligned, within 340 dp.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun <T> SettingsToggleChips(
+    options: List<T>,
+    selected: Set<T>,
+    label: (T) -> String,
+    onToggle: (T, Boolean) -> Unit,
+    tag: String? = null,
+) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.widthIn(max = 340.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        options.forEach { option ->
+            val on = option in selected
+            val interaction = remember { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            val focused by interaction.collectIsFocusedAsState()
+            val fill by animateColorAsState(
+                when {
+                    on -> Color(0xFFF5F6F7)
+                    hovered -> Color.White.copy(alpha = 0.06f)
+                    else -> Color.Transparent
+                },
+                tween(160), label = "toggle_chip_fill",
+            )
+            val textColor by animateColorAsState(if (on) Color(0xFF0B0C0E) else RedesignColors.textSecondary, tween(160), label = "toggle_chip_text")
+            Box(
+                Modifier.height(28.dp)
+                    .settingsFocusRing(focused, 14.dp)
+                    .clip(CircleShape)
+                    .background(fill)
+                    .border(1.dp, if (on) Color.Transparent else SettingsGroupLine.copy(alpha = 0.16f), CircleShape)
+                    .hoverable(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Checkbox) { onToggle(option, !on) }
+                    .semantics { toggleableState = if (on) ToggleableState.On else ToggleableState.Off }
+                    .then(tag?.let { Modifier.testTag("${it}_$option") } ?: Modifier)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label(option), style = redesignText(12.5.sp, if (on) FontWeight.SemiBold else FontWeight.Medium, textColor))
+            }
+        }
+    }
+}
+
+/**
+ * A text field in a settings group: a frosted, rounded box with a placeholder, the design's
+ * single focus ring, and an optional monospace face for templates and URLs.
+ */
+@Composable
+internal fun SettingsTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    monospace: Boolean = false,
+    singleLine: Boolean = true,
+    tag: String? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val textStyle = redesignText(13.sp, color = RedesignColors.textPrimary, lineHeight = 18.sp).let {
+        if (monospace) it.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) else it
+    }
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = singleLine,
+        maxLines = if (singleLine) 1 else 4,
+        textStyle = textStyle,
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(RedesignColors.textPrimary),
+        interactionSource = interaction,
+        modifier = modifier
+            .settingsFocusRing(focused, 12.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+            .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text(placeholder, style = textStyle.copy(color = RedesignColors.textMuted))
+                inner()
+            }
+        },
+    )
+}

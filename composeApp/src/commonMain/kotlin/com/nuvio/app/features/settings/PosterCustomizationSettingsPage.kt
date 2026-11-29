@@ -413,7 +413,7 @@ private fun CardDepthStyleControls(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CardDepthFineTuneSheet(
+internal fun CardDepthFineTuneSheet(
     initialEdgeStrength: Int,
     initialSheenStrength: Int,
     initialEdgeCoverage: Int,
