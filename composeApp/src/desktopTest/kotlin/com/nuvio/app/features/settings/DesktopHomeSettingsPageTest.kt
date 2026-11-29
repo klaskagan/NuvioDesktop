@@ -77,6 +77,7 @@ class DesktopHomeSettingsPageTest {
             showPage()
             onNodeWithTag("settings_right_column").assertExists()
             assertTrue("hero=true" in previewState(), previewState())
+            assertTrue("cw=Wide" in previewState(), previewState())
             capture("home-1360")
 
             // Show the hero off: the preview drops the hero.
@@ -94,6 +95,13 @@ class DesktopHomeSettingsPageTest {
             waitForIdle()
             assertEquals(ContinueWatchingSectionStyle.Poster, ContinueWatchingPreferencesRepository.uiState.value.style)
             assertEquals(0, count("home_cw_thumbnails"))
+            // The live preview draws Continue Watching in the chosen card style.
+            assertTrue("cw=Poster" in previewState(), previewState())
+            onNodeWithTag("home_cw_style_${ContinueWatchingSectionStyle.Card}").performClick()
+            mainClock.advanceTimeBy(600)
+            waitForIdle()
+            assertTrue("cw=Card" in previewState(), previewState())
+            capture("home-1360-card")
         } finally {
             HomeCatalogSettingsRepository.setHeroEnabled(hero)
             ContinueWatchingPreferencesRepository.setStyle(style)

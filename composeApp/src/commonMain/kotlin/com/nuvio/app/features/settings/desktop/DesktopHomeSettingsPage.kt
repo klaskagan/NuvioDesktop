@@ -92,6 +92,7 @@ internal fun DesktopHomeSettingsPage(
             rowTitle = if (cw.isVisible || firstRow.isBlank()) cwTitle else firstRow,
             buttonLabel = stringResource(Res.string.settings_appearance_preview_button),
             showHero = home.heroEnabled,
+            cw = if (cw.isVisible) ContinueWatchingPreviewStyle(cw.style, cw.useEpisodeThumbnails, cw.blurNextUp) else null,
         )
     }
 

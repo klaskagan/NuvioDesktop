@@ -82,6 +82,7 @@ import com.nuvio.app.features.settings.AppLanguage
 import com.nuvio.app.features.settings.CustomThemeEditor
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.settings.labelResource
+import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -316,6 +317,8 @@ internal fun HomeLivePreview(
     rowTitle: String,
     buttonLabel: String,
     showHero: Boolean = true,
+    /** Continue Watching's card look, or null for a plain poster row (Appearance). */
+    cw: ContinueWatchingPreviewStyle? = null,
 ) {
     val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
     var art by remember { mutableStateOf<PreviewArt?>(null) }
@@ -326,15 +329,29 @@ internal fun HomeLivePreview(
             backdrop = hero?.background,
             logo = hero?.logo?.takeIf { it.isNotBlank() },
             posters = entries.mapNotNull { it.poster?.takeIf { p -> p.isNotBlank() } }.distinct().take(5),
+            cards = entries.distinctBy { it.parentMetaId }.take(5).map { entry ->
+                PreviewCard(
+                    title = entry.title,
+                    episode = if (entry.seasonNumber != null && entry.episodeNumber != null) "S${entry.seasonNumber} E${entry.episodeNumber}" else null,
+                    poster = entry.poster?.takeIf { it.isNotBlank() },
+                    backdrop = entry.background?.takeIf { it.isNotBlank() },
+                    still = entry.episodeThumbnail?.takeIf { it.isNotBlank() },
+                    progress = entry.progressPercent?.div(100f)
+                        ?: if (entry.durationMs > 0) (entry.lastPositionMs.toFloat() / entry.durationMs).coerceIn(0f, 1f) else 0.4f,
+                )
+            },
         )
     }
-    val shown = art ?: PreviewArt(null, null, emptyList())
+    val shown = art ?: PreviewArt(null, null, emptyList(), emptyList())
     val shape = RoundedCornerShape(16.dp)
     Box(
         Modifier.fillMaxWidth().height(height).clip(shape).background(Color(0xFF0B0C0E))
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .testTag("appearance_live_preview")
-            .semantics { stateDescription = "accent=${palette.secondary.value} pureBlack=$pureBlack hero=$showHero row=$rowTitle" },
+            .semantics {
+                stateDescription = "accent=${palette.secondary.value} pureBlack=$pureBlack hero=$showHero row=$rowTitle " +
+                    "cw=${cw?.style} thumbnails=${cw?.thumbnails} blur=${cw?.blur}"
+            },
     ) {
         Crossfade(pureBlack, animationSpec = tween(160), label = "preview_backdrop") { black ->
             if (black) {
@@ -371,19 +388,85 @@ internal fun HomeLivePreview(
             Crossfade(rowTitle, animationSpec = tween(160), label = "preview_row_title") { title ->
                 Text(title, style = redesignText(11.5.sp, FontWeight.Bold), modifier = Modifier.padding(bottom = 8.dp))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                repeat(5) { index ->
-                    val poster = shown.posters.getOrNull(index)
-                    val focused = index == 1
-                    val posterShape = RoundedCornerShape(8.dp)
-                    val ring by animateColorAsState(if (focused) palette.focusRing else Color.Transparent, tween(160), label = "preview_ring")
-                    Box(
-                        Modifier.weight(1f).aspectRatio(2f / 3f).border(2.dp, ring, RoundedCornerShape(10.dp)).padding(3.dp)
-                            .clip(posterShape).background(Color.White.copy(alpha = 0.08f)),
-                    ) {
-                        poster?.let {
-                            NuvioAsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Crossfade(cw, animationSpec = tween(200), label = "preview_cw_style") { look ->
+                if (look == null || look.style == ContinueWatchingSectionStyle.Poster) {
+                    PosterRow(shown, palette, progress = look != null)
+                } else {
+                    CardRow(shown.cards, look, palette)
+                }
+            }
+        }
+    }
+}
+
+/** What the Home preview's Continue Watching row draws (Home page): style, episode stills and blur. */
+internal data class ContinueWatchingPreviewStyle(
+    val style: ContinueWatchingSectionStyle,
+    val thumbnails: Boolean,
+    val blur: Boolean,
+)
+
+@Composable
+private fun PosterRow(shown: PreviewArt, palette: ThemeColorPalette, progress: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        repeat(5) { index ->
+            val poster = shown.posters.getOrNull(index)
+            val focused = index == 1
+            val ring by animateColorAsState(if (focused) palette.focusRing else Color.Transparent, tween(160), label = "preview_ring")
+            Box(
+                Modifier.weight(1f).aspectRatio(2f / 3f).border(2.dp, ring, RoundedCornerShape(10.dp)).padding(3.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)),
+            ) {
+                poster?.let {
+                    NuvioAsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+                if (progress) {
+                    PreviewProgress(shown.cards.getOrNull(index)?.progress ?: 0.4f, Modifier.align(Alignment.BottomCenter).padding(5.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Continue Watching as landscape cards: Card is the still with the title over it, Wide is the
+ * still beside the title, episode and progress. The still is the episode thumbnail when episode
+ * thumbnails are on (else the backdrop), and the second card's is blurred when Blur unwatched is on.
+ */
+@Composable
+private fun CardRow(cards: List<PreviewCard>, look: ContinueWatchingPreviewStyle, palette: ThemeColorPalette) {
+    val wide = look.style == ContinueWatchingSectionStyle.Wide
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        repeat(if (wide) 2 else 3) { index ->
+            val card = cards.getOrNull(index)
+            val image = if (look.thumbnails) card?.still ?: card?.backdrop else card?.backdrop
+            val blurred = look.blur && look.thumbnails && index == 1
+            val focused = index == 0
+            val ring by animateColorAsState(if (focused) palette.focusRing else Color.Transparent, tween(160), label = "preview_card_ring")
+            val shape = RoundedCornerShape(8.dp)
+            Box(
+                Modifier.weight(1f).border(2.dp, ring, RoundedCornerShape(10.dp)).padding(3.dp)
+                    .clip(shape).background(Color.White.copy(alpha = 0.08f)),
+            ) {
+                if (wide) {
+                    Row(Modifier.fillMaxWidth().height(58.dp)) {
+                        Box(Modifier.width(78.dp).fillMaxSize()) { PreviewStill(image, blurred) }
+                        Column(Modifier.weight(1f).padding(horizontal = 7.dp, vertical = 6.dp)) {
+                            Text(card?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = redesignText(10.sp, FontWeight.SemiBold))
+                            card?.episode?.let { Text(it, maxLines = 1, style = redesignText(9.sp, color = RedesignColors.textMuted)) }
+                            Box(Modifier.weight(1f))
+                            PreviewProgress(card?.progress ?: 0.4f, Modifier.fillMaxWidth())
                         }
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                        PreviewStill(image, blurred)
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+                        Column(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = 6.dp, bottom = 7.dp)) {
+                            card?.episode?.let { Text(it, maxLines = 1, style = redesignText(8.5.sp, color = Color.White.copy(alpha = 0.7f))) }
+                            Text(card?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = redesignText(9.5.sp, FontWeight.SemiBold))
+                        }
+                        PreviewProgress(card?.progress ?: 0.4f, Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 5.dp, vertical = 3.dp))
                     }
                 }
             }
@@ -391,7 +474,35 @@ internal fun HomeLivePreview(
     }
 }
 
-private class PreviewArt(val backdrop: String?, val logo: String?, val posters: List<String>)
+@Composable
+private fun PreviewStill(url: String?, blurred: Boolean) {
+    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f))) {
+        url?.let {
+            NuvioAsyncImage(
+                model = it, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(6.dp) else Modifier),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewProgress(progress: Float, modifier: Modifier) {
+    Box(modifier.height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.25f))) {
+        Box(Modifier.fillMaxWidth(progress.coerceIn(0.05f, 1f)).height(3.dp).background(Color.White))
+    }
+}
+
+private class PreviewCard(
+    val title: String,
+    val episode: String?,
+    val poster: String?,
+    val backdrop: String?,
+    val still: String?,
+    val progress: Float,
+)
+
+private class PreviewArt(val backdrop: String?, val logo: String?, val posters: List<String>, val cards: List<PreviewCard>)
 
 @Composable
 private fun PreviewBackdrop(url: String?, modifier: Modifier) {
