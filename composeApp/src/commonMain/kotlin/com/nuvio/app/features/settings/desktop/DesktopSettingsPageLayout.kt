@@ -105,6 +105,8 @@ internal val SettingsColumnWidth = 640.dp
 internal val SettingsNarrowColumnMaxWidth = 720.dp
 internal val SettingsRightColumnWidth = 340.dp
 internal val SettingsWidePreviewHeight = 270.dp
+/** The sticky preview grows into the right column's free height, up to this. */
+internal val SettingsWidePreviewMaxHeight = 520.dp
 internal val SettingsPreviewStripHeight = 200.dp
 private val ColumnStartPadding = 36.dp
 private val ColumnEndPadding = 40.dp
@@ -149,6 +151,7 @@ internal fun DesktopSettingsPageLayout(
         val windowWidth = if (windowWidthPx > 0) with(density) { windowWidthPx.toDp() } else maxWidth
         val wide = windowWidth >= SettingsTwoColumnMinWindowWidth
         val columnWidth = settingsColumnWidth(wide, maxWidth)
+        val pageHeight = maxHeight
 
         val listState = rememberLazyListState()
         val scope = rememberCoroutineScope()
@@ -263,7 +266,10 @@ internal fun DesktopSettingsPageLayout(
                 }
                 if (preview != null) {
                     SettingsEyebrow(stringResource(Res.string.settings_redesign_live_preview), Modifier.padding(bottom = 10.dp))
-                    preview(SettingsWidePreviewHeight)
+                    // Fill the column under On this page (its rows, eyebrows and gaps) and keep a 40 dp margin.
+                    val tocHeight = if (sections.size >= 2) 30.dp + 28.dp * sections.size + 22.dp else 0.dp
+                    val freeHeight = pageHeight - topInset - 12.dp - tocHeight - 28.dp - 40.dp
+                    preview(freeHeight.coerceIn(SettingsWidePreviewHeight, SettingsWidePreviewMaxHeight))
                 }
             }
         }

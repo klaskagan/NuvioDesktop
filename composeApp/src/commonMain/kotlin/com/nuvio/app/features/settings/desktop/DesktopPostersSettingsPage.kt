@@ -393,18 +393,19 @@ private fun PostersLivePreview(
     rowTitle: String,
 ) {
     val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
-    var art by remember { mutableStateOf<List<Pair<String?, String>>?>(null) }
+    var art by remember { mutableStateOf<List<PosterArt>?>(null) }
     if (art == null) {
         art = progress.entries.sortedByDescending { it.lastUpdatedEpochMs }
             .filter { !it.poster.isNullOrBlank() }.distinctBy { it.parentMetaId }.take(4)
-            .map { it.poster to it.title }
+            .map { PosterArt(it.poster, it.background?.takeIf { b -> b.isNotBlank() }, it.title) }
     }
     val posters = art.orEmpty()
-    val scale = 0.6f
+    // Cards keep today's width ratio and grow with the preview (0.6 of their size at 270 dp tall).
+    val scale = 0.6f * (height / 270.dp).coerceIn(1f, 1.6f)
     val cardWidth by animateDpAsState((widthDp * scale).dp, tween(200), label = "preview_width")
     val corner by animateDpAsState((cornerDp * scale).dp, tween(200), label = "preview_corner")
     val lift by animateDpAsState(if (hover && !inline) (-6).dp else 0.dp, tween(200), label = "preview_lift")
-    val hoveredWidth by animateDpAsState(if (hover && inline) cardWidth * 1.9f else cardWidth, tween(200), label = "preview_inline")
+    val hoveredWidth by animateDpAsState(if (hover && inline) cardWidth * 2.67f else cardWidth, tween(200), label = "preview_inline")
     val edgeAlpha by animateFloatAsState(if (depth) edge / 100f else 0f, tween(200), label = "preview_edge")
     val sheenAlpha by animateFloatAsState(if (depth) sheen / 40f else 0f, tween(200), label = "preview_sheen")
     val shape = RoundedCornerShape(16.dp)
@@ -421,7 +422,7 @@ private fun PostersLivePreview(
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(22.dp),
         )
         Box(Modifier.fillMaxSize().background(Color(0xFF08090B).copy(alpha = 0.55f)))
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, top = 28.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = 16.dp), verticalArrangement = Arrangement.Center) {
             Text(rowTitle, style = redesignText(12.sp, FontWeight.Bold), modifier = Modifier.padding(bottom = 10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
                 repeat(4) { index ->
@@ -443,8 +444,13 @@ private fun PostersLivePreview(
                                     }
                                 },
                         ) {
-                            posters.getOrNull(index)?.first?.let { url ->
-                                NuvioAsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            // Inline expand widens the poster into a landscape card with the backdrop, as on Home.
+                            val expanded = hovered && hover && inline
+                            val url = if (expanded) posters.getOrNull(index)?.backdrop ?: posters.getOrNull(index)?.poster else posters.getOrNull(index)?.poster
+                            androidx.compose.animation.Crossfade(url, animationSpec = tween(200), label = "preview_inline_art") { shown ->
+                                shown?.let {
+                                    NuvioAsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                }
                             }
                             if (hovered && hover && !inline) {
                                 Row(
@@ -461,7 +467,7 @@ private fun PostersLivePreview(
                         }
                         if (showTitles) {
                             Text(
-                                posters.getOrNull(index)?.second.orEmpty().ifBlank { " " },
+                                posters.getOrNull(index)?.title.orEmpty().ifBlank { " " },
                                 style = redesignText(10.5.sp, color = RedesignColors.textSecondary),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 5.dp),
@@ -473,3 +479,5 @@ private fun PostersLivePreview(
         }
     }
 }
+
+private class PosterArt(val poster: String?, val backdrop: String?, val title: String)

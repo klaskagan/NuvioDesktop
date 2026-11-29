@@ -297,4 +297,9 @@
     <string name="settings_navigation_backdrop">Background</string>
     <string name="settings_navigation_backdrop_description">Behind every page except Details</string>
     <string name="settings_navigation_page_transitions">Page transitions</string>
+    <string name="settings_navigation_preview_home">Home</string>
+    <string name="settings_navigation_preview_search">Search</string>
+    <string name="settings_navigation_preview_library">Library</string>
+    <string name="settings_navigation_preview_favorites">Favorites</string>
+    <string name="settings_navigation_preview_settings">Settings</string>
 </resources>

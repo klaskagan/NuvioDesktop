@@ -226,7 +226,7 @@ internal fun DesktopDetailsSettingsPage(
 /**
  * The Details board in miniature, with your newest Continue Watching title: its backdrop (or a
  * plain or tinted page for Normal and Dominant color), logo, a Resume button, the first tabs in
- * their order, and episode stills as cards or a list, the third blurred when unwatched ones are.
+ * their order, and episode stills as cards or a list, one blurred when unwatched ones are.
  */
 @Composable
 private fun DetailsLivePreview(
@@ -295,8 +295,18 @@ private fun DetailsLivePreview(
             }
             Crossfade(cards, animationSpec = tween(160), label = "details_preview_cards") { style ->
                 if (style == MetaEpisodeCardStyle.List) {
+                    // List: a still beside the episode's number, title and a line of overview.
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(2) { index -> EpisodeStill(stills.getOrNull(index), blur = false, Modifier.width(64.dp).aspectRatio(16f / 9f)) }
+                        repeat(2) { index ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                EpisodeStill(stills.getOrNull(index), blur = blurUnwatched && index == 1, Modifier.width(64.dp).aspectRatio(16f / 9f))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Box(Modifier.fillMaxWidth(0.55f).height(6.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.55f)))
+                                    Box(Modifier.fillMaxWidth(0.85f).height(5.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.22f)))
+                                    Box(Modifier.fillMaxWidth(0.7f).height(5.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.22f)))
+                                }
+                            }
+                        }
                     }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
