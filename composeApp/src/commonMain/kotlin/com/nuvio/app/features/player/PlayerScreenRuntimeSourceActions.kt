@@ -374,6 +374,12 @@ internal fun PlayerScreenRuntime.switchToSource(
     PlayerStreamsRepository.pauseSearchForPlayback()
 }
 
+private fun PlayerScreenRuntime.currentEpisodeSelectionGuard(): () -> Boolean {
+    val generation = episodeSelectionGeneration
+    val playbackKey = activePlaybackKey
+    return { generation == episodeSelectionGeneration && playbackKey == activePlaybackKey }
+}
+
 /**
  * @param autoSelection non-null when auto source selection picked [stream]: the sources it tried
  * before it, so the fallback to the next matching source goes on from them.
@@ -384,7 +390,9 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     serverResumeMs: Long? = null,
     saveForReuse: Boolean = true,
     autoSelection: PlayerSourceFallbackTried? = null,
+    isCurrentSelection: () -> Boolean = currentEpisodeSelectionGuard(),
 ) {
+    if (!isCurrentSelection()) return
     if (
         prepareServerForPlayer(stream) {
             switchToEpisodeStream(
@@ -392,12 +400,13 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
                 episode,
                 serverResumeMs = newerServerResumeMs(it, episode),
                 autoSelection = autoSelection,
+                isCurrentSelection = isCurrentSelection,
             )
         }
     ) return
     if (
         resolveYouTubeForPlayer(stream) { resolved ->
-            switchToEpisodeStream(resolved, episode, saveForReuse = false, autoSelection = autoSelection)
+            switchToEpisodeStream(resolved, episode, saveForReuse = false, autoSelection = autoSelection, isCurrentSelection = isCurrentSelection)
         }
     ) return
     if (
@@ -405,8 +414,9 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
             stream = stream,
             season = episode.season,
             episode = episode.episode,
-            onResolved = { resolvedStream -> switchToEpisodeStream(resolvedStream, episode, autoSelection = autoSelection) },
+            onResolved = { resolvedStream -> switchToEpisodeStream(resolvedStream, episode, autoSelection = autoSelection, isCurrentSelection = isCurrentSelection) },
             onStale = {
+                if (!isCurrentSelection()) return@resolveDebridForPlayer
                 PlayerStreamsRepository.loadEpisodeStreams(
                     type = contentType ?: parentMetaType,
                     videoId = episode.id,
@@ -501,11 +511,27 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
 
 internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
-    nextEpisodePreloadTriggered = false
+    launchEpisodeSelection(episode = null, automatic = automatic)
+}
+
+/** Episode-panel clicks share Next Episode's settings, readiness and fallback policy. */
+internal fun PlayerScreenRuntime.selectEpisodeForPlayback(episode: MetaVideo) {
+    launchEpisodeSelection(episode = episode, automatic = false)
+}
+
+private fun PlayerScreenRuntime.launchEpisodeSelection(episode: MetaVideo?, automatic: Boolean) {
+    val nextVideoId = episode?.id ?: nextEpisodeInfo?.takeIf { it.hasAired }?.videoId ?: return
+    cancelNextEpisodeAutoPlay()
+    cancelNextEpisodePreload()
+    val generation = episodeSelectionGeneration
     val playbackKey = activePlaybackKey
-    val nextVideoId = nextEpisodeInfo?.takeIf { it.hasAired }?.videoId ?: return
-    fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
-        nextEpisodeInfo?.videoId == nextVideoId &&
+    if (episode != null) {
+        episodeSelectionFromPanel = true
+        episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = episode)
+    }
+    fun isCurrentSelection(): Boolean = generation == episodeSelectionGeneration && playbackKey == activePlaybackKey
+    fun isCurrentRequest(): Boolean = isCurrentSelection() &&
+        (episode != null || nextEpisodeInfo?.videoId == nextVideoId) &&
         (!automatic || (
             playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
                 !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
@@ -527,7 +553,9 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         },
         onEpisodeStreamSelected = { stream, episode, tried ->
             // Auto source selection picked it, whether or not the user asked for the episode.
-            if (isCurrentRequest()) switchToEpisodeStream(stream, episode, autoSelection = tried)
+            if (isCurrentRequest()) {
+                switchToEpisodeStream(stream, episode, autoSelection = tried, isCurrentSelection = ::isCurrentSelection)
+            }
         },
         onManualSelectionRequired = { nextVideo ->
             if (isCurrentRequest()) {
@@ -540,17 +568,19 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
             }
         },
         onSearchingChanged = {
-            if (playbackKey == activePlaybackKey) nextEpisodeAutoPlaySearching = it
+            if (isCurrentSelection()) nextEpisodeAutoPlaySearching = it
         },
         onSourceNameChanged = {
-            if (playbackKey == activePlaybackKey) nextEpisodeAutoPlaySourceName = it
+            if (isCurrentSelection()) nextEpisodeAutoPlaySourceName = it
         },
         onCountdownChanged = {
-            if (playbackKey == activePlaybackKey) nextEpisodeAutoPlayCountdown = it
+            if (isCurrentSelection()) nextEpisodeAutoPlayCountdown = it
         },
         onNextEpisodeCardVisibleChanged = {
-            if (playbackKey == activePlaybackKey) showNextEpisodeCard = it
+            if (isCurrentSelection()) showNextEpisodeCard = it
         },
+        targetEpisode = episode,
+        countdownSeconds = if (automatic) 3 else 0,
     )?.let { job ->
         nextEpisodeAutoPlayJob = job
     }
@@ -585,6 +615,7 @@ internal fun PlayerScreenRuntime.openEpisodesPanel() {
 private data class EpisodeResume(val positionMs: Long, val fraction: Float?)
 
 private fun PlayerScreenRuntime.resetEpisodePanelAndNextEpisodeState() {
+    playerControlsCloseModalsToken += 1
     showNextEpisodeCard = false
     showSourcesPanel = false
     showEpisodesPanel = false

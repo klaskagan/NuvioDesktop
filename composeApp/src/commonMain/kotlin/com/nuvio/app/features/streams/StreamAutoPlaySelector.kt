@@ -50,6 +50,8 @@ object StreamAutoPlaySelector {
         bingeGroupOnly: Boolean = false,
         debridEnabled: Boolean = true,
         activeResolverProviderId: String? = null,
+        preferredFilename: String? = null,
+        preferredInfoHash: String? = null,
     ): StreamItem? =
         evaluateAutoPlayStream(
             streams = streams,
@@ -64,6 +66,8 @@ object StreamAutoPlaySelector {
             bingeGroupOnly = bingeGroupOnly,
             debridEnabled = debridEnabled,
             activeResolverProviderId = activeResolverProviderId,
+            preferredFilename = preferredFilename,
+            preferredInfoHash = preferredInfoHash,
         ).stream
 
     fun evaluateAutoPlayStream(
@@ -79,6 +83,8 @@ object StreamAutoPlaySelector {
         bingeGroupOnly: Boolean = false,
         debridEnabled: Boolean = true,
         activeResolverProviderId: String? = null,
+        preferredFilename: String? = null,
+        preferredInfoHash: String? = null,
     ): StreamAutoPlayEvaluation {
         if (streams.isEmpty()) return StreamAutoPlayEvaluation()
 
@@ -108,9 +114,15 @@ object StreamAutoPlaySelector {
         } else {
             emptyList()
         }
-        val preferredReadyStream = bingeGroupCandidates.firstOrNull { stream ->
+        val readyBingeGroupCandidates = bingeGroupCandidates.filter { stream ->
             stream.isAutoPlayable(debridEnabled, activeResolverProviderId)
         }
+        // Precise remembered matches use the same eligibility and source filters as every pick.
+        val preferredReadyStream = readyBingeGroupCandidates.firstOrNull {
+            FilenameEpisodeMatcher.matches(it.behaviorHints.filename, preferredFilename)
+        } ?: readyBingeGroupCandidates.firstOrNull {
+            preferredInfoHash != null && it.infoHash?.equals(preferredInfoHash, ignoreCase = true) == true
+        } ?: readyBingeGroupCandidates.firstOrNull()
         if (bingeGroupOnly) {
             val readyStreams = preferredReadyStream?.let(::listOf).orEmpty()
             return StreamAutoPlayEvaluation(
@@ -125,14 +137,7 @@ object StreamAutoPlaySelector {
         if (mode == StreamAutoPlayMode.MANUAL) {
             return StreamAutoPlayEvaluation()
         }
-        val preferredStream = if (preferBingeGroupInSelection && targetBingeGroup.isNotEmpty()) {
-            candidateStreams.firstOrNull { stream ->
-                stream.behaviorHints.bingeGroup == targetBingeGroup &&
-                    stream.isAutoPlayable(debridEnabled, activeResolverProviderId)
-            }
-        } else {
-            null
-        }
+        val preferredStream = preferredReadyStream
         val matchingStreams = when (mode) {
             StreamAutoPlayMode.MANUAL -> emptyList()
             StreamAutoPlayMode.FIRST_STREAM -> candidateStreams
@@ -206,8 +211,14 @@ object StreamAutoPlaySelector {
     private fun StreamItem.isAutoPlayable(
         debridEnabled: Boolean,
         activeResolverProviderId: String?,
-    ): Boolean =
-        playableDirectUrl != null ||
+    ): Boolean {
+        if (requiresDebridDownload) return false
+        // An inconclusive local debrid check is not permission to start a P2P download.
+        if (debridEnabled && isInstalledAddonStream && needsLocalDebridResolve &&
+            debridCacheStatus?.providerId.matchesResolver(activeResolverProviderId) &&
+            debridCacheStatus?.state != StreamDebridCacheState.CACHED
+        ) return false
+        return playableDirectUrl != null ||
             serverTarget != null ||
             (
                 AppFeaturePolicy.p2pEnabled &&
@@ -216,6 +227,7 @@ object StreamAutoPlaySelector {
                     !isPendingDebridAutoPlay(debridEnabled, activeResolverProviderId)
             ) ||
             (debridEnabled && isAddonDebridCandidate && isReadyDebridAutoPlay(activeResolverProviderId))
+    }
 
     private fun StreamItem.isReadyDebridAutoPlay(activeResolverProviderId: String?): Boolean =
         when {
@@ -228,6 +240,7 @@ object StreamAutoPlaySelector {
         debridEnabled: Boolean,
         activeResolverProviderId: String?,
     ): Boolean {
+        if (requiresDebridDownload) return false
         if (!debridEnabled || !isInstalledAddonStream || !needsLocalDebridResolve) return false
         if (!debridCacheStatus?.providerId.matchesResolver(activeResolverProviderId)) return false
         val state = debridCacheStatus?.state

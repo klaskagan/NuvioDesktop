@@ -291,6 +291,136 @@ class StreamAutoPlaySelectorTest {
         assertEquals(stream, selected)
     }
 
+    @Test
+    fun `torrentio download HTTP links are excluded from all automatic candidates`() {
+        val download = stream("Torrentio", url = "https://example.com/download", name = "[TB download] 1080p", bingeGroup = "current")
+        val cached = stream("Torrentio", url = "https://example.com/cached", name = "[TB+] 1080p")
+        for (bingeOnly in listOf(false, true)) {
+            val result = StreamAutoPlaySelector.evaluateAutoPlayStream(
+                streams = listOf(download, cached), mode = StreamAutoPlayMode.REGEX_MATCH,
+                regexPattern = """(1080p|full\s\*hd)""", source = StreamAutoPlaySource.ALL_SOURCES,
+                installedAddonNames = setOf("Torrentio"), selectedAddons = emptySet(), selectedPlugins = emptySet(),
+                preferredBingeGroup = "current", preferBingeGroupInSelection = true, bingeGroupOnly = bingeOnly,
+                debridEnabled = false,
+            )
+            assertFalse(download in result.readyStreams)
+            assertEquals(if (bingeOnly) null else cached, result.stream)
+            assertFalse(result.hasPendingDebridCandidate)
+        }
+    }
+
+    @Test
+    fun `explicit uncached status cannot pass through direct URL or P2P eligibility`() {
+        for (url in listOf(null, "https://example.com/video")) {
+            val uncached = stream("Torrentio", url = url, infoHash = "uncached", cacheState = StreamDebridCacheState.NOT_CACHED)
+            val result = StreamAutoPlaySelector.selectAutoPlayStream(
+                streams = listOf(uncached), mode = StreamAutoPlayMode.FIRST_STREAM, regexPattern = "",
+                source = StreamAutoPlaySource.ALL_SOURCES, installedAddonNames = setOf("Torrentio"),
+                selectedAddons = emptySet(), selectedPlugins = emptySet(),
+            )
+            assertNull(result)
+        }
+    }
+
+    @Test
+    fun `current binge group keeps priority over saved regex`() {
+        val hd = stream("Torrentio", url = "https://example.com/hd", name = "1080p")
+        val uhd = stream("Torrentio", url = "https://example.com/uhd", name = "2160p", bingeGroup = "chosen")
+        for (prefer in listOf(false, true)) {
+            val result = StreamAutoPlaySelector.selectAutoPlayStream(
+                streams = listOf(uhd, hd), mode = StreamAutoPlayMode.REGEX_MATCH,
+                regexPattern = """(1080p|full\s\*hd)""", source = StreamAutoPlaySource.ALL_SOURCES,
+                installedAddonNames = setOf("Torrentio"), selectedAddons = emptySet(), selectedPlugins = emptySet(),
+                preferredBingeGroup = "chosen", preferBingeGroupInSelection = prefer,
+            )
+            assertEquals(if (prefer) uhd else hd, result)
+        }
+    }
+
+    @Test
+    fun `remembered filename and hash use source filters and safe fallbacks`() {
+        val blocked = stream("Blocked", url = "https://example.com/blocked", name = "2160p", bingeGroup = "chosen", infoHash = "remembered")
+            .copy(behaviorHints = StreamBehaviorHints(bingeGroup = "chosen", filename = "remembered.mkv"))
+        val download = blocked.copy(addonName = "Allowed", name = "[TB download] 2160p")
+        val chosen = blocked.copy(addonName = "Allowed", name = "[TB+] 2160p", url = "https://example.com/chosen")
+        val hd = stream("Allowed", url = "https://example.com/hd", name = "1080p")
+        for (remembered in listOf(blocked, download, chosen)) {
+            val result = StreamAutoPlaySelector.evaluateAutoPlayStream(
+                streams = listOf(remembered, hd), mode = StreamAutoPlayMode.REGEX_MATCH,
+                regexPattern = """(1080p|full\s\*hd)""", source = StreamAutoPlaySource.ALL_SOURCES,
+                installedAddonNames = setOf("Blocked", "Allowed"), selectedAddons = setOf("Allowed"), selectedPlugins = emptySet(),
+                preferredBingeGroup = "chosen", preferBingeGroupInSelection = true,
+                preferredFilename = "remembered.mkv", preferredInfoHash = "remembered",
+            )
+            assertEquals(if (remembered == chosen) chosen else hd, result.stream)
+            assertEquals(if (remembered == chosen) listOf(chosen, hd) else listOf(hd), result.readyStreams)
+        }
+    }
+
+    @Test
+    fun `precise remembered filename wins within a group without overriding eligibility`() {
+        val first = stream("Torrentio", url = "https://example.com/first", bingeGroup = "chosen")
+        val hash = first.copy(url = "https://example.com/hash", infoHash = "remembered")
+        val filename = first.copy(url = "https://example.com/filename", behaviorHints = StreamBehaviorHints(bingeGroup = "chosen", filename = "Episode.mkv"))
+        val result = StreamAutoPlaySelector.evaluateAutoPlayStream(
+            streams = listOf(first, hash, filename), mode = StreamAutoPlayMode.MANUAL, regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES, installedAddonNames = setOf("Torrentio"),
+            selectedAddons = emptySet(), selectedPlugins = emptySet(), preferredBingeGroup = "chosen",
+            preferBingeGroupInSelection = true, bingeGroupOnly = true,
+            preferredFilename = "episode.MKV", preferredInfoHash = "remembered",
+        )
+        assertEquals(filename, result.stream)
+        assertEquals(listOf(filename), result.readyStreams)
+    }
+
+    @Test
+    fun `unknown local debrid cache state never becomes a P2P automatic candidate`() {
+        val unknown = stream("Torrentio", infoHash = "unknown", cacheState = StreamDebridCacheState.UNKNOWN)
+        val result = StreamAutoPlaySelector.evaluateAutoPlayStream(
+            streams = listOf(unknown), mode = StreamAutoPlayMode.FIRST_STREAM, regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES, installedAddonNames = setOf("Torrentio"),
+            selectedAddons = emptySet(), selectedPlugins = emptySet(), debridEnabled = true,
+            activeResolverProviderId = "premiumize",
+        )
+        assertNull(result.stream)
+        assertFalse(result.hasPendingDebridCandidate)
+    }
+
+    @Test
+    fun `stored regex accepts full hd and rejects a plain 4K stream without binge preference`() {
+        val fullHd = stream("Torrentio", url = "https://example.com/full-hd", name = "Full HD")
+        val uhd = stream("Torrentio", url = "https://example.com/4k", name = "2160p 4K")
+        val result = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(uhd, fullHd), mode = StreamAutoPlayMode.REGEX_MATCH,
+            regexPattern = """(1080p|full\s*hd)""", source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("Torrentio"), selectedAddons = emptySet(), selectedPlugins = emptySet(),
+        )
+        assertEquals(fullHd, result)
+    }
+
+    @Test
+    fun `ordinary P2P remains eligible when local debrid is disabled`() {
+        val torrent = stream("Torrentio", infoHash = "torrent")
+        val result = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(torrent), mode = StreamAutoPlayMode.FIRST_STREAM, regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES, installedAddonNames = setOf("Torrentio"),
+            selectedAddons = emptySet(), selectedPlugins = emptySet(), debridEnabled = false,
+        )
+        assertEquals(if (com.nuvio.app.core.build.AppFeaturePolicy.p2pEnabled) torrent else null, result)
+    }
+
+    @Test
+    fun `explicit debrid download cannot be made ready by a direct URL`() {
+        val download = stream("Torrentio", url = "https://example.com/debrid", name = "1080p")
+            .copy(clientResolve = StreamClientResolve(type = "debrid", service = "torbox", isCached = false))
+        val result = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(download), mode = StreamAutoPlayMode.FIRST_STREAM, regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES, installedAddonNames = setOf("Torrentio"),
+            selectedAddons = emptySet(), selectedPlugins = emptySet(),
+        )
+        assertNull(result)
+    }
+
     private fun stream(
         addonName: String,
         url: String? = null,

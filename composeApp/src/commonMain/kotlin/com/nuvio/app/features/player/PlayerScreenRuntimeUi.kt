@@ -287,7 +287,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val nativeSkipAction = nativeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs)
     val nextEpisodeForControls = nextEpisodeInfo.takeIf { 
-        isSeries && (showNextEpisodeCard || nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) 
+        isSeries && !episodeSelectionFromPanel && (showNextEpisodeCard || nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null)
     }
     val nextEpisodeStatus = when {
         nextEpisodeForControls == null -> ""
@@ -1259,6 +1259,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             controller.retryFrom(resumeMs)
         }
         "selectSource" -> {
+            cancelNextEpisodeAutoPlay()
             val streams = sourceStreamsState.groups.flatMap { it.streams }
             val stream = streams.getOrNull(value.toInt()) ?: return true
             if (requestP2pConsentForPlayerControls(stream = stream, episode = null)) return true
@@ -1267,18 +1268,10 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         }
         "selectEpisode" -> {
             val episode = playerMetaVideos.getOrNull(value.toInt()) ?: return true
-            if (selectDownloadedEpisodeForPlayback(
-                    parentMetaId = parentMetaId,
-                    episode = episode,
-                    onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },
-                )
-            ) {
-                playerControlsCloseModalsToken += 1
-            } else {
-                requestEpisodeStreamsForPlayerControls(episode)
-            }
+            selectEpisodeForPlayback(episode)
         }
         "selectEpisodeStream" -> {
+            cancelNextEpisodeAutoPlay()
             val episode = episodeStreamsPanelState.selectedEpisode ?: return true
             val stream = episodeStreamsRepoState.groups.flatMap { it.streams }.getOrNull(value.toInt()) ?: return true
             if (requestP2pConsentForPlayerControls(stream = stream, episode = episode)) return true
@@ -1286,6 +1279,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             playerControlsCloseModalsToken += 1
         }
         "backToEpisodes" -> {
+            cancelNextEpisodeAutoPlay()
             episodeStreamsPanelState = EpisodeStreamsPanelState()
             PlayerStreamsRepository.clearEpisodeStreams()
         }
@@ -1625,6 +1619,7 @@ private fun PlayerScreenRuntime.requestEpisodeStreamsForPlayerControls(
     episode: MetaVideo,
     forceRefresh: Boolean = false,
 ) {
+    cancelNextEpisodeAutoPlay()
     PlayerStreamsRepository.loadEpisodeStreams(
         type = contentType ?: parentMetaType,
         videoId = episode.id,
@@ -2251,8 +2246,8 @@ private fun BoxScope.RenderPlaybackOverlays(
             overlayBottomPadding = overlayBottomPadding,
             isSeries = isSeries && !isDesktop,
             nextEpisodeInfo = nextEpisodeInfo,
-            showNextEpisodeCard = showNextEpisodeCard && !isDesktop,
-            nextEpisodeAutoPlaySearching = nextEpisodeAutoPlaySearching,
+            showNextEpisodeCard = showNextEpisodeCard && !isDesktop && !episodeSelectionFromPanel,
+            nextEpisodeAutoPlaySearching = nextEpisodeAutoPlaySearching && !episodeSelectionFromPanel,
             nextEpisodeAutoPlaySourceName = nextEpisodeAutoPlaySourceName,
             nextEpisodeAutoPlayCountdown = nextEpisodeAutoPlayCountdown,
             blurUnwatchedEpisodes = metaScreenSettingsUiState.blurUnwatchedEpisodes,
@@ -2398,7 +2393,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             filename = activeSourceFilename,
         ),
         onSourceFilterSelected = PlayerStreamsRepository::selectSourceFilter,
-        onSourceStreamSelected = { stream -> switchToSource(stream) },
+        onSourceStreamSelected = { stream ->
+            cancelNextEpisodeAutoPlay()
+            switchToSource(stream)
+        },
         onReloadSources = {
             val vid = activeVideoId
             if (vid != null) {
@@ -2428,29 +2426,19 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         blurUnwatchedEpisodes = metaScreenSettingsUiState.blurUnwatchedEpisodes,
         episodeStreamsPanelState = episodeStreamsPanelState,
         episodeStreamsRepoState = episodeStreamsRepoState,
-        onEpisodeSelectedForDownload = { episode ->
-            selectDownloadedEpisodeForPlayback(
-                parentMetaId = parentMetaId,
-                episode = episode,
-                onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },
-            )
-        },
-        onEpisodeStreamsRequested = { episode ->
-            PlayerStreamsRepository.loadEpisodeStreams(
-                type = contentType ?: parentMetaType,
-                videoId = episode.id,
-                season = episode.season,
-                episode = episode.episode,
-            )
-            episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = episode)
-        },
+        onEpisodeStreamsRequested = { episode -> selectEpisodeForPlayback(episode) },
         onEpisodeStreamFilterSelected = PlayerStreamsRepository::selectEpisodeStreamsFilter,
-        onEpisodeStreamSelected = { stream, episode -> switchToEpisodeStream(stream, episode) },
+        onEpisodeStreamSelected = { stream, episode ->
+            cancelNextEpisodeAutoPlay()
+            switchToEpisodeStream(stream, episode)
+        },
         onBackToEpisodes = {
+            cancelNextEpisodeAutoPlay()
             episodeStreamsPanelState = EpisodeStreamsPanelState()
             PlayerStreamsRepository.clearEpisodeStreams()
         },
         onReloadEpisodeStreams = {
+            cancelNextEpisodeAutoPlay()
             val episode = episodeStreamsPanelState.selectedEpisode
             if (episode != null) {
                 PlayerStreamsRepository.loadEpisodeStreams(
@@ -2463,6 +2451,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             }
         },
         onEpisodesPanelDismissed = {
+            cancelNextEpisodeAutoPlay()
             showEpisodesPanel = false
             episodeStreamsPanelState = EpisodeStreamsPanelState()
             PlayerStreamsRepository.clearEpisodeStreams()

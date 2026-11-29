@@ -197,6 +197,14 @@ private fun String?.extractBtihInfoHash(): String? {
         .takeIf { it.isNotEmpty() }
 }
 
+private val debridDownloadMarker = Regex("""\[[^]\r\n]*download[^]\r\n]*]""", RegexOption.IGNORE_CASE)
+
+/** A debrid link can be HTTP while still requiring a remote download before playback. */
+internal val StreamItem.requiresDebridDownload: Boolean
+    get() = debridCacheStatus?.state == StreamDebridCacheState.NOT_CACHED ||
+        (clientResolve?.type.equals("debrid", ignoreCase = true) && clientResolve?.isCached == false) ||
+        debridDownloadMarker.containsMatchIn(name.orEmpty())
+
 fun StreamItem.isSelectableForPlayback(debridEnabled: Boolean): Boolean =
     playableDirectUrl != null ||
         serverTarget != null ||

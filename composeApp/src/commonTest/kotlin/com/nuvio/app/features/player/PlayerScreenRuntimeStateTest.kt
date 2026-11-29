@@ -168,6 +168,39 @@ class PlayerScreenRuntimeStateTest {
     }
 
     @Test
+    fun episodeClickStartsSelectionAndANewerClickCancelsThePreviousRequest() = runTest {
+        val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply {
+            scope = backgroundScope
+            playerMetaVideos = listOf(
+                com.nuvio.app.features.details.MetaVideo(id = "selection-test:1:2", title = "Second", season = 1, episode = 2),
+                com.nuvio.app.features.details.MetaVideo(id = "selection-test:1:3", title = "Third", season = 1, episode = 3),
+            )
+            currentStreamBingeGroup = "chosen-group"
+            playerSettingsUiState = playerSettingsUiState.copy(
+                streamAutoPlayMode = com.nuvio.app.features.streams.StreamAutoPlayMode.REGEX_MATCH,
+                streamAutoPlayRegex = """(1080p|full\s\*hd)""",
+                streamAutoPlayPreferBingeGroup = true,
+            )
+        }
+        try {
+            runtime.handlePlayerControlsEvent("selectEpisode", 0.0)
+            assertTrue(runtime.nextEpisodeAutoPlaySearching)
+            val first = runtime.nextEpisodeAutoPlayJob
+            assertTrue(first?.isActive == true)
+            runtime.handlePlayerControlsEvent("selectEpisode", 1.0)
+            assertTrue(first?.isCancelled == true)
+            assertTrue(runtime.nextEpisodeAutoPlayJob?.isActive == true)
+            assertEquals("selection-test:1:3", runtime.episodeStreamsPanelState.selectedEpisode?.id)
+            runtime.handlePlayerControlsEvent("backToEpisodes", 0.0)
+            assertFalse(runtime.nextEpisodeAutoPlaySearching)
+            assertNull(runtime.nextEpisodeAutoPlayJob)
+        } finally {
+            runtime.cancelNextEpisodeAutoPlay()
+            PlayerStreamsRepository.clearEpisodeStreams()
+        }
+    }
+
+    @Test
     fun parentalGuideDoesNotRevealPlaybackControls() {
         val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
         runtime.parentalWarnings = listOf(ParentalWarning(label = "Violence", severity = "Mild"))

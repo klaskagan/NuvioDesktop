@@ -511,6 +511,12 @@ browser/new-window links, recommendations, keyboard focus and
 Escape, and double-click expansion as baseline behavior. Advancing video alone
 is not completion; verify actions and destinations, and state API limitations.
 
+For automatic source selection and episode changes, read
+[the selection contract](../../automatic-source-selection.md). Binge settings
+can intentionally outrank regex, but remembered sources and HTTP debrid links
+must still pass common eligibility and source filters. Both episode-click surfaces
+share Next Episode orchestration, with cancellation guards for late results.
+
 ## Verify the changed experience
 
 **New worktrees have no `local.properties`.** It is gitignored, so a fresh

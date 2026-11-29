@@ -3,7 +3,6 @@ package com.nuvio.app.features.player
 import androidx.compose.runtime.Composable
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.p2p.P2pConsentDialog
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
@@ -83,7 +82,6 @@ internal fun PlayerScreenModalHosts(
     blurUnwatchedEpisodes: Boolean,
     episodeStreamsPanelState: EpisodeStreamsPanelState,
     episodeStreamsRepoState: StreamsUiState,
-    onEpisodeSelectedForDownload: (MetaVideo) -> Boolean,
     onEpisodeStreamsRequested: (MetaVideo) -> Unit,
     onEpisodeStreamFilterSelected: (String?) -> Unit,
     onEpisodeStreamSelected: (StreamItem, MetaVideo) -> Unit,
@@ -210,11 +208,7 @@ internal fun PlayerScreenModalHosts(
                 streamsUiState = episodeStreamsRepoState,
             ),
             onSeasonSelected = { },
-            onEpisodeSelected = { episode ->
-                if (!onEpisodeSelectedForDownload(episode)) {
-                    onEpisodeStreamsRequested(episode)
-                }
-            },
+            onEpisodeSelected = onEpisodeStreamsRequested,
             onEpisodeStreamFilterSelected = onEpisodeStreamFilterSelected,
             onEpisodeStreamSelected = onEpisodeStreamSelected,
             onBackToEpisodes = onBackToEpisodes,
@@ -245,22 +239,4 @@ internal fun PlayerScreenModalHosts(
             onSuccess = onSubmitIntroSuccess,
         )
     }
-}
-
-internal fun selectDownloadedEpisodeForPlayback(
-    parentMetaId: String,
-    episode: MetaVideo,
-    onDownloadedEpisodeSelected: (com.nuvio.app.features.downloads.DownloadItem, MetaVideo) -> Unit,
-): Boolean {
-    val downloadedEpisode = DownloadsRepository.findPlayableDownload(
-        parentMetaId = parentMetaId,
-        seasonNumber = episode.season,
-        episodeNumber = episode.episode,
-        videoId = episode.id,
-    )
-    if (downloadedEpisode != null) {
-        onDownloadedEpisodeSelected(downloadedEpisode, episode)
-        return true
-    }
-    return false
 }

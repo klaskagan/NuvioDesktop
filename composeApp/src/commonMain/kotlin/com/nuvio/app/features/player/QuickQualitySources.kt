@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.streams.requiresDebridDownload
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamDebridCacheState
 
@@ -46,10 +47,9 @@ internal fun quickQualityChoices(streams: List<StreamItem>, current: StreamItem?
 internal fun quickQualityAvailability(stream: StreamItem): Int {
     val name = stream.name.orEmpty()
     return when {
+        stream.requiresDebridDownload -> 2
         stream.debridCacheStatus?.state == StreamDebridCacheState.CACHED ||
             stream.clientResolve?.isCached == true || Regex("\\[[^]\\r\\n]+\\+]").containsMatchIn(name) -> 0
-        stream.debridCacheStatus?.state == StreamDebridCacheState.NOT_CACHED ||
-            Regex("(?i)\\[[^]\\r\\n]*download[^]\\r\\n]*]").containsMatchIn(name) -> 2
         else -> 1
     }
 }

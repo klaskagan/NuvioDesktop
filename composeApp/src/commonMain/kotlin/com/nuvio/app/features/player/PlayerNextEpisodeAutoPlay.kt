@@ -17,6 +17,8 @@ import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -59,6 +61,8 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
 }
 
 internal fun PlayerScreenRuntime.cancelNextEpisodeAutoPlay() {
+    episodeSelectionGeneration++
+    episodeSelectionFromPanel = false
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
     nextEpisodeAutoPlayAutomatic = false
@@ -84,10 +88,15 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onSourceNameChanged: (String?) -> Unit,
     onCountdownChanged: (Int?) -> Unit,
     onNextEpisodeCardVisibleChanged: (Boolean) -> Unit,
+    targetEpisode: MetaVideo? = null,
+    countdownSeconds: Int = 3,
 ): Job? {
-    val nextVideoId = nextEpisodeInfo?.videoId ?: return null
-    val nextVideo = allEpisodes.firstOrNull { video -> video.id == nextVideoId } ?: return null
-    if (nextEpisodeInfo.hasAired != true) return null
+    previousJob?.cancel()
+    val nextVideo = targetEpisode ?: run {
+        val nextVideoId = nextEpisodeInfo?.videoId ?: return null
+        if (nextEpisodeInfo.hasAired != true) return null
+        allEpisodes.firstOrNull { video -> video.id == nextVideoId } ?: return null
+    }
 
     val downloadedNextEpisode = DownloadsRepository.findPlayableDownload(
         parentMetaId = parentMetaId,
@@ -103,7 +112,6 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     // Offline: the auto-play fan-out is a network search, so skip it entirely.
     if (isNetworkOffline()) return null
 
-    previousJob?.cancel()
     onSearchingChanged(true)
     onSourceNameChanged(null)
     onCountdownChanged(null)
@@ -312,11 +320,12 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 forceRefresh = true,
             )
         }
+        currentCoroutineContext().ensureActive()
         val selected = resolveRun?.resolved
         onSearchingChanged(false)
         if (selected != null) {
             onSourceNameChanged((selected.name?.takeIf { it.isNotBlank() } ?: selected.addonName).trim())
-            for (i in 3 downTo 1) {
+            for (i in countdownSeconds downTo 1) {
                 onCountdownChanged(i)
                 delay(1000)
             }
