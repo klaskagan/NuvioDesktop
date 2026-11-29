@@ -52,6 +52,11 @@ const speedLabel = document.getElementById("speedLabel");
 const subtitlesLabel = document.getElementById("subtitlesLabel");
 const nightModeButton = document.getElementById("nightModeButton");
 const nightModeLabel = document.getElementById("nightModeLabel");
+const videoDim = document.getElementById("videoDim");
+const settingsBrightnessRow = document.getElementById("settingsBrightnessRow");
+const settingsBrightnessTitle = document.getElementById("settingsBrightnessTitle");
+const brightnessSlider = document.getElementById("brightnessSlider");
+const brightnessValue = document.getElementById("brightnessValue");
 const sourcesLabel = document.getElementById("sourcesLabel");
 const episodesLabel = document.getElementById("episodesLabel");
 const submitIntroButton = document.getElementById("submitIntroButton");
@@ -3734,6 +3739,7 @@ const renderChrome = () => {
   setTextContent(nightModeLabel, state.nightModeLabel || "Night Mode");
   nightModeButton.setAttribute("aria-pressed", String(Boolean(state.nightModeActive)));
   setActionButtonLabel("nightMode", nightModeLabel.textContent);
+  renderBrightness();
   // Settings rows reuse the panels' localized titles; a generic track label adds nothing as a value.
   setTextContent(document.getElementById("settingsQualityTitle"), state.qualityLabel || "Quality");
   setTextContent(document.getElementById("settingsSpeedTitle"), state.speedPanelTitle || "Playback Speed");
@@ -3894,9 +3900,9 @@ const shortcutCommandForEvent = event => {
     case "KeyL":
       return isShift ? "keyboardFineSeekForward" : "keyboardSeekForward";
     case "ArrowUp":
-      return "keyboardVolumeUp";
+      return isShift ? "keyboardBrightnessUp" : "keyboardVolumeUp";
     case "ArrowDown":
-      return "keyboardVolumeDown";
+      return isShift ? "keyboardBrightnessDown" : "keyboardVolumeDown";
     default:
       return "";
   }
@@ -4040,6 +4046,69 @@ const fineSeek = (isForward, stepMsOverride) => {
     fineSeekAccumulatedMs = 0;
     fineSeekDirection = null;
   }, 800);
+};
+
+// ---- Brightness: video only, 20 % to 150 %. Below 100 % the dim layer under the controls darkens
+// the picture and its subtitles; above 100 % Kotlin lifts the picture through mpv's gamma.
+const brightnessMin = 0.2;
+const brightnessMax = 1.5;
+const brightnessKeyStep = 0.1;
+const brightnessWheelIntervalMs = 120;
+let brightnessLevel = 1;
+let brightnessPendingUntil = 0;
+let brightnessWheelAt = 0;
+
+const clampBrightness = level => {
+  const value = Number(level);
+  if (!Number.isFinite(value)) return 1;
+  return Math.round(Math.min(brightnessMax, Math.max(brightnessMin, value)) * 100) / 100;
+};
+
+const brightnessPercentLabel = level => `${Math.round(clampBrightness(level) * 100)} %`;
+
+const renderBrightness = () => {
+  // While a change is on its way to Kotlin, an older echo must not move the slider back.
+  if (Date.now() >= brightnessPendingUntil && typeof state.brightness === "number") {
+    brightnessLevel = clampBrightness(state.brightness);
+  }
+  const percent = Math.round(brightnessLevel * 100);
+  const label = state.brightnessLabel || "Brightness";
+  if (videoDim) videoDim.style.opacity = String(Math.max(0, 1 - brightnessLevel));
+  if (brightnessSlider && document.activeElement !== brightnessSlider) brightnessSlider.value = String(percent);
+  if (brightnessSlider) {
+    const position = (percent - brightnessMin * 100) / ((brightnessMax - brightnessMin) * 100) * 100;
+    brightnessSlider.style.setProperty("--brightness-position", `${position}%`);
+  }
+  setTextContent(brightnessValue, `${percent} %`);
+  setTextContent(settingsBrightnessTitle, label);
+  if (settingsBrightnessRow) {
+    settingsBrightnessRow.setAttribute("aria-label", label);
+    settingsBrightnessRow.setAttribute("aria-valuenow", String(percent));
+    settingsBrightnessRow.setAttribute("aria-valuetext", `${percent} %`);
+  }
+};
+
+const setBrightness = (level, { toast = false } = {}) => {
+  const next = clampBrightness(level);
+  brightnessPendingUntil = Date.now() + 600;
+  const changed = next !== brightnessLevel;
+  brightnessLevel = next;
+  renderBrightness();
+  if (toast) showPlayerToast(`${state.brightnessLabel || "Brightness"} ${brightnessPercentLabel(next)}`, { icon: "icon-sun" });
+  if (changed) send("setBrightness", next);
+};
+
+// Keys and the wheel move in 10 % steps, landing on whole tens.
+const stepBrightness = (direction, options) => {
+  const next = Math.round((brightnessLevel + direction * brightnessKeyStep) * 10) / 10;
+  setBrightness(next, options);
+};
+
+const wheelBrightness = direction => {
+  const now = Date.now();
+  if (now - brightnessWheelAt < brightnessWheelIntervalMs) return;
+  brightnessWheelAt = now;
+  stepBrightness(direction, { toast: true });
 };
 
 const sendKeyboardVolume = delta => {
@@ -5175,6 +5244,11 @@ root.addEventListener("wheel", event => {
   if (delta === 0) return;
   event.preventDefault();
   noteChromeActivity();
+  // Shift + scroll: left half of the picture changes brightness, right half fine-seeks.
+  if (event.shiftKey && !isProgressTarget && event.clientX < window.innerWidth / 2) {
+    wheelBrightness(delta);
+    return;
+  }
   if (isProgressTarget || event.shiftKey) {
     fineSeek(delta > 0, 5000);
     return;
@@ -5282,6 +5356,11 @@ document.addEventListener("keydown", event => {
   }
 
   if (activeModal === "settings") {
+    if (settingsBrightnessRow && settingsBrightnessRow.contains(document.activeElement) && (event.code === "ArrowLeft" || event.code === "ArrowRight")) {
+      event.preventDefault();
+      stepBrightness(event.code === "ArrowRight" ? 1 : -1);
+      return;
+    }
     if (event.code === "ArrowLeft" && settingsPage !== "root") {
       event.preventDefault();
       showSettingsPage("root");
@@ -5611,6 +5690,10 @@ document.addEventListener("keydown", event => {
     sendKeyboardVolume(-1);
     return;
   }
+  if (command === "keyboardBrightnessUp" || command === "keyboardBrightnessDown") {
+    stepBrightness(command === "keyboardBrightnessUp" ? 1 : -1, { toast: true });
+    return;
+  }
   if (command === "keyboardToggle") {
     requestPlaybackState("setPlaybackStateQuiet", false);
     return;
@@ -5705,6 +5788,12 @@ const focusSettingsRow = (index, showFocus) => {
 };
 
 settingsMenu.addEventListener("pointermove", () => settingsMenu.classList.remove("keyboard-focus"));
+
+// Dragging the slider changes the picture live; keyboard focus stays on the row, which takes ← →.
+if (brightnessSlider && settingsBrightnessRow) {
+  brightnessSlider.addEventListener("input", () => setBrightness(Number(brightnessSlider.value) / 100));
+  brightnessSlider.addEventListener("change", () => settingsBrightnessRow.focus({ preventScroll: true }));
+}
 
 // ---- Tooltips: name (and key) of a control after a short hover. Bottom-bar tips sit above the
 // seek row so they never hide the playhead; header tips sit under their button.

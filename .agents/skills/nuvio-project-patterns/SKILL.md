@@ -247,6 +247,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   the seek track (`--side-panel-top`, `--side-panel-bottom`) and never cover a control; `side-open`
   keeps the top buttons in view. Measure the running controls before quoting a dp value from the
   design doc: its frames drew the bar at 40 while the app used 24.
+- **Brightness is video only (20 % to 150 %):** the Settings slider row (`#settingsBrightnessRow`),
+  Shift + ↑/↓ and Shift + scroll on the left half send `setBrightness`. Below 100 % the black
+  `#videoDim` layer (first child of `.player`, under every control) dims the picture and subtitles;
+  above 100 % Kotlin sets mpv `gamma` (`DesktopPlayerBrightness.kt`, re-applied on every new mpv
+  handle). Never dim the display or the controls. Saved per profile as `playback_brightness`.
 - **Stream info is a toggle, not a modal:** `streamInfoOn` + `#streamInfoOverlay`, plain text in the
   top strip beside Back (fits a film's letterbox bar), takes no clicks. JS sends `streamInfo` 1/0;
   Kotlin's `streamInfoLive` refreshes media info once a second (bitrate, `droppedFrames`, buffer).

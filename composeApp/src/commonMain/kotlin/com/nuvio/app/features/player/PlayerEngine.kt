@@ -148,6 +148,9 @@ data class PlayerControlPicture(
     /** [PlayerResizeMode.ordinal] of the current mode. */
     val value: Int = 0,
     val options: List<PlayerControlResizeOption> = emptyList(),
+    val brightnessLabel: String = "Brightness",
+    /** Video-only brightness, 0.2 to 1.5 (1.0 unchanged). Desktop fills it from its own setting. */
+    val brightness: Float = 1f,
 )
 
 /**
