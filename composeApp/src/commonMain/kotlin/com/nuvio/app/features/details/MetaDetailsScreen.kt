@@ -33,6 +33,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -589,18 +590,46 @@ fun MetaDetailsScreen(
                 )
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            // Desktop redesign: wide windows show the board on the ambient backdrop of the title's own
+            // Desktop redesign: wide windows show the board on a backdrop made from the title's own
             // artwork. One backdrop sits behind loading, error and content, so it crossfades in.
+            // Settings → Details page → Background Mode decides it: Cinematic blurs the artwork,
+            // Dominant Color fills the page with its main colour, Normal keeps the app's own
+            // background (Layout → Background) without artwork.
             val boardLayout = isDesktop && maxWidth >= DetailBoardMinWidth
             val boardBackdropMode = LocalShellBackdropMode.current
+            val detailBackgroundMode = metaScreenSettingsUiState.backgroundMode
+            val boardShowsArtwork = detailBackgroundMode == MetaScreenBackgroundMode.Cinematic
             val boardArt = boardBackgroundOverride ?: displayedMeta?.let { shown -> shown.background?.takeIf { it.isNotBlank() } ?: shown.poster }
+            val boardWantsBackdrop = boardLayout && (boardShowsArtwork || boardBackdropMode != ShellBackdropMode.Solid)
             // Created on the artwork when it is already known (coming back to Details), so it doesn't flash black.
-            val boardBackdrop = remember(boardLayout, boardBackdropMode == ShellBackdropMode.Solid) {
-                if (boardLayout && boardBackdropMode != ShellBackdropMode.Solid) BackdropFocusController(boardArt) else null
+            val boardBackdrop = remember(boardWantsBackdrop) {
+                if (boardWantsBackdrop) BackdropFocusController(boardArt) else null
             }
             if (boardBackdrop != null) {
                 LaunchedEffect(boardBackdrop, boardArt) { boardBackdrop.base = boardArt }
-                ShellBackdrop(boardBackdrop, showArtwork = boardBackdropMode == ShellBackdropMode.Ambient)
+                ShellBackdrop(boardBackdrop, showArtwork = boardShowsArtwork)
+            }
+            if (boardLayout) {
+                val boardDominantOn = detailBackgroundMode == MetaScreenBackgroundMode.DominantColor
+                val boardDominantArt = rememberArtworkBackdrop(boardArt.takeIf { boardDominantOn })
+                val boardDominantState = rememberDominantColorState(
+                    defaultColor = MaterialTheme.colorScheme.background,
+                    defaultOnColor = MaterialTheme.colorScheme.onBackground,
+                )
+                LaunchedEffect(boardDominantArt) {
+                    boardDominantArt?.let { art -> runCatching { boardDominantState.updateFrom(art) } }
+                }
+                val boardDominantTarget = if (boardDominantOn && boardDominantArt != null) {
+                    dominantBackdropBlendColor(boardDominantState.color, MaterialTheme.colorScheme.background)
+                } else {
+                    Color.Transparent
+                }
+                val boardDominantFill by animateColorAsState(
+                    targetValue = boardDominantTarget,
+                    animationSpec = tween(520, easing = FastOutSlowInEasing),
+                    label = "board_dominant_backdrop",
+                )
+                Box(Modifier.fillMaxSize().background(boardDominantFill))
             }
             // Menus on the board take the backdrop's colour (Home design, "Dropdown · spec").
             val boardMenuSurface = rememberRedesignMenuSurface(boardBackdrop)

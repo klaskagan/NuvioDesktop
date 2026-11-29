@@ -118,6 +118,11 @@ match the design".
 - **Ambient backdrops** (`ShellBackdrop`): create the page's `BackdropFocusController(artwork)` with
   the artwork it already knows. Without it the page opened on black and faded in (party page,
   returning to Details), even with the blurred image cached.
+  A redesigned surface still honours the feature's own settings: the Details board ignored
+  Settings → Details page → Background Mode from the board redesign until 29 Nov 2026. On the
+  board Cinematic = blurred artwork, Dominant Color = the artwork's main colour, Normal = the
+  shell background (Layout → Background) without artwork. Check: switch each mode on a wide
+  Details window and on two different titles.
 - **Settings from Details** (Manage TVs and the like): on desktop use
   `openDesktopSettings(page, leavePage = true)`. A bare `SettingsPageRoute`, or the call without
   `leavePage`, kept Details on screen or dropped the top bar. Regression:

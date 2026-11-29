@@ -122,6 +122,14 @@ val LocalBackdropFocusController = staticCompositionLocalOf<BackdropFocusControl
 
 private const val BackdropFocusDebounceMs = 250L
 
+/** How long a page may have no artwork before the backdrop falls back to the mesh. */
+internal const val BackdropClearDebounceMs = 1500L
+
+/** The artwork the most recent [ShellBackdrop] showed, so the next page can open on it. */
+internal object LastShownBackdrop {
+    var url: String? = null
+}
+
 private val artworkScrim = Brush.verticalGradient(
     0f to Color.Black.copy(alpha = 0.40f),
     0.5f to Color.Black.copy(alpha = 0.55f),
@@ -156,10 +164,16 @@ fun ShellBackdrop(
     showArtwork: Boolean = true,
 ) {
     val amoled = MaterialTheme.colorScheme.background == Color.Black
-    var settledUrl by remember { mutableStateOf(controller.target) }
+    // A page opening before its own artwork is known (Details while its meta loads) starts on the
+    // artwork already on screen, then crossfades once its own is ready. A page that never gets one
+    // falls back to the mesh after [BackdropClearDebounceMs].
+    var settledUrl by remember { mutableStateOf(controller.target ?: LastShownBackdrop.url.takeIf { showArtwork }) }
     LaunchedEffect(controller) {
         snapshotFlow { controller.target }
-            .debounce(BackdropFocusDebounceMs)
+            // A page has no lead title for a moment while it reloads (Search switching to a service
+            // filter and back). Keep the shown artwork through that gap, so the backdrop goes art→art
+            // instead of dipping to the mesh and back. Only a lasting null clears it.
+            .debounce { if (it == null) BackdropClearDebounceMs else BackdropFocusDebounceMs }
             .distinctUntilChanged()
             .collect { settledUrl = it }
     }
@@ -170,7 +184,12 @@ fun ShellBackdrop(
     // (entering the party page, or coming back to Details, flashed black first).
     var shown by remember { mutableStateOf(loaded) }
     LaunchedEffect(settledUrl, loaded, showArtwork) {
-        if (settledUrl == null || !showArtwork) shown = null else if (loaded != null) shown = loaded
+        if (settledUrl == null || !showArtwork) {
+            shown = null
+        } else if (loaded != null) {
+            shown = loaded
+            LastShownBackdrop.url = settledUrl
+        }
     }
 
     // The Tinted top bar takes the colour actually behind it: the top strip of the shown artwork.

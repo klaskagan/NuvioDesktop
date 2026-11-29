@@ -68,7 +68,8 @@ class ShellBackdropUiTest {
         val solid = searchSolid.getRGB(x, y)
         assertNotEquals(solid, searchAmbient.getRGB(x, y), "Search's backdrop should show through the frosted sidebar")
         assertNotEquals(solid, library.getRGB(x, y), "Library is a backdrop tab: its backdrop shows through the sidebar")
-        assertEquals(solid, settings.getRGB(x, y), "Tabs outside ShellBackdropTabs keep the solid sidebar")
+        // Redesigned desktop Settings pages sit on the shell backdrop too (settingsPageUsesShellBackdrop).
+        assertNotEquals(solid, settings.getRGB(x, y), "Settings' backdrop shows through the sidebar")
     }
 
     private fun SkikoComposeUiTest.capture(name: String): BufferedImage {
