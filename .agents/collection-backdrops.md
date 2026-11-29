@@ -37,8 +37,8 @@ Paths are relative to the repository root:
   including Witches' TMDB keyword 616 and the two revised defaults for Animal
   Friends and Festive Stories. Legacy seasonal catalogs resolve
   `CatalogTarget.Seasonal.themeId` through
-  `SeasonalTheme`. Halloween uses the supplied bundled WebP; the remaining eight
-  themes use their own bundled backgrounds. Keep the season selected at navigation
+  `SeasonalTheme`. All nine themes use bundled WebP backgrounds (Halloween supplied by the
+  user, the other eight generated; see `docs/seasonal-spotlight-artwork.md`). Keep the season selected at navigation
   time even if the calendar changes while the page remains open.
 - Unknown seasonal IDs use the standard catalog presentation. Other catalog types
   retain their current presentation unless the requested work includes them.
