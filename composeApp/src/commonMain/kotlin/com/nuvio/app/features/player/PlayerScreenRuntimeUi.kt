@@ -389,6 +389,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             options = PlayerResizeMode.entries
                 .filter { it.supportedOnCurrentPlatform() == it }
                 .map { PlayerControlResizeOption(it.ordinal, stringResource(it.labelRes)) },
+            brightnessLabel = stringResource(Res.string.player_video_settings_brightness),
         ),
         moments = PlayerControlMoments(
             resumePositionMs = openingResumePositionMs(),

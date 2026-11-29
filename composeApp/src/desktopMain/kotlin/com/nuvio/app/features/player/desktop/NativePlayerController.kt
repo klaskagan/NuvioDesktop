@@ -132,6 +132,7 @@ internal class NativePlayerController(
     private var nightModeRestorePending = false
     private var nightModeActive = false
     private var nightModeErrorToken = 0
+    private var brightnessLevel = loadDesktopBrightness()
     private var bufferedSourceToAdopt: Pair<String, Map<String, String>>? = null
     private var pictureInPictureActive = false
     @Volatile
@@ -382,6 +383,7 @@ internal class NativePlayerController(
                                 "initialPositionMs=${pending.initialPositionMs}"
                         }
                         restoreNightMode()
+                        applyBrightness()
                         applyRememberedVolume()
                         setNativeControlsEnabled(nativeControlsEnabled)
                         updateEmbeddedLayout()
@@ -475,6 +477,7 @@ internal class NativePlayerController(
         val stateWithVolume = state.copy(
             nightModeActive = nightModeActive,
             nightModeErrorToken = nightModeErrorToken,
+            picture = state.picture.copy(brightness = brightnessLevel),
             tvHandoffDevices = handoff.devices,
             tvHandoffReady = handoff.ready,
             tvHandoffBusy = handoff.busy,
@@ -668,6 +671,12 @@ internal class NativePlayerController(
                         PlayerSettingsStorage.saveNightModeEnabled(nightModeProfileId, enabled)
                     }
                 }
+                updateControls(controlsState)
+            }
+            "setBrightness" -> {
+                brightnessLevel = value.toFloat().coerceDesktopBrightness()
+                saveDesktopBrightness(brightnessLevel)
+                applyBrightness()
                 updateControls(controlsState)
             }
             "volumeChange" -> setFallbackVolume(value.toFloat())
@@ -1195,6 +1204,15 @@ internal class NativePlayerController(
     private fun qualitySet(name: String, value: String): Boolean = synchronized(lifecycleLock) {
         handle != 0L && !releaseRequested && NativePlayerBridge.qualitySet(handle, false, name, value)
     }
+    /** Above 100 % mpv lifts the picture; below it the controls page dims it (see DesktopPlayerBrightness). */
+    private fun applyBrightness() {
+        if (handle == 0L || releaseRequested) return
+        val gamma = desktopBrightnessMpvGamma(brightnessLevel).toString()
+        if (qualityGet("gamma") != gamma && !qualitySet("gamma", gamma)) {
+            log.w { "mpv could not set gamma=$gamma" }
+        }
+    }
+
     private fun restoreNightMode() = synchronized(lifecycleLock) {
         val enabled = PlayerSettingsStorage.loadNightModeEnabled(nightModeProfileId)
         nightModeActive = desktopNightModeInChain(qualityGet("af"))
@@ -1316,6 +1334,7 @@ internal class NativePlayerController(
                     bufferedSourceToAdopt = choice.url to choice.headers
                     adoptedHandle.set(next)
                     restoreNightMode()
+                    applyBrightness()
                     promoted = true
                     currentVolumeLevel = (live.volume / 100f).coerceDesktopPlayerVolumeLevel()
                     qualitySet("volume", live.volume.toString())
@@ -1863,6 +1882,10 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         appendJsonField("resizeModeValue", picture.value.toLong())
         append(',')
         appendJsonField("pictureLabel", picture.label)
+        append(',')
+        appendJsonField("brightnessLabel", picture.brightnessLabel)
+        append(',')
+        appendJsonField("brightness", picture.brightness)
         append(",\"moments\":{")
         appendJsonField("resumePositionMs", moments.resumePositionMs); append(',')
         appendJsonField("awaitingInitialSeek", moments.awaitingInitialSeek); append(',')
@@ -2407,6 +2430,8 @@ private fun StringBuilder.appendJsonField(name: String, value: Float?) {
         append("null")
     } else if (name == "holdToSpeedValue") {
         append(value.coerceIn(1f, 4f))
+    } else if (name == "brightness") {
+        append(value.coerceDesktopBrightness())
     } else {
         append(value.coerceIn(0f, 1f))
     }
