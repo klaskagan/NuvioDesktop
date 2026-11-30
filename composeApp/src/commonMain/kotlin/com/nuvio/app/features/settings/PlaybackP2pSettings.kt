@@ -187,7 +187,7 @@ private fun p2pCacheSizeLabel(size: P2pCacheSize): String = when (size) {
     P2pCacheSize.GB_10 -> stringResource(Res.string.settings_p2p_cache_10_gb)
 }
 
-private fun formatP2pCacheBytes(bytes: Long): String {
+internal fun formatP2pCacheBytes(bytes: Long): String {
     val gibibyte = 1024.0 * 1024.0 * 1024.0
     val mebibyte = 1024.0 * 1024.0
     return if (bytes >= gibibyte) {

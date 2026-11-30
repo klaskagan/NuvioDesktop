@@ -299,6 +299,11 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
     val topBarOptions = TopBarBackground.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
     val backdrops = ShellBackdropMode.entries.associate { it.name to stringResource(it.labelRes) }
     val transitions = NavTransitionStyle.entries.associate { it.name to stringResource(it.labelRes) }
+    val decoderOptions = listOf(
+        RedesignMenuOption("0", stringResource(Res.string.settings_playback_decoder_device_only)),
+        RedesignMenuOption("1", stringResource(Res.string.settings_playback_decoder_prefer_device)),
+        RedesignMenuOption("2", stringResource(Res.string.settings_playback_decoder_prefer_app)),
+    )
     var p2pConsent by remember { mutableStateOf(false) }
     if (p2pConsent) {
         P2pConsentDialog(
@@ -468,6 +473,11 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         put("navigation-page-transition", OverviewKeyedControl(OverviewControl.Choice(transitions.keys.toList(), pageTransition.name, transitions) { name ->
             NavTransitionStyle.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setPageTransition)
         }))
+        // Watch: Audio and Video (redrawn in step 4).
+        put("playback-remember-audio-delay", OverviewKeyedControl(OverviewControl.Toggle(player.rememberAudioDelayPerDevice, PlayerSettingsRepository::setRememberAudioDelayPerDevice)))
+        put("playback-decoder-priority", OverviewKeyedControl(menu(decoderOptions, player.decoderPriority.toString()) { it.toIntOrNull()?.let(PlayerSettingsRepository::setDecoderPriority) }))
+        put("video-rtx-super-resolution", OverviewKeyedControl(OverviewControl.Toggle(player.nvidiaRtxSuperResolutionEnabled, PlayerSettingsRepository::setNvidiaRtxSuperResolutionEnabled)))
+        put("video-rtx-hdr", OverviewKeyedControl(OverviewControl.Toggle(player.nvidiaRtxHdrEnabled, PlayerSettingsRepository::setNvidiaRtxHdrEnabled)))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

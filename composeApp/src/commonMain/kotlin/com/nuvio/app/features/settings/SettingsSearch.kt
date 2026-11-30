@@ -130,6 +130,28 @@ internal fun settingsSearchEntries(
     }.collectAsStateWithLifecycle()
     val playbackSections = visiblePlaybackSections(isIos, playerSettings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
     val entries = mutableListOf<SettingsSearchEntry>()
+    // Desktop Watch pages redrawn in step 4 (design doc Pages → Watch): the same keys, so Overview cards
+    // keep their ids, with the page's own labels and sections. A null value hides a row desktop lacks.
+    val desktopWatch: Map<String, DesktopRegistryLabel?> = if (!isDesktop) emptyMap() else {
+        val audio = stringResource(Res.string.settings_dest_audio)
+        val video = stringResource(Res.string.settings_dest_video)
+        val p2p = stringResource(Res.string.settings_dest_p2p)
+        val language = stringResource(Res.string.settings_audio_section_language)
+        val output = stringResource(Res.string.settings_audio_section_output)
+        val decoding = stringResource(Res.string.settings_video_section_decoding)
+        val torrents = stringResource(Res.string.settings_p2p_section)
+        mapOf(
+            "playback-preferred-audio" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_preferred), audio, language, stringResource(Res.string.settings_audio_preferred_description)),
+            "playback-secondary-audio" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_second), audio, language, stringResource(Res.string.settings_audio_second_description)),
+            "playback-remember-audio-delay" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_remember_delay), audio, output, stringResource(Res.string.settings_audio_remember_delay_description)),
+            // Downmix drives Android's FFmpeg decoder only.
+            "playback-downmix" to null,
+            "playback-decoder-priority" to DesktopRegistryLabel(stringResource(Res.string.settings_video_decoder_priority), video, decoding, stringResource(Res.string.settings_video_decoder_priority_description)),
+            "playback-p2p-enabled" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_allow), p2p, torrents),
+            "playback-p2p-hide-stats" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_hide_stats), p2p, torrents),
+            "playback-p2p-clear-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_clear), p2p, torrents),
+        )
+    }
 
     fun add(
         key: String,
@@ -140,12 +162,14 @@ internal fun settingsSearchEntries(
         category: String = generalCategory,
         target: SettingsSearchTarget,
     ) {
+        val desktop = desktopWatch[key]
+        if (key in desktopWatch && desktop == null) return
         entries += SettingsSearchEntry(
             key = key,
-            title = title,
-            description = description,
-            page = page,
-            section = section,
+            title = desktop?.title ?: title,
+            description = desktop?.description ?: description,
+            page = desktop?.page ?: page,
+            section = desktop?.section ?: section,
             category = (target as? SettingsSearchTarget.Page)?.page?.category?.let(categories::getValue) ?: category,
             icon = target.icon,
             target = target,
@@ -810,6 +834,20 @@ internal fun settingsSearchEntries(
             PlaybackSearchRow("introdb-key", stringResource(Res.string.settings_playback_introdb_api_key), stringResource(Res.string.settings_playback_introdb_api_key_description)),
         ),
     )
+    if (isDesktop) {
+        val video = stringResource(Res.string.settings_dest_video)
+        if (com.nuvio.app.isWindows) {
+            val rtx = stringResource(Res.string.settings_video_section_rtx)
+            addRow(SettingsPage.PlaybackVideo, "video-rtx-super-resolution", stringResource(Res.string.settings_playback_nvidia_rtx_super_resolution),
+                stringResource(Res.string.settings_playback_nvidia_rtx_super_resolution_desc), video, rtx, generalCategory)
+            addRow(SettingsPage.PlaybackVideo, "video-rtx-hdr", stringResource(Res.string.settings_playback_nvidia_rtx_hdr),
+                stringResource(Res.string.settings_playback_nvidia_rtx_hdr_desc), video, rtx, generalCategory)
+        }
+        val downloads = stringResource(Res.string.settings_dest_downloads)
+        val storage = stringResource(Res.string.settings_downloads_section)
+        addRow(SettingsPage.Downloads, "downloads-folder", stringResource(Res.string.settings_downloads_folder), "", downloads, storage, generalCategory)
+        addRow(SettingsPage.Downloads, "downloads-space", stringResource(Res.string.settings_downloads_space), "", downloads, storage, generalCategory)
+    }
     // P2P streaming's rows (missing from search until the Overview check, 29 Nov).
     addPlaybackRows(
         addRow = ::addRow,
@@ -1486,3 +1524,6 @@ private fun settingsSearchResults(
 private fun SettingsSearchEntry.resultDescription(): String {
     return description.ifBlank { contextLabel }
 }
+
+/** A desktop page's own wording for a registry row (see `desktopWatch` in [settingsSearchEntries]). */
+internal class DesktopRegistryLabel(val title: String, val page: String, val section: String, val description: String? = null)
