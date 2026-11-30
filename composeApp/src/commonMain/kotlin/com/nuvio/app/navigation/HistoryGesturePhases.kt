@@ -30,11 +30,18 @@ internal class HistorySwipeSession {
     private var nativeSequence = false
     private var fingersDown = false
     private var momentum = false
+    private var swipeTaken = false
     val preview: HistorySwipePreview? get() = detector.preview
     val needsFallbackCompletion: Boolean get() = !nativeSequence
+    /**
+     * True from the release that took a history swipe until the next contact: the trackpad's
+     * momentum belongs to that swipe and must not scroll the page sliding away or the one arriving.
+     */
+    val ownsTrailingScroll: Boolean get() = swipeTaken
 
     fun onPhase(phase: HistoryGesturePhase): HistorySwipe? = when (phase) {
         HistoryGesturePhase.Began -> {
+            swipeTaken = false
             nativeSequence = true
             fingersDown = true
             momentum = false
@@ -44,7 +51,7 @@ internal class HistorySwipeSession {
         HistoryGesturePhase.Ended -> {
             val wasDown = fingersDown
             fingersDown = false
-            if (wasDown) detector.finish() else null
+            (if (wasDown) detector.finish() else null).also { swipeTaken = it != null }
         }
         HistoryGesturePhase.Cancelled -> {
             fingersDown = false
@@ -53,6 +60,7 @@ internal class HistorySwipeSession {
             null
         }
         HistoryGesturePhase.Unphased -> {
+            swipeTaken = false
             if (nativeSequence) detector.reset()
             nativeSequence = false
             momentum = false

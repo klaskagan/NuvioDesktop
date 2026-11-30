@@ -123,6 +123,16 @@ class DesktopHistoryContactTest {
         phase(HistoryGesturePhase.Ended)
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle { assertEquals(listOf(HistorySwipe.Back), actions) }
+        // The swipe's momentum after release doesn't scroll the page either.
+        phase(HistoryGesturePhase.Momentum)
+        compose.onRoot().performMouseInput { advanceEventTime(16); scroll(2f, ScrollWheel.Vertical) }
+        compose.mainClock.advanceTimeBy(32)
+        compose.runOnIdle { assertEquals(scrolled, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
+        // The next contact scrolls normally again.
+        phase(HistoryGesturePhase.Began)
+        compose.onRoot().performMouseInput { advanceEventTime(600); scroll(2f, ScrollWheel.Vertical) }
+        compose.mainClock.advanceTimeBy(32)
+        compose.runOnIdle { assertTrue(scrolled != (list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)) }
     }
 
     private fun phase(phase: HistoryGesturePhase) {
