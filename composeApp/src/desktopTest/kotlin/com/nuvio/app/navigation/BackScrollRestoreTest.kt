@@ -120,4 +120,69 @@ class BackScrollRestoreTest {
         assertEquals(40, scrollPushAndBack(stack, beforeBack = { data.value = emptyList() }),
             "A page whose content reloads after Back must return to where it was")
     }
+
+    /** Home's Continue watching / hero / seasonal items can appear a moment after the rebuild. */
+    @Test fun lateItemAboveDoesNotShiftTheRestoredRow() {
+        val late = mutableStateOf(true)
+        val stack = show {
+            val state = rememberLazyListState().also { homeState = it }
+            LaunchedEffect(Unit) {
+                homeCompositions++
+                if (!late.value) {
+                    kotlinx.coroutines.delay(50)
+                    late.value = true
+                }
+            }
+            com.nuvio.app.core.ui.KeepScrollAnchorOnRebuild(state)
+            LazyColumn(state = state) {
+                if (late.value) item(key = "late") { Text("continue watching") }
+                items((0 until 100).toList(), key = { "row $it" }) { Text("row $it") }
+            }
+        }
+        scrollPushAndBack(stack, beforeBack = { late.value = false })
+        assertEquals("row 39", homeState!!.layoutInfo.visibleItemsInfo.first().key,
+            "Back must land on the row that was on top, not the one below it")
+    }
+}
+
+/** Pages a Back or Forward can still reach keep their scroll; a fresh open starts at the top. */
+class HistorySavedStateTest {
+    @get:Rule val compose = createComposeRule()
+    private var detailsState: LazyListState? = null
+
+    @Test fun backToADetailsPageLeftThroughTheTopBarKeepsItsScroll() {
+        val history = DesktopNavigationHistory(DesktopNavigationLocation())
+        val stack = NavBackStack<NavKey>(TabsRoute)
+        val navigator = NuvioNavigator(stack, desktopHistory = history)
+        val details = DetailRoute("movie", "a")
+        compose.setContent {
+            NavDisplay(
+                backStack = stack,
+                onBack = { navigator.popBackStack() },
+                entryDecorators = listOf(rememberHistorySavedStateDecorator(history)),
+                entryProvider = entryProvider {
+                    entry<TabsRoute> { Text("tabs") }
+                    entry<DetailRoute> {
+                        val state = rememberLazyListState().also { detailsState = it }
+                        LazyColumn(state = state) { items((0 until 100).toList()) { Text("detail row $it") } }
+                    }
+                },
+            )
+        }
+        fun settle() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_000); compose.waitForIdle() }
+        compose.runOnIdle { navigator.navigate(details) }
+        settle()
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { detailsState!!.scrollToItem(30) } }
+        settle()
+        compose.runOnIdle { navigator.selectDesktopTab(com.nuvio.app.AppScreenTab.Search, resetToRoot = true) }
+        settle()
+        compose.runOnIdle { assertEquals(true, navigator.popBackStack()) }
+        settle()
+        assertEquals(30, detailsState!!.firstVisibleItemIndex, "Back reopens Details where it was")
+        compose.runOnIdle { navigator.selectDesktopTab(com.nuvio.app.AppScreenTab.Home, resetToRoot = true) }
+        settle()
+        compose.runOnIdle { navigator.navigate(details) }
+        settle()
+        assertEquals(0, detailsState!!.firstVisibleItemIndex, "A fresh open starts at the top")
+    }
 }

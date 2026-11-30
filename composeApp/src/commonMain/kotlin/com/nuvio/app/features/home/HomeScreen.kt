@@ -1159,6 +1159,7 @@ fun HomeScreen(
     )
     val homeTabsTopInset = 0.dp
     ScrollToTabsOnHomeTabChange(homeTab, homeListState, homeTabsIndex)
+    com.nuvio.app.core.ui.KeepScrollAnchorOnRebuild(homeListState)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
@@ -1307,7 +1308,7 @@ fun HomeScreen(
                 stickyHeader(key = "home_tabs", contentType = "tabs") {
                     HomeTabsBar(
                         selected = homeTab,
-                        onSelect = { HomeTabSelection.tab = it },
+                        onSelect = { HomeTabSelection.select(it) },
                         pinnedColor = homeTabsColor,
                         horizontalPadding = homeSectionPadding,
                         topInset = homeTabsTopInset,

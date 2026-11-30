@@ -41,6 +41,13 @@ import org.jetbrains.compose.resources.stringResource
  */
 internal object HomeTabSelection {
     var tab by mutableStateOf(HomeTab.ForYou)
+
+    /** Desktop records Home tab switches in its Back history; it installs this while the app runs. */
+    var navigator: ((HomeTab) -> Unit)? = null
+
+    fun select(next: HomeTab) {
+        navigator?.invoke(next) ?: run { tab = next }
+    }
 }
 
 /** Home's tabs as the top bar's leading entries; none is selected while another screen is showing. */
@@ -54,7 +61,7 @@ internal fun rememberHomeNavigationTabs(homeSelected: Boolean, onOpenHome: () ->
             labels = labels,
             selectedIndex = selected.ordinal.takeIf { homeSelected },
             onSelect = { index ->
-                HomeTabSelection.tab = HomeTab.entries[index]
+                HomeTabSelection.select(HomeTab.entries[index])
                 openHome()
             },
         )

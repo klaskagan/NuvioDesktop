@@ -448,6 +448,15 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   value and skip an unchanged one. Home's `LaunchedEffect(homeTab)` scrolled Home to the top on
   every Back from Details. Reference: `ScrollToTabsOnHomeTabChange` (HomeTabs.kt), checked by
   `BackScrollRestoreTest.homeKeepsScrollPositionOnBack`.
+- A rebuilt list restores by index, so an item above that appears a frame late (Continue watching,
+  the hero slot, Seasonal) lands it one row too far. Lists with conditional items above use
+  `KeepScrollAnchorOnRebuild` (core/ui), which also restores by the top item's key
+  (`lateItemAboveDoesNotShiftTheRestoredRow`).
+- Desktop keeps a page's saved state while Back or Forward can still reach it
+  (`rememberHistorySavedStateDecorator`), so a Details page left through the top bar comes back where
+  it was. A fresh open (poster click) still starts at the top (`HistorySavedStateTest`). Home's
+  For you / Movies / Shows / My lists switches are Back steps (`DesktopNavigationLocation.homeTab`);
+  change the Home tab through `HomeTabSelection.select`, never by writing `tab` directly.
 
 ## Gesture ownership
 
@@ -458,7 +467,10 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   must not end a native gesture while fingers are still down.
 - Decide a swipe's axis only after it has travelled a little. Latching "vertical" on the first
   unit of drift cancelled sideways swipes that began with a natural finger wobble
-  (`HistorySwipeDetector`, `smallVerticalDriftBeforeASidewaysSwipeStillGoesBack`).
+  (`HistorySwipeDetector`, `smallVerticalDriftBeforeASidewaysSwipeStillGoesBack`). Show the Back
+  arrow only while sideways movement leads by 2:1, or it flashes during ordinary vertical scrolling,
+  and once it shows the history swipe consumes the scroll so the page being left doesn't drift
+  (`DesktopHistoryContactTest.recognisedSwipeKeepsThePageFromScrollingAndVerticalScrollShowsNoArrow`).
 - Exclude the actual gesture-owning region from parent history gestures. Keep
   nested shelves independently scrollable and reset transient gesture work on
   disposal. `CalendarMonthPager.kt` and the shared history gesture helpers are

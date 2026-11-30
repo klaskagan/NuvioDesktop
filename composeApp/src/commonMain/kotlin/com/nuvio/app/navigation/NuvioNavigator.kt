@@ -74,6 +74,7 @@ internal class NuvioNavigator(
             onExternalNavigate.invoke(route, resolvedOptions.launchSingleTop)
         } else {
             onLocalNavigate?.invoke(currentRoute, route)
+            desktopHistory?.freshlyOpened = route
             backStack.add(route)
             desktopHistory?.visitRoutes(routes)
         }
@@ -133,10 +134,16 @@ internal class NuvioNavigator(
         if (leavePage) restoreDesktop(location)
     }
 
+    fun selectHomeTab(tab: com.nuvio.app.features.home.HomeTab) {
+        desktopHistory?.selectHomeTab(tab)
+        com.nuvio.app.features.home.HomeTabSelection.tab = tab
+    }
+
     fun changeDesktopProfile(identity: Any?): Boolean = restoreDesktop(desktopHistory?.changeProfile(identity))
 
     private fun restoreDesktop(location: DesktopNavigationLocation?): Boolean {
         if (location == null) return false
+        com.nuvio.app.features.home.HomeTabSelection.tab = location.homeTab
         val old = currentRoute
         val target = location.routes
         var common = 0
