@@ -75,6 +75,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.Key
+import com.nuvio.app.MediaKeysHandler
+import com.nuvio.app.OverlayEscapeHandler
 import com.nuvio.app.core.ui.RedesignAction
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignIconButton
@@ -84,6 +90,8 @@ import com.nuvio.app.core.ui.RedesignPillButton
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRowStyle
+import com.nuvio.app.features.home.HomeRowStyleChoice
+import com.nuvio.app.features.home.HomeRowStyleNeed
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_done
@@ -120,9 +128,12 @@ internal val LocalHomeRowHeader = compositionLocalOf<HomeRowHeader?> { null }
 /**
  * One row picked up and moved among the rows the current Home tab shows. Moves only change what is
  * drawn; [finish] saves the order once (or drops it), so a cancelled move never touches settings.
+ * [saveOrder] gets the moved rows' new order (Home's settings by default; a service page saves its own).
  */
 @Stable
-internal class HomeRowReorderState {
+internal class HomeRowReorderState(
+    private val saveOrder: (List<String>) -> Unit = HomeCatalogSettingsRepository::applyVisibleOrder,
+) {
     var movingKey by mutableStateOf<String?>(null)
         private set
     private var working by mutableStateOf<List<String>>(emptyList())
@@ -186,7 +197,7 @@ internal class HomeRowReorderState {
         working = emptyList()
         if (save && result != original) {
             settling = result
-            HomeCatalogSettingsRepository.applyVisibleOrder(result)
+            saveOrder(result)
         }
         original = emptyList()
     }
@@ -210,9 +221,14 @@ internal class HomeRowReorderState {
     }
 }
 
-/** Hide from Home with a 5 s Undo (no confirmation dialog, Home design "Row header · ⋯"). */
+/**
+ * Hide from Home with a 5 s Undo (no confirmation dialog, Home design "Row header · ⋯").
+ * [setHidden] saves it (Home's settings by default; a service page hides its own rows).
+ */
 @Stable
-internal class HomeRowHideState {
+internal class HomeRowHideState(
+    private val setHidden: (key: String, hidden: Boolean) -> Unit = { key, hidden -> HomeCatalogSettingsRepository.setEnabled(key, !hidden) },
+) {
     class Entry(val key: String, val title: String, val id: Long)
 
     var entry by mutableStateOf<Entry?>(null)
@@ -220,14 +236,14 @@ internal class HomeRowHideState {
     private var nextId = 0L
 
     fun hide(key: String, title: String) {
-        HomeCatalogSettingsRepository.setEnabled(key, false)
+        setHidden(key, true)
         entry = Entry(key, title, ++nextId)
     }
 
     fun undo() {
         val hidden = entry ?: return
         entry = null
-        HomeCatalogSettingsRepository.setEnabled(hidden.key, true)
+        setHidden(hidden.key, false)
     }
 
     fun dismiss(id: Long) {
@@ -238,7 +254,23 @@ internal class HomeRowHideState {
 private val RowButtonSize = 32.dp
 
 
-/** The header a row shows: ⋯ normally, ↑ ↓ Done with a grip while it is the row being moved. */
+/**
+ * How a row's Row style is read and saved when it isn't a Home row: [current] is shown in the menu and
+ * picker, [onStyle] saves a pick, [supplies] is what the row can fill and [excluded] styles are left out.
+ */
+@Immutable
+internal class RowStyleBinding(
+    val current: HomeRowStyle,
+    val onStyle: (HomeRowStyle) -> Unit,
+    val supplies: Set<HomeRowStyleNeed>? = null,
+    val excluded: Set<HomeRowStyleChoice> = emptySet(),
+)
+
+/**
+ * The header a row shows: ⋯ normally, ↑ ↓ Done with a grip while it is the row being moved.
+ * [styleBinding] replaces Home's settings for the Row style; [hideLabel] names the Hide action and
+ * [canHide] leaves it out for rows that can't be hidden on their own.
+ */
 @Composable
 internal fun homeRowHeader(
     key: String,
@@ -249,6 +281,9 @@ internal fun homeRowHeader(
     rowStyle: HomeRowStyle?,
     onReorder: () -> Unit,
     dragHandle: Modifier,
+    styleBinding: RowStyleBinding? = null,
+    hideLabel: String? = null,
+    canHide: Boolean = true,
 ): HomeRowHeader {
     if (reorder.movingKey == key) {
         val moveUp = stringResource(Res.string.home_row_move_up)
@@ -306,7 +341,7 @@ internal fun homeRowHeader(
     }
     val reorderLabel = stringResource(Res.string.home_row_reorder)
     val styleLabel = stringResource(Res.string.home_row_style)
-    val hideLabel = stringResource(Res.string.home_row_hide)
+    val hideText = hideLabel ?: stringResource(Res.string.home_row_hide)
     val moreLabel = stringResource(Res.string.home_row_more, title)
     val currentStyle = rowStyle?.let { homeRowStyleLabel(it) }
     return HomeRowHeader(
@@ -318,11 +353,13 @@ internal fun homeRowHeader(
                 if (currentStyle != null) {
                     add(RedesignAction(styleLabel, Icons.AutoMirrored.Rounded.ViewList, tag = "home_row_style", trailing = currentStyle) { pickerOpen = true })
                 }
-                add(
-                    RedesignAction(hideLabel, Icons.Rounded.VisibilityOff, tag = "home_row_hide", separatorBefore = isNotEmpty()) {
-                        hide.hide(key, title)
-                    },
-                )
+                if (canHide) {
+                    add(
+                        RedesignAction(hideText, Icons.Rounded.VisibilityOff, tag = "home_row_hide", separatorBefore = isNotEmpty()) {
+                            hide.hide(key, title)
+                        },
+                    )
+                }
             }
             Box(Modifier.onGloballyPositioned { anchor = it.boundsInRoot() }) {
                 RedesignOverflowButton(
@@ -335,7 +372,16 @@ internal fun homeRowHeader(
                 // Inside the button's box: as a sibling in the actions row the popup took a slot, and the
                 // row's 8 dp spacing pushed ⋯ left while the picker was open.
                 if (pickerOpen) {
-                    HomeRowStylePicker(key, onDismiss = { pickerOpen = false }, anchor = anchor, title = title)
+                    HomeRowStylePicker(
+                        key,
+                        onDismiss = { pickerOpen = false },
+                        anchor = anchor,
+                        title = title,
+                        rowSupplies = styleBinding?.supplies,
+                        currentStyle = styleBinding?.current,
+                        onStyle = styleBinding?.onStyle,
+                        excluded = styleBinding?.excluded.orEmpty(),
+                    )
                 }
             }
         },
@@ -502,4 +548,79 @@ internal fun PillText(text: String) {
 @Composable
 internal fun PillDivider() {
     Box(Modifier.width(1.dp).height(18.dp).background(RedesignColors.hairline))
+}
+
+/**
+ * While a row is picked up: ↑ / ↓ move it, Enter saves, Esc drops the move, and the row stays in the
+ * middle of the window while the rows around it slide past (the scroll eases with the rows' own
+ * placement, so the two cancel out for the row). [lazyKeyOf] maps a row key to its list item key.
+ */
+@Composable
+internal fun HomeRowReorderEffects(
+    reorder: HomeRowReorderState,
+    listState: LazyListState,
+    lazyKeyOf: (String) -> Any?,
+    enabled: Boolean = true,
+) {
+    MediaKeysHandler(enabled = enabled && reorder.active) { key ->
+        when (key) {
+            Key.DirectionUp -> { reorder.step(-1); true }
+            Key.DirectionDown -> { reorder.step(1); true }
+            Key.Enter -> { reorder.finish(save = true); true }
+            else -> false
+        }
+    }
+    OverlayEscapeHandler(enabled = enabled && reorder.active) { reorder.finish(save = false) }
+    val movingRowSize = remember { intArrayOf(0) }
+    LaunchedEffect(reorder.movingKey, reorder.keyboardSteps) {
+        val lazyKey = reorder.movingKey?.let(lazyKeyOf) ?: return@LaunchedEffect
+        withFrameNanos { }
+        val layout = listState.layoutInfo
+        val centre = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+        val info = layout.visibleItemsInfo.firstOrNull { it.key == lazyKey }
+        // The list keeps its first visible row in place, so a row stepping past that row lands outside
+        // the visible items: place it from the row it just passed, which is still on screen.
+        val rowCentre = if (info != null) {
+            movingRowSize[0] = info.size
+            info.offset + info.size / 2
+        } else {
+            val passed = reorder.lastPassedKey?.let(lazyKeyOf)
+                ?.let { key -> layout.visibleItemsInfo.firstOrNull { it.key == key } } ?: return@LaunchedEffect
+            val gap = layout.mainAxisItemSpacing
+            if (reorder.lastDirection < 0) passed.offset - gap - movingRowSize[0] / 2
+            else passed.offset + passed.size + gap + movingRowSize[0] / 2
+        }
+        val delta = rowCentre - centre
+        if (delta != 0) listState.animateScrollBy(delta.toFloat(), tween(260, easing = FastOutSlowInEasing))
+    }
+}
+
+/**
+ * Everything but the picked-up row dims, and a click on it ends the move (and saves). The whole press
+ * is swallowed, release included, so the poster under it isn't opened.
+ */
+@Composable
+internal fun rememberRowReorderDim(reorder: HomeRowReorderState): Modifier {
+    val alpha by animateFloatAsState(if (reorder.active) 0.4f else 1f, tween(200), label = "home_reorder_dim")
+    return Modifier.graphicsLayer { this.alpha = alpha }.then(
+        if (reorder.active) {
+            Modifier.pointerInput(reorder) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type != PointerEventType.Press) continue
+                        event.changes.forEach { it.consume() }
+                        while (true) {
+                            val next = awaitPointerEvent(PointerEventPass.Initial)
+                            next.changes.forEach { it.consume() }
+                            if (next.changes.none { it.pressed }) break
+                        }
+                        reorder.finish(save = true)
+                    }
+                }
+            }
+        } else {
+            Modifier
+        },
+    )
 }

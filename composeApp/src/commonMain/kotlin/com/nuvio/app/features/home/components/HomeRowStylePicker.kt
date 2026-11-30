@@ -104,11 +104,11 @@ import androidx.compose.ui.text.input.ImeAction
 
 @Composable
 internal fun homeRowStyleLabel(style: HomeRowStyle): String =
-    if (style.isLandscapeSize) {
+    if (style.isLandscapeSize || style.isRankingSize) {
         stringResource(
             Res.string.home_row_style_landscape_size,
-            stringResource(Res.string.home_row_style_landscape),
-            landscapeSizeLabel(style),
+            stringResource(if (style.isLandscapeSize) Res.string.home_row_style_landscape else Res.string.home_row_style_numbered_ranking),
+            rowSizeLabel(style),
         )
     } else {
         stringResource(
@@ -116,7 +116,6 @@ internal fun homeRowStyleLabel(style: HomeRowStyle): String =
                 HomeRowStyle.Automatic -> Res.string.home_row_style_automatic
                 HomeRowStyle.Posters -> Res.string.home_row_style_posters
                 HomeRowStyle.BannerWithTitle -> Res.string.home_row_style_banner_with_title
-                HomeRowStyle.NumberedRanking -> Res.string.home_row_style_numbered_ranking
                 HomeRowStyle.Round -> Res.string.home_row_style_round
                 HomeRowStyle.CompactList -> Res.string.home_row_style_compact_list
                 HomeRowStyle.Mosaic -> Res.string.home_row_style_mosaic
@@ -126,27 +125,29 @@ internal fun homeRowStyleLabel(style: HomeRowStyle): String =
                 HomeRowStyle.InfoCards -> Res.string.home_row_style_info_cards
                 HomeRowStyle.EditorialBand -> Res.string.home_row_style_editorial_band
                 HomeRowStyle.CollageBanner -> Res.string.home_row_style_collage_banner
-                else -> error("Landscape sizes have their own labels")
+                else -> error("Sized styles have their own labels")
             },
         )
     }
 
 @Composable
-private fun landscapeSizeLabel(style: HomeRowStyle): String = stringResource(
+private fun rowSizeLabel(style: HomeRowStyle): String = stringResource(
     when (style) {
-        HomeRowStyle.LandscapeSmall -> Res.string.home_row_style_landscape_small
-        HomeRowStyle.LandscapeMedium -> Res.string.home_row_style_landscape_medium
-        HomeRowStyle.LandscapeLarge -> Res.string.home_row_style_landscape_large
-        else -> error("Expected a Landscape size")
+        HomeRowStyle.LandscapeSmall, HomeRowStyle.NumberedRankingSmall -> Res.string.home_row_style_landscape_small
+        HomeRowStyle.LandscapeMedium, HomeRowStyle.NumberedRankingMedium -> Res.string.home_row_style_landscape_medium
+        HomeRowStyle.LandscapeLarge, HomeRowStyle.NumberedRanking -> Res.string.home_row_style_landscape_large
+        else -> error("Expected a Landscape or Numbered ranking size")
     },
 )
 
 @Composable
 private fun choiceLabel(choice: HomeRowStyleChoice): String =
-    if (choice == HomeRowStyleChoice.Landscape) stringResource(Res.string.home_row_style_landscape)
-    else homeRowStyleLabel(choice.applied)
+    when (choice) {
+        HomeRowStyleChoice.Landscape -> stringResource(Res.string.home_row_style_landscape)
+        HomeRowStyleChoice.NumberedRanking -> stringResource(Res.string.home_row_style_numbered_ranking)
+        else -> homeRowStyleLabel(choice.applied)
+    }
 
-private val LandscapeSizes = listOf(HomeRowStyle.LandscapeSmall, HomeRowStyle.LandscapeMedium, HomeRowStyle.LandscapeLarge)
 private val PanelWidth = 540.dp
 private val PanelShape = RoundedCornerShape(16.dp)
 private val CellShape = RoundedCornerShape(12.dp)
@@ -156,9 +157,13 @@ private const val SCRIM_ALPHA = 0.38f
 /**
  * The Row style panel ("Row style · picker"): a frosted grid of sketches opened beside [anchor]
  * (root bounds of the poster, tile or button it came from; centred near the top when unknown),
- * over a dimmed page. Picking a style saves it and closes; Landscape stays open with its inline
- * Small / Medium / Large switch ("Row style · Landscape size"). Esc and a click outside close it.
- * [title] defaults to the row's name. [rowSupplies] says what the row can fill, so styles it can't are left out.
+ * over a dimmed page. Picking a style saves it and closes; Landscape and Numbered ranking stay open
+ * with their inline Small / Medium / Large switch ("Row style · Landscape size"). Esc and a click
+ * outside close it. [title] defaults to the row's name. [rowSupplies] says what the row can fill, so
+ * styles it can't are left out, as are [excluded] ones.
+ *
+ * Home rows read and save their style in [HomeCatalogSettingsRepository]; a page with its own rows
+ * (a streaming service page) passes [currentStyle] and [onStyle] instead.
  */
 @Composable
 internal fun HomeRowStylePicker(
@@ -168,6 +173,9 @@ internal fun HomeRowStylePicker(
     title: String? = null,
     rowSupplies: Set<HomeRowStyleNeed>? = null,
     dim: Boolean = true,
+    currentStyle: HomeRowStyle? = null,
+    onStyle: ((HomeRowStyle) -> Unit)? = null,
+    excluded: Set<HomeRowStyleChoice> = emptySet(),
 ) {
     val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     // Rows publish what they can fill as they draw; a row not on screen falls back to its kind.
@@ -175,13 +183,14 @@ internal fun HomeRowStylePicker(
         val isCollection = settings.items.firstOrNull { it.key == shelfKey }?.isCollection == true
         if (isCollection) emptySet() else setOf(HomeRowStyleNeed.Titles)
     }
-    val choices = remember(shelfKey, supplies) { homeRowStyleChoices(shelfKey, supplies) }
+    val choices = remember(shelfKey, supplies, excluded) { homeRowStyleChoices(shelfKey, supplies) - excluded }
     if (choices.isEmpty()) {
         LaunchedEffect(shelfKey) { onDismiss() }
         return
     }
     val state = settings
-    val currentStyle = state.rowStyles[shelfKey] ?: HomeRowStyle.Automatic
+    val shownStyle = currentStyle ?: state.rowStyles[shelfKey] ?: HomeRowStyle.Automatic
+    val save: (HomeRowStyle) -> Unit = onStyle ?: { HomeCatalogSettingsRepository.setRowStyle(shelfKey, it) }
     // "Row style · Editorial description": typed live into the row, saved on Enter or close.
     var description by remember(shelfKey) { mutableStateOf(state.rowDescriptions[shelfKey].orEmpty()) }
     val rowTitle = title ?: state.items.firstOrNull { it.key == shelfKey }?.let { it.customTitle.ifBlank { it.defaultTitle } }
@@ -189,7 +198,7 @@ internal fun HomeRowStylePicker(
     val visible = remember { MutableTransitionState(false) }
     LaunchedEffect(Unit) { visible.targetState = true }
     val dismiss = {
-        if (currentStyle == HomeRowStyle.EditorialBand) HomeCatalogSettingsRepository.setRowDescription(shelfKey, description)
+        if (shownStyle == HomeRowStyle.EditorialBand && onStyle == null) HomeCatalogSettingsRepository.setRowDescription(shelfKey, description)
         RowDescriptionDrafts.clear(shelfKey)
         visible.targetState = false
     }
@@ -218,20 +227,20 @@ internal fun HomeRowStylePicker(
                 RowStylePanel(
                     title = rowTitle,
                     choices = choices,
-                    currentStyle = currentStyle,
+                    currentStyle = shownStyle,
                     onPick = { choice ->
-                        if (choice == HomeRowStyleChoice.Landscape) {
-                            // Stays open: the size switch slides in under the grid.
-                            if (!currentStyle.isLandscapeSize) HomeCatalogSettingsRepository.setRowStyle(shelfKey, choice.applied)
+                        if (choice.sizes != null) {
+                            // Stays open: the size switch slides in under the grid (Medium to start).
+                            if (!choice.matches(shownStyle)) save(choice.applied)
                         } else if (choice == HomeRowStyleChoice.EditorialBand) {
                             // Stays open: the Row description field slides in under the grid.
-                            HomeCatalogSettingsRepository.setRowStyle(shelfKey, choice.applied)
+                            save(choice.applied)
                         } else {
-                            HomeCatalogSettingsRepository.setRowStyle(shelfKey, choice.applied)
+                            save(choice.applied)
                             dismiss()
                         }
                     },
-                    onSize = { HomeCatalogSettingsRepository.setRowStyle(shelfKey, it) },
+                    onSize = save,
                     description = description,
                     onDescription = {
                         description = it
@@ -335,14 +344,18 @@ private fun RowStylePanel(
                 }
             }
         }
+        val sized = choices.firstOrNull { it.sizes != null && it.matches(currentStyle) }
+        // Keeps the last sizes on screen while the switch collapses away.
+        val lastSized = remember { arrayOfNulls<HomeRowStyleChoice>(1) }.also { if (sized != null) it[0] = sized }[0]
         AnimatedVisibility(
-            visible = currentStyle.isLandscapeSize && HomeRowStyleChoice.Landscape in choices,
+            visible = sized != null,
             enter = expandVertically(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(180, delayMillis = 40)),
             exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
         ) {
-            // Keeps the last size on screen while the switch collapses away.
-            LandscapeSizeSwitch(
-                selected = currentStyle.takeIf { it.isLandscapeSize } ?: HomeRowStyle.LandscapeMedium,
+            val sizes = lastSized?.sizes ?: return@AnimatedVisibility
+            RowSizeSwitch(
+                sizes = sizes,
+                selected = currentStyle.takeIf { it in sizes } ?: lastSized.applied,
                 onSize = onSize,
             )
         }
@@ -581,21 +594,24 @@ private fun StyleSketch(choice: HomeRowStyleChoice) {
     }
 }
 
-/** "Row style · Landscape size": Small / Medium / Large under the grid; the white thumb slides. */
+/**
+ * "Row style · Landscape size": Small / Medium / Large under the grid for Landscape and Numbered
+ * ranking; the white thumb slides.
+ */
 @Composable
-private fun LandscapeSizeSwitch(selected: HomeRowStyle, onSize: (HomeRowStyle) -> Unit) {
+private fun RowSizeSwitch(sizes: List<HomeRowStyle>, selected: HomeRowStyle, onSize: (HomeRowStyle) -> Unit) {
     val pill = RoundedCornerShape(999.dp)
     BoxWithConstraints(
         Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth()
             .clip(pill).background(RedesignColors.fill).border(1.dp, RedesignColors.hairline, pill)
             .padding(3.dp),
     ) {
-        val segment = maxWidth / LandscapeSizes.size
-        val index = LandscapeSizes.indexOf(selected).coerceAtLeast(0)
+        val segment = maxWidth / sizes.size
+        val index = sizes.indexOf(selected).coerceAtLeast(0)
         val thumbX by animateDpAsState(segment * index, tween(220, easing = FastOutSlowInEasing), label = "row_style_size_thumb")
         Box(Modifier.offset(x = thumbX).width(segment).height(26.dp).clip(pill).background(Color(0xFFF3F4F6)))
         Row(Modifier.fillMaxWidth()) {
-            LandscapeSizes.forEach { size ->
+            sizes.forEach { size ->
                 val isSelected = size == selected
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
@@ -616,7 +632,7 @@ private fun LandscapeSizeSwitch(selected: HomeRowStyle, onSize: (HomeRowStyle) -
                         .testTag("home_row_style_size_${size.id}"),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(landscapeSizeLabel(size), style = redesignText(12.5.sp, FontWeight.SemiBold, ink), maxLines = 1)
+                    Text(rowSizeLabel(size), style = redesignText(12.5.sp, FontWeight.SemiBold, ink), maxLines = 1)
                 }
             }
         }

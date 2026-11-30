@@ -122,7 +122,7 @@ fun HomeCatalogRowSection(
                     rowStyle = style,
                     eyebrow = eyebrow,
                     leadCard = leadCard,
-                    rankingLayout = if (style == HomeRowStyle.NumberedRanking) NumberedRankingLayout(rowWidth) else null,
+                    rankingLayout = if (style.isRankingSize) NumberedRankingLayout(rowWidth, style.rankingScale) else null,
                 )
             }
         }

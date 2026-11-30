@@ -11,6 +11,8 @@ import com.nuvio.app.features.home.components.HomeRowReorderState
 import com.nuvio.app.features.home.components.HomeRowHideState
 import com.nuvio.app.features.home.components.HomeRowBottomPill
 import com.nuvio.app.features.home.components.HomeRowLift
+import com.nuvio.app.features.home.components.HomeRowReorderEffects
+import com.nuvio.app.features.home.components.rememberRowReorderDim
 import com.nuvio.app.features.home.components.LocalHomeRowHeader
 import com.nuvio.app.features.home.components.homeRowHeader
 import com.nuvio.app.MediaKeysHandler
@@ -1104,39 +1106,7 @@ fun HomeScreen(
     LaunchedEffect(homeTab) { rowReorder.finish(save = true) }
     ScreenActivityEffect(rowReorder) { active -> if (!active) rowReorder.finish(save = true) }
     DisposableEffect(rowReorder) { onDispose { rowReorder.finish(save = true) } }
-    MediaKeysHandler(enabled = isDesktop && rowReorder.active) { key ->
-        when (key) {
-            Key.DirectionUp -> { rowReorder.step(-1); true }
-            Key.DirectionDown -> { rowReorder.step(1); true }
-            Key.Enter -> { rowReorder.finish(save = true); true }
-            else -> false
-        }
-    }
-    OverlayEscapeHandler(enabled = isDesktop && rowReorder.active) { rowReorder.finish(save = false) }
-    // The picked-up row sits in the middle of the window; ↑ / ↓ slide the rows around it past while it
-    // stays put (the scroll eases with the rows' own placement, so the two cancel out for the row).
-    val movingRowSize = remember { intArrayOf(0) }
-    LaunchedEffect(rowReorder.movingKey, rowReorder.keyboardSteps) {
-        val lazyKey = rowReorder.movingKey?.let(rowLazyKeys::get) ?: return@LaunchedEffect
-        withFrameNanos { }
-        val layout = homeListState.layoutInfo
-        val centre = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
-        val info = layout.visibleItemsInfo.firstOrNull { it.key == lazyKey }
-        // The list keeps its first visible row in place, so a row stepping past that row lands outside
-        // the visible items: place it from the row it just passed, which is still on screen.
-        val rowCentre = if (info != null) {
-            movingRowSize[0] = info.size
-            info.offset + info.size / 2
-        } else {
-            val passed = rowReorder.lastPassedKey?.let(rowLazyKeys::get)
-                ?.let { key -> layout.visibleItemsInfo.firstOrNull { it.key == key } } ?: return@LaunchedEffect
-            val gap = layout.mainAxisItemSpacing
-            if (rowReorder.lastDirection < 0) passed.offset - gap - movingRowSize[0] / 2
-            else passed.offset + passed.size + gap + movingRowSize[0] / 2
-        }
-        val delta = rowCentre - centre
-        if (delta != 0) homeListState.animateScrollBy(delta.toFloat(), tween(260, easing = FastOutSlowInEasing))
-    }
+    HomeRowReorderEffects(rowReorder, homeListState, rowLazyKeys::get, enabled = isDesktop)
     val rowDragState = rememberReorderableLazyListState(homeListState) { _, to ->
         rowKeysByLazyKey[to.key]?.let(rowReorder::moveOnto)
     }
@@ -1235,29 +1205,7 @@ fun HomeScreen(
             }
         }
         // While a row is picked up everything else dims, and a click on it ends the move (and saves).
-        val rowDimAlpha by animateFloatAsState(if (rowReorder.active) 0.4f else 1f, tween(200), label = "home_reorder_dim")
-        val reorderDimModifier = Modifier.graphicsLayer { alpha = rowDimAlpha }.then(
-            if (rowReorder.active) {
-                // The whole press is swallowed, release included, so the poster under it isn't opened.
-                Modifier.pointerInput(rowReorder) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.type != PointerEventType.Press) continue
-                            event.changes.forEach { it.consume() }
-                            while (true) {
-                                val next = awaitPointerEvent(PointerEventPass.Initial)
-                                next.changes.forEach { it.consume() }
-                                if (next.changes.none { it.pressed }) break
-                            }
-                            rowReorder.finish(save = true)
-                        }
-                    }
-                }
-            } else {
-                Modifier
-            },
-        )
+        val reorderDimModifier = rememberRowReorderDim(rowReorder)
         val homeItemModifier: LazyItemScope.() -> Modifier = { homeItemAnimation().then(reorderDimModifier) }
         val screenMaxHeight = maxHeight
         // The board: featured title beside Resume and Up next. Its resume items leave the Continue Watching row.
@@ -1670,7 +1618,7 @@ fun HomeScreen(
  * the row being moved it lifts and its header becomes the drag handle with ↑ ↓ Done. Other rows dim.
  */
 @Composable
-private fun LazyItemScope.HomeReorderableRow(
+internal fun LazyItemScope.HomeReorderableRow(
     dragState: ReorderableLazyListState,
     lazyKey: Any,
     settingsKey: String,
@@ -1682,6 +1630,11 @@ private fun LazyItemScope.HomeReorderableRow(
     sidePadding: Dp,
     animation: Modifier,
     dimModifier: Modifier,
+    styleBinding: com.nuvio.app.features.home.components.RowStyleBinding? = null,
+    hideLabel: String? = null,
+    canHide: Boolean = true,
+    /** False for a row that is a step others move past but isn't picked up itself. */
+    reorderable: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val moving = reorder.movingKey == settingsKey
@@ -1697,10 +1650,13 @@ private fun LazyItemScope.HomeReorderableRow(
             title = title,
             reorder = reorder,
             hide = hide,
-            canReorder = settingsKey in movableKeys && movableKeys.size > 1,
+            canReorder = reorderable && settingsKey in movableKeys && movableKeys.size > 1,
             rowStyle = rowStyle,
             onReorder = { reorder.start(settingsKey, movableKeys) },
             dragHandle = if (moving) Modifier.draggableHandle() else Modifier,
+            styleBinding = styleBinding,
+            hideLabel = hideLabel,
+            canHide = canHide,
         )
         CompositionLocalProvider(LocalHomeRowHeader provides header) {
             HomeRowLift(lifted = moving, sidePadding = sidePadding, modifier = if (moving) Modifier else dimModifier) {

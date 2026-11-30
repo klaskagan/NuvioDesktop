@@ -548,10 +548,20 @@ The tag page is one shared implementation, `streamingProviderPage` in
 add or change a row there, never in one caller. The user had asked for the streaming collection
 to show what Search's Netflix tag shows, because the two used different catalog sources.
 
-- Row order and hidden rows are one user setting for every tag (`StreamingRowLayout`,
-  profile-scoped, device-local), edited from "Customize rows" in the page header: an anchored
-  panel with drag handles and switches that applies live. Do not hard-code a row sequence in
-  the page; add a `StreamingRowId` and let `tagPageRows` place it.
+- Row order, hidden rows and Row styles are one user setting for every tag (`StreamingRowLayout`,
+  profile-scoped, device-local). On the service page and Search's provider tag each row has Home's ⋯ (Reorder row, Row
+  style, Hide from service pages) through the same `HomeReorderableRow` / `homeRowHeader`, with
+  `TagRowControls` saving to the layout instead of Home's settings (user decision, 30 Nov 2026:
+  one way to customize rows everywhere). Styles are kept per row place (`StreamingRowId`), or per
+  catalog for a service's own rows; Top 10 defaults to Numbered ranking Large. The header's
+  sliders button is only Hidden rows + Reset. Do not hard-code a row sequence in the page; add a
+  `StreamingRowId` and let `tagPageRows` place it. Regressions: `StreamingRowLayoutTest`,
+  `StreamingProviderNavigationTest`.
+- Favorites' rows have the same ⋯ with Row style only (Your top 10 with Numbered ranking's
+  sizes). Their styles live with Home's row styles under `favorites_<row>` and use
+  `HomeCatalogSettingsRepository.setRowStyle(key, style, default)`, which keeps only a style
+  other than the row's own default, so Automatic stays a real choice for a row that defaults
+  to something else.
 - Rows only some services have go in the **Service collections** slot: the sources of the
   service's folder in the streaming collection (Marvel, Pixar…). The slot keeps one position
   in the order and takes no space where a service has none. A row the tag lacks (no chart, no
@@ -565,7 +575,7 @@ to show what Search's Netflix tag shows, because the two used different catalog 
   rows use the region the page ended up with (`StreamingCatalogRegion`). A failed request is
   not an empty catalog and must not trigger the fallback.
 - The tag page's All / Movies / Shows filter is a pill group (`TagScopePills` on the shared `RedesignPillGroup`, inside the shared
-  `TagPageControls`), and "Customize rows" is an icon-only button. Underlined text tabs under
+  `TagPageControls`), and Hidden rows is an icon-only button. Underlined text tabs under
   the merged top bar read as a second copy of the bar's own For you / Movies / Shows. Search's
   results tabs with counts (`SearchScopeTabs`) stay text tabs, and the bar selects no Home tab
   on the service page (`DetailNavigationFrame(highlightHomeTab = false)`).

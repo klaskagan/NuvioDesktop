@@ -22,6 +22,7 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.features.home.components.LocalHomeRowHeader
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watching.application.WatchingState
 
@@ -50,6 +51,8 @@ fun DetailPosterRailSection(
     val rowHoverInset = if (isDesktop) DetailRailHoverInset else 0.dp
     val rowEdgePadding = headerHorizontalPadding + horizontalScrollPadding + rowHoverInset
 
+    // A service page's rows carry Home's row menu (⋯) and its reorder handle; elsewhere there is none.
+    val rowHeader = LocalHomeRowHeader.current
     Column(modifier = modifier.fillMaxWidth()) {
         NuvioShelfSection(
             title = if (showHeader) title else "",
@@ -70,6 +73,11 @@ fun DetailPosterRailSection(
             viewAllPillSize = viewAllPillSize,
             eyebrow = eyebrow,
             onTitleClick = onViewAllClick?.takeIf { isDesktop },
+            headerModifier = rowHeader?.modifier ?: Modifier,
+            rowOverlay = rowHeader?.rowOverlay,
+            headerLeading = rowHeader?.leading,
+            headerActions = rowHeader?.actions,
+            showViewAll = rowHeader?.showViewAll ?: true,
         ) { item ->
             val landscape = posterCardStyle.catalogLandscapeModeEnabled || item.posterShape == PosterShape.Landscape
             HomePosterCard(

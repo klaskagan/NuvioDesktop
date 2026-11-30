@@ -780,6 +780,8 @@ internal fun LazyListScope.searchDesktopList(
     onPosterLongClick: ((MetaPreview) -> Unit)?,
     onPersonClick: ((SearchPerson) -> Unit)?,
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
+    /** The provider tag page's row menu (⋯), as on the service page. */
+    rowControls: TagRowControls? = null,
 ) {
     val normalizedQuery = query.trim()
     val isWaiting = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
@@ -905,6 +907,7 @@ internal fun LazyListScope.searchDesktopList(
             onPosterLongClick = onPosterLongClick,
             onViewAll = onShelfView,
             onCollectionRowViewAll = onCatalogClick,
+            rowControls = rowControls,
         )
         return
     }

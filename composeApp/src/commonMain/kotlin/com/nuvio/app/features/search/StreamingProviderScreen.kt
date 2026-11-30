@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.OverlayEscapeHandler
+import com.nuvio.app.features.home.components.HomeRowBottomPill
 import com.nuvio.app.LocalDetailTopBarState
 import com.nuvio.app.core.ui.BackdropFocusController
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
@@ -174,6 +175,8 @@ internal fun StreamingProviderScreen(
     var scope by rememberSaveable(selection.name) { mutableStateOf(SearchScope.All) }
     val listState = rememberLazyListState()
     val shelfView = session.view
+    // Home's row menu on every row (⋯: Reorder row, Row style, Hide); a tab or a row's grid saves a move.
+    val rowControls = rememberTagRowControls(listState, rowLayout, resetKey = scope to (shelfView != null))
     // The grid's bar keeps its row while it fades out after Back.
     var lastShelfView by remember { mutableStateOf<SearchShelfView?>(null) }
     if (shelfView != null && lastShelfView != shelfView) lastShelfView = shelfView
@@ -378,6 +381,7 @@ internal fun StreamingProviderScreen(
                             onHeroBack = goBack,
                             listState = listState,
                             tabsSettling = { tabsPin.holding },
+                            rowControls = rowControls,
                             tabsBar = {
                                 StreamingTabsBar(
                                     pinned = tabsPinned,
@@ -446,6 +450,12 @@ internal fun StreamingProviderScreen(
                         }
                     }
                 }
+                // The reorder hint while a row is picked up, or "<row> hidden · Undo", as on Home.
+                HomeRowBottomPill(
+                    reorder = rowControls.reorder,
+                    hide = rowControls.hide,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp),
+                )
                 }
                 }
             }

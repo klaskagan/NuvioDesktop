@@ -80,13 +80,16 @@ class StreamingProviderNavigationTest {
             onNodeWithTag("tag_rows_customize").assertIsDisplayed()
             save("service-page")
 
-            // Customize rows: hiding a row is saved at once, and Esc closes the panel, not the page.
+            // Hidden rows: a row hidden from its ⋯ comes back with Show (saved at once), and Esc closes
+            // the panel, not the page.
+            runOnIdle { StreamingRowLayoutRepository.setHidden(StreamingRowId.PopularShows, true) }
             onNodeWithTag("tag_rows_customize").performClick()
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("tag_rows_panel").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithText("Service collections").assertIsDisplayed()
-            save("customize-rows")
-            onNodeWithContentDescription("Popular shows").performClick()
-            runOnIdle { assertTrue(StreamingRowId.PopularShows in StreamingRowLayoutRepository.layout.value.hidden) }
+            onNodeWithText("Popular shows").assertIsDisplayed()
+            save("hidden-rows")
+            onNodeWithContentDescription("Show: Popular shows").performClick()
+            runOnIdle { assertTrue(StreamingRowId.PopularShows !in StreamingRowLayoutRepository.layout.value.hidden) }
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("tag_rows_none_hidden").fetchSemanticsNodes().isNotEmpty() }
             runOnIdle { checkNotNull(DesktopEscapeShortcut.onBack).invoke() }
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("tag_rows_panel").fetchSemanticsNodes().isEmpty() }
             onNodeWithTag("streaming_provider_Netflix").assertExists()
