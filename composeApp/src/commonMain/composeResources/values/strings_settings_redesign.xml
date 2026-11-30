@@ -393,4 +393,40 @@
     <string name="settings_streams_badge_packs">Badge packs</string>
     <string name="settings_streams_badges_in_player">Badges in the player</string>
     <string name="settings_streams_player_pack">Player badge pack</string>
+    <!-- Settings background (Navigation & background) -->
+    <string name="settings_background_row">Settings background</string>
+    <string name="settings_background_row_description">What Settings sits on</string>
+    <string name="settings_background_black">Black</string>
+    <string name="settings_background_app">Same as the app</string>
+    <!-- You group: Account & sync, Profiles, Watch party -->
+    <string name="settings_account_section">Your account</string>
+    <string name="settings_account_row_title">Nuvio account</string>
+    <string name="settings_account_signed_in_as">Signed in as %1$s</string>
+    <string name="settings_account_anonymous_line">Using Nuvio without an account</string>
+    <string name="settings_account_sign_out_button">Sign out</string>
+    <string name="settings_account_sync">Nuvio Sync</string>
+    <string name="settings_account_sync_line">Library, progress, settings and profiles</string>
+    <string name="settings_account_synced_just_now">Library, progress, settings and profiles · synced just now</string>
+    <string name="settings_account_synced_minutes">Library, progress, settings and profiles · synced %1$d min ago</string>
+    <string name="settings_account_synced_at">Library, progress, settings and profiles · synced %1$s</string>
+    <string name="settings_account_sync_signed_out">Sign in to sync between devices</string>
+    <string name="settings_account_sync_now">Sync now</string>
+    <string name="settings_account_syncing">Syncing…</string>
+    <string name="settings_account_section_danger">Danger zone</string>
+    <string name="settings_account_delete_row">Delete account</string>
+    <string name="settings_account_delete_row_description">Permanently deletes your account and everything synced to it</string>
+    <string name="settings_profiles_section_who">Who’s watching</string>
+    <string name="settings_profiles_add">Add profile</string>
+    <string name="settings_profiles_edit">Edit profiles</string>
+    <string name="settings_profiles_pin_hint">Profiles with a lock ask for their PIN when opened. Set a PIN in Edit profiles.</string>
+    <string name="settings_profiles_section_opens">When Nuvio opens</string>
+    <string name="settings_profiles_open_last">Open the last profile</string>
+    <string name="settings_profiles_open_last_description">Skip the profile picker at launch</string>
+    <string name="settings_party_section_together">Watch together</string>
+    <string name="settings_party_current">You’re in a party</string>
+    <string name="settings_party_current_line">Code %1$s · %2$s</string>
+    <string name="settings_party_open">Open</string>
+    <string name="settings_party_start">Start a party</string>
+    <string name="settings_party_join">Join with a code</string>
+    <string name="settings_party_join_line">Enter the 6-character code your friend shared</string>
 </resources>

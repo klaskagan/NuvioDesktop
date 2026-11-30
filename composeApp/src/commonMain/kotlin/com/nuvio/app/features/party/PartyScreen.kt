@@ -260,7 +260,7 @@ internal fun PartyPage(
 }
 
 @Composable
-private fun JoinContent(
+internal fun JoinContent(
     initialCode: String,
     onJoined: (ActiveParty) -> Unit,
 ) {

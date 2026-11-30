@@ -28,6 +28,7 @@ internal actual object ThemeSettingsStorage {
     private const val desktopNavigationLayoutKey = "desktop_navigation_layout"
     private const val pageTransitionKey = "page_transition"
     private const val shellBackdropKey = "shell_backdrop"
+    private const val settingsBackgroundKey = "settings_background"
     private const val topBarBackgroundKey = "top_bar_background"
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
@@ -97,6 +98,13 @@ internal actual object ThemeSettingsStorage {
 
     actual fun saveShellBackdrop(modeName: String) {
         store.putString(ProfileScopedKey.of(shellBackdropKey), modeName)
+    }
+
+    actual fun loadSettingsBackground(): String? =
+        store.getString(ProfileScopedKey.of(settingsBackgroundKey))
+
+    actual fun saveSettingsBackground(name: String) {
+        store.putString(ProfileScopedKey.of(settingsBackgroundKey), name)
     }
 
     actual fun saveTopBarBackground(modeName: String) {

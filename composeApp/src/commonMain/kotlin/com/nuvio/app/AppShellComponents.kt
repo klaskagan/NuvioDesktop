@@ -223,6 +223,10 @@ internal data class AppTabActions(
     val onTestUpdateBannerClick: (() -> Unit)? = null,
     val onCollectionsSettingsClick: () -> Unit = {},
     val onWatchPartySettingsClick: () -> Unit = {},
+    /** Desktop Settings → Profiles: switch profile (after any PIN), as the top bar's switcher does. */
+    val onSettingsProfileSelected: ((com.nuvio.app.features.profiles.NuvioProfile) -> Unit)? = null,
+    /** Desktop Settings → Watch party: open the party screen with a code to join, or "" for the current party. */
+    val onOpenWatchParty: ((String) -> Unit)? = null,
     val onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     val onStreamingCountrySettings: () -> Unit = {},
     val onRequestedSettingsPageConsumed: () -> Unit = {},
@@ -382,6 +386,8 @@ internal fun AppTabHost(
                     onTestUpdateBannerClick = actions.onTestUpdateBannerClick,
                     onCollectionsClick = actions.onCollectionsSettingsClick,
                     onWatchPartyClick = actions.onWatchPartySettingsClick,
+                    onProfileSelected = actions.onSettingsProfileSelected,
+                    onOpenWatchParty = actions.onOpenWatchParty,
                     updaterState = actions.updaterState,
                 )
             }
