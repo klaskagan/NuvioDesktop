@@ -115,7 +115,7 @@
     <string name="settings_dest_audio_description">Audio language and channels.</string>
     <string name="settings_dest_subtitles">Subtitles</string>
     <string name="settings_dest_video">Video</string>
-    <string name="settings_dest_video_description">Decoding, HDR and color.</string>
+    <string name="settings_dest_video_description">How video is decoded.</string>
     <string name="settings_dest_downloads">Downloads</string>
     <string name="settings_dest_downloads_description">Where downloads go.</string>
     <string name="settings_dest_p2p">P2P streaming</string>

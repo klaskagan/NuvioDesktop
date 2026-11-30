@@ -147,7 +147,8 @@ internal fun DesktopDownloadsSettingsPage(eyebrow: String, topInset: Dp, scrollT
                 }
             }
             SettingsRow(sSpace, description = if (done.isEmpty()) sNone else countLabel) {
-                Text(
+                // No size next to "No finished downloads".
+                if (done.isNotEmpty()) Text(
                     formatBytes(done.sumOf { it.sizeOnDiskBytes }),
                     style = redesignText(13.5.sp, color = RedesignColors.textSecondary),
                 )
