@@ -83,6 +83,9 @@ import com.nuvio.app.features.home.components.LocalHomeHeroHeightCap
 import com.nuvio.app.features.home.components.HomeBoard
 import com.nuvio.app.features.home.components.HomeBoardSideColumnMinWidth
 import com.nuvio.app.features.home.components.homeBoardSide
+import com.nuvio.app.features.home.components.HomeSavedFilm
+import com.nuvio.app.features.home.components.homeSavedFilms
+import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.home.components.homeContinueWatchingRowItems
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -200,6 +203,10 @@ fun HomeScreen(
     onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     onContinueWatchingDetails: ((ContinueWatchingItem) -> Unit)? = null,
+    /** Movies' Up next: play a film from the Library source's Save list. */
+    onSavedFilmClick: ((HomeSavedFilm) -> Unit)? = null,
+    /** Movies' Up next: the library menu for a saved film (Home design "Movies · Up next row menu"). */
+    onSavedFilmLongPress: ((HomeSavedFilm) -> Unit)? = null,
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onFirstCatalogRendered: (() -> Unit)? = null,
@@ -258,6 +265,8 @@ fun HomeScreen(
     val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
     val continueWatchingPreferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
     val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
+    // Movies' Up next reads the Library source's Save list; publish() re-emits when the source changes.
+    val libraryUiState by remember { LibraryRepository.uiState }.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val watchProgressUiState by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
     val effectiveWatchProgressSource = watchProgressUiState.source
@@ -1218,11 +1227,21 @@ fun HomeScreen(
             label = "home_board_height",
         )
         val boardHasSideColumn = isDesktop && showHeroSlot && maxWidth >= HomeBoardSideColumnMinWidth
-        val boardSide = remember(tabContinueWatchingItems, boardHasSideColumn, continueWatchingPreferences.isVisible) {
+        val savedFilms = remember(homeTab, boardHasSideColumn, libraryUiState, tabContinueWatchingItems, watchedUiState.watchedKeys) {
+            // Films have no next episode: on Movies, Up next is the next film from your library.
+            if (homeTab != HomeTab.Movies || !boardHasSideColumn) emptyList()
+            else homeSavedFilms(
+                saveList = LibraryRepository.saveList(),
+                continueWatching = tabContinueWatchingItems,
+                watchedKeys = watchedUiState.watchedKeys,
+                todayIsoDate = CurrentDateProvider.todayIsoDate(),
+            )
+        }
+        val boardSide = remember(tabContinueWatchingItems, boardHasSideColumn, continueWatchingPreferences.isVisible, savedFilms) {
             homeBoardSide(
                 items = if (continueWatchingPreferences.isVisible) tabContinueWatchingItems else emptyList(),
                 hasSideColumn = boardHasSideColumn,
-            )
+            ).copy(savedFilms = savedFilms)
         }
         val rowContinueWatchingItems = remember(continueWatchingItems, tabContinueWatchingItems, boardSide) {
             // Desktop: the row shows titles partway through only; next episodes and new seasons are the board's Up next.
@@ -1324,6 +1343,8 @@ fun HomeScreen(
                             onResumeClick = onContinueWatchingClick,
                             onResumeLongPress = onContinueWatchingLongPress,
                             onResumeDetails = onContinueWatchingDetails,
+                            onSavedFilmClick = onSavedFilmClick,
+                            onSavedFilmLongPress = onSavedFilmLongPress,
                             modifier = Modifier.padding(horizontal = homeSectionPadding).padding(top = 4.dp, bottom = 18.dp)
                                 .then(reorderDimModifier),
                             sideLoading = showHeroSkeleton && boardHasSideColumn && continueWatchingPreferences.isVisible,

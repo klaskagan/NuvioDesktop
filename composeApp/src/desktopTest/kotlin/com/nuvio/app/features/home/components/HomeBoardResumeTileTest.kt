@@ -163,6 +163,37 @@ class HomeBoardResumeTileTest {
         compose.runOnIdle { assertTrue(page.value > 0, "the page itself should still scroll") }
     }
 
+    /** Home design "Movies · first screen": saved films carry the list's name; click plays, right-click opens the library menu. */
+    @Test
+    fun moviesUpNextShowsSavedFilmsWithTheirListName() {
+        val revenant = HomeSavedFilm(
+            com.nuvio.app.features.library.LibraryItem(id = "tt1663202", type = "movie", name = "The Revenant", releaseInfo = "2015", genres = listOf("Drama"), savedAtEpochMs = 0L),
+            listTitle = "Watchlist",
+        )
+        val played = mutableListOf<String>()
+        val menus = mutableListOf<String>()
+        compose.setContent {
+            HomeBoard(
+                height = 420.dp,
+                expanded = false,
+                side = HomeBoardSide(resume = item, upNext = emptyList(), savedFilms = listOf(revenant)),
+                onResumeClick = null,
+                onResumeLongPress = null,
+                onSavedFilmClick = { played += it.item.id },
+                onSavedFilmLongPress = { menus += it.item.id },
+            ) { Box(androidx.compose.ui.Modifier) }
+        }
+        compose.onNodeWithTag("home_board_up_next_tag", useUnmergedTree = true).assertTextEquals("WATCHLIST")
+        compose.onNodeWithText("2015 · Drama", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("home_board_up_next_film").performMouseInput { click(center) }
+        compose.onNodeWithTag("home_board_up_next_film").performMouseInput { click(center, button = MouseButton.Secondary) }
+        compose.runOnIdle {
+            assertEquals(listOf("tt1663202"), played)
+            assertEquals(listOf("tt1663202"), menus)
+            assertNotNull(PosterZoomAnchorHolder.consume())
+        }
+    }
+
     /** Up next is never capped: every row is reachable by scrolling the list inside the tile. */
     @Test
     fun upNextListsEveryTitleAndScrolls() {

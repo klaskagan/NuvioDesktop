@@ -1,8 +1,12 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibrarySaveList
+import com.nuvio.app.features.watched.watchedItemKey
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -72,5 +76,55 @@ class HomeBoardTest {
         val side = homeBoardSide(items, hasSideColumn = false)
         assertTrue(side.isEmpty)
         assertEquals(listOf("a", "c"), homeContinueWatchingRowItems(items, side).map { it.parentMetaId })
+    }
+
+    // ---- Movies' Up next (Home design "Movies · first screen")
+
+    private fun film(id: String, type: String = "movie", released: String? = "2015") =
+        LibraryItem(id = id, type = type, name = id, releaseInfo = released, savedAtEpochMs = 0L)
+
+    @Test
+    fun moviesUpNextIsTheSaveListLessWatchedStartedAndUnreleasedFilms() {
+        val list = LibrarySaveList(
+            title = "Watchlist",
+            items = listOf(
+                film("revenant"),
+                film("severance", type = "series"),
+                film("watched"),
+                film("partway"),
+                film("next-year", released = "2027"),
+                film("next-week", released = "2026-12-08"),
+                film("enders-game", released = "2013-11-01"),
+            ),
+            isLoaded = true,
+        )
+        val films = homeSavedFilms(
+            saveList = list,
+            continueWatching = listOf(partway("partway")),
+            watchedKeys = setOf(watchedItemKey("movie", "watched")),
+            todayIsoDate = "2026-12-01",
+        )
+        assertEquals(listOf("revenant", "enders-game"), films.map { it.item.id })
+        assertEquals(listOf("Watchlist", "Watchlist"), films.map { it.listTitle })
+    }
+
+    @Test
+    fun nuviosOwnLibraryHasNoListTitle() {
+        val films = homeSavedFilms(LibrarySaveList(title = null, items = listOf(film("a")), isLoaded = true), emptyList(), emptySet(), "2026-12-01")
+        assertEquals(listOf(null), films.map { it.listTitle })
+    }
+
+    @Test
+    fun aFilmOutThisYearWithOnlyAYearCountsAsReleased() {
+        assertTrue(film("x", released = "2026").isReleasedBy("2026-12-01"))
+        assertFalse(film("x", released = "2026-12-02").isReleasedBy("2026-12-01"))
+        assertTrue(film("x", released = null).isReleasedBy("2026-12-01"))
+    }
+
+    @Test
+    fun savedFilmsAloneFillUpNext() {
+        val side = HomeBoardSide(resume = null, upNext = emptyList(), savedFilms = listOf(HomeSavedFilm(film("a"), "Watchlist")))
+        assertTrue(side.hasUpNext)
+        assertFalse(side.isEmpty)
     }
 }

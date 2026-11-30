@@ -81,6 +81,10 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibrarySaveList
+import com.nuvio.app.features.watched.watchedItemKeys
+import nuvio.composeapp.generated.resources.library_source_saved
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
 import com.nuvio.app.isCloudLibraryContinueWatchingItem
@@ -122,8 +126,11 @@ private val tileScrim = Brush.verticalGradient(0.30f to Color.Transparent, 1f to
 internal data class HomeBoardSide(
     val resume: ContinueWatchingItem?,
     val upNext: List<ContinueWatchingItem>,
+    /** Movies' Up next: the next films from the Library source's Save list (Home design "Movies · first screen"). */
+    val savedFilms: List<HomeSavedFilm> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = resume == null && upNext.isEmpty()
+    val hasUpNext: Boolean get() = upNext.isNotEmpty() || savedFilms.isNotEmpty()
+    val isEmpty: Boolean get() = resume == null && !hasUpNext
 
     companion object {
         val Empty = HomeBoardSide(resume = null, upNext = emptyList())
@@ -141,6 +148,42 @@ internal fun homeBoardSide(items: List<ContinueWatchingItem>, hasSideColumn: Boo
     val upNext = items.filter { !it.isInProgressForContinueWatchingRow() && it.parentMetaId !in started }
     return HomeBoardSide(resume = inProgress.firstOrNull(), upNext = upNext)
 }
+
+/** A film from the Library source's Save list, tagged with that list's name (null: Nuvio's own library). */
+data class HomeSavedFilm(val item: LibraryItem, val listTitle: String?)
+
+/**
+ * Movies' Up next: the Save list's films, in the list's order, less films watched, films partway
+ * through (they are the Resume tile and the row) and films not released yet (Calendar has those).
+ */
+internal fun homeSavedFilms(
+    saveList: LibrarySaveList,
+    continueWatching: List<ContinueWatchingItem>,
+    watchedKeys: Set<String>,
+    todayIsoDate: String,
+): List<HomeSavedFilm> {
+    val started = continueWatching.mapTo(HashSet()) { it.parentMetaId }
+    return saveList.items.asSequence()
+        .filter { it.type.equals("movie", ignoreCase = true) }
+        .filter { it.id !in started }
+        .filter { item -> watchedItemKeys(item.type, item.id).none { it in watchedKeys } }
+        .filter { it.isReleasedBy(todayIsoDate) }
+        .distinctBy { it.id }
+        .map { HomeSavedFilm(it, saveList.title) }
+        .toList()
+}
+
+/** A full release date must have passed; a bare year counts as released unless it is a later year. */
+internal fun LibraryItem.isReleasedBy(todayIsoDate: String): Boolean {
+    val info = releaseInfo?.trim().orEmpty()
+    val date = ReleaseDatePattern.find(info)?.value
+    if (date != null) return todayIsoDate.length < 10 || date <= todayIsoDate.take(10)
+    val year = info.take(4).toIntOrNull() ?: return true
+    val thisYear = todayIsoDate.take(4).toIntOrNull() ?: return true
+    return year <= thisYear
+}
+
+private val ReleaseDatePattern = Regex("""^\d{4}-\d{2}-\d{2}""")
 
 /** The Continue Watching row under the board: the titles you are partway through, less the Resume tile's. */
 internal fun homeContinueWatchingRowItems(items: List<ContinueWatchingItem>, side: HomeBoardSide): List<ContinueWatchingItem> {
@@ -163,6 +206,8 @@ internal fun HomeBoard(
     modifier: Modifier = Modifier,
     onResumeDetails: ((ContinueWatchingItem) -> Unit)? = null,
     sideLoading: Boolean = false,
+    onSavedFilmClick: ((HomeSavedFilm) -> Unit)? = null,
+    onSavedFilmLongPress: ((HomeSavedFilm) -> Unit)? = null,
     featured: @Composable () -> Unit,
 ) {
     Row(modifier.fillMaxWidth().height(height).testTag("home_board")) {
@@ -190,7 +235,7 @@ internal fun HomeBoard(
                             Box(Modifier.weight(1f).fillMaxWidth().skeleton(BoardTileShape).testTag("home_board_side_skeleton"))
                         }
                     } else {
-                        HomeBoardSideColumn(shown, onResumeClick, onResumeLongPress, onResumeDetails)
+                        HomeBoardSideColumn(shown, onResumeClick, onResumeLongPress, onResumeDetails, onSavedFilmClick, onSavedFilmLongPress)
                     }
                 }
             }
@@ -208,14 +253,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.HomeBoardSideColumn(
     onResumeClick: ((ContinueWatchingItem) -> Unit)?,
     onResumeLongPress: ((ContinueWatchingItem) -> Unit)?,
     onResumeDetails: ((ContinueWatchingItem) -> Unit)?,
+    onSavedFilmClick: ((HomeSavedFilm) -> Unit)?,
+    onSavedFilmLongPress: ((HomeSavedFilm) -> Unit)?,
 ) {
     val lastResume = remember { arrayOfNulls<ContinueWatchingItem>(1) }
     side.resume?.let { lastResume[0] = it }
-    val lastUpNext = remember { arrayOf(emptyList<ContinueWatchingItem>()) }
-    if (side.upNext.isNotEmpty()) lastUpNext[0] = side.upNext
+    val lastUpNext = remember { arrayOfNulls<HomeBoardSide>(1) }
+    if (side.hasUpNext) lastUpNext[0] = side
     val spec = tween<Float>(360, easing = FastOutSlowInEasing)
     val resumeWeight by animateFloatAsState(if (side.resume != null) 1f else 0f, spec, label = "board_resume_weight")
-    val upNextWeight by animateFloatAsState(if (side.upNext.isNotEmpty()) 1f else 0f, spec, label = "board_up_next_weight")
+    val upNextWeight by animateFloatAsState(if (side.hasUpNext) 1f else 0f, spec, label = "board_up_next_weight")
     val resumeItem = side.resume ?: lastResume[0]
     if (resumeWeight > MinTileWeight && resumeItem != null) {
         HomeResumeTile(
@@ -228,13 +275,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.HomeBoardSideColumn(
         )
     }
     Spacer(Modifier.height(BoardGap * minOf(resumeWeight, upNextWeight)))
-    val upNextItems = side.upNext.ifEmpty { lastUpNext[0] }
-    if (upNextWeight > MinTileWeight && upNextItems.isNotEmpty()) {
+    val upNextSource = if (side.hasUpNext) side else lastUpNext[0]
+    if (upNextWeight > MinTileWeight && upNextSource != null) {
         HomeUpNextCard(
-            items = upNextItems,
+            items = upNextSource.upNext,
+            films = upNextSource.savedFilms,
             fullColumn = side.resume == null,
             onClick = onResumeClick,
             onLongPress = onResumeLongPress,
+            onFilmClick = onSavedFilmClick,
+            onFilmLongPress = onSavedFilmLongPress,
             modifier = Modifier.weight(upNextWeight).fillMaxWidth().graphicsLayer { alpha = upNextWeight },
         )
     }
@@ -366,9 +416,12 @@ private fun HomeResumeDetailsButton(onClick: () -> Unit) {
 @Composable
 private fun HomeUpNextCard(
     items: List<ContinueWatchingItem>,
+    films: List<HomeSavedFilm>,
     fullColumn: Boolean,
     onClick: ((ContinueWatchingItem) -> Unit)?,
     onLongPress: ((ContinueWatchingItem) -> Unit)?,
+    onFilmClick: ((HomeSavedFilm) -> Unit)?,
+    onFilmLongPress: ((HomeSavedFilm) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -406,7 +459,29 @@ private fun HomeUpNextCard(
                 .testTag("home_board_up_next_list"),
         ) {
             items(items, key = { continueWatchingItemKey(it) }) { item ->
-                HomeUpNextRow(item, rowHeight, onClick, onLongPress, Modifier.animateItem())
+                val tag = upNextTag(item)
+                HomeUpNextRow(
+                    artwork = item.boardArtwork(),
+                    title = item.title,
+                    tag = tag,
+                    line = cwMetaLine(item),
+                    height = rowHeight,
+                    onClick = onClick?.let { { it(item) } },
+                    onLongPress = onLongPress?.let { { it(item) } },
+                    modifier = Modifier.animateItem(),
+                )
+            }
+            items(films, key = { "film:${it.item.type}:${it.item.id}" }) { film ->
+                HomeUpNextRow(
+                    artwork = film.item.banner ?: film.item.landscapePoster ?: film.item.poster,
+                    title = film.item.name,
+                    tag = UpNextTag(film.listTitle ?: stringResource(Res.string.library_source_saved), isNew = false),
+                    line = savedFilmLine(film.item),
+                    height = rowHeight,
+                    onClick = onFilmClick?.let { { it(film) } },
+                    onLongPress = onFilmLongPress?.let { { it(film) } },
+                    modifier = Modifier.animateItem().testTag("home_board_up_next_film"),
+                )
             }
         }
     }
@@ -414,10 +489,13 @@ private fun HomeUpNextCard(
 
 @Composable
 private fun HomeUpNextRow(
-    item: ContinueWatchingItem,
+    artwork: String?,
+    title: String,
+    tag: UpNextTag,
+    line: String,
     height: Dp,
-    onClick: ((ContinueWatchingItem) -> Unit)?,
-    onLongPress: ((ContinueWatchingItem) -> Unit)?,
+    onClick: (() -> Unit)?,
+    onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -425,13 +503,12 @@ private fun HomeUpNextRow(
     val fill by animateColorAsState(if (hovered) RedesignColors.fill else Color.Transparent, tween(160), label = "up_next_row")
     // The options menu zooms the row's 16:9 still, not the thin row itself.
     var thumbBounds by remember { mutableStateOf<Rect?>(null) }
-    val artwork = item.boardArtwork()
     val openOptions = onLongPress?.let { longPress ->
         {
             thumbBounds?.let { bounds ->
                 PosterZoomAnchorHolder.stash(PosterZoomAnchor(bounds, artwork, UpNextThumbRadius))
             }
-            longPress(item)
+            longPress()
         }
     }
     Row(
@@ -442,7 +519,7 @@ private fun HomeUpNextRow(
                     indication = null,
                     role = Role.Button,
                     onLongClick = openOptions,
-                    onClick = { onClick(item) },
+                    onClick = onClick,
                 ).secondaryClick(openOptions),
             )
             .padding(horizontal = 6.dp)
@@ -458,9 +535,8 @@ private fun HomeUpNextRow(
             contentScale = ContentScale.Crop,
         )
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Text(item.title, style = redesignText(13.5.sp, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = redesignText(13.5.sp, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val tag = upNextTag(item)
                 Text(
                     tag.label.uppercase(),
                     style = redesignText(
@@ -476,7 +552,7 @@ private fun HomeUpNextRow(
                         .testTag("home_board_up_next_tag"),
                 )
                 Text(
-                    cwMetaLine(item),
+                    line,
                     style = redesignText(12.sp, color = RedesignColors.textMuted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -494,6 +570,13 @@ private val UpNextRowHeight = 54.dp
 private val UpNextFullRowHeight = 58.dp
 
 private class UpNextTag(val label: String, val isNew: Boolean)
+
+/** A saved film's line: year · first genre. */
+private fun savedFilmLine(item: LibraryItem): String =
+    listOfNotNull(
+        item.releaseInfo?.trim()?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) },
+        item.genres.firstOrNull()?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
 
 /** An episode not aired yet says when it airs; otherwise New season, New episode or Next episode. */
 @Composable
