@@ -2,6 +2,7 @@ package com.nuvio.app.features.search
 
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.features.home.HomeRowStyle
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbEntityRailPageResult
 import kotlinx.coroutines.test.runTest
@@ -26,6 +27,39 @@ class StreamingRowLayoutTest {
         SearchAddonCatalog("https://addon.example/manifest.json", "Addon", "series", "flixpatrol.netflix.gb.x", "Top 10"),
         television,
     )
+
+    @Test
+    fun rowStylesDefaultToRankingForTop10AndSurviveEncoding() {
+        val layout = StreamingRowLayout()
+        // Top 10 keeps the size it always had (Large); every other row starts as the poster rail.
+        assertEquals(HomeRowStyle.NumberedRanking, layout.styleOf(StreamingRowId.Top10Shows.name))
+        assertEquals(HomeRowStyle.Automatic, layout.styleOf(StreamingRowId.PopularMovies.name))
+        val marvel = StreamingRowLayout.collectionStyleKey("tmdb-marvel")
+        val styled = layout
+            .withStyle(StreamingRowId.Top10Shows.name, HomeRowStyle.NumberedRankingSmall)
+            .withStyle(StreamingRowId.PopularMovies.name, HomeRowStyle.NumberedRankingMedium)
+            .withStyle(marvel, HomeRowStyle.LandscapeLarge)
+        assertEquals(styled, StreamingRowLayout.decode(styled.encode()))
+        assertEquals(HomeRowStyle.LandscapeLarge, styled.styleOf(marvel))
+        // Back to its default, a row keeps nothing stored.
+        val reset = styled.withStyle(StreamingRowId.Top10Shows.name, HomeRowStyle.NumberedRanking)
+        assertFalse(StreamingRowId.Top10Shows.name in reset.styles)
+        // A layout saved before styles still loads.
+        assertEquals(StreamingRowLayout(), StreamingRowLayout.decode("""{"order":[],"hidden":[]}"""))
+    }
+
+    @Test
+    fun aMoveOnOnePageKeepsRowsItDidNotShowInPlace() {
+        // Hidden Popular shows and a page without original films: neither moves.
+        val layout = StreamingRowLayout().withHidden(StreamingRowId.PopularShows, true)
+        val shown = listOf(StreamingRowId.Top10Shows, StreamingRowId.OriginalsShows, StreamingRowId.PopularMovies)
+        val moved = layout.withVisibleOrder(listOf(StreamingRowId.PopularMovies, StreamingRowId.Top10Shows, StreamingRowId.OriginalsShows))
+        assertEquals(StreamingRowId.PopularMovies, moved.order[0])
+        assertEquals(StreamingRowId.Top10Shows, moved.order[2])
+        assertEquals(StreamingRowId.OriginalsShows, moved.order[6])
+        StreamingRowId.entries.filter { it !in shown }.forEach { assertEquals(layout.order.indexOf(it), moved.order.indexOf(it), "$it stays") }
+        assertEquals(StreamingRowId.entries.size, moved.order.size)
+    }
 
     @Test
     fun movingAndHidingKeepEveryRowExactlyOnce() {

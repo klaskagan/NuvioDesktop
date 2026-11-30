@@ -37,23 +37,26 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
 
-// Native Legacy's Dynamic Home, in its 1920-wide coordinate space.
-internal class NumberedRankingLayout(viewportWidth: Dp) {
+// Native Legacy's Dynamic Home, in its 1920-wide coordinate space. [sizeScale] is the row's
+// Small / Medium / Large ([HomeRowStyle.rankingScale]): posters, numerals and gaps shrink with it,
+// while the row's inset and header stay put so its title lines up with the rows around it.
+internal class NumberedRankingLayout(viewportWidth: Dp, sizeScale: Float = 1f) {
     private val scale = viewportWidth.value / 1920f
+    private val sized = scale * sizeScale
     val inset = (104f * scale).dp
-    val posterWidth = (212f * scale).dp
-    val posterHeight = (322f * scale).dp
-    val posterCorner = (24f * scale).dp
-    val numeralLane = (138f * scale).dp
-    val gap = (24f * scale).dp
-    val numeralClearance = (14f * scale).dp
-    val numeralBody = (260f * scale).dp
-    val headerBody = (33f * scale).dp
+    val posterWidth = (212f * sized).dp
+    val posterHeight = (322f * sized).dp
+    val posterCorner = (24f * sized).dp
+    val numeralLane = (138f * sized).dp
+    val gap = (24f * sized).dp
+    val numeralClearance = (14f * sized).dp
+    val numeralBody = (260f * sized).dp
+    val headerBody = (33f * sized).dp
     val focusRing = (4f * scale).dp
-    val viewAllArrowBody = (56f * scale).dp
-    val viewAllLabelGap = (14f * scale).dp
+    val viewAllArrowBody = (56f * sized).dp
+    val viewAllLabelGap = (14f * sized).dp
     val viewAllBorder = (2f * scale).dp
-    val bottomGap = (32f * scale).dp
+    val bottomGap = (32f * sized).dp
 }
 
 @Composable

@@ -361,6 +361,19 @@ object HomeCatalogSettingsRepository {
         publish()
     }
 
+    /**
+     * A row outside Home's list whose own default isn't Automatic (Favorites' Your top 10 is Numbered
+     * ranking): only a style other than [default] is kept, so Automatic stays a choice of its own.
+     */
+    fun setRowStyle(key: String, style: HomeRowStyle, default: HomeRowStyle) {
+        ensureLoaded()
+        val next = style.id.takeIf { style != default }
+        if (rowStyles[key] == next) return
+        rowStyles = if (next == null) rowStyles - key else rowStyles + (key to next)
+        persist()
+        publish()
+    }
+
     /** The row's own line (Editorial band). Blank clears it. */
     fun setRowDescription(key: String, description: String) {
         ensureLoaded()

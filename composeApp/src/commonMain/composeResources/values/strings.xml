@@ -605,6 +605,11 @@
     <string name="search_row_service_collections_hint">Marvel, Pixar, DC and other rows a service has of its own</string>
     <string name="search_rows_customize">Customize rows</string>
     <string name="search_rows_customize_hint">Drag to reorder. The order applies to every service.</string>
+    <string name="search_rows_hidden_title">Hidden rows</string>
+    <string name="search_rows_hidden_hint">Use ⋯ on a row to move it, change its style or hide it. Changes apply to every service.</string>
+    <string name="search_rows_hidden_none">No hidden rows</string>
+    <string name="search_row_hide">Hide from service pages</string>
+    <string name="search_row_show">Show</string>
     <string name="search_catalog_fallback">Showing the %1$s catalog</string>
     <string name="search_shelf_view_all">View all</string>
     <string name="search_tag_top">Top in %1$s</string>

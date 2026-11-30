@@ -424,6 +424,8 @@ fun SearchScreen(
     // Reset to All whenever the query or the selected tag changes.
     var scope by rememberSaveable(query.trim(), discovery) { mutableStateOf(SearchScope.All) }
     var sort by rememberSaveable(query.trim()) { mutableStateOf(SearchSort.Relevance) }
+    // A provider tag's rows carry Home's ⋯ (Reorder row, Row style, Hide), as on the service page.
+    val tagRowControls = rememberTagRowControls(listState, tagRowLayout, resetKey = Triple(scope, discovery, shelfView))
 
     // Ambient backdrop (desktop): the spotlight / first result's art, else the theme mesh. Never hover-driven.
     // On the main tabs the shell owns the one backdrop; Search draws its own only when hosted alone.
@@ -636,6 +638,7 @@ fun SearchScreen(
                 onPosterClick = onPosterClick,
                 onPosterLongClick = onPosterLongClick,
                 onPersonClick = onPersonClick,
+                rowControls = tagRowControls,
             )
         } else {
         stickyHeader {
@@ -816,6 +819,14 @@ fun SearchScreen(
             }
         }
         }
+    }
+    if (isDesktop) {
+        // The reorder hint while a tag row is picked up, or "<row> hidden · Undo".
+        com.nuvio.app.features.home.components.HomeRowBottomPill(
+            reorder = tagRowControls.reorder,
+            hide = tagRowControls.hide,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp),
+        )
     }
     }
     }

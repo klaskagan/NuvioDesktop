@@ -120,7 +120,7 @@ fun HomeCollectionRowSection(
                 onFolderClick = onFolderClick,
                 rowStyleKey = rowStyleKey,
                 rowStyle = rowStyle,
-                rankingLayout = if (rowStyle == HomeRowStyle.NumberedRanking) NumberedRankingLayout(maxWidth) else null,
+                rankingLayout = if (rowStyle.isRankingSize) NumberedRankingLayout(maxWidth, rowStyle.rankingScale) else null,
             )
         }
     }

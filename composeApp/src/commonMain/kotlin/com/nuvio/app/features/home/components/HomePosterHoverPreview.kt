@@ -119,6 +119,7 @@ internal fun HomePosterHoverPreview(
                 onSave = toggleSaved,
                 onQuickLook = { PosterQuickLook.open(target) },
                 modifier = modifier.hoverable(anchorInteraction),
+                hoverInteraction = anchorInteraction,
                 poster = content,
             )
         } else {

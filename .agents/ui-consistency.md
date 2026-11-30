@@ -109,7 +109,12 @@ Person Details opening with no transition). Apply these to every redesigned scre
   cards, so the title stays readable); `HomePosterHoverPreview` hands the card a
   `PosterHoverOverlay` to draw inside its artwork. Only something that moves the row waits for
   the hover delay: the Inline expand style (`PosterInlineExpand`), which grids turn off because a
-  cell can't widen. ⓘ, Space or press-and-hold opens Quick look (`PosterQuickLook`, one host in
+  cell can't widen. A grid that keeps it (the person board's poster grids, labels under each poster)
+  provides `LocalPosterInlineOverlay`: the card opens over its neighbours, growing right from the
+  first column, left from the last and from the centre elsewhere (`posterInlineAnchor`), and the
+  cell raises its `zIndex` while open. Without it the card widened inside a fixed-width cell, spilled
+  off the left edge from the first column and was painted over by the cell after it.
+  Regression: `PersonBoardRulesTest.gridCardsGrowAwayFromTheEdges`. ⓘ, Space or press-and-hold opens Quick look (`PosterQuickLook`, one host in
   the shell; `LocalPosterPressAndHold`), and right-click keeps the poster menu. Quick look's
   trailer uses the Details board's controls (mute and Fullscreen on a dark plate) and expands in
   place, the same player continuing; Play trailer opens Quick look already expanded, and Esc or
@@ -241,7 +246,10 @@ Person Details opening with no transition). Apply these to every redesigned scre
     picked from the pinned row let the list scroll back, and the row lost its frosted surface, Back
     and logo. It now reuses the filler (`tagTabsFillItem`) and the hold (`TagTabsPinState`) in
     `StreamingProviderPage.kt`; regression:
-    `TagHeroExpandUiTest.aShortTabPickedFromThePinnedRowKeepsItPinned`.
+    `TagHeroExpandUiTest.aShortTabPickedFromThePinnedRowKeepsItPinned`. The person board had the
+    filler but only a single `scrollToItem` on a tab pick, so Career → About dropped the row too; it
+    now holds like Details (`keepPinned`, `detailBoardSettlingFillPx`, `keepListStillWhilePinned`).
+    Regression: `PersonCreditsNavigationTest.aTabPickedFromThePinnedRowKeepsItPinned`.
   - The board item pins itself in the list (`LocalPinnableContainer`), so it stays composed while
     scrolled away under the pinned row. Unpinned, the list dropped it and rebuilt the whole board on
     the way back up, which froze scrolling from the pinned row to the top. The same test checks it
@@ -574,10 +582,20 @@ The tag page is one shared implementation, `streamingProviderPage` in
 add or change a row there, never in one caller. The user had asked for the streaming collection
 to show what Search's Netflix tag shows, because the two used different catalog sources.
 
-- Row order and hidden rows are one user setting for every tag (`StreamingRowLayout`,
-  profile-scoped, device-local), edited from "Customize rows" in the page header: an anchored
-  panel with drag handles and switches that applies live. Do not hard-code a row sequence in
-  the page; add a `StreamingRowId` and let `tagPageRows` place it.
+- Row order, hidden rows and Row styles are one user setting for every tag (`StreamingRowLayout`,
+  profile-scoped, device-local). On the service page and Search's provider tag each row has Home's ⋯ (Reorder row, Row
+  style, Hide from service pages) through the same `HomeReorderableRow` / `homeRowHeader`, with
+  `TagRowControls` saving to the layout instead of Home's settings (user decision, 30 Nov 2026:
+  one way to customize rows everywhere). Styles are kept per row place (`StreamingRowId`), or per
+  catalog for a service's own rows; Top 10 defaults to Numbered ranking Large. The header's
+  sliders button is only Hidden rows + Reset. Do not hard-code a row sequence in the page; add a
+  `StreamingRowId` and let `tagPageRows` place it. Regressions: `StreamingRowLayoutTest`,
+  `StreamingProviderNavigationTest`.
+- Favorites' rows have the same ⋯ with Row style only (Your top 10 with Numbered ranking's
+  sizes). Their styles live with Home's row styles under `favorites_<row>` and use
+  `HomeCatalogSettingsRepository.setRowStyle(key, style, default)`, which keeps only a style
+  other than the row's own default, so Automatic stays a real choice for a row that defaults
+  to something else.
 - Rows only some services have go in the **Service collections** slot: the sources of the
   service's folder in the streaming collection (Marvel, Pixar…). The slot keeps one position
   in the order and takes no space where a service has none. A row the tag lacks (no chart, no
@@ -591,7 +609,7 @@ to show what Search's Netflix tag shows, because the two used different catalog 
   rows use the region the page ended up with (`StreamingCatalogRegion`). A failed request is
   not an empty catalog and must not trigger the fallback.
 - The tag page's All / Movies / Shows filter is a pill group (`TagScopePills` on the shared `RedesignPillGroup`, inside the shared
-  `TagPageControls`), and "Customize rows" is an icon-only button. Underlined text tabs under
+  `TagPageControls`), and Hidden rows is an icon-only button. Underlined text tabs under
   the merged top bar read as a second copy of the bar's own For you / Movies / Shows. Search's
   results tabs with counts (`SearchScopeTabs`) stay text tabs, and the bar selects no Home tab
   on the service page (`DetailNavigationFrame(highlightHomeTab = false)`).

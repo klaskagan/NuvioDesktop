@@ -1,5 +1,15 @@
 package com.nuvio.app.features.favorites
 
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeRowStyleChoice
+import com.nuvio.app.features.home.homeRowStyleSupplies
+import com.nuvio.app.features.home.components.HomeRowHideState
+import com.nuvio.app.features.home.components.HomeRowReorderState
+import com.nuvio.app.features.home.components.LocalHomeRowHeader
+import com.nuvio.app.features.home.components.RowStyleBinding
+import com.nuvio.app.features.home.components.homeRowHeader
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -579,8 +589,16 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.favoritesRows(
     fun row(key: String, title: @Composable () -> String, eyebrow: @Composable () -> String?, titles: List<FavoriteTitle>, style: HomeRowStyle) {
         if (titles.isEmpty()) return
         item(key = key, span = { GridItemSpan(maxLineSpan) }) {
+            // Each row's ⋯ → Row style, as on Home (Your top 10 with Small / Medium / Large); saved with
+            // Home's row styles, so it syncs. [style] is the row's default.
+            val styleKey = "favorites_$key"
+            val settings by remember {
+                HomeCatalogSettingsRepository.snapshot()
+                HomeCatalogSettingsRepository.uiState
+            }.collectAsStateWithLifecycle()
+            val shown = settings.rowStyles[styleKey] ?: style
             val section = HomeCatalogSection(
-                key = "favorites_$key",
+                key = styleKey,
                 title = title(),
                 subtitle = "",
                 addonName = "",
@@ -589,18 +607,40 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.favoritesRows(
                 canExpand = false,
             )
             val byKey = titles.associateBy { it.preview.stableKey() }
-            FavoriteRowMenuHost(byKey, menuFor) { open ->
-                HomeCatalogRowSection(
-                    section = section,
-                    entries = section.items,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatched,
-                    sectionPadding = padding,
-                    rowStyle = style,
-                    eyebrow = eyebrow(),
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = open,
-                )
+            val supplies = remember(section.items) { homeRowStyleSupplies(section.items, CurrentDateProvider.todayIsoDate()) }
+            val header = homeRowHeader(
+                key = styleKey,
+                title = section.title,
+                reorder = remember { HomeRowReorderState {} },
+                hide = remember { HomeRowHideState { _, _ -> } },
+                canReorder = false,
+                rowStyle = shown,
+                onReorder = {},
+                dragHandle = Modifier,
+                styleBinding = RowStyleBinding(
+                    current = shown,
+                    onStyle = { HomeCatalogSettingsRepository.setRowStyle(styleKey, it, style) },
+                    supplies = supplies,
+                    // Editorial band's line is written per Home row.
+                    excluded = setOf(HomeRowStyleChoice.EditorialBand),
+                ),
+                // Favorites' rows follow the page's filters; they aren't hidden one by one.
+                canHide = false,
+            )
+            androidx.compose.runtime.CompositionLocalProvider(LocalHomeRowHeader provides header) {
+                FavoriteRowMenuHost(byKey, menuFor) { open ->
+                    HomeCatalogRowSection(
+                        section = section,
+                        entries = section.items,
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatched,
+                        sectionPadding = padding,
+                        rowStyle = shown,
+                        eyebrow = eyebrow(),
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = open,
+                    )
+                }
             }
         }
     }

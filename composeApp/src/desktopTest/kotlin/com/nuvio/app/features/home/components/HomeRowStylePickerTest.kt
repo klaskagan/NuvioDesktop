@@ -78,6 +78,14 @@ class HomeRowStylePickerTest {
         assertTrue(HomeRowStyleChoice.EditorialBand.needs.isEmpty())
         assertTrue(HomeRowStyleChoice.Landscape.matches(HomeRowStyle.LandscapeSmall))
         assertTrue(!HomeRowStyleChoice.Landscape.matches(HomeRowStyle.BannerWithTitle))
+        // Numbered ranking has sizes too: the cell starts at Medium, and the old id stays Large.
+        assertEquals(HomeRowStyle.NumberedRankingMedium, HomeRowStyleChoice.NumberedRanking.applied)
+        assertEquals(HomeRowStyle.NumberedRanking, HomeRowStyle.fromId("numbered-ranking"))
+        HomeRowStyleChoice.NumberedRanking.sizes!!.forEach {
+            assertTrue(HomeRowStyleChoice.NumberedRanking.matches(it))
+            assertTrue(!HomeRowStyleChoice.Landscape.matches(it))
+        }
+        assertEquals(listOf(0.6f, 0.75f, 1f), HomeRowStyleChoice.NumberedRanking.sizes!!.map { it.rankingScale })
         HomeRowStyle.entries.filter { it.hasOwnLayout }.forEach {
             assertTrue(!it.isLandscapeSize, "$it is not a Landscape size")
             assertTrue(!HomeRowStyleChoice.Landscape.matches(it))

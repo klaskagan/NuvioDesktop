@@ -105,8 +105,11 @@ import nuvio.composeapp.generated.resources.search_row_service_collections
 import nuvio.composeapp.generated.resources.search_row_service_collections_hint
 import nuvio.composeapp.generated.resources.search_row_top10_movies
 import nuvio.composeapp.generated.resources.search_row_top10_shows
-import nuvio.composeapp.generated.resources.search_rows_customize
-import nuvio.composeapp.generated.resources.search_rows_customize_hint
+import nuvio.composeapp.generated.resources.search_row_hide
+import nuvio.composeapp.generated.resources.search_row_show
+import nuvio.composeapp.generated.resources.search_rows_hidden_hint
+import nuvio.composeapp.generated.resources.search_rows_hidden_none
+import nuvio.composeapp.generated.resources.search_rows_hidden_title
 import nuvio.composeapp.generated.resources.search_scope_all
 import nuvio.composeapp.generated.resources.search_scope_movies
 import nuvio.composeapp.generated.resources.search_scope_shows
@@ -119,8 +122,25 @@ import nuvio.composeapp.generated.resources.search_shelf_popular_shows
 import nuvio.composeapp.generated.resources.search_shelf_top_rated_movies
 import nuvio.composeapp.generated.resources.search_shelf_top_rated_shows
 import org.jetbrains.compose.resources.stringResource
-import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import com.nuvio.app.isDesktop
+import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.home.HomeRowStyleChoice
+import com.nuvio.app.features.home.homeRowStyleSupplies
+import com.nuvio.app.features.home.HomeReorderableRow
+import com.nuvio.app.features.home.components.HomeRowHideState
+import com.nuvio.app.features.home.components.HomeRowReorderEffects
+import com.nuvio.app.features.home.components.HomeRowReorderState
+import com.nuvio.app.features.home.components.RowStyleBinding
+import com.nuvio.app.features.home.components.rememberRowReorderDim
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
 
 // A tag page (desktop): Home's rotating hero, then rows in the user's order. Search's provider
 // tags and the streaming collection's folders both render this, so the two always match.
@@ -222,18 +242,69 @@ private fun BoxScope.TagHeroBackButton(onBack: () -> Unit) {
 internal sealed interface TagPageRow {
     val key: String
 
+    /** The row's place in the shared order; a service's own rows all fill the Service collections slot. */
+    val rowId: StreamingRowId
+
+    /** Where its Row style is kept: the row's place, or a service's own row by its catalog. */
+    val styleKey: String get() = rowId.name
+
     data class Chart(val chart: SearchTopTenCatalog, val section: HomeCatalogSection) : TagPageRow {
         override val key get() = "tag-top10:${section.key}"
+        override val rowId get() = chart.rowId()
     }
 
     data class Rail(val shelf: SearchShelfKey, val items: List<MetaPreview>) : TagPageRow {
         override val key get() = "tag-rail:${shelf.sort}:${shelf.television}"
+        override val rowId get() = shelf.rowId()
     }
 
     /** One of the service's own rows, filling the Service collections slot. */
     data class Collection(val section: HomeCatalogSection, val items: List<MetaPreview>) : TagPageRow {
         override val key get() = "tag-collection:${section.key}"
+        override val rowId get() = StreamingRowId.ServiceCollections
+        override val styleKey get() = StreamingRowLayout.collectionStyleKey(section.key)
     }
+}
+
+/**
+ * The service page's row menu (Home design "Row header · ⋯" and "Row · reorder"), as on Home: ⋯ on
+ * each row with Reorder row, Row style and Hide. Order, hidden rows and styles are saved in the shared
+ * [StreamingRowLayout], so they apply to every service. Made by [rememberTagRowControls].
+ */
+@androidx.compose.runtime.Stable
+internal class TagRowControls internal constructor(
+    val reorder: HomeRowReorderState,
+    val hide: HomeRowHideState,
+) {
+    internal var dragState: ReorderableLazyListState? = null
+
+    // Filled as the page lays out its rows: a row id's first list item, and each item's row id.
+    internal val lazyKeyById = HashMap<String, Any>()
+    internal val idByLazyKey = HashMap<Any, String>()
+}
+
+private fun streamingRowId(name: String): StreamingRowId? = StreamingRowId.entries.firstOrNull { it.name == name }
+
+/**
+ * [listState] is the page's list; [resetKey] (the tab) saves a move in progress when it changes,
+ * as switching Home's tabs does.
+ */
+@Composable
+internal fun rememberTagRowControls(listState: LazyListState, layout: StreamingRowLayout, resetKey: Any?): TagRowControls {
+    val controls = remember {
+        TagRowControls(
+            reorder = HomeRowReorderState { keys -> StreamingRowLayoutRepository.applyVisibleOrder(keys.mapNotNull(::streamingRowId)) },
+            hide = HomeRowHideState { key, hidden -> streamingRowId(key)?.let { StreamingRowLayoutRepository.setHidden(it, hidden) } },
+        )
+    }
+    LaunchedEffect(layout) { controls.reorder.settled() }
+    LaunchedEffect(resetKey) { controls.reorder.finish(save = true) }
+    DisposableEffect(controls) { onDispose { controls.reorder.finish(save = true) } }
+    controls.dragState = rememberReorderableLazyListState(listState) { _, to ->
+        controls.idByLazyKey[to.key]?.let(controls.reorder::moveOnto)
+    }
+    HomeRowReorderEffects(controls.reorder, listState, { controls.lazyKeyById[it] })
+    return controls
 }
 
 /**
@@ -291,6 +362,8 @@ internal fun LazyListScope.streamingProviderPage(
     listState: androidx.compose.foundation.lazy.LazyListState? = null,
     /** True while a tab picked from the pinned row settles; the filler then holds a window's room. */
     tabsSettling: () -> Boolean = { false },
+    /** The row menu (⋯), reorder and hide; null draws the rows without it. */
+    rowControls: TagRowControls? = null,
 ) {
     val heroItems = tagHeroItems(topTen, shelves, scope)
     if (heroItems.isNotEmpty() || shelves.loading || topTen.loading) {
@@ -366,46 +439,61 @@ internal fun LazyListScope.streamingProviderPage(
         stickyHeader(key = TAG_TABS_KEY, contentType = "tag-tabs") { tabsBar() }
         item(key = "tag-tabs-gap") { Spacer(Modifier.height(12.dp)) }
     }
-    tagPageRows(layout, shelves, topTen, collectionRows, scope).forEach { row ->
+    // While a row is being moved the page draws the moved order; it is saved once, on Done.
+    val movedOrder = rowControls?.reorder?.order.orEmpty()
+    val shownLayout = if (movedOrder.isEmpty()) layout else layout.withVisibleOrder(movedOrder.mapNotNull(::streamingRowId))
+    val rows = tagPageRows(shownLayout, shelves, topTen, collectionRows, scope)
+    // Rows ↑ / ↓ step past; the Service collections slot is one step, and its rows move together.
+    val movableKeys = rows.map { it.rowId.name }.distinct()
+    rowControls?.let { controls ->
+        controls.lazyKeyById.clear()
+        controls.idByLazyKey.clear()
+        rows.forEach { row ->
+            controls.lazyKeyById.getOrPut(row.rowId.name) { row.key }
+            controls.idByLazyKey[row.key] = row.rowId.name
+        }
+    }
+    rows.forEach { row ->
         item(key = row.key) {
-            when (row) {
-                // What's hot on the service right now, in the app's numbered ranking style.
-                is TagPageRow.Chart -> HomeCatalogRowSection(
-                    section = row.section,
-                    modifier = itemModifier().padding(top = 14.dp),
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    sectionPadding = gutter,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                    rowStyle = HomeRowStyle.NumberedRanking,
-                    eyebrow = eyebrow,
-                )
-                is TagPageRow.Rail -> DetailPosterRailSection(
-                    title = shelfTitle(row.shelf, selection),
-                    items = row.items,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    headerHorizontalPadding = gutter,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                    onViewAllClick = { onViewAll(SearchShelfView(row.shelf.sort, row.shelf.television)) },
-                    viewAllPillSize = NuvioViewAllPillSize.Compact,
-                    eyebrow = eyebrow,
-                    modifier = itemModifier().padding(top = 14.dp),
-                )
-                is TagPageRow.Collection -> DetailPosterRailSection(
-                    title = row.section.title,
-                    items = row.items,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    headerHorizontalPadding = gutter,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                    onViewAllClick = onCollectionRowViewAll?.takeIf { row.section.hasMore }?.let { open -> { open(row.section) } },
-                    viewAllPillSize = NuvioViewAllPillSize.Compact,
-                    eyebrow = eyebrow,
-                    modifier = itemModifier().padding(top = 14.dp),
+            val style = layout.styleOf(row.styleKey)
+            val dragState = rowControls?.dragState
+            if (rowControls != null && dragState != null && isDesktop) {
+                val title = tagRowTitle(row, selection)
+                val items = row.entries()
+                val supplies = remember(items) { homeRowStyleSupplies(items, CurrentDateProvider.todayIsoDate()) }
+                HomeReorderableRow(
+                    dragState = dragState,
+                    lazyKey = row.key,
+                    settingsKey = row.rowId.name,
+                    title = title,
+                    reorder = rowControls.reorder,
+                    hide = rowControls.hide,
+                    movableKeys = movableKeys,
+                    rowStyle = style,
+                    sidePadding = gutter,
+                    animation = itemModifier(),
+                    dimModifier = rememberRowReorderDim(rowControls.reorder),
+                    styleBinding = RowStyleBinding(
+                        current = style,
+                        onStyle = { StreamingRowLayoutRepository.setStyle(row.styleKey, it) },
+                        supplies = supplies,
+                        // Editorial band's line is written per Home row; service rows have none.
+                        excluded = setOf(HomeRowStyleChoice.EditorialBand),
+                    ),
+                    hideLabel = stringResource(Res.string.search_row_hide),
+                    // A service's own row comes and goes with its slot: Row style only.
+                    canHide = row !is TagPageRow.Collection,
+                    reorderable = row !is TagPageRow.Collection,
+                ) {
+                    TagRowContent(
+                        row, style, selection, Modifier.padding(top = 14.dp), gutter, eyebrow, watchedKeys,
+                        fullyWatchedSeriesKeys, onPosterClick, onPosterLongClick, onViewAll, onCollectionRowViewAll,
+                    )
+                }
+            } else {
+                TagRowContent(
+                    row, style, selection, itemModifier().padding(top = 14.dp), gutter, eyebrow, watchedKeys,
+                    fullyWatchedSeriesKeys, onPosterClick, onPosterLongClick, onViewAll, onCollectionRowViewAll,
                 )
             }
         }
@@ -434,6 +522,93 @@ internal fun LazyListScope.streamingProviderPage(
         }
     }
     if (tabsBar != null && listState != null) tagTabsFillItem(listState, tabsSettling)
+}
+
+@Composable
+private fun tagRowTitle(row: TagPageRow, selection: SearchDiscovery): String = when (row) {
+    is TagPageRow.Chart -> row.section.title
+    is TagPageRow.Rail -> shelfTitle(row.shelf, selection)
+    is TagPageRow.Collection -> row.section.title
+}
+
+private fun TagPageRow.entries(): List<MetaPreview> = when (this) {
+    is TagPageRow.Chart -> section.items
+    is TagPageRow.Rail -> items
+    is TagPageRow.Collection -> items
+}
+
+/**
+ * One row in its Row style. Top 10 starts as Numbered ranking; other rows start as the page's poster
+ * rail (Automatic) and draw Home's row in any other style.
+ */
+@Composable
+private fun TagRowContent(
+    row: TagPageRow,
+    style: HomeRowStyle,
+    selection: SearchDiscovery,
+    modifier: Modifier,
+    gutter: Dp,
+    eyebrow: String?,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
+    onViewAll: (SearchShelfView) -> Unit,
+    onCollectionRowViewAll: ((HomeCatalogSection) -> Unit)?,
+) {
+    val title = tagRowTitle(row, selection)
+    val viewAll: (() -> Unit)? = when (row) {
+        is TagPageRow.Chart -> null
+        is TagPageRow.Rail -> ({ onViewAll(SearchShelfView(row.shelf.sort, row.shelf.television)) })
+        is TagPageRow.Collection -> onCollectionRowViewAll?.takeIf { row.section.hasMore }?.let { open -> { open(row.section) } }
+    }
+    if (row !is TagPageRow.Chart && style == HomeRowStyle.Automatic) {
+        DetailPosterRailSection(
+            title = title,
+            items = row.entries(),
+            watchedKeys = watchedKeys,
+            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+            headerHorizontalPadding = gutter,
+            onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            onViewAllClick = viewAll,
+            viewAllPillSize = NuvioViewAllPillSize.Compact,
+            eyebrow = eyebrow,
+            modifier = modifier,
+        )
+        return
+    }
+    val section = when (row) {
+        is TagPageRow.Chart -> row.section
+        is TagPageRow.Collection -> row.section
+        is TagPageRow.Rail -> remember(row, title) {
+            HomeCatalogSection(
+                key = "tag-rail:${row.shelf.sort}:${row.shelf.television}",
+                title = title,
+                subtitle = "",
+                addonName = "",
+                target = CatalogTarget.Addon(
+                    manifestUrl = "",
+                    contentType = if (row.shelf.television) "series" else "movie",
+                    catalogId = "tag-rail-${row.shelf.sort}",
+                ),
+                items = row.items,
+            )
+        }
+    }
+    HomeCatalogRowSection(
+        section = section,
+        entries = row.entries(),
+        modifier = modifier,
+        watchedKeys = watchedKeys,
+        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+        sectionPadding = gutter,
+        onViewAllClick = viewAll,
+        onPosterClick = onPosterClick,
+        onPosterLongClick = onPosterLongClick,
+        rowStyle = style,
+        eyebrow = eyebrow,
+    )
 }
 
 private const val TAG_FILL_KEY = "tag-tabs-fill"
@@ -654,7 +829,7 @@ internal fun TagFallbackNote(fallbackCountry: String?) {
     }
 }
 
-/** A quiet icon button: reordering rows is an occasional setting, not the page's main action. */
+/** A quiet icon button: bringing hidden rows back is an occasional setting, not the page's main action. */
 @Composable
 internal fun TagRowsCustomizeButton(modifier: Modifier = Modifier) {
     val layout by remember {
@@ -677,7 +852,7 @@ internal fun TagRowsCustomizeButton(modifier: Modifier = Modifier) {
         label = "customize_rows_fill",
     )
     val ink by animateColorAsState(if (open || hovered) RedesignColors.textPrimary else RedesignColors.textSecondary, tween(140), label = "customize_rows_ink")
-    val label = stringResource(Res.string.search_rows_customize)
+    val label = stringResource(Res.string.search_rows_hidden_title)
     Box(modifier) {
         Box(
             Modifier.size(36.dp).clip(shape).background(fill)
@@ -729,14 +904,14 @@ private fun StreamingRowId.label(): String = stringResource(
     },
 )
 
-/** Drag to reorder, switch to hide; every change applies to the page behind it straight away. */
+/**
+ * Hidden rows and Reset. Rows are moved, restyled and hidden from their own ⋯ (as on Home); this is
+ * where a hidden row comes back. Every change applies to the page behind it straight away.
+ */
 @Composable
 private fun TagRowsPanel(layout: StreamingRowLayout) {
     val shape = RoundedCornerShape(14.dp)
-    val listState = rememberLazyListState()
-    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-        StreamingRowLayoutRepository.moveByIndex(from.index, to.index)
-    }
+    val hidden = layout.order.filter { it in layout.hidden }
     Column(
         Modifier.width(340.dp)
             .shadow(18.dp, shape)
@@ -744,65 +919,56 @@ private fun TagRowsPanel(layout: StreamingRowLayout) {
             .background(LocalRedesignMenuSurface.current)
             .border(1.dp, RedesignColors.hairline, shape)
             .padding(vertical = 12.dp)
+            .animateContentSize(tween(200, easing = FastOutSlowInEasing))
             .testTag("tag_rows_panel"),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.search_rows_customize), style = redesignText(15.sp, FontWeight.SemiBold))
+            Text(stringResource(Res.string.search_rows_hidden_title), style = redesignText(15.sp, FontWeight.SemiBold))
             Spacer(Modifier.weight(1f))
             SearchTextAction(stringResource(Res.string.action_reset), onClick = StreamingRowLayoutRepository::reset)
         }
         Text(
-            stringResource(Res.string.search_rows_customize_hint),
+            stringResource(Res.string.search_rows_hidden_hint),
             style = redesignText(12.sp, color = RedesignColors.textMuted, lineHeight = 16.sp),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
         )
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp), state = listState) {
-            itemsIndexed(layout.order, key = { _, id -> id.name }) { _, id ->
-                ReorderableItem(reorderState, key = id.name) { dragging ->
-                    val visible = id !in layout.hidden
-                    val rowFill by animateColorAsState(if (dragging) RedesignColors.fillStrong else Color.Transparent, tween(140), label = "row_drag_fill")
-                    val lift by animateDpAsState(if (dragging) 6.dp else 0.dp, tween(140), label = "row_drag_lift")
-                    val name = id.label()
-                    val reorder = stringResource(Res.string.action_reorder)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                            .shadow(lift, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(rowFill)
-                            .padding(start = 4.dp, end = 8.dp)
-                            .testTag("tag_row_${id.name}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(36.dp).draggableHandle().semantics { contentDescription = "$reorder: $name" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Rounded.Menu, contentDescription = null, tint = RedesignColors.textMuted, modifier = Modifier.size(18.dp))
-                        }
-                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+        if (hidden.isEmpty()) {
+            Text(
+                stringResource(Res.string.search_rows_hidden_none),
+                style = redesignText(13.sp, color = RedesignColors.textSecondary),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).testTag("tag_rows_none_hidden"),
+            )
+        }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+            items(hidden, key = { it.name }) { id ->
+                val name = id.label()
+                Row(
+                    Modifier.animateItem(fadeInSpec = tween(180), placementSpec = tween(220), fadeOutSpec = tween(140))
+                        .fillMaxWidth().padding(start = 16.dp, end = 8.dp).heightIn(min = 40.dp)
+                        .testTag("tag_row_${id.name}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                        Text(
+                            name,
+                            style = redesignText(14.sp, FontWeight.Medium, RedesignColors.textPrimary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (id == StreamingRowId.ServiceCollections) {
                             Text(
-                                name,
-                                style = redesignText(14.sp, FontWeight.Medium, if (visible) RedesignColors.textPrimary else RedesignColors.textMuted),
-                                maxLines = 1,
+                                stringResource(Res.string.search_row_service_collections_hint),
+                                style = redesignText(12.sp, color = RedesignColors.textMuted, lineHeight = 15.sp),
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (id == StreamingRowId.ServiceCollections) {
-                                Text(
-                                    stringResource(Res.string.search_row_service_collections_hint),
-                                    style = redesignText(12.sp, color = RedesignColors.textMuted, lineHeight = 15.sp),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        // The design's switch (green when on), as in the Details and Streams panels.
-                        Box(
-                            Modifier.height(36.dp).padding(horizontal = 2.dp)
-                                .toggleable(value = visible, role = Role.Switch) { StreamingRowLayoutRepository.setHidden(id, !it) }
-                                .semantics { contentDescription = name },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            RedesignSwitch(checked = visible)
                         }
                     }
+                    SearchTextAction(
+                        stringResource(Res.string.search_row_show),
+                        onClick = { StreamingRowLayoutRepository.setHidden(id, false) },
+                        accessibleLabel = "${stringResource(Res.string.search_row_show)}: $name",
+                    )
                 }
             }
         }

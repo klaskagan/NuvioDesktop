@@ -48,7 +48,13 @@ class NumberedRankingShelfTest {
                     if (pickerOpen) HomeRowStylePicker(firstKey, onDismiss = { pickerOpen = false })
                 }
             }
+            // Numbered ranking starts at Medium and stays open with Small / Medium / Large, like Landscape.
             onNodeWithText("Numbered ranking").performClick()
+            onNodeWithTag("home_row_style_size_numbered-ranking-medium").assertIsSelected()
+            runOnIdle { assertEquals(HomeRowStyle.NumberedRankingMedium, style(firstKey)) }
+            onNodeWithTag("home_row_style_size_numbered-ranking").performClick()
+            onNodeWithTag("home_row_style_picker").assertExists()
+            runOnIdle { pickerOpen = false }
             onNodeWithTag("home_row_style_picker").assertDoesNotExist()
 
             runOnIdle {

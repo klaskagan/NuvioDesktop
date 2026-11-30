@@ -1468,7 +1468,14 @@ internal fun personBackdropArt(person: PersonDetail): String? {
     return art.filter { it.stableKey() !in guest }.ifEmpty { art }
         .maxByOrNull { it.popularity ?: -1.0 }
         ?.banner
+        ?.let(::personBackdropFullSize)
 }
+
+/**
+ * Credit banners are fetched at TMDB's w780 for cards; stretched across the person board's
+ * full-width hero they looked soft. The hero asks for w1280, as Details does on desktop.
+ */
+internal fun personBackdropFullSize(url: String): String = url.replace("/t/p/w780/", "/t/p/w1280/")
 
 @Composable
 private fun PersonAvatarImage(person: PersonDetail, fallbackProfilePhoto: String?, avatarTransitionKey: String, modifier: Modifier) {

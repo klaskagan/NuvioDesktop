@@ -14,6 +14,9 @@ enum class HomeRowStyle(
     LandscapeMedium("landscape-medium", PosterShape.Landscape),
     LandscapeLarge("landscape-large", PosterShape.Landscape, 640f / 480f),
     BannerWithTitle("banner-with-title", PosterShape.Landscape, 384f / 480f),
+    NumberedRankingSmall("numbered-ranking-small", PosterShape.Poster),
+    NumberedRankingMedium("numbered-ranking-medium", PosterShape.Poster),
+    /** Large: the size every Numbered ranking row had before sizes, so saved rows keep their look. */
     NumberedRanking("numbered-ranking", PosterShape.Poster),
     Round("round", PosterShape.Square),
     CompactList("compact-list", PosterShape.Landscape),
@@ -40,6 +43,17 @@ enum class HomeRowStyle(
             else -> Posters
         }
 
+    internal val isRankingSize: Boolean
+        get() = this == NumberedRankingSmall || this == NumberedRankingMedium || this == NumberedRanking
+
+    /** Numbered ranking's poster and numeral size against Large (the 1920-wide Legacy layout). */
+    internal val rankingScale: Float
+        get() = when (this) {
+            NumberedRankingSmall -> 0.6f
+            NumberedRankingMedium -> 0.75f
+            else -> 1f
+        }
+
     internal val enhancesLandscapeArtwork: Boolean
         get() = this == Automatic || isLandscapeSize
 
@@ -64,8 +78,8 @@ internal enum class HomeRowStyleNeed {
 }
 
 /**
- * One cell of the Row style picker. Landscape is a single cell; its size is the inline
- * Small / Medium / Large switch. [needs] lists what the row must supply for the style to fill.
+ * One cell of the Row style picker. Landscape and Numbered ranking are single cells; their size is
+ * the inline Small / Medium / Large switch, and picking the cell starts at Medium. [needs] lists what the row must supply for the style to fill.
  */
 internal enum class HomeRowStyleChoice(
     val id: String,
@@ -76,7 +90,7 @@ internal enum class HomeRowStyleChoice(
     Posters("posters", HomeRowStyle.Posters),
     Landscape("landscape", HomeRowStyle.LandscapeMedium),
     BannerWithTitle("banner-with-title", HomeRowStyle.BannerWithTitle),
-    NumberedRanking("numbered-ranking", HomeRowStyle.NumberedRanking),
+    NumberedRanking("numbered-ranking", HomeRowStyle.NumberedRankingMedium),
     Round("round", HomeRowStyle.Round),
     CompactList("compact-list", HomeRowStyle.CompactList),
     Mosaic("mosaic", HomeRowStyle.Mosaic),
@@ -89,7 +103,19 @@ internal enum class HomeRowStyleChoice(
     CollageBanner("collage-banner", HomeRowStyle.CollageBanner, setOf(HomeRowStyleNeed.Titles));
 
     internal fun matches(style: HomeRowStyle): Boolean =
-        if (this == Landscape) style.isLandscapeSize else style == applied
+        when (this) {
+            Landscape -> style.isLandscapeSize
+            NumberedRanking -> style.isRankingSize
+            else -> style == applied
+        }
+
+    /** The cell's Small / Medium / Large, or null when the style has one size. */
+    internal val sizes: List<HomeRowStyle>?
+        get() = when (this) {
+            Landscape -> listOf(HomeRowStyle.LandscapeSmall, HomeRowStyle.LandscapeMedium, HomeRowStyle.LandscapeLarge)
+            NumberedRanking -> listOf(HomeRowStyle.NumberedRankingSmall, HomeRowStyle.NumberedRankingMedium, HomeRowStyle.NumberedRanking)
+            else -> null
+        }
 }
 
 /**

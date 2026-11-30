@@ -251,7 +251,7 @@ private fun NextEpisodeThresholdModeDialog(
     }
 }
 
-private val com.nuvio.app.features.player.skip.NextEpisodeThresholdMode.labelRes: StringResource
+internal val com.nuvio.app.features.player.skip.NextEpisodeThresholdMode.labelRes: StringResource
     get() = when (this) {
         com.nuvio.app.features.player.skip.NextEpisodeThresholdMode.PERCENTAGE ->
             Res.string.settings_playback_threshold_mode_percentage

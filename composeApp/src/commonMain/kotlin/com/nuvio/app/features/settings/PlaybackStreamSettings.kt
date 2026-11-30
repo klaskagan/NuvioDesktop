@@ -345,7 +345,7 @@ internal fun PlaybackStreamSettings(
 }
 
 @Composable
-private fun formatReuseCacheDuration(hours: Int): String = when {
+internal fun formatReuseCacheDuration(hours: Int): String = when {
     hours < 24 && hours == 1 -> stringResource(Res.string.settings_playback_duration_hour_one, hours)
     hours < 24 -> stringResource(Res.string.settings_playback_duration_hours, hours)
     hours % 24 == 0 -> {
