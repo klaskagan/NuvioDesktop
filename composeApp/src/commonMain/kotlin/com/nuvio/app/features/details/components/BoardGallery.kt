@@ -64,6 +64,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -199,6 +202,8 @@ internal fun GalleryViewer(
     title: String,
     onSetBackground: ((String) -> Unit)?,
     onClose: () -> Unit,
+    /** Opens the title an image is from, when it has one; its caption then reads as a link. */
+    onOpenCaption: ((GalleryImage) -> (() -> Unit)?)? = null,
 ) {
     if (images.isEmpty()) return
     var index by remember { mutableIntStateOf(start) }
@@ -228,12 +233,14 @@ internal fun GalleryViewer(
                     }
                     .focusRequester(focus)
                     .focusable()
+                    // A click anywhere but the picture and the controls closes the viewer.
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = close)
                     .testTag("detail_gallery_viewer"),
             ) {
                 val image = images[index]
                 AnimatedContent(targetState = image, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "gallery_image",
                     modifier = Modifier.fillMaxSize().padding(start = 72.dp, end = 72.dp, top = 64.dp, bottom = 150.dp)) { shown ->
-                    NuvioAsyncImage(model = shown.url, contentDescription = shown.caption, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    GalleryViewerPicture(shown)
                 }
                 Row(Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onSetBackground != null) {
@@ -266,13 +273,23 @@ internal fun GalleryViewer(
                     RedesignIconButton("›", { index++ }, vector = Icons.AutoMirrored.Rounded.KeyboardArrowRight, size = 44.dp, modifier = Modifier.align(Alignment.CenterEnd).padding(16.dp).testTag("detail_gallery_next"))
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        listOfNotNull(image.caption, galleryKindLabel(image.kind), image.source.label, "${index + 1} / ${images.size}").joinToString("  ·  "),
-                        style = redesignText(13.sp, FontWeight.Medium, RedesignColors.textSecondary),
-                        modifier = Modifier.testTag("detail_gallery_caption"),
-                    )
+                    val openTitle = onOpenCaption?.invoke(image)
+                    Row(Modifier.testTag("detail_gallery_caption"), verticalAlignment = Alignment.CenterVertically) {
+                        val rest = listOfNotNull(galleryKindLabel(image.kind), image.source.label, "${index + 1} / ${images.size}")
+                        val caption = image.caption
+                        if (caption != null && openTitle != null) {
+                            GalleryCaptionLink(caption) { close(); openTitle() }
+                            Text("  ·  " + rest.joinToString("  ·  "), style = redesignText(13.sp, FontWeight.Medium, RedesignColors.textSecondary))
+                        } else {
+                            Text(
+                                listOfNotNull(caption).plus(rest).joinToString("  ·  "),
+                                style = redesignText(13.sp, FontWeight.Medium, RedesignColors.textSecondary),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(10.dp))
-                    LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 24.dp).excludeFromHistoryGestures(strip)) {
+                    LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 24.dp).excludeFromHistoryGestures(strip)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
                         itemsIndexed(images, key = { i, it -> "$i:${it.url}" }) { i, item ->
                             val selected = i == index
                             val ring by animateColorAsState(if (selected) RedesignColors.textPrimary else Color.Transparent, tween(160), label = "strip_ring")
@@ -289,4 +306,47 @@ internal fun GalleryViewer(
             }
         }
     }
+}
+
+/**
+ * The picture, fitted. Only the painted image takes clicks (so a click on the dark area around a
+ * portrait still closes the viewer); before it loads, the whole area belongs to the backdrop.
+ */
+@Composable
+private fun GalleryViewerPicture(image: GalleryImage) {
+    var ratio by remember(image.url) { mutableStateOf(image.width?.let { w -> image.height?.takeIf { it > 0 }?.let { w.toFloat() / it } }) }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val boxRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 1f
+        val fitted = ratio?.let { r ->
+            if (r >= boxRatio) Modifier.width(maxWidth).height(maxWidth / r) else Modifier.height(maxHeight).width(maxHeight * r)
+        }
+        NuvioAsyncImage(
+            model = image.url,
+            contentDescription = image.caption,
+            modifier = (fitted ?: Modifier.fillMaxSize())
+                .then(if (fitted != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {} else Modifier)
+                .testTag("detail_gallery_picture"),
+            contentScale = ContentScale.Fit,
+            onSuccess = { state ->
+                val size = state.painter.intrinsicSize
+                if (size.width > 0f && size.height > 0f) ratio = size.width / size.height
+            },
+        )
+    }
+}
+
+/** The title in the viewer's caption, as a link: it underlines and brightens on hover. */
+@Composable
+private fun GalleryCaptionLink(text: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val color by animateColorAsState(if (hovered) RedesignColors.textPrimary else RedesignColors.textSecondary, tween(160), label = "gallery_caption_link")
+    Text(
+        text,
+        style = redesignText(13.sp, FontWeight.SemiBold, color).copy(textDecoration = TextDecoration.Underline),
+        modifier = Modifier.hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .testTag("detail_gallery_caption_link"),
+    )
 }

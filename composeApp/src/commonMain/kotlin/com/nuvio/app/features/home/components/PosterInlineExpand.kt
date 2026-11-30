@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +83,26 @@ import nuvio.composeapp.generated.resources.home_quick_look_mute
 import nuvio.composeapp.generated.resources.home_quick_look_unmute
 import org.jetbrains.compose.resources.stringResource
 
+/** Which way an overlaid inline card grows from its poster (see [PosterInlineOverlay]). */
+internal enum class PosterInlineAnchor { Start, Center, End }
+
+/**
+ * Inline expand in a grid that must not reflow (the person page's poster grids, whose cards have
+ * labels under them): the card opens over its neighbours instead of pushing them. A card in the
+ * first column grows right, one in the last column grows left, and any other grows from its centre.
+ * [onExpandedChange] lets the cell raise itself above the cells drawn after it.
+ */
+internal class PosterInlineOverlay(val anchor: PosterInlineAnchor, val onExpandedChange: (Boolean) -> Unit)
+
+internal val LocalPosterInlineOverlay = androidx.compose.runtime.staticCompositionLocalOf<PosterInlineOverlay?> { null }
+
+/** The anchor for the cell at [index] of a grid with [columns] per row. */
+internal fun posterInlineAnchor(index: Int, columns: Int): PosterInlineAnchor = when {
+    columns <= 1 || index % columns == 0 -> PosterInlineAnchor.Start
+    index % columns == columns - 1 -> PosterInlineAnchor.End
+    else -> PosterInlineAnchor.Center
+}
+
 /** The widen is slow and eased: it is the one hover that moves the row (Home design, "inline expand"). */
 private const val InlineExpandMillis = 300
 private val CardShape = RoundedCornerShape(12.dp)
@@ -111,6 +132,8 @@ internal fun PosterInlineExpand(
     onSave: () -> Unit,
     onQuickLook: () -> Unit,
     modifier: Modifier,
+    /** The poster's hover source. Over the neighbours the card reaches past the poster's cell, so it reports hover too. */
+    hoverInteraction: MutableInteractionSource? = null,
     poster: @Composable (Modifier, PosterHoverOverlay?) -> Unit,
 ) {
     var artworkSize by remember { mutableStateOf(IntSize.Zero) }
@@ -154,6 +177,9 @@ internal fun PosterInlineExpand(
         )
     }
     val density = LocalDensity.current
+    val inlineOverlay = LocalPosterInlineOverlay.current
+    val open = progress > 0f
+    LaunchedEffect(open, inlineOverlay) { inlineOverlay?.onExpandedChange?.invoke(open) }
     Layout(
         modifier = modifier,
         content = {
@@ -181,7 +207,15 @@ internal fun PosterInlineExpand(
                         onWatched = onWatched,
                         onSave = onSave,
                         onQuickLook = onQuickLook,
-                        modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true)
+                        // Anchored where the card grows from, so its content stays put while it widens.
+                        modifier = Modifier.wrapContentWidth(
+                            when (inlineOverlay?.anchor) {
+                                PosterInlineAnchor.End -> Alignment.End
+                                PosterInlineAnchor.Center -> Alignment.CenterHorizontally
+                                else -> Alignment.Start
+                            },
+                            unbounded = true,
+                        )
                             .width(cardWidth)
                             .fillMaxSize()
                             .combinedClickable(
@@ -190,7 +224,10 @@ internal fun PosterInlineExpand(
                                 onClick = { onClick?.invoke() },
                                 onLongClick = onPressAndHold,
                             )
-                            .secondaryClick(onLongClick),
+                            .secondaryClick(onLongClick)
+                            // Overlaid, the card is wider than the poster's cell, whose hover ends at the
+                            // cell's edge: without this the card closed under the pointer.
+                            .then(if (inlineOverlay != null && hoverInteraction != null) Modifier.hoverable(hoverInteraction) else Modifier),
                     )
                 }
             }
@@ -200,9 +237,23 @@ internal fun PosterInlineExpand(
         val expandedWidth = maxOf(posterPlaceable.width, artworkSize.height * 16 / 9)
         val width = lerp(posterPlaceable.width.toFloat(), expandedWidth.toFloat(), progress).toInt()
         val card = measurables.getOrNull(1)?.measure(Constraints.fixed(width, artworkSize.height.coerceAtLeast(1)))
-        layout(width, posterPlaceable.height) {
-            posterPlaceable.place(0, 0)
-            card?.place(0, 0)
+        if (inlineOverlay != null) {
+            // Over the neighbours: the cell keeps the poster's width and the card grows past it.
+            val extra = width - posterPlaceable.width
+            val x = when (inlineOverlay.anchor) {
+                PosterInlineAnchor.Start -> 0
+                PosterInlineAnchor.Center -> -extra / 2
+                PosterInlineAnchor.End -> -extra
+            }
+            layout(posterPlaceable.width, posterPlaceable.height) {
+                posterPlaceable.place(0, 0)
+                card?.place(x, 0)
+            }
+        } else {
+            layout(width, posterPlaceable.height) {
+                posterPlaceable.place(0, 0)
+                card?.place(0, 0)
+            }
         }
     }
 }
