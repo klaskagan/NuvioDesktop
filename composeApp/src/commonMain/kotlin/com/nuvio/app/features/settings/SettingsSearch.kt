@@ -130,6 +130,66 @@ internal fun settingsSearchEntries(
     }.collectAsStateWithLifecycle()
     val playbackSections = visiblePlaybackSections(isIos, playerSettings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
     val entries = mutableListOf<SettingsSearchEntry>()
+    // Desktop Watch pages redrawn in step 4 (design doc Pages → Watch): the same keys, so Overview cards
+    // keep their ids, with the page's own labels and sections. A null value hides a row desktop lacks.
+    val desktopWatch: Map<String, DesktopRegistryLabel?> = if (!isDesktop) emptyMap() else {
+        val audio = stringResource(Res.string.settings_dest_audio)
+        val video = stringResource(Res.string.settings_dest_video)
+        val p2p = stringResource(Res.string.settings_dest_p2p)
+        val language = stringResource(Res.string.settings_audio_section_language)
+        val output = stringResource(Res.string.settings_audio_section_output)
+        val decoding = stringResource(Res.string.settings_video_section_decoding)
+        val torrents = stringResource(Res.string.settings_p2p_section)
+        val streams = stringResource(Res.string.settings_dest_streams)
+        val picking = stringResource(Res.string.settings_streams_section_picking)
+        val results = stringResource(Res.string.settings_streams_section_results)
+        val player = stringResource(Res.string.settings_dest_player)
+        val controls = stringResource(Res.string.settings_player_section_controls)
+        val end = stringResource(Res.string.settings_player_section_end)
+        val upNext = stringResource(Res.string.settings_dest_up_next)
+        val next = stringResource(Res.string.settings_upnext_section_next)
+        val skipping = stringResource(Res.string.settings_upnext_section_skipping)
+        mapOf(
+            "playback-preferred-audio" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_preferred), audio, language, stringResource(Res.string.settings_audio_preferred_description)),
+            "playback-secondary-audio" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_second), audio, language, stringResource(Res.string.settings_audio_second_description)),
+            "playback-remember-audio-delay" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_remember_delay), audio, output, stringResource(Res.string.settings_audio_remember_delay_description)),
+            // Downmix drives Android's FFmpeg decoder only.
+            "playback-downmix" to null,
+            "playback-decoder-priority" to DesktopRegistryLabel(stringResource(Res.string.settings_video_decoder_priority), video, decoding, stringResource(Res.string.settings_video_decoder_priority_description)),
+            "playback-auto-play-next" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_auto_play), upNext, next),
+            "playback-prefer-binge" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_prefer_group), upNext, next),
+            "playback-threshold-mode" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_prompt), upNext, next, stringResource(Res.string.settings_upnext_prompt_description)),
+            "playback-threshold-percent" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_percentage), upNext, next),
+            "playback-threshold-minutes" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_minutes), upNext, next),
+            "playback-skip-intro" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_skip), upNext, skipping),
+            "playback-anime-skip" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_anime_skip), upNext, skipping),
+            "playback-anime-skip-client" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_anime_skip_client_id), upNext, skipping),
+            "playback-intro-submit" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_submit), upNext, skipping),
+            "playback-introdb-key" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_introdb_key), upNext, skipping),
+            "playback-loading-overlay" to DesktopRegistryLabel(stringResource(Res.string.settings_player_loading_screen), player, controls),
+            "playback-pause-overlay" to DesktopRegistryLabel(stringResource(Res.string.settings_player_pause_overlay), player, controls),
+            "playback-seek-preview" to DesktopRegistryLabel(stringResource(Res.string.settings_player_seek_thumbnails), player, controls),
+            "playback-exo-chapters" to DesktopRegistryLabel(stringResource(Res.string.settings_player_chapters), player, controls),
+            "playback-chapter-title" to DesktopRegistryLabel(stringResource(Res.string.settings_player_chapter_name), player, controls),
+            "playback-movie-recommendations" to DesktopRegistryLabel(stringResource(Res.string.settings_player_recommendations), player, end),
+            "playback-movie-recommendation-timing" to DesktopRegistryLabel(stringResource(Res.string.settings_player_recommendations_timing), player, end),
+            "playback-stream-mode" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_when_play), streams, picking),
+            "playback-regex-pattern" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_pattern), streams, picking),
+            "playback-reuse-last-link" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_reuse), streams, picking),
+            "playback-last-link-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_keep_for), streams, picking),
+            "playback-stream-timeout" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_wait), streams, picking),
+            "playback-source-scope" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_sources), streams, picking),
+            "playback-allowed-addons" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_allowed_addons), streams, picking),
+            "playback-allowed-plugins" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_allowed_plugins), streams, picking),
+            "stream-addon-logo" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_addon_logo), streams, results),
+            "stream-size-badges" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_size_badges), streams, results),
+            "stream-badge-position" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_badge_position), streams, results),
+            "stream-badge-urls" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_badge_packs), streams, results),
+            "playback-p2p-enabled" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_allow), p2p, torrents),
+            "playback-p2p-hide-stats" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_hide_stats), p2p, torrents),
+            "playback-p2p-clear-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_clear), p2p, torrents),
+        )
+    }
 
     fun add(
         key: String,
@@ -140,12 +200,14 @@ internal fun settingsSearchEntries(
         category: String = generalCategory,
         target: SettingsSearchTarget,
     ) {
+        val desktop = desktopWatch[key]
+        if (key in desktopWatch && desktop == null) return
         entries += SettingsSearchEntry(
             key = key,
-            title = title,
-            description = description,
-            page = page,
-            section = section,
+            title = desktop?.title ?: title,
+            description = desktop?.description ?: description,
+            page = desktop?.page ?: page,
+            section = desktop?.section ?: section,
             category = (target as? SettingsSearchTarget.Page)?.page?.category?.let(categories::getValue) ?: category,
             icon = target.icon,
             target = target,
@@ -810,6 +872,57 @@ internal fun settingsSearchEntries(
             PlaybackSearchRow("introdb-key", stringResource(Res.string.settings_playback_introdb_api_key), stringResource(Res.string.settings_playback_introdb_api_key_description)),
         ),
     )
+    if (isDesktop) {
+        val video = stringResource(Res.string.settings_dest_video)
+        if (com.nuvio.app.isWindows) {
+            val rtx = stringResource(Res.string.settings_video_section_rtx)
+            addRow(SettingsPage.PlaybackVideo, "video-rtx-super-resolution", stringResource(Res.string.settings_playback_nvidia_rtx_super_resolution),
+                stringResource(Res.string.settings_playback_nvidia_rtx_super_resolution_desc), video, rtx, generalCategory)
+            addRow(SettingsPage.PlaybackVideo, "video-rtx-hdr", stringResource(Res.string.settings_playback_nvidia_rtx_hdr),
+                stringResource(Res.string.settings_playback_nvidia_rtx_hdr_desc), video, rtx, generalCategory)
+        }
+        // Streams & sources rows desktop's search lacked.
+        val streamsPageLabel = stringResource(Res.string.settings_dest_streams)
+        val failsSection = stringResource(Res.string.settings_streams_section_fails)
+        val resultsSection = stringResource(Res.string.settings_streams_section_results)
+        addRow(SettingsPage.PlaybackStreamSelection, "playback-fallback-next", stringResource(Res.string.settings_streams_try_next),
+            stringResource(Res.string.settings_playback_fallback_next_source_description), streamsPageLabel, failsSection, generalCategory)
+        addRow(SettingsPage.PlaybackStreamSelection, "playback-fallback-max-sources", stringResource(Res.string.settings_streams_sources_to_try),
+            "", streamsPageLabel, failsSection, generalCategory)
+        addRow(SettingsPage.PlaybackStreamSelection, "playback-fallback-startup-timeout", stringResource(Res.string.settings_streams_start_time),
+            "", streamsPageLabel, failsSection, generalCategory)
+        addRow(SettingsPage.Streams, "stream-badges-in-player", stringResource(Res.string.settings_streams_badges_in_player),
+            stringResource(Res.string.settings_stream_badges_in_player_description), streamsPageLabel, resultsSection, generalCategory)
+        addRow(SettingsPage.Streams, "stream-player-badge-pack", stringResource(Res.string.settings_streams_player_pack),
+            "", streamsPageLabel, resultsSection, generalCategory)
+        // Player rows desktop's search lacked (desktop shows them on the Player page).
+        val playerPage = stringResource(Res.string.settings_dest_player)
+        val controlsSection = stringResource(Res.string.settings_player_section_controls)
+        addRow(SettingsPage.PlaybackInterface, "playback-loading-status", stringResource(Res.string.settings_player_loading_steps),
+            stringResource(Res.string.playback_show_loading_status_sub), playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackInterface, "playback-parental-guide", stringResource(Res.string.settings_player_content_warnings),
+            stringResource(Res.string.settings_playback_parental_guide_description), playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackInterface, "playback-hold-to-speed", stringResource(Res.string.settings_player_hold_to_speed),
+            stringResource(Res.string.settings_player_hold_to_speed_description), playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackInterface, "playback-hold-speed", stringResource(Res.string.settings_player_hold_speed),
+            "", playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackPlayer, "player-football-lineups", stringResource(Res.string.settings_player_section_lineups),
+            stringResource(Res.string.football_lineups_pitchapi_key_description), playerPage, stringResource(Res.string.settings_player_section_lineups), generalCategory)
+        val upNextPage = stringResource(Res.string.settings_dest_up_next)
+        val nextSection = stringResource(Res.string.settings_upnext_section_next)
+        addRow(SettingsPage.PlaybackUpNext, "playback-auto-play-fallback", stringResource(Res.string.settings_upnext_fallback),
+            stringResource(Res.string.settings_playback_auto_play_next_episode_fallback_description), upNextPage, nextSection, generalCategory)
+        addRow(SettingsPage.PlaybackUpNext, "playback-reuse-binge", stringResource(Res.string.settings_upnext_reuse_group),
+            stringResource(Res.string.settings_playback_reuse_binge_group_description), upNextPage, nextSection, generalCategory)
+        addRow(SettingsPage.PlaybackUpNext, "playback-preload-next", stringResource(Res.string.settings_upnext_preload),
+            stringResource(Res.string.settings_playback_preload_next_episode_description), upNextPage, nextSection, generalCategory)
+        addRow(SettingsPage.PlaybackSkipSegments, "playback-auto-skip-segments", stringResource(Res.string.settings_upnext_auto_skip),
+            stringResource(Res.string.settings_upnext_auto_skip_description), upNextPage, stringResource(Res.string.settings_upnext_section_skipping), generalCategory)
+        val downloads = stringResource(Res.string.settings_dest_downloads)
+        val storage = stringResource(Res.string.settings_downloads_section)
+        addRow(SettingsPage.Downloads, "downloads-folder", stringResource(Res.string.settings_downloads_folder), "", downloads, storage, generalCategory)
+        addRow(SettingsPage.Downloads, "downloads-space", stringResource(Res.string.settings_downloads_space), "", downloads, storage, generalCategory)
+    }
     // P2P streaming's rows (missing from search until the Overview check, 29 Nov).
     addPlaybackRows(
         addRow = ::addRow,
@@ -1486,3 +1599,6 @@ private fun settingsSearchResults(
 private fun SettingsSearchEntry.resultDescription(): String {
     return description.ifBlank { contextLabel }
 }
+
+/** A desktop page's own wording for a registry row (see `desktopWatch` in [settingsSearchEntries]). */
+internal class DesktopRegistryLabel(val title: String, val page: String, val section: String, val description: String? = null)

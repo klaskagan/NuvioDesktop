@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
+import com.nuvio.app.features.streams.StreamBadgePlacement
+import com.nuvio.app.features.streams.StreamAutoPlayMode
+import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
 import com.nuvio.app.core.ui.TopBarBackground
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.DesktopNavigationLayout
@@ -299,6 +303,18 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
     val topBarOptions = TopBarBackground.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
     val backdrops = ShellBackdropMode.entries.associate { it.name to stringResource(it.labelRes) }
     val transitions = NavTransitionStyle.entries.associate { it.name to stringResource(it.labelRes) }
+    val decoderOptions = listOf(
+        RedesignMenuOption("0", stringResource(Res.string.settings_playback_decoder_device_only)),
+        RedesignMenuOption("1", stringResource(Res.string.settings_playback_decoder_prefer_device)),
+        RedesignMenuOption("2", stringResource(Res.string.settings_playback_decoder_prefer_app)),
+    )
+    val thresholdModes = NextEpisodeThresholdMode.entries.associate { it.name to stringResource(it.labelRes) }
+    val streamBadges by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val streamModes = StreamAutoPlayMode.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
+    val badgePlacements = mapOf(
+        StreamBadgePlacement.TOP.name to stringResource(Res.string.settings_stream_badge_position_top),
+        StreamBadgePlacement.BOTTOM.name to stringResource(Res.string.settings_stream_badge_position_bottom),
+    )
     var p2pConsent by remember { mutableStateOf(false) }
     if (p2pConsent) {
         P2pConsentDialog(
@@ -467,6 +483,42 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         }))
         put("navigation-page-transition", OverviewKeyedControl(OverviewControl.Choice(transitions.keys.toList(), pageTransition.name, transitions) { name ->
             NavTransitionStyle.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setPageTransition)
+        }))
+        // Watch: Audio and Video (redrawn in step 4).
+        put("playback-remember-audio-delay", OverviewKeyedControl(OverviewControl.Toggle(player.rememberAudioDelayPerDevice, PlayerSettingsRepository::setRememberAudioDelayPerDevice)))
+        put("playback-decoder-priority", OverviewKeyedControl(menu(decoderOptions, player.decoderPriority.toString()) { it.toIntOrNull()?.let(PlayerSettingsRepository::setDecoderPriority) }))
+        put("video-rtx-super-resolution", OverviewKeyedControl(OverviewControl.Toggle(player.nvidiaRtxSuperResolutionEnabled, PlayerSettingsRepository::setNvidiaRtxSuperResolutionEnabled)))
+        put("video-rtx-hdr", OverviewKeyedControl(OverviewControl.Toggle(player.nvidiaRtxHdrEnabled, PlayerSettingsRepository::setNvidiaRtxHdrEnabled)))
+        // Watch: Up next & skipping. The two keys open their field on the page.
+        put("playback-auto-play-fallback", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayNextEpisodeFallbackEnabled, PlayerSettingsRepository::setStreamAutoPlayNextEpisodeFallbackEnabled)))
+        put("playback-prefer-binge", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayPreferBingeGroup, PlayerSettingsRepository::setStreamAutoPlayPreferBingeGroup)))
+        put("playback-reuse-binge", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayReuseBingeGroup, PlayerSettingsRepository::setStreamAutoPlayReuseBingeGroup)))
+        put("playback-preload-next", OverviewKeyedControl(OverviewControl.Toggle(player.preloadNextEpisodeSources, PlayerSettingsRepository::setPreloadNextEpisodeSources)))
+        put("playback-threshold-mode", OverviewKeyedControl(OverviewControl.Choice(thresholdModes.keys.toList(), player.nextEpisodeThresholdMode.name, thresholdModes) { name ->
+            NextEpisodeThresholdMode.entries.firstOrNull { it.name == name }?.let(PlayerSettingsRepository::setNextEpisodeThresholdMode)
+        }))
+        put("playback-anime-skip", OverviewKeyedControl(OverviewControl.Toggle(player.animeSkipEnabled, PlayerSettingsRepository::setAnimeSkipEnabled)))
+        put("playback-intro-submit", OverviewKeyedControl(OverviewControl.Toggle(player.introSubmitEnabled, PlayerSettingsRepository::setIntroSubmitEnabled)))
+        // Watch: Player.
+        put("playback-loading-overlay", OverviewKeyedControl(OverviewControl.Toggle(player.showLoadingOverlay, PlayerSettingsRepository::setShowLoadingOverlay)))
+        put("playback-loading-status", OverviewKeyedControl(OverviewControl.Toggle(player.showPlayerLoadingStatus, PlayerSettingsRepository::setShowPlayerLoadingStatus)))
+        put("playback-pause-overlay", OverviewKeyedControl(OverviewControl.Toggle(player.pauseOverlayEnabled, PlayerSettingsRepository::setPauseOverlayEnabled)))
+        put("playback-seek-preview", OverviewKeyedControl(OverviewControl.Toggle(player.seekPreviewEnabled, PlayerSettingsRepository::setSeekPreviewEnabled)))
+        put("playback-exo-chapters", OverviewKeyedControl(OverviewControl.Toggle(player.androidExoChaptersEnabled, PlayerSettingsRepository::setAndroidExoChaptersEnabled)))
+        put("playback-chapter-title", OverviewKeyedControl(OverviewControl.Toggle(player.chapterTitleEnabled, PlayerSettingsRepository::setChapterTitleEnabled)))
+        put("playback-parental-guide", OverviewKeyedControl(OverviewControl.Toggle(player.showParentalGuide, PlayerSettingsRepository::setShowParentalGuide)))
+        put("playback-hold-to-speed", OverviewKeyedControl(OverviewControl.Toggle(player.holdToSpeedEnabled, PlayerSettingsRepository::setHoldToSpeedEnabled)))
+        put("playback-movie-recommendations", OverviewKeyedControl(OverviewControl.Toggle(player.movieRecommendationsEnabled, PlayerSettingsRepository::setMovieRecommendationsEnabled)))
+        // Watch: Streams & sources. Pattern, allowed addons and plugins and badge packs open their editors on the page.
+        put("playback-stream-mode", OverviewKeyedControl(menu(streamModes, player.streamAutoPlayMode.name) { name ->
+            StreamAutoPlayMode.entries.firstOrNull { it.name == name }?.let(PlayerSettingsRepository::setStreamAutoPlayMode)
+        }))
+        put("playback-reuse-last-link", OverviewKeyedControl(OverviewControl.Toggle(player.streamReuseLastLinkEnabled, PlayerSettingsRepository::setStreamReuseLastLinkEnabled)))
+        put("playback-fallback-next", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayFallbackOnFailure, PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure)))
+        put("stream-addon-logo", OverviewKeyedControl(OverviewControl.Toggle(streamBadges.showAddonLogo, StreamBadgeSettingsRepository::setShowAddonLogo)))
+        put("stream-size-badges", OverviewKeyedControl(OverviewControl.Toggle(streamBadges.showFileSizeBadges, StreamBadgeSettingsRepository::setShowFileSizeBadges)))
+        put("stream-badge-position", OverviewKeyedControl(OverviewControl.Choice(badgePlacements.keys.toList(), streamBadges.badgePlacement.name, badgePlacements) { name ->
+            StreamBadgePlacement.entries.firstOrNull { it.name == name }?.let(StreamBadgeSettingsRepository::setBadgePlacement)
         }))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
