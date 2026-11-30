@@ -154,6 +154,22 @@ class DetailBoardSideColumnUiTest {
         // Movie frame: the Collection rows read "2021 · This film"; Tonight says "Not started".
         onNodeWithText("2021 · This film", useUnmergedTree = true).assertExists()
         onNodeWithTag("detail_board_tonight_status", useUnmergedTree = true).assertTextEquals("Not started")
+        val button = onNodeWithTag("detail_board_more_actions").assertIsDisplayed()
+        button.performClick()
+        mainClock.advanceTimeBy(450)
+        val menu = onNodeWithTag("detail_board_title_menu").assertIsDisplayed()
+        assertTrue(menu.getUnclippedBoundsInRoot().top >= button.getUnclippedBoundsInRoot().bottom)
+        onNodeWithTag("detail_title_menu_copy").assertIsDisplayed()
+        onNodeWithTag("detail_title_menu_restart").assertDoesNotExist()
+        onNodeWithTag("detail_mark_dropped").assertDoesNotExist()
+        onNodeWithTag("detail_board_popover_dim", useUnmergedTree = true)
+            .performTouchInput { click(androidx.compose.ui.geometry.Offset(20f, 20f)) }
+        mainClock.advanceTimeBy(450)
+        menu.assertDoesNotExist()
+        onNodeWithTag("detail_board_featured").performMouseInput { rightClick(center) }
+        mainClock.advanceTimeBy(450)
+        menu.assertIsDisplayed()
+
     }
 
     private fun checkSideTiles(meta: MetaDetails, tiles: List<String>, extra: ComposeUiTest.() -> Unit = {}) = runDesktopComposeUiTest(width = 1360, height = 850) {

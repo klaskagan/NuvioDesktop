@@ -324,6 +324,7 @@ internal fun BoardActionPill(
     onLongClick: (() -> Unit)? = null,
     /** Only the icon, while the Rate strip borrows the row's width. */
     iconOnly: Boolean = false,
+    outlined: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -340,7 +341,7 @@ internal fun BoardActionPill(
     val end by animateDpAsState(if (iconOnly) 13.dp else 18.dp, tween(BoardMotionMillis, easing = FastOutSlowInEasing), label = "board_action_end")
     val start by animateDpAsState(if (iconOnly) 13.dp else 14.dp, tween(BoardMotionMillis, easing = FastOutSlowInEasing), label = "board_action_start")
     Row(
-        modifier.height(44.dp).clip(CircleShape).background(fill).border(1.dp, RedesignColors.hairline, CircleShape)
+        modifier.height(44.dp).clip(CircleShape).background(fill).border(1.dp, if (outlined) RedesignColors.textMuted else RedesignColors.hairline, CircleShape)
             .boardClickable(interaction, onClick, onLongClick)
             .semantics { contentDescription = label }
             .padding(start = start, end = end),
@@ -379,6 +380,7 @@ internal fun BoxScope.DetailFeatureTile(
     onToggleExpanded: () -> Unit,
     onBack: () -> Unit,
     onArtworkLoaded: (androidx.compose.ui.graphics.painter.Painter) -> Unit,
+    onContextMenu: (() -> Unit)? = null,
     titleBlock: @Composable ColumnScope.() -> Unit,
 ) {
     val trailerAlpha by animateFloatAsState(if (trailerReady) 1f else 0f, tween(BoardMotionMillis), label = "board_trailer_alpha")
@@ -405,7 +407,7 @@ internal fun BoxScope.DetailFeatureTile(
             ),
         ),
     )
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrimAlpha }.background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0x99060708))))
+    Box(Modifier.fillMaxSize().secondaryClick(onContextMenu.takeUnless { expanded }).graphicsLayer { alpha = scrimAlpha }.background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0x99060708))))
 
     NuvioBackButton(
         onClick = onBack,
@@ -844,7 +846,6 @@ private val YourWayCellGap = 6.dp
  */
 @Composable
 internal fun DetailYourWayTile(actions: List<DetailSecondaryAction>, modifier: Modifier = Modifier) {
-    val shown = actions.take(YourWayMaxActions)
     var tileBounds by remember { mutableStateOf(Rect.Zero) }
     Column(
         modifier.boardTile().animateContentSize(tween(BoardMotionMillis, easing = FastOutSlowInEasing))
@@ -854,7 +855,7 @@ internal fun DetailYourWayTile(actions: List<DetailSecondaryAction>, modifier: M
         BoardKicker(stringResource(Res.string.detail_board_your_way), modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(YourWayCellGap)) {
-            shown.chunked(YourWayColumns).forEach { row ->
+            actions.take(YourWayMaxActions).chunked(YourWayColumns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(YourWayCellGap)) {
                     row.forEach { action -> YourWayCell(action, { tileBounds }, Modifier.weight(1f)) }
                     repeat(YourWayColumns - row.size) { Spacer(Modifier.weight(1f)) }

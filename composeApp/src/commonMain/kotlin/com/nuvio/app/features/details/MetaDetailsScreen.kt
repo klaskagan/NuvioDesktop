@@ -1,5 +1,25 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
+import nuvio.composeapp.generated.resources.detail_board_pick_stream_for
+import nuvio.composeapp.generated.resources.detail_board_restart_episode
+import nuvio.composeapp.generated.resources.detail_board_copy_link
+import nuvio.composeapp.generated.resources.detail_board_link_copied
+import nuvio.composeapp.generated.resources.cw_action_remove_from_continue_watching
+import nuvio.composeapp.generated.resources.cw_action_start_from_beginning
+import nuvio.composeapp.generated.resources.hero_mark_watched
+import nuvio.composeapp.generated.resources.hero_mark_unwatched
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDropConfirmation
+import com.nuvio.app.features.wetrakr.weTrakrDropAction
+import androidx.compose.material.icons.filled.VisibilityOff
+import com.nuvio.app.features.details.components.DetailSecondaryAction
+import nuvio.composeapp.generated.resources.we_trakr_drop_action
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import androidx.compose.animation.AnimatedContent
 import com.nuvio.app.core.ui.rememberRedesignMenuSurface
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
@@ -309,6 +329,7 @@ fun MetaDetailsScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
+    onRestartPlayback: ((type: String, videoId: String, parentMetaId: String, parentMetaType: String, title: String, logo: String?, poster: String?, background: String?, seasonNumber: Int?, episodeNumber: Int?, episodeTitle: String?, episodeThumbnail: String?, pauseDescription: String?, resumePositionMs: Long?) -> Unit)? = null,
 ) {
     val playbackAvailability = rememberPlaybackAvailability()
     val shuffleProfile by remember {
@@ -391,6 +412,8 @@ fun MetaDetailsScreen(
     var commentsError by remember(type, id) { mutableStateOf<String?>(null) }
     var selectedComment by remember(type, id) { mutableStateOf<TraktCommentReview?>(null) }
     val detailsScope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val requestMarkDropped = rememberWeTrakrDropConfirmation(type to id)
     var showLibraryListPicker by remember(type, id) { mutableStateOf(false) }
     var pickerTabs by remember(type, id) { mutableStateOf<List<TrackingLibraryTab>>(emptyList()) }
     var pickerMembership by remember(type, id) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
@@ -1493,6 +1516,7 @@ fun MetaDetailsScreen(
                 // Simkl when it is the chosen source), written to the same setting as Settings → Tracking.
                 // The pool loads once per title, connection and source; until it arrives the title's own
                 // recommendations stand in when they came from that source.
+                val droppedFilter = rememberWeTrakrDroppedFilter()
                 val traktConnectedForPool = traktAuthUiState.mode == TraktConnectionMode.CONNECTED
                 val moreLikeThisSources = remember(tmdbSettingsUiState.enabled, tmdbSettingsUiState.useMoreLikeThis, traktConnectedForPool, trackingSettingsUiState.moreLikeThisSource, meta.moreLikeThisSource) {
                     buildList {
@@ -1511,15 +1535,23 @@ fun MetaDetailsScreen(
                 LaunchedEffect(meta.id, traktConnectedForPool, moreLikeThisSource, isDesktop) {
                     if (!isDesktop || recommendationPool != null) return@LaunchedEffect
                     recommendationPool = runCatching {
-                        UnwatchedRecommendations.load(meta, traktConnectedForPool, watchedUiState.watchedKeys, ProfileRepository.activeProfileId, moreLikeThisSource)
+                        UnwatchedRecommendations.load(
+                            meta, traktConnectedForPool, watchedUiState.watchedKeys,
+                            ProfileRepository.activeProfileId, moreLikeThisSource,
+                            isExcluded = { droppedFilter?.contains(it) == true },
+                        )
                     }.getOrElse { RecommendationPool(emptyList(), setOfNotNull(meta.imdbId), emptySet()) }
                 }
-                val shownRecommendationPool = recommendationPool
+                val rawRecommendationPool = recommendationPool
                     ?: RecommendationPool(
                         meta.moreLikeThis.takeIf { meta.moreLikeThisSource == moreLikeThisSource }.orEmpty(),
                         setOfNotNull(meta.imdbId),
                         emptySet(),
                     )
+                val shownRecommendationPool = remember(rawRecommendationPool, droppedFilter) {
+                    droppedFilter?.let { rawRecommendationPool.copy(items = it.visible(rawRecommendationPool.items)) }
+                        ?: rawRecommendationPool
+                }
                 val moreLikeThisUnwatched = remember(shownRecommendationPool, meta, watchedUiState.watchedKeys, fullyWatchedSeriesKeys) {
                     UnwatchedRecommendations.unwatched(shownRecommendationPool, meta, watchedUiState.watchedKeys, fullyWatchedSeriesKeys)
                 }
@@ -1592,9 +1624,18 @@ fun MetaDetailsScreen(
                     }
                 }
 
+                val markDroppedAction = weTrakrDropAction(meta.ratingReference(), detailsScope)?.let {
+                    DetailSecondaryAction(
+                        label = stringResource(Res.string.we_trakr_drop_action),
+                        icon = Icons.Default.VisibilityOff,
+                        onClick = { requestMarkDropped(it) },
+                        tag = "detail_mark_dropped",
+                    )
+                }
                 val sectionArgs = DetailSectionArgs(
+                    markDroppedAction = markDroppedAction,
                     isMdbListActive = mdbListSettings.isActive,
-                    meta = meta,
+                    meta = droppedFilter?.let { meta.copy(moreLikeThis = it.visible(meta.moreLikeThis)) } ?: meta,
                     playButtonLabel = playButtonLabel,
                     isPrimaryPlayEnabled = isPrimaryPlayEnabled,
                     isSaved = isSaved,
@@ -2003,12 +2044,87 @@ fun MetaDetailsScreen(
                     // With autoplay on, Play keeps starting playback and choosing a source opens Quick pick.
                     // With autoplay off, Play itself opens Quick pick in place of the full list.
                     // Built on boardContentArgs, so the tabs shown and the tabs' content read the same inputs.
+                    val titleEpisodeCode = seriesAction?.let { action ->
+                        val season = action.seasonNumber ?: return@let null
+                        val episode = action.episodeNumber ?: return@let null
+                        stringResource(Res.string.detail_board_episode_code, season, episode)
+                    }
+                    val canRestartTitle = isPrimaryPlayEnabled && onRestartPlayback != null &&
+                        (yourWayProgress?.progressFraction ?: 0f) > 0f
+                    val restartTitleAction = if (useBoard && canRestartTitle) {
+                        BoardMenuAction(
+                            label = if (titleEpisodeCode != null) {
+                                stringResource(Res.string.detail_board_restart_episode, titleEpisodeCode)
+                            } else stringResource(Res.string.cw_action_start_from_beginning),
+                            icon = Icons.Rounded.Replay,
+                            tag = "detail_title_menu_restart",
+                        ) {
+                            val action = seriesAction.takeIf { yourWayIsSeries }
+                            onRestartPlayback?.invoke(
+                                meta.type, primaryVideoId, meta.id, meta.type, meta.name, meta.logo,
+                                meta.poster, meta.background, action?.seasonNumber, action?.episodeNumber,
+                                action?.episodeTitle, action?.episodeThumbnail,
+                                if (action != null) seriesPauseDescription else meta.description, 0L,
+                            )
+                        }
+                    } else null
+                    val titleMenuActions = if (useBoard) buildList {
+                        val season = seriesAction?.seasonNumber ?: currentEpisodeListSeason
+                        val episodes = if (hasEpisodes && season != null) {
+                            remember(meta, season, todayIsoDate) {
+                                meta.releasedEpisodesForSeason(season, todayIsoDate)
+                            }
+                        } else emptyList()
+                        if (season != null && episodes.isNotEmpty()) {
+                            val watched = remember(meta, episodes, watchedUiState.watchedKeys, progressByVideoId) {
+                                areEpisodesWatchedForActions(meta, episodes, watchedUiState.watchedKeys, progressByVideoId)
+                            }
+                            val label = if (season > 0) stringResource(Res.string.episodes_season, season)
+                                else stringResource(Res.string.episodes_specials)
+                            add(BoardMenuAction(
+                                stringResource(if (watched) Res.string.episode_mark_season_unwatched else Res.string.episode_mark_season_watched, label),
+                                Icons.Rounded.CheckCircleOutline, "detail_title_menu_watched", separatorBefore = true,
+                            ) { WatchingActions.toggleSeasonWatched(meta, episodes, watched) })
+                        } else if (!hasEpisodes && !yourWayIsSeries) {
+                            add(BoardMenuAction(
+                                stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
+                                Icons.Rounded.CheckCircleOutline, "detail_title_menu_watched", separatorBefore = true,
+                                onClick = toggleWatched,
+                            ))
+                        }
+                        val resumeEntry = yourWayProgress?.takeIf { it.progressFraction > 0f }
+                        if (resumeEntry != null) {
+                            add(BoardMenuAction(
+                                stringResource(Res.string.cw_action_remove_from_continue_watching),
+                                Icons.Rounded.Close, "detail_title_menu_remove",
+                            ) { WatchProgressRepository.removeProgress(contentId = resumeEntry.parentMetaId) })
+                        }
+                        markDroppedAction?.let { action ->
+                            add(BoardMenuAction(action.label, action.icon, "detail_mark_dropped", onClick = action.onClick))
+                        }
+                        val copiedMessage = stringResource(Res.string.detail_board_link_copied)
+                        add(BoardMenuAction(
+                            stringResource(Res.string.detail_board_copy_link),
+                            Icons.Rounded.ContentCopy, "detail_title_menu_copy", separatorBefore = isNotEmpty(),
+                        ) {
+                            clipboard.setText(AnnotatedString(buildMetaDeepLinkUrl(meta.type, meta.id)))
+                            NuvioToastController.show(copiedMessage)
+                        })
+                    } else emptyList()
                     val boardSectionArgs = (if (openQuickPick == null) boardContentArgs else boardContentArgs.copy(
                         onPrimaryPlayClick = if (showManualPlayOption || hasPlayableDownload) onPrimaryPlayClick else openQuickPick,
                         onPrimaryPlayLongClick = openQuickPick.takeIf { showManualPlayOption },
                         onSourcesAt = openQuickPick?.takeIf { showManualPlayOption }?.let { { cell: Rect -> openQuickPick(); quickPickAnchor = cell } },
                         onAllSources = onPrimaryPlayLongClick,
                     )).copy(
+                        titleMenuActions = titleMenuActions,
+                        restartTitleAction = restartTitleAction,
+                        chooseTitleSource = openQuickPick?.takeIf { isPrimaryPlayEnabled }?.let { open ->
+                            { anchor: Rect -> open(); quickPickAnchor = anchor }
+                        },
+                        chooseTitleSourceSubtitle = titleEpisodeCode?.let {
+                            stringResource(Res.string.detail_board_pick_stream_for, it)
+                        },
                         onEpisodeCardStyleChange = MetaScreenSettingsRepository::setEpisodeCardStyle,
                         onEpisodeClickAt = onBoardEpisodeClick,
                         onEpisodeMenuAt = { video, anchor ->
@@ -2181,6 +2297,7 @@ fun MetaDetailsScreen(
                                                             onWatchedClick = toggleWatched,
                                                             onSaveClick = toggleSaved,
                                                             onSaveLongClick = openLibraryListPicker,
+                                                            markDroppedAction = markDroppedAction,
                                                         )
                                                     }
                                                 } else {

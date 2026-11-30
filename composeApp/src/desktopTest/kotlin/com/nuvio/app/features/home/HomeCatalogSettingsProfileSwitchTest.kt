@@ -28,6 +28,23 @@ class HomeCatalogSettingsProfileSwitchTest {
     }
 
     @Test
+    fun hideDroppedDefaultsOffAndPersistsOnlyForItsProfile() {
+        assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
+        HomeCatalogSettingsStorage.savePayload("{}", profileId = 41)
+        HomeCatalogSettingsStorage.savePayload("{}", profileId = 42)
+        fun readProfile(id: Int): Boolean {
+            profileField.setInt(ProfileRepository, id)
+            HomeCatalogSettingsRepository.onProfileChanged()
+            HomeCatalogSettingsRepository.snapshot()
+            return HomeCatalogSettingsRepository.uiState.value.hideDroppedTitles
+        }
+        assertEquals(false, readProfile(41))
+        HomeCatalogSettingsRepository.setHideDroppedTitles(true)
+        assertEquals(false, readProfile(42))
+        assertEquals(true, readProfile(41))
+    }
+
+    @Test
     fun returningToAProfileKeepsItsHeroCatalogs() = runBlocking {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
         CollectionRepository.clearLocalState()

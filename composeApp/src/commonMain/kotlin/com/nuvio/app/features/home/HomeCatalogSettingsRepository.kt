@@ -50,6 +50,7 @@ data class HomeCatalogSettingsUiState(
     val seasonalCollectionsEnabled: Boolean = true,
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
+    val hideDroppedTitles: Boolean = false,
     val items: List<HomeCatalogSettingsItem> = emptyList(),
     val rowStyles: Map<String, HomeRowStyle> = emptyMap(),
     /** A row's own line under its name (Editorial band), by row key. */
@@ -105,6 +106,7 @@ private data class StoredHomeCatalogSettingsPayload(
     val seasonalCollectionsEnabled: Boolean = true,
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
+    val hideDroppedTitles: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
     val appliedCollectionOrder: List<String>? = null,
     val rowStyles: Map<String, String> = emptyMap(),
@@ -157,6 +159,7 @@ object HomeCatalogSettingsRepository {
     private var heroEnabled = true
     private var showCatalogType = true
     private var hideUnreleasedContent = false
+    private var hideDroppedTitles = false
 
     fun onProfileChanged() {
         resetState()
@@ -178,6 +181,7 @@ object HomeCatalogSettingsRepository {
         heroEnabled = true
         showCatalogType = true
         hideUnreleasedContent = false
+        hideDroppedTitles = false
         definitions = emptyList()
         collectionDefinitions = emptyList()
         snapshotRef.value = emptySnapshot
@@ -282,6 +286,14 @@ object HomeCatalogSettingsRepository {
         HomeCatalogSettingsSyncService.triggerPush()
     }
 
+    fun setHideDroppedTitles(enabled: Boolean) {
+        ensureLoaded()
+        if (hideDroppedTitles == enabled) return
+        hideDroppedTitles = enabled
+        publish()
+        persist()
+    }
+
     fun setHideUnreleasedContent(enabled: Boolean) {
         ensureLoaded()
         if (hideUnreleasedContent == enabled) return
@@ -369,6 +381,7 @@ object HomeCatalogSettingsRepository {
         heroEnabled = true
         showCatalogType = true
         hideUnreleasedContent = false
+        hideDroppedTitles = false
         preferences = emptyMap()
         normalizePreferences()
         reconcileCollectionOrder()
@@ -486,6 +499,7 @@ object HomeCatalogSettingsRepository {
             heroEnabled = parsedPayload.heroEnabled
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
+            hideDroppedTitles = parsedPayload.hideDroppedTitles
             preferences = parsedPayload.items.associateBy { it.key }
             publish()
             return
@@ -604,6 +618,7 @@ object HomeCatalogSettingsRepository {
             heroEnabled = heroEnabled,
             showCatalogType = showCatalogType,
             hideUnreleasedContent = hideUnreleasedContent,
+            hideDroppedTitles = hideDroppedTitles,
             items = items,
             rowStyles = rowStyles.mapValues { HomeRowStyle.fromId(it.value) },
             rowDescriptions = rowDescriptions,
@@ -619,6 +634,7 @@ object HomeCatalogSettingsRepository {
                 heroEnabled = heroEnabled,
                 showCatalogType = showCatalogType,
                 hideUnreleasedContent = hideUnreleasedContent,
+                hideDroppedTitles = hideDroppedTitles,
                 items = preferences.values.sortedBy { it.order },
                 appliedCollectionOrder = appliedCollectionOrder,
                 rowStyles = rowStyles,

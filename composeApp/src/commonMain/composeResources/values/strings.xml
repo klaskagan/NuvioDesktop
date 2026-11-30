@@ -3569,4 +3569,16 @@
     <string name="person_board_more">More</string>
     <string name="person_board_open_on">Open on %1$s</string>
     <string name="person_board_links_subtitle">Open this person elsewhere</string>
+    <string name="we_trakr_drop_action">Mark as dropped</string>
+    <string name="we_trakr_drop_confirm">This will replace the title’s current viewing status on WeTrakr.</string>
+    <string name="we_trakr_drop_saved">WeTrakr status changed to Dropped</string>
+    <string name="we_trakr_drop_failed">Could not mark this title as dropped on WeTrakr</string>
+    <string name="hide_dropped_titles">Hide dropped titles</string>
+    <string name="hide_dropped_titles_description">Hide movies and shows marked Dropped on WeTrakr from discovery.</string>
+    <string name="detail_board_more_actions">More actions</string>
+    <string name="detail_board_save_to_list">Save to list…</string>
+    <string name="detail_board_pick_stream_for">Pick a stream for %1$s</string>
+    <string name="detail_board_restart_episode">Start %1$s from the beginning</string>
+    <string name="detail_board_copy_link">Copy link</string>
+    <string name="detail_board_link_copied">Title link copied</string>
 </resources>

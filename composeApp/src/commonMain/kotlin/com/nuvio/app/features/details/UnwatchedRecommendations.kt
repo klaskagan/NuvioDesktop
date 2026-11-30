@@ -34,6 +34,7 @@ internal object UnwatchedRecommendations {
         watchedKeys: Set<String>,
         profileId: Int,
         source: MoreLikeThisSource? = null,
+        isExcluded: (MetaPreview) -> Boolean = { false },
     ): RecommendationPool {
         val isSeries = meta.type == "series"
         val tmdbType = if (isSeries) "tv" else "movie"
@@ -65,7 +66,7 @@ internal object UnwatchedRecommendations {
             MovieRecommendationRules.appendFallbackPages(
                 primary = primary,
                 hasEnough = {
-                    MovieRecommendationRules.candidates(it, meta.id, watchedKeys + extraWatched, aliases, previewType).size ==
+                    MovieRecommendationRules.candidates(it.filterNot(isExcluded), meta.id, watchedKeys + extraWatched, aliases, previewType).size ==
                         MovieRecommendationRules.LIMIT
                 },
             ) { page ->

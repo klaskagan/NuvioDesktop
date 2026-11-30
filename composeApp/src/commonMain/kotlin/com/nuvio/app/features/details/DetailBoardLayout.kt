@@ -1,5 +1,11 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.material.icons.rounded.MoreHoriz
+import com.nuvio.app.features.details.components.BoardMenuAction
+import com.nuvio.app.features.details.components.BoardMenuPanel
+import com.nuvio.app.features.details.components.LocalPopoverNub
+import nuvio.composeapp.generated.resources.detail_board_more_actions
+import nuvio.composeapp.generated.resources.detail_board_save_to_list
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.animation.AnimatedVisibility
@@ -476,6 +482,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
             if (yourWay.isNotEmpty()) DetailYourWayTile(yourWay, if (filled) Modifier.fillMaxWidth() else fill(DetailBoardTileHeights.YourWay))
         },
     ) {
+        val moreState = remember(meta.id) { MutableTransitionState(false) }
         DetailFeatureTile(
             meta = meta,
             expanded = board.expanded,
@@ -500,6 +507,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
             onToggleExpanded = board.onToggleExpanded,
             onBack = board.onBack,
             onArtworkLoaded = board.onArtworkLoaded,
+            onContextMenu = { moreState.targetState = true }.takeIf { args.titleMenuActions.isNotEmpty() },
         ) {
             BoardTitleLogo(meta, height = 104.dp, maxWidth = 440.dp)
             Spacer(Modifier.height(14.dp))
@@ -579,6 +587,47 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                 // Rate B rates the whole title; episodes are rated from their card's menu.
                 if (ratingState.isAvailable || favoriteState.isAvailable) {
                     BoardRateControl(media = ratingMedia, rating = ratingState, favorite = favoriteState, onOpenChange = { rateOpen = it })
+                }
+                if (args.titleMenuActions.isNotEmpty()) {
+                    var moreBounds by remember(meta.id) { mutableStateOf(Rect.Zero) }
+                    BoardActionPill(
+                        label = stringResource(Res.string.detail_board_more_actions),
+                        icon = Icons.Rounded.MoreHoriz,
+                        onClick = { moreState.targetState = !moreState.targetState },
+                        iconOnly = true,
+                        outlined = moreState.targetState,
+                        modifier = Modifier.testTag("detail_board_more_actions").onGloballyPositioned { moreBounds = it.boundsInWindow() },
+                    )
+                    val dismiss = { moreState.targetState = false }
+                    BoardAnchoredPopover(moreState, moreBounds, moreBounds, BoardPopoverPlacement.Below, dismiss) {
+                        val nub = LocalPopoverNub.current
+                        val surface = LocalRedesignMenuSurface.current
+                        BoardMenuPanel(
+                            title = null,
+                            modifier = Modifier.width(286.dp).popoverNub({ nub?.edge }, { nub?.along ?: 0f }, surface),
+                            tag = "detail_board_title_menu",
+                            actions = buildList {
+                                args.chooseTitleSource?.let { choose ->
+                                    add(BoardMenuAction(
+                                        stringResource(Res.string.detail_board_choose_source),
+                                        Icons.Rounded.Tune, "detail_title_menu_choose",
+                                        subtitle = args.chooseTitleSourceSubtitle,
+                                    ) { choose(moreBounds) })
+                                }
+                                args.restartTitleAction?.let(::add)
+                                args.onSaveLongClick?.let { save ->
+                                    add(BoardMenuAction(
+                                        stringResource(Res.string.detail_board_save_to_list),
+                                        Icons.AutoMirrored.Rounded.PlaylistAdd, "detail_title_menu_save",
+                                    ) {
+                                        if (args.listsPopup != null) listsState.targetState = true else save()
+                                    })
+                                }
+                                addAll(args.titleMenuActions)
+                            },
+                            onPick = { action -> dismiss(); action.onClick() },
+                        )
+                    }
                 }
             }
         }

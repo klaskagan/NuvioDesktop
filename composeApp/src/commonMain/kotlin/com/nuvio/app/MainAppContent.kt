@@ -1,5 +1,10 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDropConfirmation
+import com.nuvio.app.features.wetrakr.weTrakrDropAction
+import com.nuvio.app.features.wetrakr.weTrakrDropReference
+import nuvio.composeapp.generated.resources.we_trakr_drop_action
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
 import com.nuvio.app.core.ui.LocalShellMenuSurfaceHolder
@@ -321,6 +326,7 @@ internal fun MainAppContent(
         val focusManager = LocalFocusManager.current
         val uriHandler = LocalUriHandler.current
         val coroutineScope = rememberCoroutineScope()
+        val requestMarkDropped = rememberWeTrakrDropConfirmation()
         var mobileSelectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
         // Keep a State delegate: remembered callbacks and snapshotFlow must read the
         // latest selection, rather than capture a composition-time enum value.
@@ -1219,7 +1225,7 @@ internal fun MainAppContent(
             )
         }
 
-        val onPlay: ContentPlayAction =
+        fun contentPlayAction(startFromBeginning: Boolean): ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 launchPlaybackWithDownloadPreference(
                     type = type,
@@ -1236,14 +1242,17 @@ internal fun MainAppContent(
                     episodeThumbnail = episodeThumbnail,
                     pauseDescription = pauseDescription,
                     resumePositionMs = resumePositionMs,
-                    resumeProgressFraction = storedResumeFraction(
+                    resumeProgressFraction = if (startFromBeginning) null else storedResumeFraction(
                         resumePositionMs,
                         WatchProgressRepository.progressForVideo(videoId, parentMetaId, seasonNumber, episodeNumber),
                     ),
                     manualSelection = false,
-                    startFromBeginning = false,
+                    startFromBeginning = startFromBeginning,
                 )
             }
+
+        val onPlay = contentPlayAction(startFromBeginning = false)
+        val onRestartPlayback = contentPlayAction(startFromBeginning = true)
 
         val onPlayManually: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
@@ -1997,6 +2006,7 @@ internal fun MainAppContent(
                             navController = navController,
                             onPlay = onPlay,
                             onPlayManually = onPlayManually,
+                            onRestartPlayback = onRestartPlayback,
                             onDownload = onDownloadManually.takeIf { AppFeaturePolicy.downloadsEnabled },
                             sharedTransitionScope = this@SharedTransitionLayout,
                             animatedVisibilityScope = LocalNavAnimatedContentScope.current,
@@ -2357,6 +2367,7 @@ internal fun MainAppContent(
             selectedPosterActionTarget?.let { posterActionTarget ->
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
+                    val markDropped = weTrakrDropAction(preview.weTrakrDropReference(), coroutineScope)
                     val isSaved = LibraryRepository.isSaved(preview.id, preview.type)
                     val isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
@@ -2509,7 +2520,13 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
-                        ) + listOfNotNull(posterActionTarget.homeShelfKey?.let { shelfKey ->
+                        ) + listOfNotNull(markDropped?.let {
+                            PosterZoomOverlayAction(
+                                icon = Icons.Default.VisibilityOff,
+                                label = stringResource(Res.string.we_trakr_drop_action),
+                                onSelected = { requestMarkDropped(it) },
+                            )
+                        }, posterActionTarget.homeShelfKey?.let { shelfKey ->
                             PosterZoomOverlayAction(
                                 icon = Icons.Rounded.Menu,
                                 label = stringResource(Res.string.home_row_style),

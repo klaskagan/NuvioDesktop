@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
+import androidx.compose.runtime.SideEffect
 import com.nuvio.app.features.details.MoreLikeThisSource
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktConnectionMode
@@ -94,6 +96,8 @@ private fun rememberNetworkCondition(): NetworkCondition {
 
 @Composable
 internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
+    val droppedFilter = rememberWeTrakrDroppedFilter()
+    SideEffect { movieRecommendationDroppedFilter = droppedFilter }
     val traktConnection by remember {
         TraktAuthRepository.ensureLoaded()
         TraktAuthRepository.uiState
@@ -114,6 +118,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             traktConnected = poolKey.second,
             watchedKeys = watchedUiState.watchedKeys,
             profileId = profileId,
+            isExcluded = { droppedFilter?.contains(it) == true },
         )
         if (poolKey == movieRecommendationPoolKey) {
             movieRecommendationPool = MovieRecommendationPool(

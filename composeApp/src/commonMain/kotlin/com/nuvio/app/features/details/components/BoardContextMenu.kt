@@ -66,6 +66,7 @@ internal class BoardMenuAction(
     val destructive: Boolean = false,
     /** A hairline above this row. */
     val separatorBefore: Boolean = false,
+    val subtitle: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -118,18 +119,19 @@ internal fun BoardContextMenu(
  */
 @Composable
 internal fun BoardMenuPanel(
-    title: String,
+    title: String?,
     actions: List<BoardMenuAction>,
     onPick: (BoardMenuAction) -> Unit,
     modifier: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
+    tag: String = "detail_board_context_menu",
 ) {
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.widthIn(min = 260.dp, max = 520.dp).clip(shape).background(LocalRedesignMenuSurface.current)
-            .border(1.dp, RedesignColors.hairline, shape).padding(6.dp).testTag("detail_board_context_menu"),
+            .border(1.dp, RedesignColors.hairline, shape).padding(6.dp).testTag(tag),
     ) {
-        Text(
+        if (title != null) Text(
             title.uppercase(),
             style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 0.1.em),
             maxLines = 1,
@@ -157,7 +159,10 @@ internal fun BoardMenuPanel(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(action.icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
-                Text(action.label, style = redesignText(13.sp, FontWeight.Medium, ink))
+                Column {
+                    Text(action.label, style = redesignText(13.sp, FontWeight.Medium, ink))
+                    action.subtitle?.let { Text(it, style = redesignText(12.sp, color = RedesignColors.textMuted)) }
+                }
             }
         }
         if (footer != null) {

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +103,16 @@ fun FolderDetailScreen(
     onPosterClick: (MetaPreview) -> Unit,
     onCatalogPosterLongClick: ((String, MetaPreview) -> Unit)? = null,
 ) {
-    val uiState by FolderDetailRepository.uiState.collectAsState()
+    val sourceState by FolderDetailRepository.uiState.collectAsState()
+    val droppedFilter = rememberWeTrakrDroppedFilter()
+    val uiState = remember(sourceState, droppedFilter) {
+        droppedFilter?.let { filter ->
+            sourceState.copy(
+                tabs = sourceState.tabs.map { it.copy(items = filter.visible(it.items)) },
+                seasonalGrid = sourceState.seasonalGrid?.let { it.copy(items = filter.visible(it.items)) },
+            )
+        } ?: sourceState
+    }
     val watchedUiState by remember {
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
@@ -124,6 +134,18 @@ fun FolderDetailScreen(
         return
     }
 
+    val sourceSections = FolderDetailRepository.getCatalogSectionsForRows()
+    val sections = droppedFilter?.let { filter ->
+        sourceSections.map(filter::visible).filter { it.items.isNotEmpty() }
+    } ?: sourceSections
+    val visibleItems = uiState.seasonalGrid?.items ?: uiState.selectedTab?.items.orEmpty()
+    LaunchedEffect(sourceState, droppedFilter, visibleItems.isEmpty()) {
+        if (droppedFilter != null && visibleItems.isEmpty() && !sourceState.isLoading &&
+            sourceState.selectedTab?.isLoading != true && !sourceState.selectedTabIsLoadingMore &&
+            sourceState.selectedTabCanLoadMore
+        ) FolderDetailRepository.loadMoreSelectedTab()
+    }
+
     val rowStyles by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
@@ -134,7 +156,7 @@ fun FolderDetailScreen(
     if (!seasonalTheme && !useNativeNavigation) {
         HomeFolderPage(
             uiState = uiState,
-            sections = FolderDetailRepository.getCatalogSectionsForRows(),
+            sections = sections,
             watchedKeys = watchedUiState.watchedKeys,
             rowStyles = rowStyles.rowStyles,
             onBack = onBack,
@@ -148,7 +170,7 @@ fun FolderDetailScreen(
     if (uiState.artworkFolder != null) {
         ConfiguredFolderContent(
             uiState = uiState,
-            sections = FolderDetailRepository.getCatalogSectionsForRows(),
+            sections = sections,
             watchedKeys = watchedUiState.watchedKeys,
             onBack = onBack,
             onTabSelected = FolderDetailRepository::selectTab,

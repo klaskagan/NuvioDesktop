@@ -114,8 +114,9 @@ internal val PlayerScreenRuntime.movieRecommendationCandidates: List<MetaPreview
         val key = movieRecommendationPoolKey
         val pool = movieRecommendationPool?.takeIf { it.key == key }
         if (pool == null && (key.second || movieRecommendationPoolLoadingKey == key)) return emptyList()
+        val items = pool?.items ?: meta.moreLikeThis
         return MovieRecommendationRules.candidates(
-            pool?.items ?: meta.moreLikeThis,
+            movieRecommendationDroppedFilter?.visible(items) ?: items,
             parentMetaId,
             watchedUiState.watchedKeys + pool?.extraWatchedKeys.orEmpty(),
             pool?.currentAliases ?: setOfNotNull(meta.imdbId),

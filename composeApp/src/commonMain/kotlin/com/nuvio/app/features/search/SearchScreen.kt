@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import com.nuvio.app.core.ui.RedesignTypography
 import com.nuvio.app.core.ui.rememberRedesignMenuSurface
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
@@ -172,9 +173,12 @@ fun SearchScreen(
 
     val addonsUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val uiState by SearchRepository.uiState.collectAsStateWithLifecycle()
-    val discoverUiState by SearchRepository.discoverUiState.collectAsStateWithLifecycle()
+    val sourceDiscoverUiState by SearchRepository.discoverUiState.collectAsStateWithLifecycle()
+    val droppedFilter = rememberWeTrakrDroppedFilter()
+    val discoverUiState = droppedFilter?.let { sourceDiscoverUiState.copy(items = it.visible(sourceDiscoverUiState.items)) }
+        ?: sourceDiscoverUiState
     // Latest non-empty Discover titles, shown dimmed while a new filter loads (see discoverContent).
-    val discoverHeldLatch = remember { arrayOf(emptyList<MetaPreview>()) }
+    val discoverHeldLatch = remember(droppedFilter) { arrayOf(emptyList<MetaPreview>()) }
     if (discoverUiState.items.isNotEmpty()) discoverHeldLatch[0] = discoverUiState.items
     val homeCatalogSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
@@ -294,13 +298,16 @@ fun SearchScreen(
 
     // Desktop tag pages show carousels; the paged grid only loads once a carousel's "View all" is open.
     val shelfView = discoverySession.view.takeIf { isDesktop }
-    val discoveryShelves = rememberSearchDiscoveryShelves(
+    val sourceDiscoveryShelves = rememberSearchDiscoveryShelves(
         selection = discovery.takeIf { isDesktop },
         active = screenActive,
         hideUnplayable = hideUnplayable,
         hideUnreleased = homeCatalogSettingsUiState.hideUnreleasedContent,
     )
-    val discoveryUi = rememberSearchDiscovery(
+    val discoveryShelves = droppedFilter?.let { filter ->
+        sourceDiscoveryShelves.copy(rails = sourceDiscoveryShelves.rails.mapValues { (_, items) -> filter.visible(items) })
+    } ?: sourceDiscoveryShelves
+    val sourceDiscovery = rememberSearchDiscovery(
         selection = discovery.takeIf { !isDesktop || shelfView != null },
         active = screenActive,
         hideUnplayable = hideUnplayable,
@@ -308,18 +315,39 @@ fun SearchScreen(
         view = shelfView,
         regionOverride = discoveryShelves.region.takeIf { isDesktop },
     )
-    val discoveryTopTen = rememberSearchTopTen(
+    val discoveryUi = droppedFilter?.let { sourceDiscovery.copy(items = it.visible(sourceDiscovery.items)) } ?: sourceDiscovery
+    val sourceDiscoveryTopTen = rememberSearchTopTen(
         selection = discovery.takeIf { isDesktop },
         addons = addonsUiState.addons,
         active = screenActive,
     )
+    val discoveryTopTen = droppedFilter?.let { filter ->
+        sourceDiscoveryTopTen.copy(sections = sourceDiscoveryTopTen.sections.mapNotNull { (chart, section) ->
+            filter.visible(section).takeIf { it.items.isNotEmpty() }?.let { chart to it }
+        })
+    } ?: sourceDiscoveryTopTen
     // A service's own rows and the shared row order: the same ones its streaming folder shows.
-    val discoveryCollectionRows = rememberStreamingCollectionRows(
+    val sourceDiscoveryCollectionRows = rememberStreamingCollectionRows(
         selection = discovery.takeIf { isDesktop },
         region = discoveryShelves.region,
         addons = addonsUiState.addons,
         active = screenActive,
     )
+    val discoveryCollectionRows = droppedFilter?.let { filter ->
+        sourceDiscoveryCollectionRows.map(filter::visible).filter { it.items.isNotEmpty() }
+    } ?: sourceDiscoveryCollectionRows
+    LaunchedEffect(screenActive, query.isBlank(), discovery, shelfView, sourceDiscovery.items,
+        sourceDiscovery.loading, sourceDiscovery.hasMore, sourceDiscoverUiState, droppedFilter,
+    ) {
+        if (!screenActive || query.isNotBlank() || droppedFilter == null) return@LaunchedEffect
+        if (discovery == null && discoverUiState.items.isEmpty() &&
+            discoverUiState.canLoadMore && !discoverUiState.isLoading
+        ) SearchRepository.loadMoreDiscover()
+        if (shelfView != null && discoveryUi.items.isEmpty() &&
+            discoveryUi.hasMore && !discoveryUi.loading && !discoveryUi.failed
+        ) discoveryUi.load()
+    }
+
     val tagRowLayout by remember {
         StreamingRowLayoutRepository.ensureLoaded()
         StreamingRowLayoutRepository.layout

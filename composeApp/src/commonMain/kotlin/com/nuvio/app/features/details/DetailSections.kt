@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.features.details.components.BoardMenuAction
+import com.nuvio.app.features.details.components.DetailSecondaryAction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.expandVertically
@@ -273,6 +275,11 @@ internal data class DetailSectionArgs(
     val sharedTransitionScope: SharedTransitionScope?,
     val animatedVisibilityScope: AnimatedVisibilityScope?,
     // Watch it your way. Null hides the action.
+    val markDroppedAction: DetailSecondaryAction? = null,
+    val titleMenuActions: List<BoardMenuAction> = emptyList(),
+    val restartTitleAction: BoardMenuAction? = null,
+    val chooseTitleSource: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
+    val chooseTitleSourceSubtitle: String? = null,
     val tvHandoff: DetailTvHandoff? = null,
     val onWatchPartyClick: (() -> Unit)? = null,
     val onDownloadClick: (() -> Unit)? = null,
@@ -672,6 +679,7 @@ internal fun ConfiguredMetaSections(
                         onWatchedClick = onWatchedClick,
                         onSaveClick = onSaveClick,
                         onSaveLongClick = onSaveLongClick,
+                        markDroppedAction = markDroppedAction,
                     )
                 }
                 MetaScreenSectionKey.OVERVIEW -> {

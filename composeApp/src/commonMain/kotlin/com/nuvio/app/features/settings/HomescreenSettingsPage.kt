@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.wetrakr.activeWeTrakrDropScope
+import nuvio.composeapp.generated.resources.hide_dropped_titles
+import nuvio.composeapp.generated.resources.hide_dropped_titles_description
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.home.HomeHeroSourceCandidate
 import com.nuvio.app.features.home.HomeTab
@@ -130,6 +133,17 @@ internal fun LazyListScope.homescreenSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = HomeCatalogSettingsRepository::setHideUnreleasedContent,
                 )
+                if (activeWeTrakrDropScope() != null) {
+                    val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.hide_dropped_titles),
+                        description = stringResource(Res.string.hide_dropped_titles_description),
+                        checked = settings.hideDroppedTitles,
+                        isTablet = isTablet,
+                        onCheckedChange = HomeCatalogSettingsRepository::setHideDroppedTitles,
+                    )
+                }
             }
         }
     }

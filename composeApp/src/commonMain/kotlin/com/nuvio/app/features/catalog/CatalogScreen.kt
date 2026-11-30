@@ -1,5 +1,7 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
+import com.nuvio.app.features.wetrakr.WeTrakrDroppedTitles
 import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import com.nuvio.app.controller.RegisterControllerVerticalScroll
 import androidx.compose.foundation.background
@@ -106,7 +108,9 @@ fun CatalogScreen(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by CatalogRepository.uiState.collectAsStateWithLifecycle()
+    val sourceState by CatalogRepository.uiState.collectAsStateWithLifecycle()
+    val droppedFilter = rememberWeTrakrDroppedFilter().takeUnless { target is CatalogTarget.Library }
+    val uiState = remember(sourceState, droppedFilter) { sourceState.withDroppedFilter(droppedFilter) }
     val homeCatalogSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     val watchedUiState by remember {
@@ -174,6 +178,10 @@ fun CatalogScreen(
         }
     }
 
+    LaunchedEffect(target, sourceState, uiState.isLoading) {
+        if (uiState.isLoading && !sourceState.isLoading) CatalogRepository.loadMore()
+    }
+
     // Desktop See all: Home's hero tile (a seasonal catalog: its theme's artwork) and the shared filter row.
     if (isDesktop && !LocalUseNativeNavigation.current) {
         HomeSeeAllPage(
@@ -216,6 +224,12 @@ fun CatalogScreen(
         modifier = modifier,
         onLoadMore = CatalogRepository::loadMore,
     )
+}
+
+internal fun CatalogUiState.withDroppedFilter(filter: WeTrakrDroppedTitles?): CatalogUiState {
+    if (filter == null) return this
+    val visible = filter.visible(items)
+    return copy(items = visible, isLoading = isLoading || (visible.isEmpty() && canLoadMore))
 }
 
 @Composable

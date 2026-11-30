@@ -243,12 +243,21 @@ class WeTrakrTrackingWrites internal constructor(
         return TrackingMutationResult(attemptedCount = items.size, notFoundCount = notFound)
     }
 
+    internal suspend fun markDropped(scope: WeTrakrAuthScope, media: TrackingMediaReference): Boolean =
+        writeLock.withLock {
+            if (scope != sync.currentScope()) throw CancellationException("WeTrakr account changed")
+            val target = resolve(media) ?: return@withLock false
+            setStatus(scope, target, WeTrakrStatus.DROPPED).also { saved ->
+                if (saved) sync.refreshAsync(TrackingRefreshIntent.INVALIDATED)
+            }
+        }
+
     internal suspend fun setStatus(scope: WeTrakrAuthScope, target: WeTrakrTarget, status: String): Boolean {
         val allowed = if (target.isMovie) WeTrakrStatus.movieStatuses else WeTrakrStatus.writableShowStatuses
         if (status !in allowed) return false
         val document = singleDocument(target, status)
         val response = api.post(scope, "/sync/tracking", document)
-        if (response.notFoundCount() > 0) return false
+        if (response.notFoundCount() > 0 || (response.json() as? JsonObject)?.get("errored").notFoundTotal() > 0) return false
         sync.applyStatus(scope, target.toMedia(), status)
         return true
     }

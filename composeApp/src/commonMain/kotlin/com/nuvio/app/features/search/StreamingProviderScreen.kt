@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import androidx.compose.animation.AnimatedVisibility
 import com.nuvio.app.core.ui.rememberRedesignMenuSurface
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
@@ -186,20 +187,32 @@ internal fun StreamingProviderScreen(
     OverlayEscapeHandler(enabled = shelfView != null && isTopRoute) { closeGrid() }
 
     CompositionLocalProvider(LocalSearchDiscoverySession provides session) {
-        val shelves = rememberSearchDiscoveryShelves(
+        val droppedFilter = rememberWeTrakrDroppedFilter()
+        val sourceShelves = rememberSearchDiscoveryShelves(
             selection = selection,
             active = active,
             hideUnplayable = hideUnplayable,
             hideUnreleased = homeSettings.hideUnreleasedContent,
         )
-        val topTen = rememberSearchTopTen(selection = selection, addons = addonsUiState.addons, active = active)
-        val collectionRows = rememberStreamingCollectionRows(
+        val shelves = sourceShelves.copy(rails = droppedFilter?.let { filter ->
+            sourceShelves.rails.mapValues { (_, items) -> filter.visible(items) }
+        } ?: sourceShelves.rails)
+        val sourceTopTen = rememberSearchTopTen(selection = selection, addons = addonsUiState.addons, active = active)
+        val topTen = sourceTopTen.copy(sections = droppedFilter?.let { filter ->
+            sourceTopTen.sections.mapNotNull { (chart, section) ->
+                filter.visible(section).takeIf { it.items.isNotEmpty() }?.let { chart to it }
+            }
+        } ?: sourceTopTen.sections)
+        val sourceCollectionRows = rememberStreamingCollectionRows(
             selection = selection,
             region = shelves.region,
             addons = addonsUiState.addons,
             active = active,
         )
-        val discoveryUi = rememberSearchDiscovery(
+        val collectionRows = droppedFilter?.let { filter ->
+            sourceCollectionRows.map(filter::visible).filter { it.items.isNotEmpty() }
+        } ?: sourceCollectionRows
+        val sourceDiscovery = rememberSearchDiscovery(
             selection = selection.takeIf { shelfView != null },
             active = active,
             hideUnplayable = hideUnplayable,
@@ -207,6 +220,13 @@ internal fun StreamingProviderScreen(
             view = shelfView,
             regionOverride = shelves.region,
         )
+        val discoveryUi = droppedFilter?.let { sourceDiscovery.copy(items = it.visible(sourceDiscovery.items)) }
+            ?: sourceDiscovery
+        LaunchedEffect(shelfView, sourceDiscovery.items, sourceDiscovery.loading, sourceDiscovery.hasMore, droppedFilter) {
+            if (active && shelfView != null && droppedFilter != null && discoveryUi.items.isEmpty() &&
+                sourceDiscovery.hasMore && !sourceDiscovery.loading && !sourceDiscovery.failed
+            ) sourceDiscovery.load()
+        }
         // A row's grid: the bar's menus filter and sort the titles loaded so far.
         var gridFilters by remember(shelfView) {
             mutableStateOf(shelfView?.let { GridSort.forShelf(it.sort) }?.let { StreamingGridFilters(sort = it, defaultSort = it) })

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.wetrakr.WeTrakrDroppedTitles
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -282,6 +283,7 @@ internal class PlayerScreenRuntime(
     var parentalGuideHasShown by mutableStateOf(false)
     var playbackStartedForParentalGuide by mutableStateOf(false)
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
+    var movieRecommendationDroppedFilter by mutableStateOf<WeTrakrDroppedTitles?>(null)
     var movieRecommendationPoolLoadingKey by mutableStateOf<Pair<String, Boolean>?>(null)
     var movieRecommendationPool by mutableStateOf<MovieRecommendationPool?>(null)
     var movieRecommendationCreditsStartMs by mutableStateOf<Long?>(null)

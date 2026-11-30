@@ -61,7 +61,10 @@ internal fun weTrakrShowKey(contentId: String): String = "show:${normalizeWeTrak
 internal class WeTrakrProjection(val snapshot: WeTrakrSyncSnapshot) {
     val listEntries: List<WeTrakrListEntry> = snapshot.entries
         .filter { entry -> weTrakrStatusDefinitionFor(entry.status) != null && entry.media.ids.contentId() != null }
-        .groupBy { entry -> "${entry.media.type.lowercase()}:${entry.media.id}" }
+        .groupBy { entry ->
+            val identity = entry.media.id.takeIf { it > 0 }?.toString() ?: entry.media.ids.contentId()
+            "${entry.media.type.lowercase()}:$identity"
+        }
         .map { (_, group) -> group.maxBy { maxOf(it.addedAtEpochMs, it.watchedAtEpochMs) } }
 
     private val aliasIndex: Map<String, List<WeTrakrListEntry>> = buildMap<String, MutableList<WeTrakrListEntry>> {

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import com.nuvio.app.core.ui.LocalPosterHoverSuspended
 
 
@@ -221,7 +222,18 @@ fun HomeScreen(
     val addonSignals by AddonRepository.uiState.collectMappedAsState { state ->
         state.addons.enabledAddons().toHomeAddonSignals()
     }
-    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    val rawHomeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    val droppedFilter = rememberWeTrakrDroppedFilter()
+    val homeUiState = remember(rawHomeUiState, droppedFilter) {
+        droppedFilter?.let { filter ->
+            rawHomeUiState.copy(
+                heroItems = filter.visible(rawHomeUiState.heroItems),
+                movieHeroItems = filter.visible(rawHomeUiState.movieHeroItems),
+                showHeroItems = filter.visible(rawHomeUiState.showHeroItems),
+                sections = rawHomeUiState.sections.map(filter::visible).filter { it.items.isNotEmpty() },
+            )
+        } ?: rawHomeUiState
+    }
     // Logos and ratings are loaded for every tab's hero, so switching tabs never shows a bare one.
     val allHeroItems = remember(homeUiState.heroItems, homeUiState.movieHeroItems, homeUiState.showHeroItems) {
         (homeUiState.heroItems + homeUiState.movieHeroItems + homeUiState.showHeroItems).distinctBy { it.stableKey() }
@@ -952,7 +964,8 @@ fun HomeScreen(
             delay(60_000)
         }
     }
-    val visibleSeasonalSection = seasonalSection.takeIf { seasonalEnabled &&
+    val filteredSeasonalSection = seasonalSection?.let { droppedFilter?.visible(it) ?: it }
+    val visibleSeasonalSection = filteredSeasonalSection.takeIf { seasonalEnabled &&
         com.nuvio.app.features.collection.SeasonalCollection.activeFolder(seasonalCollection, seasonalTheme) != null }
 
     val hasActiveAddons = addonSignals.hasActiveAddons

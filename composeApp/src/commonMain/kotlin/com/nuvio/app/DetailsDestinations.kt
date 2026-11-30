@@ -78,6 +78,7 @@ internal fun DetailsDestination(
     onPlayManually: ContentPlayAction,
     sharedTransitionScope: SharedTransitionScope,
     onDownload: ContentPlayAction? = null,
+    onRestartPlayback: ContentPlayAction? = null,
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
@@ -98,6 +99,7 @@ internal fun DetailsDestination(
         onPlay = onPlay,
         onPlayManually = onPlayManually,
         onDownload = onDownload,
+        onRestartPlayback = onRestartPlayback,
         onOpenMeta = onOpenMeta,
         onCastClickInTitle = { person, avatarTransitionKey, fromTitle ->
             val tmdbId = person.tmdbId
