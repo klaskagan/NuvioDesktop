@@ -119,6 +119,7 @@ import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
 import com.nuvio.app.features.settings.desktop.DesktopAppearanceSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopAudioSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopUpNextSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopVideoSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopDownloadsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopP2pSettingsPage
@@ -164,6 +165,7 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.PlaybackVideo,
     SettingsPage.Downloads,
     SettingsPage.PlaybackP2p,
+    SettingsPage.PlaybackUpNext,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1284,6 +1286,11 @@ private fun TabletSettingsScreen(
                     scrollToTopRequests = scrollToTopRequests,
                 )
                 shown == SettingsPage.PlaybackP2p && shown.usesDesktopRedesignLayout() -> DesktopP2pSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackUpNext && shown.usesDesktopRedesignLayout() -> DesktopUpNextSettingsPage(
                     eyebrow = stringResource(Res.string.settings_redesign_group_watch),
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,

@@ -17,7 +17,9 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.settings.desktop.DesktopAudioSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopDownloadsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopP2pSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopUpNextSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopVideoSettingsPage
+import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
 import java.io.File
 import javax.imageio.ImageIO
 import kotlinx.coroutines.flow.emptyFlow
@@ -103,5 +105,37 @@ class DesktopWatchPagesTest {
         onNodeWithTag("downloads_folder").assertExists()
         onNodeWithTag("downloads_change").assertExists()
         capture("downloads-1360")
+    }
+
+    @Test fun upNextPromptAndSkipping() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        PlayerSettingsRepository.ensureLoaded()
+        val original = PlayerSettingsRepository.uiState.value
+        try {
+            runOnIdle {
+                PlayerSettingsRepository.setNextEpisodeThresholdMode(NextEpisodeThresholdMode.PERCENTAGE)
+                PlayerSettingsRepository.setSkipIntroEnabled(true)
+            }
+            show { DesktopUpNextSettingsPage(eyebrow = "Watch", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+            capture("up-next-1360")
+            // The prompt mode picks which slider shows.
+            assertEquals(1, count("upnext_percentage"))
+            onNodeWithTag("upnext_prompt_mode_${NextEpisodeThresholdMode.entries.last()}").performClick()
+            settle()
+            assertEquals(NextEpisodeThresholdMode.entries.last(), PlayerSettingsRepository.uiState.value.nextEpisodeThresholdMode)
+            assertEquals(0, count("upnext_percentage"))
+            assertEquals(1, count("upnext_minutes"))
+            // Skipping off hides the segments that skip by themselves.
+            onNodeWithTag("settings_toc_skipping").performClick()
+            mainClock.advanceTimeBy(1_000)
+            settle()
+            assertEquals(1, count("upnext_auto_skip_INTRO"))
+            onNodeWithTag("upnext_skip").performClick()
+            settle()
+            assertEquals(0, count("upnext_auto_skip_INTRO"))
+        } finally {
+            PlayerSettingsRepository.setNextEpisodeThresholdMode(original.nextEpisodeThresholdMode)
+            PlayerSettingsRepository.setSkipIntroEnabled(original.skipIntroEnabled)
+        }
     }
 }

@@ -140,6 +140,9 @@ internal fun settingsSearchEntries(
         val output = stringResource(Res.string.settings_audio_section_output)
         val decoding = stringResource(Res.string.settings_video_section_decoding)
         val torrents = stringResource(Res.string.settings_p2p_section)
+        val upNext = stringResource(Res.string.settings_dest_up_next)
+        val next = stringResource(Res.string.settings_upnext_section_next)
+        val skipping = stringResource(Res.string.settings_upnext_section_skipping)
         mapOf(
             "playback-preferred-audio" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_preferred), audio, language, stringResource(Res.string.settings_audio_preferred_description)),
             "playback-secondary-audio" to DesktopRegistryLabel(stringResource(Res.string.settings_audio_second), audio, language, stringResource(Res.string.settings_audio_second_description)),
@@ -147,6 +150,16 @@ internal fun settingsSearchEntries(
             // Downmix drives Android's FFmpeg decoder only.
             "playback-downmix" to null,
             "playback-decoder-priority" to DesktopRegistryLabel(stringResource(Res.string.settings_video_decoder_priority), video, decoding, stringResource(Res.string.settings_video_decoder_priority_description)),
+            "playback-auto-play-next" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_auto_play), upNext, next),
+            "playback-prefer-binge" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_prefer_group), upNext, next),
+            "playback-threshold-mode" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_prompt), upNext, next, stringResource(Res.string.settings_upnext_prompt_description)),
+            "playback-threshold-percent" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_percentage), upNext, next),
+            "playback-threshold-minutes" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_minutes), upNext, next),
+            "playback-skip-intro" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_skip), upNext, skipping),
+            "playback-anime-skip" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_anime_skip), upNext, skipping),
+            "playback-anime-skip-client" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_anime_skip_client_id), upNext, skipping),
+            "playback-intro-submit" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_submit), upNext, skipping),
+            "playback-introdb-key" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_introdb_key), upNext, skipping),
             "playback-p2p-enabled" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_allow), p2p, torrents),
             "playback-p2p-hide-stats" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_hide_stats), p2p, torrents),
             "playback-p2p-clear-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_clear), p2p, torrents),
@@ -843,6 +856,16 @@ internal fun settingsSearchEntries(
             addRow(SettingsPage.PlaybackVideo, "video-rtx-hdr", stringResource(Res.string.settings_playback_nvidia_rtx_hdr),
                 stringResource(Res.string.settings_playback_nvidia_rtx_hdr_desc), video, rtx, generalCategory)
         }
+        val upNextPage = stringResource(Res.string.settings_dest_up_next)
+        val nextSection = stringResource(Res.string.settings_upnext_section_next)
+        addRow(SettingsPage.PlaybackUpNext, "playback-auto-play-fallback", stringResource(Res.string.settings_upnext_fallback),
+            stringResource(Res.string.settings_playback_auto_play_next_episode_fallback_description), upNextPage, nextSection, generalCategory)
+        addRow(SettingsPage.PlaybackUpNext, "playback-reuse-binge", stringResource(Res.string.settings_upnext_reuse_group),
+            stringResource(Res.string.settings_playback_reuse_binge_group_description), upNextPage, nextSection, generalCategory)
+        addRow(SettingsPage.PlaybackUpNext, "playback-preload-next", stringResource(Res.string.settings_upnext_preload),
+            stringResource(Res.string.settings_playback_preload_next_episode_description), upNextPage, nextSection, generalCategory)
+        addRow(SettingsPage.PlaybackSkipSegments, "playback-auto-skip-segments", stringResource(Res.string.settings_upnext_auto_skip),
+            stringResource(Res.string.settings_upnext_auto_skip_description), upNextPage, stringResource(Res.string.settings_upnext_section_skipping), generalCategory)
         val downloads = stringResource(Res.string.settings_dest_downloads)
         val storage = stringResource(Res.string.settings_downloads_section)
         addRow(SettingsPage.Downloads, "downloads-folder", stringResource(Res.string.settings_downloads_folder), "", downloads, storage, generalCategory)

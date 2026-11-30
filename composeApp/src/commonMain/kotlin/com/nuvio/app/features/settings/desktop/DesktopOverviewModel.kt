@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
 import com.nuvio.app.core.ui.TopBarBackground
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.DesktopNavigationLayout
@@ -304,6 +305,7 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         RedesignMenuOption("1", stringResource(Res.string.settings_playback_decoder_prefer_device)),
         RedesignMenuOption("2", stringResource(Res.string.settings_playback_decoder_prefer_app)),
     )
+    val thresholdModes = NextEpisodeThresholdMode.entries.associate { it.name to stringResource(it.labelRes) }
     var p2pConsent by remember { mutableStateOf(false) }
     if (p2pConsent) {
         P2pConsentDialog(
@@ -478,6 +480,16 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         put("playback-decoder-priority", OverviewKeyedControl(menu(decoderOptions, player.decoderPriority.toString()) { it.toIntOrNull()?.let(PlayerSettingsRepository::setDecoderPriority) }))
         put("video-rtx-super-resolution", OverviewKeyedControl(OverviewControl.Toggle(player.nvidiaRtxSuperResolutionEnabled, PlayerSettingsRepository::setNvidiaRtxSuperResolutionEnabled)))
         put("video-rtx-hdr", OverviewKeyedControl(OverviewControl.Toggle(player.nvidiaRtxHdrEnabled, PlayerSettingsRepository::setNvidiaRtxHdrEnabled)))
+        // Watch: Up next & skipping. The two keys open their field on the page.
+        put("playback-auto-play-fallback", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayNextEpisodeFallbackEnabled, PlayerSettingsRepository::setStreamAutoPlayNextEpisodeFallbackEnabled)))
+        put("playback-prefer-binge", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayPreferBingeGroup, PlayerSettingsRepository::setStreamAutoPlayPreferBingeGroup)))
+        put("playback-reuse-binge", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayReuseBingeGroup, PlayerSettingsRepository::setStreamAutoPlayReuseBingeGroup)))
+        put("playback-preload-next", OverviewKeyedControl(OverviewControl.Toggle(player.preloadNextEpisodeSources, PlayerSettingsRepository::setPreloadNextEpisodeSources)))
+        put("playback-threshold-mode", OverviewKeyedControl(OverviewControl.Choice(thresholdModes.keys.toList(), player.nextEpisodeThresholdMode.name, thresholdModes) { name ->
+            NextEpisodeThresholdMode.entries.firstOrNull { it.name == name }?.let(PlayerSettingsRepository::setNextEpisodeThresholdMode)
+        }))
+        put("playback-anime-skip", OverviewKeyedControl(OverviewControl.Toggle(player.animeSkipEnabled, PlayerSettingsRepository::setAnimeSkipEnabled)))
+        put("playback-intro-submit", OverviewKeyedControl(OverviewControl.Toggle(player.introSubmitEnabled, PlayerSettingsRepository::setIntroSubmitEnabled)))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

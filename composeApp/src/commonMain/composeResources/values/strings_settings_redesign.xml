@@ -333,4 +333,23 @@
     <string name="settings_downloads_folder">Download folder</string>
     <string name="settings_downloads_space">Space used</string>
     <string name="settings_downloads_none">No finished downloads</string>
+    <!-- Up next & skipping page -->
+    <string name="settings_upnext_section_next">Next episode</string>
+    <string name="settings_upnext_auto_play">Auto-play next episode</string>
+    <string name="settings_upnext_fallback">Fall back when the release group fails</string>
+    <string name="settings_upnext_prefer_group">Prefer the same release group</string>
+    <string name="settings_upnext_reuse_group">Reuse the release group</string>
+    <string name="settings_upnext_preload">Preload next episode’s sources</string>
+    <string name="settings_upnext_prompt">Show the prompt</string>
+    <string name="settings_upnext_prompt_description">When there’s no outro timestamp</string>
+    <string name="settings_upnext_percentage">Percentage watched</string>
+    <string name="settings_upnext_minutes">Minutes before the end</string>
+    <string name="settings_upnext_section_skipping">Skipping</string>
+    <string name="settings_upnext_skip">Skip intros and recaps</string>
+    <string name="settings_upnext_auto_skip">Skip automatically</string>
+    <string name="settings_upnext_auto_skip_description">Segments skipped without asking. The others show a Skip button.</string>
+    <string name="settings_upnext_anime_skip">Anime Skip</string>
+    <string name="settings_upnext_anime_skip_client_id">Anime Skip client ID</string>
+    <string name="settings_upnext_submit">Submit intro timestamps</string>
+    <string name="settings_upnext_introdb_key">IntroDB API key</string>
 </resources>
