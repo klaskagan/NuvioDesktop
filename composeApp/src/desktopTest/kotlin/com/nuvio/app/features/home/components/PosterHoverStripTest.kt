@@ -153,6 +153,50 @@ class PosterHoverStripTest {
         waitUntil(timeoutMillis = 3_000) { PosterQuickLook.open?.item?.id == first.id }
     }
 
+    /**
+     * Over the neighbours (person board grids), the card is wider than the poster's cell: it must stay
+     * open while the pointer moves onto the part beyond the cell (it used to close at the cell's edge),
+     * and the row must not move.
+     */
+    @Test fun overlaidInlineCardStaysOpenPastThePosterEdge() = runDesktopComposeUiTest(width = 1100, height = 700) {
+        check(System.getProperty("nuvio.test.isolatedHome") == "true")
+        PosterCardStyleRepository.setHoverPreviewEnabled(true)
+        PosterCardStyleRepository.setHoverPreviewTrailerEnabled(false)
+        PosterCardStyleRepository.setHoverPreviewOpenDelayMillis(300)
+        PosterCardStyleRepository.setHoverStyle(PosterHoverStyle.InlineExpand)
+        PosterCardStyleRepository.setCatalogLandscapeModeEnabled(false)
+        PosterCardStyleRepository.setWidthDp(140)
+        setContent {
+            AppEnvironment {
+                val host = remember { PosterZoomOverlayHostState() }
+                CompositionLocalProvider(
+                    LocalPosterZoomOverlayHost provides host,
+                    LocalPosterQuickLookRow provides listOf(first, second),
+                ) {
+                    Row(Modifier.padding(40.dp)) {
+                        CompositionLocalProvider(LocalPosterInlineOverlay provides remember { PosterInlineOverlay(PosterInlineAnchor.Start) {} }) {
+                            HomePosterCard(first, onClick = {}, modifier = Modifier.testTag("first_poster"))
+                        }
+                        HomePosterCard(second, onClick = {}, modifier = Modifier.testTag("second_poster"))
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        val secondLeft = onNodeWithTag("second_poster").getUnclippedBoundsInRoot().left
+        onAllNodesWithText("Silo")[0].performMouseInput { moveTo(center) }
+        waitUntil(timeoutMillis = 4_000) { exists("poster_inline_card") }
+        mainClock.advanceTimeBy(600)
+        waitForIdle()
+        assertEquals(secondLeft, onNodeWithTag("second_poster").getUnclippedBoundsInRoot().left, "overlaid, the row does not move")
+        // Onto the card's right part, past the first poster's cell and over the second poster.
+        val card = onNodeWithTag("poster_inline_card", useUnmergedTree = true)
+        card.performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(width * 0.85f, height / 2f)) }
+        mainClock.advanceTimeBy(1_500)
+        waitForIdle()
+        assertTrue(exists("poster_inline_card"), "the card stays open under the pointer beyond the poster's edge")
+    }
+
     /** The strip ignores the hover delay (it moves nothing), even at the longest setting. */
     @Test fun hoverShowsStripAtOnceAndInfoOpensQuickLookThatWalksTheRow() = runDesktopComposeUiTest(width = 900, height = 700) {
         check(System.getProperty("nuvio.test.isolatedHome") == "true")

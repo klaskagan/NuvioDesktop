@@ -158,6 +158,91 @@ class PersonCreditsNavigationTest {
             kotlin.test.assertTrue(tabsTop in 55f..60f, "The tabs row pins under the top bar over a long career, was at $tabsTop")
         }
 
+    // Picking a short tab from the pinned row (Career → About) used to drop the row back down the page:
+    // it must stay pinned under the bar, as on the Details board.
+    @Test fun aTabPickedFromThePinnedRowKeepsItPinned() =
+        runDesktopComposeUiTest(width = 1450, height = 900) {
+            requireIsolation()
+            val base = actor(62, "Bruce Willis")
+            val long = base.actingCredits + List(60) { i ->
+                ActingCredit(MetaPreview("fixture:career-$i", "movie", "Career Movie $i", rawReleaseDate = "${2020 - i}-01-01"), listOf("Role $i"))
+            }
+            val person = base.copy(actingCredits = long, careerCredits = mapOf(CareerDepartment.Acting to long))
+            setContent {
+                CompositionLocalProvider(LocalDetailTopBarState provides remember { DetailTopBarState() }) {
+                    ActorNavigation(PersonDetailRoute(62, person.name), PersonDetailLoaders(detail = { _, _ -> person }, cachedKnownFor = { null }, knownFor = { emptyList() }))
+                }
+            }
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("person_board_tabs").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("Career").performClick()
+            waitForIdle()
+            repeat(8) {
+                onNodeWithTag("person_board_page").performMouseInput { scroll(600f) }
+                waitForIdle()
+            }
+            onNodeWithTag("person_board_pinned_back").assertIsDisplayed()
+            for (tab in listOf("About", "Movies", "About")) {
+                onNodeWithText(tab).performClick()
+                waitForIdle()
+                onNodeWithText(tab).assertIsSelected()
+                onNodeWithTag("person_board_pinned_back").assertIsDisplayed()
+                val tabsTop = onNodeWithTag("person_board_tabs").fetchSemanticsNode().boundsInRoot.top
+                kotlin.test.assertTrue(tabsTop in 55f..60f, "$tab keeps the tabs row pinned under the bar, was at $tabsTop")
+            }
+        }
+
+    // Show more under the board's biography opens About with the row pinned and the biography showing
+    // (design: "Show more opens About"). It used to switch the tab out of sight, so it seemed to do nothing.
+    @Test fun showMoreOpensAboutOnTheBiography() =
+        runDesktopComposeUiTest(width = 1450, height = 900) {
+            requireIsolation()
+            val actor = actor(62, "Bruce Willis")
+            setContent {
+                CompositionLocalProvider(LocalDetailTopBarState provides remember { DetailTopBarState() }) {
+                    ActorNavigation(PersonDetailRoute(62, actor.name), PersonDetailLoaders(detail = { _, _ -> actor }, cachedKnownFor = { null }, knownFor = { emptyList() }))
+                }
+            }
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("person_board_show_more").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("person_board_show_more").performClick()
+            waitForIdle()
+            onNodeWithText("About").assertIsSelected()
+            onNodeWithTag("person_board_pinned_back").assertIsDisplayed()
+            onNodeWithTag("person_board_bio").assertIsDisplayed()
+            val bioTop = onNodeWithTag("person_board_bio").fetchSemanticsNode().boundsInRoot.top
+            val tabsBottom = onNodeWithTag("person_board_tabs").fetchSemanticsNode().boundsInRoot.bottom
+            kotlin.test.assertTrue(bioTop >= tabsBottom, "The biography shows under the pinned row ($bioTop < $tabsBottom)")
+            saveActorCapture("board-show-more")
+        }
+
+    // A tagged still's caption names its title and opens it; a click beside the picture closes the viewer.
+    @Test fun photoCaptionOpensItsTitleAndAClickOutsideClosesTheViewer() =
+        runDesktopComposeUiTest(width = 1450, height = 900) {
+            requireIsolation()
+            val base = actor(62, "Bruce Willis")
+            val person = base.copy(
+                taggedImages = listOf(
+                    PersonTaggedImage("https://image.tmdb.org/t/p/original/a.jpg", "https://image.tmdb.org/t/p/w780/a.jpg", "Fixture Movie 3", mediaKey = "movie:fixture:3", aspectRatio = 1.78f),
+                    PersonTaggedImage("https://image.tmdb.org/t/p/original/b.jpg", "https://image.tmdb.org/t/p/w780/b.jpg", "Not Their Title", aspectRatio = 1.78f),
+                ),
+            )
+            setContent {
+                ActorNavigation(PersonDetailRoute(62, person.name), PersonDetailLoaders(detail = { _, _ -> person }, cachedKnownFor = { null }, knownFor = { emptyList() }))
+            }
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("person_board_tabs").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("Photos").performClick()
+            waitForIdle()
+            onAllNodesWithTag("person_photo_tile")[1].performClick()
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("detail_gallery_viewer").fetchSemanticsNodes().isNotEmpty() }
+            // A title that isn't one of their credits stays plain text.
+            onNodeWithTag("detail_gallery_caption_link").assertDoesNotExist()
+            onNodeWithTag("detail_gallery_viewer").performMouseInput { click(androidx.compose.ui.geometry.Offset(30f, 300f)) }
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("detail_gallery_viewer").fetchSemanticsNodes().isEmpty() }
+            onAllNodesWithTag("person_photo_tile")[0].performClick()
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("detail_gallery_caption_link").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("detail_gallery_caption_link").assertTextEquals("Fixture Movie 3").performClick()
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Details for Fixture Movie 3").fetchSemanticsNodes().isNotEmpty() }
+        }
+
     @Test fun openedFromATitleShowsTheRoleThereAndBackReturns() =
         runDesktopComposeUiTest(width = 1450, height = 900) {
             requireIsolation()
