@@ -349,7 +349,7 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   - Scope and layout:
     - Desktop only. `MobileSettingsScreen` and `TabletSettingsScreen` stay as they are, and values stay shared.
     - The rail lists every page and keeps Overview pinned under search.
-    - One settings column width on every page: 640 dp at 1240 dp and wider, with a 340 dp right column that always exists: the On this page list, plus the sticky live preview on pages that change a look (no summary or At a glance panels). Below 1240 there's a single column of up to 720 dp, with the preview as a strip. A column that changed width between pages was rejected.
+    - One settings column width on every page: 640 dp at 1240 dp and wider, with a right column that always exists: the On this page list, plus the sticky live preview on pages that change a look (no summary or At a glance panels). The right column is 340 dp and grows left into the free space up to 560 dp on wide windows (`SettingsRightColumnMaxWidth`), while the settings column stays put. The preview keeps 340 × 270 proportions at that width (user, 29 Nov: a taller preview looked odd). Below 1240 there's a single column of up to 720 dp, with the preview as a strip. A column that changed width between pages was rejected.
     - Titles scroll away.
   - Overview:
     - Every section can be a tile (generic tile), and any setting can be a card. The five starting tiles can be removed.
