@@ -5,6 +5,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.shadow
+import com.nuvio.app.features.details.components.DesktopHeroTrailerClock
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.shape.CircleShape
@@ -70,9 +74,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -292,7 +293,7 @@ private fun QuickLookLayer(
     BoxWithConstraints(Modifier.fillMaxSize().testTag("poster_quick_look")) {
         Box(
             Modifier.fillMaxSize().hazeEffect(state = haze) {
-                blurRadius = 10.dp
+                blurRadius = 6.dp
                 inputScale = HazeInputScale.Auto
                 noiseFactor = 0f
                 alpha = progress
@@ -328,6 +329,8 @@ private fun QuickLookLayer(
                     scaleY = scale
                     translationY = (1f - progress) * 18.dp.toPx()
                 }
+                // The design's deep drop shadow lifts the panel off the dimmed page.
+                .shadow(elevation = 32.dp, shape = shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(shape)
                 .background(PanelBackground)
                 .border(1.dp, RedesignColors.hairline, shape)
@@ -463,8 +466,10 @@ private fun QuickLookPanel(
     }
 }
 
-private val BodyBlur = 48.dp
-private const val BodyScrimAlpha = 0.55f
+// The design's body: the artwork blurred at 40 and dimmed to 80% of the panel colour, so it reads as
+// dark grey with a hint of the title's colour (55% left the whole panel tinted).
+private val BodyBlur = 40.dp
+private const val BodyScrimAlpha = 0.8f
 
 private val SeriesTypes = setOf("series", "tv", "show", "tvshow")
 
@@ -488,6 +493,7 @@ private fun QuickLookTrailer(
     if (inApp && (style.hoverPreviewTrailerEnabled || expanded)) started = true
     var source by remember(item.stableKey()) { mutableStateOf<TrailerPlaybackSource?>(null) }
     var resolved by remember(item.stableKey()) { mutableStateOf(false) }
+    val clock = remember(item.stableKey()) { DesktopHeroTrailerClock() }
     LaunchedEffect(item.stableKey(), started) {
         if (!started || resolved) return@LaunchedEffect
         source = resolveHomePosterHoverTrailerPlaybackSource(item)
@@ -505,23 +511,10 @@ private fun QuickLookTrailer(
                 ) { if (expanded) PosterQuickLook.collapse() else PosterQuickLook.expand() }
                 .testTag("poster_quick_look_trailer"),
         ) {
-            // The picture fades out over its lower part into the panel's blurred artwork (which runs
-            // under the whole panel), so there is no seam between the trailer and the info. The fade
-            // goes as the trailer expands and the info folds away.
-            Box(
-                Modifier.matchParentSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        val fade = 1f - expandProgress
-                        if (fade > 0f) {
-                            drawRect(
-                                Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Black.copy(alpha = 1f - fade)),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                    },
-            ) {
+            // The picture stays opaque: the blurred body never shows through it. A dark gradient over
+            // its lower half (the panel colour at 80%, the body's own tone) joins it to the info below
+            // with no seam, and lifts away as the trailer expands and the info folds away.
+            Box(Modifier.matchParentSize()) {
                 HoverBackdrop(item, details, Modifier.fillMaxSize())
                 if (started) {
                     HomePosterHoverTrailer(
@@ -530,8 +523,30 @@ private fun QuickLookTrailer(
                         // Played on request (expanded) it starts from the top; by itself, at the set start.
                         startPositionSeconds = if (style.hoverPreviewTrailerEnabled) style.hoverPreviewTrailerStartSeconds else 0,
                         modifier = Modifier.fillMaxSize(),
+                        clock = clock,
                     )
                 }
+            }
+            Box(
+                Modifier.matchParentSize()
+                    .graphicsLayer { alpha = 1f - expandProgress }
+                    .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to PanelBackground.copy(alpha = BodyScrimAlpha))),
+            )
+            // The progress line at the trailer's foot (the Details board's clock): it fades in once the
+            // clip's length is known and glides between the clock's once-a-second ticks.
+            val clockFraction = if (clock.durationMs > 0L) (clock.positionMs.toFloat() / clock.durationMs).coerceIn(0f, 1f) else 0f
+            val lineFraction by animateFloatAsState(clockFraction, tween(1_000, easing = LinearEasing), label = "quick_look_progress")
+            val lineAlpha by animateFloatAsState(if (started && clock.durationMs > 0L) 1f else 0f, tween(240), label = "quick_look_progress_alpha")
+            Box(
+                Modifier.align(Alignment.BottomStart)
+                    .padding(start = 24.dp, end = 24.dp, bottom = lerp(12.dp, 14.dp, expandProgress))
+                    .fillMaxWidth().height(3.dp)
+                    .graphicsLayer { alpha = lineAlpha }
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.25f))
+                    .testTag("poster_quick_look_progress"),
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(lineFraction).background(Color.White))
             }
             if (expanded && resolved && source == null) {
                 Text(
@@ -600,7 +615,8 @@ private fun QuickLookTrailer(
                     NuvioAsyncImage(
                         model = logo,
                         contentDescription = item.name,
-                        modifier = Modifier.width(300.dp).height(72.dp),
+                        // The design's title is 44 dp type, so the logo stays about that size.
+                        modifier = Modifier.width(LogoMaxWidth).height(LogoMaxHeight),
                         alignment = Alignment.BottomStart,
                         contentScale = ContentScale.Fit,
                         onError = { logoFailed = true },
@@ -633,7 +649,7 @@ private fun QuickLookMetaLine(item: MetaPreview, details: MetaDetails?) {
     val seasonsText = if (isSeries && seasons > 0) pluralStringResource(Res.plurals.home_quick_look_seasons, seasons, seasons) else null
     Text(
         (parts + listOfNotNull(seasonsText)).joinToString("  ·  "),
-        style = redesignText(14.sp, FontWeight.Medium, RedesignColors.textSecondary),
+        style = redesignText(15.sp, FontWeight.SemiBold, RedesignColors.textPrimary),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -888,8 +904,11 @@ private fun SideSkeleton(thumbnail: Boolean) {
     }
 }
 
-private val NextEpisodeSlotHeight = 100.dp
-private val WatchOnSlotHeight = 70.dp
+// The design's spacing: eyebrow, then the 54 dp still (or two lines) and a 16 dp gap.
+private val NextEpisodeSlotHeight = 88.dp
+private val WatchOnSlotHeight = 64.dp
+private val LogoMaxWidth = 220.dp
+private val LogoMaxHeight = 52.dp
 
 @Composable
 private fun Eyebrow(text: String) {

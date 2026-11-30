@@ -15,4 +15,5 @@ expect fun HeroTrailerPlayerSurface(
     onReady: () -> Unit,
     onEnded: () -> Unit,
     onError: () -> Unit,
+    clock: DesktopHeroTrailerClock? = null,
 )
