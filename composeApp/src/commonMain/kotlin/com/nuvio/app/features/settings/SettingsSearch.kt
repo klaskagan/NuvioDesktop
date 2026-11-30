@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.trailer.YouTubeEmbed
+import com.nuvio.app.core.build.TrailerPlaybackMode
+import com.nuvio.app.core.build.AppFeaturePolicy
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -392,29 +395,32 @@ internal fun settingsSearchEntries(
         )
     }
 
+    // Desktop's redesigned Appearance page (design doc Pages → Look) has its own labels and sections.
+    val appearanceThemeSection = stringResource(if (isDesktop) Res.string.settings_appearance_theme_section else Res.string.settings_appearance_section_theme)
+    val appearanceAppSection = stringResource(if (isDesktop) Res.string.settings_appearance_app_section else Res.string.settings_appearance_section_display)
     addRow(
         page = SettingsPage.Appearance,
         key = "theme",
-        title = stringResource(Res.string.settings_appearance_section_theme),
+        title = appearanceThemeSection,
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_theme),
+        section = appearanceThemeSection,
     )
     addRow(
         page = SettingsPage.Appearance,
         key = "amoled",
-        title = stringResource(Res.string.settings_appearance_amoled_black),
-        description = stringResource(Res.string.settings_appearance_amoled_description),
+        title = stringResource(if (isDesktop) Res.string.settings_appearance_pure_black else Res.string.settings_appearance_amoled_black),
+        description = stringResource(if (isDesktop) Res.string.settings_appearance_pure_black_description else Res.string.settings_appearance_amoled_description),
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
+        section = if (isDesktop) appearanceThemeSection else appearanceAppSection,
     )
     if (com.nuvio.app.isDesktop) {
         addRow(
             page = SettingsPage.Appearance,
             key = "controller-navigation",
-            title = stringResource(Res.string.settings_controller_navigation),
-            description = stringResource(Res.string.settings_controller_navigation_description),
+            title = stringResource(Res.string.settings_appearance_controller_navigation),
+            description = stringResource(Res.string.settings_appearance_controller_navigation_description),
             pageLabel = appearancePage,
-            section = stringResource(Res.string.settings_appearance_section_display),
+            section = appearanceAppSection,
         )
     }
     if (liquidGlassNativeTabBarSupported) {
@@ -430,11 +436,32 @@ internal fun settingsSearchEntries(
     addRow(
         page = SettingsPage.Appearance,
         key = "app-icon",
-        title = stringResource(Res.string.settings_appearance_app_icon),
+        title = stringResource(if (isDesktop) Res.string.settings_appearance_app_icon_row else Res.string.settings_appearance_app_icon),
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
+        section = appearanceAppSection,
     )
-    if (!isIos) {
+    if (isDesktop) {
+        // Desktop's Navigation & background page (design doc Pages → Look).
+        val navigationPage = stringResource(Res.string.settings_dest_navigation)
+        val navigationSection = stringResource(Res.string.settings_navigation_section_navigation)
+        val backgroundSection = stringResource(Res.string.settings_navigation_section_background)
+        listOf(
+            PlaybackSearchRow("navigation-layout", stringResource(Res.string.settings_navigation_layout), stringResource(Res.string.settings_appearance_desktop_navigation), navigationSection),
+            PlaybackSearchRow("navigation-bar", stringResource(Res.string.settings_navigation_top_bar_style), stringResource(Res.string.settings_navigation_sidebar_style), navigationSection),
+            PlaybackSearchRow("navigation-top-bar-background", stringResource(Res.string.settings_navigation_top_bar_background), "", navigationSection),
+            PlaybackSearchRow("navigation-backdrop", stringResource(Res.string.settings_navigation_backdrop), stringResource(Res.string.settings_navigation_backdrop_description), backgroundSection),
+            PlaybackSearchRow("navigation-page-transition", stringResource(Res.string.settings_navigation_page_transitions), "", backgroundSection),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.NavigationBackground,
+                key = row.key,
+                title = row.title,
+                description = row.description,
+                pageLabel = navigationPage,
+                section = row.sectionOverride.orEmpty(),
+            )
+        }
+    } else if (!isIos) {
         addRow(
             page = SettingsPage.Layout,
             key = "navigation-bar",
@@ -446,9 +473,9 @@ internal fun settingsSearchEntries(
     addRow(
         page = SettingsPage.Appearance,
         key = "app-language",
-        title = stringResource(Res.string.settings_appearance_app_language),
+        title = stringResource(if (isDesktop) Res.string.settings_appearance_language_row else Res.string.settings_appearance_app_language),
         pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
+        section = appearanceAppSection,
     )
     addRow(
         page = SettingsPage.Advanced,
@@ -509,14 +536,25 @@ internal fun settingsSearchEntries(
             title = hoverPreviewPage,
             description = stringResource(Res.string.settings_appearance_hover_preview_description),
         )
-        addRow(
-            page = SettingsPage.HoverPreview,
-            key = "poster-hover-mode",
-            title = stringResource(Res.string.settings_hover_style),
-            description = stringResource(Res.string.settings_hover_style_description),
-            pageLabel = hoverPreviewPage,
-            section = "",
-        )
+        val hoverSection = stringResource(Res.string.settings_posters_section_hover)
+        val postersPageLabel = stringResource(Res.string.settings_dest_posters)
+        listOf(
+            PlaybackSearchRow("hover-preview-enabled", stringResource(Res.string.settings_posters_hover_preview), stringResource(Res.string.settings_hover_preview_enabled_description)),
+            PlaybackSearchRow("poster-hover-mode", stringResource(Res.string.settings_posters_on_hover), stringResource(Res.string.settings_hover_style_description)),
+            PlaybackSearchRow("hover-open-delay", stringResource(Res.string.settings_posters_open_delay), stringResource(Res.string.settings_hover_preview_delay_description)),
+            PlaybackSearchRow("hover-trailers", stringResource(Res.string.settings_posters_hover_trailers), stringResource(Res.string.settings_hover_preview_trailer_enabled_description)),
+            PlaybackSearchRow("hover-trailer-sound", stringResource(Res.string.settings_posters_hover_sound), stringResource(Res.string.settings_hover_preview_trailer_sound_enabled_description)),
+            PlaybackSearchRow("hover-trailer-start", stringResource(Res.string.settings_posters_trailer_start), stringResource(Res.string.settings_hover_preview_trailer_start_time_description)),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.HoverPreview,
+                key = row.key,
+                title = row.title,
+                description = row.description,
+                pageLabel = postersPageLabel,
+                section = hoverSection,
+            )
+        }
     }
 
     addPage(
@@ -798,74 +836,151 @@ internal fun settingsSearchEntries(
         ),
     )
 
-    addContinueWatchingRows(
-        addRow = ::addRow,
-        pageLabel = continueWatchingPage,
-        section = stringResource(Res.string.settings_continue_watching_section_visibility),
-        rows = listOf(
-            PlaybackSearchRow(
-                "show-continue-watching",
-                stringResource(Res.string.settings_continue_watching_show_title),
-                stringResource(Res.string.settings_continue_watching_show_description),
+    if (isDesktop) {
+        // Desktop's Home page (design doc Pages → Look → Home) holds Continue Watching under its own labels.
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = stringResource(Res.string.settings_dest_home),
+            section = stringResource(Res.string.settings_home_section_continue_watching),
+            rows = listOf(
+                PlaybackSearchRow("show-continue-watching", stringResource(Res.string.settings_home_show_continue_watching), stringResource(Res.string.settings_continue_watching_show_description)),
+                PlaybackSearchRow("card-style", stringResource(Res.string.settings_home_cw_card_style), stringResource(Res.string.settings_continue_watching_section_card_style)),
+                PlaybackSearchRow("click-action", stringResource(Res.string.settings_home_cw_on_select), stringResource(Res.string.settings_continue_watching_click_action_description)),
+                PlaybackSearchRow("sort-mode", stringResource(Res.string.settings_home_cw_sort), stringResource(Res.string.settings_continue_watching_sort_mode_split_upcoming)),
+                PlaybackSearchRow("unaired-next-up", stringResource(Res.string.settings_home_cw_unaired), stringResource(Res.string.settings_continue_watching_show_unaired_next_up_description)),
+                PlaybackSearchRow("up-next", stringResource(Res.string.settings_home_cw_furthest), stringResource(Res.string.settings_continue_watching_up_next_description)),
+                PlaybackSearchRow("episode-thumbnails", stringResource(Res.string.settings_home_cw_thumbnails), stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_description)),
+                PlaybackSearchRow("blur-next-up", stringResource(Res.string.settings_home_cw_blur), stringResource(Res.string.settings_continue_watching_blur_next_up_description)),
+                PlaybackSearchRow("resume-prompt", stringResource(Res.string.settings_home_cw_resume_prompt), stringResource(Res.string.settings_continue_watching_resume_prompt_description)),
             ),
-        ),
-    )
-    addContinueWatchingRows(
-        addRow = ::addRow,
-        pageLabel = continueWatchingPage,
-        section = stringResource(Res.string.settings_continue_watching_section_up_next_behavior),
-        rows = listOf(
-            PlaybackSearchRow("episode-thumbnails", stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_title), stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_description)),
-            PlaybackSearchRow("up-next", stringResource(Res.string.settings_continue_watching_up_next_title), stringResource(Res.string.settings_continue_watching_up_next_description)),
-            PlaybackSearchRow("unaired-next-up", stringResource(Res.string.settings_continue_watching_show_unaired_next_up_title), stringResource(Res.string.settings_continue_watching_show_unaired_next_up_description)),
-            PlaybackSearchRow("blur-next-up", stringResource(Res.string.settings_continue_watching_blur_next_up_title), stringResource(Res.string.settings_continue_watching_blur_next_up_description)),
-            PlaybackSearchRow("click-action", stringResource(Res.string.settings_continue_watching_click_action_title), stringResource(Res.string.settings_continue_watching_click_action_description)),
-        ),
-    )
-    addContinueWatchingRows(
-        addRow = ::addRow,
-        pageLabel = continueWatchingPage,
-        section = stringResource(Res.string.settings_continue_watching_section_on_launch),
-        rows = listOf(
-            PlaybackSearchRow("resume-prompt", stringResource(Res.string.settings_continue_watching_resume_prompt_title), stringResource(Res.string.settings_continue_watching_resume_prompt_description)),
-        ),
-    )
-
-    val posterSection = stringResource(Res.string.settings_poster_card_style)
-    listOf(
-        PlaybackSearchRow("poster-width", stringResource(Res.string.settings_poster_card_width)),
-        PlaybackSearchRow("poster-radius", stringResource(Res.string.settings_poster_card_radius)),
-        PlaybackSearchRow("poster-landscape", stringResource(Res.string.settings_poster_landscape_mode)),
-        PlaybackSearchRow("poster-hide-labels", stringResource(Res.string.settings_poster_hide_labels)),
-    ).forEach { row ->
-        addRow(
-            page = SettingsPage.PosterCustomization,
-            key = "poster-${row.key}",
-            title = row.title,
-            description = row.description,
-            pageLabel = posterStylePage,
-            section = posterSection,
         )
+    } else {
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = continueWatchingPage,
+            section = stringResource(Res.string.settings_continue_watching_section_visibility),
+            rows = listOf(
+                PlaybackSearchRow(
+                    "show-continue-watching",
+                    stringResource(Res.string.settings_continue_watching_show_title),
+                    stringResource(Res.string.settings_continue_watching_show_description),
+                ),
+            ),
+        )
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = continueWatchingPage,
+            section = stringResource(Res.string.settings_continue_watching_section_up_next_behavior),
+            rows = listOf(
+                PlaybackSearchRow("episode-thumbnails", stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_title), stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_description)),
+                PlaybackSearchRow("up-next", stringResource(Res.string.settings_continue_watching_up_next_title), stringResource(Res.string.settings_continue_watching_up_next_description)),
+                PlaybackSearchRow("unaired-next-up", stringResource(Res.string.settings_continue_watching_show_unaired_next_up_title), stringResource(Res.string.settings_continue_watching_show_unaired_next_up_description)),
+                PlaybackSearchRow("blur-next-up", stringResource(Res.string.settings_continue_watching_blur_next_up_title), stringResource(Res.string.settings_continue_watching_blur_next_up_description)),
+                PlaybackSearchRow("click-action", stringResource(Res.string.settings_continue_watching_click_action_title), stringResource(Res.string.settings_continue_watching_click_action_description)),
+            ),
+        )
+        addContinueWatchingRows(
+            addRow = ::addRow,
+            pageLabel = continueWatchingPage,
+            section = stringResource(Res.string.settings_continue_watching_section_on_launch),
+            rows = listOf(
+                PlaybackSearchRow("resume-prompt", stringResource(Res.string.settings_continue_watching_resume_prompt_title), stringResource(Res.string.settings_continue_watching_resume_prompt_description)),
+            ),
+        )
+
     }
 
-    val cardDepthSection = stringResource(Res.string.settings_card_depth_title)
-    listOf(
-        PlaybackSearchRow("card-depth-effect", cardDepthSection, stringResource(Res.string.settings_card_depth_description)),
-        PlaybackSearchRow("card-depth-edge", stringResource(Res.string.settings_card_depth_edge)),
-        PlaybackSearchRow("card-depth-sheen", stringResource(Res.string.settings_card_depth_sheen)),
-    ).forEach { row ->
-        addRow(
-            page = SettingsPage.PosterCustomization,
-            key = "poster-${row.key}",
-            title = row.title,
-            description = row.description,
-            pageLabel = posterStylePage,
-            section = cardDepthSection,
-        )
+    if (isDesktop) {
+        // Desktop's Posters & hover page (design doc Pages → Look) keeps every poster, depth and custom poster row.
+        val postersPage = stringResource(Res.string.settings_dest_posters)
+        val postersSection = stringResource(Res.string.settings_posters_section_posters)
+        val depthSection = stringResource(Res.string.settings_posters_section_depth)
+        val customSection = stringResource(Res.string.settings_posters_section_custom)
+        listOf(
+            PlaybackSearchRow("poster-width", stringResource(Res.string.settings_posters_width), stringResource(Res.string.settings_poster_description), postersSection),
+            PlaybackSearchRow("poster-radius", stringResource(Res.string.settings_posters_corners), stringResource(Res.string.settings_poster_description), postersSection),
+            PlaybackSearchRow("poster-hide-labels", stringResource(Res.string.settings_posters_show_titles), stringResource(Res.string.settings_poster_hide_labels), postersSection),
+            PlaybackSearchRow("poster-landscape", stringResource(Res.string.settings_posters_landscape), stringResource(Res.string.settings_posters_landscape_description), postersSection),
+            PlaybackSearchRow("poster-landscape-logo", stringResource(Res.string.settings_posters_landscape_logo), stringResource(Res.string.settings_posters_landscape_logo_description), postersSection),
+            PlaybackSearchRow("poster-animated-artwork", stringResource(Res.string.settings_posters_animated_artwork), "", postersSection),
+            PlaybackSearchRow("poster-reset", stringResource(Res.string.settings_posters_reset), "", postersSection),
+            PlaybackSearchRow("card-depth-effect", stringResource(Res.string.settings_posters_depth_effect), stringResource(Res.string.settings_card_depth_description), depthSection),
+            PlaybackSearchRow("card-depth-edge", stringResource(Res.string.settings_card_depth_edge), "", depthSection),
+            PlaybackSearchRow("card-depth-sheen", stringResource(Res.string.settings_card_depth_sheen), "", depthSection),
+            PlaybackSearchRow("card-depth-coverage", stringResource(Res.string.settings_card_depth_edge_coverage), "", depthSection),
+            PlaybackSearchRow("card-depth-apply-to", stringResource(Res.string.settings_card_depth_apply_to), "", depthSection),
+            PlaybackSearchRow("card-depth-fine-tune", stringResource(Res.string.settings_card_depth_fine_tune), stringResource(Res.string.settings_posters_fine_tune_description), depthSection),
+            PlaybackSearchRow("card-depth-reset", stringResource(Res.string.settings_posters_reset_depth), "", depthSection),
+            PlaybackSearchRow("custom-source", stringResource(Res.string.settings_posters_custom_source), stringResource(Res.string.settings_custom_poster_description), customSection),
+            PlaybackSearchRow("custom-screens", stringResource(Res.string.settings_posters_custom_use_on), "", customSection),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.PosterCustomization,
+                key = "poster-${row.key}",
+                title = row.title,
+                description = row.description,
+                pageLabel = postersPage,
+                section = row.sectionOverride.orEmpty(),
+            )
+        }
+    } else {
+        val posterSection = stringResource(Res.string.settings_poster_card_style)
+        listOf(
+            PlaybackSearchRow("poster-width", stringResource(Res.string.settings_poster_card_width)),
+            PlaybackSearchRow("poster-radius", stringResource(Res.string.settings_poster_card_radius)),
+            PlaybackSearchRow("poster-landscape", stringResource(Res.string.settings_poster_landscape_mode)),
+            PlaybackSearchRow("poster-hide-labels", stringResource(Res.string.settings_poster_hide_labels)),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.PosterCustomization,
+                key = "poster-${row.key}",
+                title = row.title,
+                description = row.description,
+                pageLabel = posterStylePage,
+                section = posterSection,
+            )
+        }
+
+        val cardDepthSection = stringResource(Res.string.settings_card_depth_title)
+        listOf(
+            PlaybackSearchRow("card-depth-effect", cardDepthSection, stringResource(Res.string.settings_card_depth_description)),
+            PlaybackSearchRow("card-depth-edge", stringResource(Res.string.settings_card_depth_edge)),
+            PlaybackSearchRow("card-depth-sheen", stringResource(Res.string.settings_card_depth_sheen)),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.PosterCustomization,
+                key = "poster-${row.key}",
+                title = row.title,
+                description = row.description,
+                pageLabel = posterStylePage,
+                section = cardDepthSection,
+            )
+        }
+
     }
 
     val homeLayoutSection = stringResource(Res.string.settings_homescreen_section_hero)
-    listOf(
+    if (isDesktop) {
+        val heroSection = stringResource(Res.string.settings_home_section_hero)
+        val rowsSection = stringResource(Res.string.settings_home_section_rows)
+        listOf(
+            PlaybackSearchRow("home-hero", stringResource(Res.string.settings_home_show_hero), stringResource(Res.string.settings_homescreen_show_hero_description), heroSection),
+            PlaybackSearchRow("home-hero-sources", stringResource(Res.string.settings_home_hero_catalogs), stringResource(Res.string.settings_home_hero_catalogs_description), heroSection),
+            PlaybackSearchRow("home-catalogs", stringResource(Res.string.settings_home_catalogs), stringResource(Res.string.settings_homescreen_summary_hint), rowsSection),
+            PlaybackSearchRow("home-catalog-type", stringResource(Res.string.settings_home_show_catalog_type), stringResource(Res.string.layout_catalog_type_sub), rowsSection),
+            PlaybackSearchRow("home-hide-unreleased", stringResource(Res.string.settings_home_hide_unreleased), stringResource(Res.string.layout_hide_unreleased_sub), rowsSection),
+            PlaybackSearchRow("home-reset", stringResource(Res.string.settings_home_reset), "", rowsSection),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.Homescreen,
+                key = row.key,
+                title = row.title,
+                description = row.description,
+                pageLabel = stringResource(Res.string.settings_dest_home),
+                section = row.sectionOverride.orEmpty(),
+            )
+        }
+    } else listOf(
         PlaybackSearchRow("home-hero", stringResource(Res.string.settings_homescreen_show_hero), stringResource(Res.string.settings_homescreen_show_hero_description)),
         PlaybackSearchRow("home-catalog-type", stringResource(Res.string.layout_catalog_type), stringResource(Res.string.layout_catalog_type_sub)),
         PlaybackSearchRow("home-hide-unreleased", stringResource(Res.string.layout_hide_unreleased), stringResource(Res.string.layout_hide_unreleased_sub)),
@@ -882,48 +997,93 @@ internal fun settingsSearchEntries(
         )
     }
 
-    val detailAppearanceSection = stringResource(Res.string.settings_meta_section_appearance)
-    if (supportsPosterNavigationMotion) {
-        addRow(
-            page = SettingsPage.MetaScreen,
-            key = "meta-poster-transition",
-            title = stringResource(Res.string.settings_meta_poster_transition),
-            description = stringResource(Res.string.settings_meta_poster_transition_description),
-            pageLabel = detailPage,
-            section = detailAppearanceSection,
-        )
-    }
-    listOf(
-        PlaybackSearchRow("meta-background-mode", stringResource(Res.string.settings_meta_background_mode), stringResource(Res.string.settings_meta_background_mode_description)),
-        PlaybackSearchRow("meta-tabs", stringResource(Res.string.settings_meta_tab_layout), stringResource(Res.string.settings_meta_tab_layout_description)),
-        PlaybackSearchRow(
-            "meta-overall-ratings",
-            stringResource(Res.string.layout_overall_ratings),
-            stringResource(Res.string.layout_overall_ratings_sub_on) + " " +
-                stringResource(Res.string.layout_overall_ratings_sub_off),
-        ),
-        PlaybackSearchRow(
-            "meta-episode-ratings",
-            stringResource(Res.string.layout_episode_ratings),
-            listOf(
-                stringResource(Res.string.layout_episode_ratings_sub),
-                stringResource(Res.string.layout_ratings_show),
-                stringResource(Res.string.layout_ratings_hide),
-                stringResource(Res.string.layout_ratings_hide_unwatched),
-            ).joinToString(" "),
-        ),
-        PlaybackSearchRow("meta-episode-cards", stringResource(Res.string.settings_meta_episode_cards), stringResource(Res.string.settings_meta_episode_cards_description)),
-        PlaybackSearchRow("meta-shuffle", stringResource(Res.string.random_episode_title), stringResource(Res.string.layout_random_episode_sub)),
-        PlaybackSearchRow("meta-blur-episodes", stringResource(Res.string.settings_meta_blur_unwatched_episodes), stringResource(Res.string.settings_meta_blur_unwatched_episodes_description)),
-    ).forEach { row ->
-        addRow(
-            page = SettingsPage.MetaScreen,
-            key = row.key,
-            title = row.title,
-            description = row.description,
-            pageLabel = detailPage,
-            section = detailAppearanceSection,
-        )
+    if (isDesktop) {
+        // Desktop's Details page (design doc Pages → Look → Details page) and its sections.
+        val appearance = stringResource(Res.string.settings_details_section_appearance)
+        val episodes = stringResource(Res.string.settings_details_section_episodes)
+        val trailers = stringResource(Res.string.settings_details_section_trailers)
+        val sections = stringResource(Res.string.settings_details_section_sections)
+        val trailersInApp = AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP
+        listOfNotNull(
+            PlaybackSearchRow("meta-background-mode", stringResource(Res.string.settings_details_background), stringResource(Res.string.settings_meta_background_mode_description), appearance),
+            if (supportsPosterNavigationMotion) PlaybackSearchRow("meta-poster-transition", stringResource(Res.string.settings_details_poster_transition), stringResource(Res.string.settings_meta_poster_transition_description), appearance) else null,
+            PlaybackSearchRow("meta-tabs", stringResource(Res.string.settings_details_grouped_tabs), stringResource(Res.string.settings_meta_tab_layout_description), appearance),
+            PlaybackSearchRow("meta-episode-cards", stringResource(Res.string.settings_details_episode_cards), stringResource(Res.string.settings_meta_episode_cards_description), episodes),
+            PlaybackSearchRow("meta-blur-episodes", stringResource(Res.string.settings_details_blur_unwatched), stringResource(Res.string.settings_details_blur_unwatched_description), episodes),
+            PlaybackSearchRow(
+                "meta-episode-ratings", stringResource(Res.string.settings_details_episode_ratings),
+                listOf(
+                    stringResource(Res.string.layout_episode_ratings_sub),
+                    stringResource(Res.string.layout_ratings_show),
+                    stringResource(Res.string.layout_ratings_hide),
+                    stringResource(Res.string.layout_ratings_hide_unwatched),
+                ).joinToString(" "),
+                episodes,
+            ),
+            PlaybackSearchRow("meta-shuffle", stringResource(Res.string.settings_details_shuffle), stringResource(Res.string.layout_random_episode_sub), episodes),
+            if (trailersInApp && AppFeaturePolicy.heroTrailerPlaybackSupported) PlaybackSearchRow("meta-hero-trailer", stringResource(Res.string.settings_details_hero_trailer), stringResource(Res.string.settings_meta_hero_trailer_playback_description), trailers) else null,
+            if (trailersInApp && YouTubeEmbed.supported) PlaybackSearchRow("meta-trailer-player", stringResource(Res.string.settings_details_trailer_player), stringResource(Res.string.settings_trailer_player_description), trailers) else null,
+            PlaybackSearchRow("meta-tabs-order", stringResource(Res.string.settings_details_tabs_order), stringResource(Res.string.settings_details_tabs_order_description), sections),
+            PlaybackSearchRow(
+                "meta-overall-ratings", stringResource(Res.string.settings_details_overall_ratings),
+                stringResource(Res.string.layout_overall_ratings_sub_on) + " " + stringResource(Res.string.layout_overall_ratings_sub_off),
+                sections,
+            ),
+            PlaybackSearchRow("meta-reset-sections", stringResource(Res.string.settings_details_reset_sections), "", sections),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.MetaScreen,
+                key = row.key,
+                title = row.title,
+                description = row.description,
+                pageLabel = stringResource(Res.string.settings_dest_details),
+                section = row.sectionOverride.orEmpty(),
+            )
+        }
+    } else {
+        val detailAppearanceSection = stringResource(Res.string.settings_meta_section_appearance)
+        if (supportsPosterNavigationMotion) {
+            addRow(
+                page = SettingsPage.MetaScreen,
+                key = "meta-poster-transition",
+                title = stringResource(Res.string.settings_meta_poster_transition),
+                description = stringResource(Res.string.settings_meta_poster_transition_description),
+                pageLabel = detailPage,
+                section = detailAppearanceSection,
+            )
+        }
+        listOf(
+            PlaybackSearchRow("meta-background-mode", stringResource(Res.string.settings_meta_background_mode), stringResource(Res.string.settings_meta_background_mode_description)),
+            PlaybackSearchRow("meta-tabs", stringResource(Res.string.settings_meta_tab_layout), stringResource(Res.string.settings_meta_tab_layout_description)),
+            PlaybackSearchRow(
+                "meta-overall-ratings",
+                stringResource(Res.string.layout_overall_ratings),
+                stringResource(Res.string.layout_overall_ratings_sub_on) + " " +
+                    stringResource(Res.string.layout_overall_ratings_sub_off),
+            ),
+            PlaybackSearchRow(
+                "meta-episode-ratings",
+                stringResource(Res.string.layout_episode_ratings),
+                listOf(
+                    stringResource(Res.string.layout_episode_ratings_sub),
+                    stringResource(Res.string.layout_ratings_show),
+                    stringResource(Res.string.layout_ratings_hide),
+                    stringResource(Res.string.layout_ratings_hide_unwatched),
+                ).joinToString(" "),
+            ),
+            PlaybackSearchRow("meta-episode-cards", stringResource(Res.string.settings_meta_episode_cards), stringResource(Res.string.settings_meta_episode_cards_description)),
+            PlaybackSearchRow("meta-shuffle", stringResource(Res.string.random_episode_title), stringResource(Res.string.layout_random_episode_sub)),
+            PlaybackSearchRow("meta-blur-episodes", stringResource(Res.string.settings_meta_blur_unwatched_episodes), stringResource(Res.string.settings_meta_blur_unwatched_episodes_description)),
+        ).forEach { row ->
+            addRow(
+                page = SettingsPage.MetaScreen,
+                key = row.key,
+                title = row.title,
+                description = row.description,
+                pageLabel = detailPage,
+                section = detailAppearanceSection,
+            )
+        }
     }
     val detailSectionsSection = stringResource(Res.string.settings_meta_section_sections)
     listOf(

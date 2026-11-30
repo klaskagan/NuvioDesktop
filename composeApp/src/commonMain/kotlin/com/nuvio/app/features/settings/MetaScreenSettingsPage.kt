@@ -260,7 +260,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
 }
 
 @Composable
-private fun MetaSectionReorderableList(
+internal fun MetaSectionReorderableList(
     items: List<MetaScreenSectionItem>,
     isTablet: Boolean,
     tabLayout: Boolean,
@@ -452,21 +452,21 @@ private fun MetaSectionRow(
     }
 }
 
-private fun List<MetaScreenSectionItem>.visibleMetaSectionSettingsItems(): List<MetaScreenSectionItem> =
+internal fun List<MetaScreenSectionItem>.visibleMetaSectionSettingsItems(): List<MetaScreenSectionItem> =
     if (!isDesktop) {
         this
     } else {
         filterNot { it.key in desktopHeroOwnedMetaSectionKeys }
     }
 
-private val MetaScreenBackgroundMode.labelRes: StringResource
+internal val MetaScreenBackgroundMode.labelRes: StringResource
     get() = when (this) {
         MetaScreenBackgroundMode.Normal -> Res.string.settings_meta_background_mode_normal
         MetaScreenBackgroundMode.Cinematic -> Res.string.settings_meta_background_mode_cinematic
         MetaScreenBackgroundMode.DominantColor -> Res.string.settings_meta_background_mode_dominant
     }
 
-private val MetaScreenBackgroundMode.descriptionRes: StringResource
+internal val MetaScreenBackgroundMode.descriptionRes: StringResource
     get() = when (this) {
         MetaScreenBackgroundMode.Normal -> Res.string.settings_meta_background_mode_normal_description
         MetaScreenBackgroundMode.Cinematic -> Res.string.settings_meta_background_mode_cinematic_description
@@ -570,19 +570,19 @@ private fun MetaEpisodeCardStyleOption(
     }
 }
 
-private val MetaEpisodeCardStyle.labelRes: StringResource
+internal val MetaEpisodeCardStyle.labelRes: StringResource
     get() = when (this) {
         MetaEpisodeCardStyle.Horizontal -> Res.string.settings_meta_episode_style_horizontal
         MetaEpisodeCardStyle.List -> Res.string.settings_meta_episode_style_list
     }
 
-private val MetaEpisodeCardStyle.descriptionRes: StringResource
+internal val MetaEpisodeCardStyle.descriptionRes: StringResource
     get() = when (this) {
         MetaEpisodeCardStyle.Horizontal -> Res.string.settings_meta_episode_style_horizontal_description
         MetaEpisodeCardStyle.List -> Res.string.settings_meta_episode_style_list_description
     }
 
-private val MetaScreenSectionKey.titleRes: StringResource
+internal val MetaScreenSectionKey.titleRes: StringResource
     get() = when (this) {
         MetaScreenSectionKey.ACTIONS -> Res.string.settings_meta_actions
         MetaScreenSectionKey.OVERVIEW -> Res.string.settings_meta_overview

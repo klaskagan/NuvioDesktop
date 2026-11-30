@@ -117,6 +117,11 @@ import com.nuvio.app.features.settings.desktop.DesktopSettingsDestination
 import com.nuvio.app.features.settings.desktop.DesktopSettingsLegacyPageLayout
 import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
+import com.nuvio.app.features.settings.desktop.DesktopAppearanceSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopDetailsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopHomeSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopNavigationSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopPostersSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage
 import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
 import com.nuvio.app.features.settings.desktop.desktopDestination
@@ -141,7 +146,17 @@ private fun watchPartyRow(onClick: () -> Unit): (() -> Unit)? {
 
 /** Desktop Settings pages already drawn in the redesign's page layout (design doc "Pages"). */
 internal fun SettingsPage.usesDesktopRedesignLayout(): Boolean =
-    isDesktop && this == SettingsPage.PlaybackSubtitles
+    isDesktop && this in DesktopRedesignedPages
+
+/** Rail pages drawn in the redesign so far (build step 4 goes group by group). */
+private val DesktopRedesignedPages = setOf(
+    SettingsPage.PlaybackSubtitles,
+    SettingsPage.Appearance,
+    SettingsPage.Homescreen,
+    SettingsPage.PosterCustomization,
+    SettingsPage.MetaScreen,
+    SettingsPage.NavigationBackground,
+)
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
 @Suppress("UNUSED_PARAMETER")
@@ -1217,7 +1232,35 @@ private fun TabletSettingsScreen(
                     updater = updater,
                     onCheckForUpdates = onCheckForUpdatesClick,
                 )
-                shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
+                shown == SettingsPage.Appearance && shown.usesDesktopRedesignLayout() -> DesktopAppearanceSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.Homescreen && shown.usesDesktopRedesignLayout() -> DesktopHomeSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    catalogsLoading = homescreenCatalogLoading,
+                    catalogsError = homescreenCatalogErrorMessage,
+                    onCollectionsClick = onCollectionsClick,
+                )
+                shown == SettingsPage.PosterCustomization && shown.usesDesktopRedesignLayout() -> DesktopPostersSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.MetaScreen && shown.usesDesktopRedesignLayout() -> DesktopDetailsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.NavigationBackground && shown.usesDesktopRedesignLayout() -> DesktopNavigationSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackSubtitles && shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
                     topInset = inset,
                     onBack = null,
                     backLabel = stringResource(Res.string.settings_redesign_group_watch),

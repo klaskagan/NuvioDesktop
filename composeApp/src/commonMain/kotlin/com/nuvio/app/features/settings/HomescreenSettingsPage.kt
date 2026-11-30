@@ -378,7 +378,7 @@ private fun HomescreenSummaryCard(
 }
 
 @Composable
-private fun HomescreenCatalogList(
+internal fun HomescreenCatalogList(
     isTablet: Boolean,
     items: List<HomeCatalogSettingsItem>,
     onPinnedDragAttempt: () -> Unit,

@@ -94,6 +94,8 @@ internal class DesktopSettingsSection(
     val key: String,
     val title: String,
     val description: String? = null,
+    /** False draws [content] as is, without the frosted row group (an editor that brings its own list). */
+    val grouped: Boolean = true,
     val content: @Composable ColumnScope.() -> Unit,
 )
 
@@ -103,6 +105,8 @@ internal val SettingsColumnWidth = 640.dp
 internal val SettingsNarrowColumnMaxWidth = 720.dp
 internal val SettingsRightColumnWidth = 340.dp
 internal val SettingsWidePreviewHeight = 270.dp
+/** On wide windows the right column grows left into the free space, up to this. */
+internal val SettingsRightColumnMaxWidth = 560.dp
 internal val SettingsPreviewStripHeight = 200.dp
 private val ColumnStartPadding = 36.dp
 private val ColumnEndPadding = 40.dp
@@ -147,6 +151,10 @@ internal fun DesktopSettingsPageLayout(
         val windowWidth = if (windowWidthPx > 0) with(density) { windowWidthPx.toDp() } else maxWidth
         val wide = windowWidth >= SettingsTwoColumnMinWindowWidth
         val columnWidth = settingsColumnWidth(wide, maxWidth)
+        // The settings column stays put. The right column takes the space beside it (340 to 560 dp)
+        // and the preview keeps its 340 x 270 proportions at that width.
+        val rightWidth = (maxWidth - ColumnStartPadding - columnWidth - ColumnGap - ColumnEndPadding)
+            .coerceIn(SettingsRightColumnWidth, SettingsRightColumnMaxWidth)
 
         val listState = rememberLazyListState()
         val scope = rememberCoroutineScope()
@@ -237,7 +245,7 @@ internal fun DesktopSettingsPageLayout(
                                     modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                                 )
                             }
-                            SettingsRowGroup(content = section.content)
+                            if (section.grouped) SettingsRowGroup(content = section.content) else Column(content = section.content)
                         }
                     }
                 }
@@ -254,14 +262,14 @@ internal fun DesktopSettingsPageLayout(
             exit = fadeOut(tween(160)),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset + 12.dp, end = ColumnEndPadding),
         ) {
-            Column(Modifier.width(SettingsRightColumnWidth).testTag("settings_right_column")) {
+            Column(Modifier.width(rightWidth).testTag("settings_right_column")) {
                 if (sections.size >= 2) {
                     SettingsOnThisPage(sections, activeSection, goToSection)
                     Spacer(Modifier.height(22.dp))
                 }
                 if (preview != null) {
                     SettingsEyebrow(stringResource(Res.string.settings_redesign_live_preview), Modifier.padding(bottom = 10.dp))
-                    preview(SettingsWidePreviewHeight)
+                    preview(SettingsWidePreviewHeight * (rightWidth / SettingsRightColumnWidth))
                 }
             }
         }

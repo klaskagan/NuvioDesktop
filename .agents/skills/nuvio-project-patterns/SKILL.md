@@ -425,6 +425,18 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   Streaming") is a setting: only `playback-page-*` keys and addPage entries stand for a whole page. Desktop has no external player, so the design's Play with card is
   replaced by Preferred audio language. `DesktopSettingsOverviewTest` covers the board, Add, Edit and a
   live control, and writes 1360 and 1100 wide PNGs to `build/reports/settings-overview`.
+- **Look pages (build step 4, group 1):** Appearance, Home, Posters & hover, Details page and
+  Navigation & background are redrawn (`DesktopAppearanceSettingsPage.kt` and siblings in
+  `features/settings/desktop/`). A redrawn page joins `DesktopRedesignedPages` in `SettingsScreen.kt` and
+  gets its own `when` branch there. Rows that change wording on desktop branch on `isDesktop` in
+  `settingsSearchEntries` but keep their registry keys, so Overview cards keep their ids. Each row's live
+  control goes into `rememberOverviewControls`. Editors not redrawn yet (Home's catalog list, Details' tabs
+  and order) open today's component on a sub-page with Back, a `DesktopSettingsSection(grouped = false)`
+  that skips the frosted group. Multi-select is `SettingsToggleChips`, free text is `SettingsTextField`.
+  The design sometimes draws options the app doesn't have (Depth effect On hover, a Glow row on desktop,
+  Hero trailer With sound, Show all and Hide all). Keep today's options and don't invent behaviour.
+  `DesktopAppearanceSettingsPageTest`, `DesktopHomeSettingsPageTest` and `DesktopLookPagesTest` write
+  PNGs to `build/reports/settings-look`.
 - **Page layout is shared:** `features/settings/desktop/DesktopSettingsPageLayout.kt` (title block,
   640 + 340 columns, scroll-spy "On this page", sticky preview, narrow strip and pills, the faded
   viewport under the bar) and `DesktopSettingsControls.kt` (row, toggle, segmented, dropdown,

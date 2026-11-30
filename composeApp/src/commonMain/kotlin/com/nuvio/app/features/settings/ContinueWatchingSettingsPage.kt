@@ -326,28 +326,28 @@ private fun ContinueWatchingStyleOption(
     }
 }
 
-private val ContinueWatchingSectionStyle.labelRes: StringResource
+internal val ContinueWatchingSectionStyle.labelRes: StringResource
     get() = when (this) {
         ContinueWatchingSectionStyle.Card -> Res.string.settings_continue_watching_style_card
         ContinueWatchingSectionStyle.Wide -> Res.string.settings_continue_watching_style_wide
         ContinueWatchingSectionStyle.Poster -> Res.string.settings_continue_watching_style_poster
     }
 
-private val ContinueWatchingSectionStyle.descriptionRes: StringResource
+internal val ContinueWatchingSectionStyle.descriptionRes: StringResource
     get() = when (this) {
         ContinueWatchingSectionStyle.Card -> Res.string.settings_continue_watching_style_card_description
         ContinueWatchingSectionStyle.Wide -> Res.string.settings_continue_watching_style_wide_description
         ContinueWatchingSectionStyle.Poster -> Res.string.settings_continue_watching_style_poster_description
     }
 
-private val ContinueWatchingClickAction.labelRes: StringResource
+internal val ContinueWatchingClickAction.labelRes: StringResource
     get() = when (this) {
         ContinueWatchingClickAction.STREAM -> Res.string.settings_continue_watching_click_action_stream
         ContinueWatchingClickAction.DETAILS -> Res.string.settings_continue_watching_click_action_details
         ContinueWatchingClickAction.DETAILS_FOR_UPCOMING -> Res.string.settings_continue_watching_click_action_details_upcoming
     }
 
-private val ContinueWatchingClickAction.descriptionRes: StringResource
+internal val ContinueWatchingClickAction.descriptionRes: StringResource
     get() = when (this) {
         ContinueWatchingClickAction.STREAM -> Res.string.settings_continue_watching_click_action_stream_desc
         ContinueWatchingClickAction.DETAILS -> Res.string.settings_continue_watching_click_action_details_desc
