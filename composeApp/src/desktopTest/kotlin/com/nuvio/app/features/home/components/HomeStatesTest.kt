@@ -63,7 +63,7 @@ class HomeStatesTest {
                     HomeBoard(
                         height = 420.dp,
                         expanded = false,
-                        resumeItems = emptyList(),
+                        side = HomeBoardSide.Empty,
                         onResumeClick = null,
                         onResumeLongPress = null,
                         sideLoading = true,

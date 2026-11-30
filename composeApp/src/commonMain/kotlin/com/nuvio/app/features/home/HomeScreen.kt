@@ -82,7 +82,8 @@ import com.nuvio.app.core.ui.navTransitionLayer
 import com.nuvio.app.features.home.components.LocalHomeHeroHeightCap
 import com.nuvio.app.features.home.components.HomeBoard
 import com.nuvio.app.features.home.components.HomeBoardSideColumnMinWidth
-import com.nuvio.app.features.home.components.homeBoardResumeItems
+import com.nuvio.app.features.home.components.homeBoardSide
+import com.nuvio.app.features.home.components.homeContinueWatchingRowItems
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
@@ -181,7 +182,6 @@ import com.nuvio.app.features.home.components.continueWatchingHeroViewportReserv
 import com.nuvio.app.features.home.components.homeCatalogPreviewLimitForWidth
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.components.rememberContinueWatchingLayout
-import com.nuvio.app.features.home.components.isInProgressForContinueWatchingRow
 import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -1208,7 +1208,9 @@ fun HomeScreen(
         val reorderDimModifier = rememberRowReorderDim(rowReorder)
         val homeItemModifier: LazyItemScope.() -> Modifier = { homeItemAnimation().then(reorderDimModifier) }
         val screenMaxHeight = maxHeight
-        // The board: featured title beside Resume and Up next. Its resume items leave the Continue Watching row.
+        // The board: featured title beside Resume and Up next (Home design "For you · first screen").
+        // Resume is the latest title partway through, Up next what starts fresh. The row below carries on
+        // from the Resume tile with the rest of the titles partway through.
         // Expanding the featured tile gives it the whole board and most of the window for its trailer.
         val boardHeight by animateDpAsState(
             targetValue = homeBoardHeroHeight(screenMaxHeight, heroExpanded),
@@ -1216,15 +1218,15 @@ fun HomeScreen(
             label = "home_board_height",
         )
         val boardHasSideColumn = isDesktop && showHeroSlot && maxWidth >= HomeBoardSideColumnMinWidth
-        val boardResumeItems = remember(tabContinueWatchingItems, boardHasSideColumn, continueWatchingPreferences.isVisible) {
-            homeBoardResumeItems(
+        val boardSide = remember(tabContinueWatchingItems, boardHasSideColumn, continueWatchingPreferences.isVisible) {
+            homeBoardSide(
                 items = if (continueWatchingPreferences.isVisible) tabContinueWatchingItems else emptyList(),
                 hasSideColumn = boardHasSideColumn,
             )
         }
-        val rowContinueWatchingItems = remember(continueWatchingItems, tabContinueWatchingItems, boardResumeItems) {
+        val rowContinueWatchingItems = remember(continueWatchingItems, tabContinueWatchingItems, boardSide) {
             // Desktop: the row shows titles partway through only; next episodes and new seasons are the board's Up next.
-            if (isDesktop) tabContinueWatchingItems.drop(boardResumeItems.size).filter { it.isInProgressForContinueWatchingRow() } else continueWatchingItems
+            if (isDesktop) homeContinueWatchingRowItems(tabContinueWatchingItems, boardSide) else continueWatchingItems
         }
         val rowUpcomingItems = if (isDesktop) tabUpcomingItems else upcomingItems
         // When the board's set changes, a title can move from the board to the head of the row. A lazy
@@ -1318,13 +1320,10 @@ fun HomeScreen(
                         HomeBoard(
                             height = boardHeight,
                             expanded = heroExpanded,
-                            resumeItems = boardResumeItems,
+                            side = boardSide,
                             onResumeClick = onContinueWatchingClick,
                             onResumeLongPress = onContinueWatchingLongPress,
-                            // Cloud files have no Details page, so their tile shows no (i).
-                            onResumeDetails = onContinueWatchingDetails?.takeIf {
-                                boardResumeItems.firstOrNull()?.isCloudLibraryContinueWatchingItem() != true
-                            },
+                            onResumeDetails = onContinueWatchingDetails,
                             modifier = Modifier.padding(horizontal = homeSectionPadding).padding(top = 4.dp, bottom = 18.dp)
                                 .then(reorderDimModifier),
                             sideLoading = showHeroSkeleton && boardHasSideColumn && continueWatchingPreferences.isVisible,
@@ -1428,7 +1427,7 @@ fun HomeScreen(
                 else -> {
                     var renderedRows = 0
                     if (continueWatchingPreferences.isVisible) {
-                        if (boardResumeItems.isNotEmpty() || rowContinueWatchingItems.isNotEmpty()) renderedRows++
+                        if (!boardSide.isEmpty || rowContinueWatchingItems.isNotEmpty()) renderedRows++
                         if (rowUpcomingItems.isNotEmpty()) renderedRows++
                     }
                     homeContinueWatchingSections(

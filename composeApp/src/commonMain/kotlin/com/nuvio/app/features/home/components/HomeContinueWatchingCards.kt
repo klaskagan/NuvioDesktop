@@ -299,7 +299,7 @@ private fun CwMoreButton(modifier: Modifier, onClick: () -> Unit) {
 
 /** “S1 E3 · Episode name” for an episode, “Movie” for a film. */
 @Composable
-private fun cwMetaLine(item: ContinueWatchingItem): String {
+internal fun cwMetaLine(item: ContinueWatchingItem): String {
     val season = item.seasonNumber
     val episode = item.episodeNumber
     if (season == null || episode == null) return stringResource(Res.string.media_movie)

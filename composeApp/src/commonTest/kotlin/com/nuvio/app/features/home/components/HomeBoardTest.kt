@@ -3,31 +3,74 @@ package com.nuvio.app.features.home.components
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Home design "For you · first screen": the board sorts titles by what they are, never by position. */
 class HomeBoardTest {
-    private fun resume(id: String) = ContinueWatchingItem(
+    private fun partway(id: String, season: Int? = null, episode: Int? = null) = ContinueWatchingItem(
         parentMetaId = id,
-        parentMetaType = "movie",
-        videoId = id,
+        parentMetaType = if (season == null) "movie" else "series",
+        videoId = "$id:$season:$episode",
         title = id,
         subtitle = "",
         imageUrl = null,
-        resumePositionMs = 0L,
-        durationMs = 1L,
+        seasonNumber = season,
+        episodeNumber = episode,
+        resumePositionMs = 60_000L,
+        durationMs = 120_000L,
         progressFraction = 0.5f,
     )
 
+    private fun nextUp(id: String, season: Int = 1, episode: Int = 2) =
+        partway(id, season, episode).copy(isNextUp = true, resumePositionMs = 0L, progressFraction = 0f)
+
+    private fun newSeason(id: String) = nextUp(id, season = 2, episode = 1).copy(isNextUp = false, isReleaseAlert = true, isNewSeasonRelease = true)
+
     @Test
-    fun boardTakesTheFirstFourResumeItemsAndLeavesTheRestToTheRow() {
-        val items = List(6) { resume("m$it") }
-        val board = homeBoardResumeItems(items, hasSideColumn = true)
-        assertEquals(listOf("m0", "m1", "m2", "m3"), board.map { it.parentMetaId })
-        assertEquals(listOf("m4", "m5"), items.drop(board.size).map { it.parentMetaId })
+    fun resumeIsTheLatestPartlyWatchedTitleEvenWhenANextEpisodeIsNewer() {
+        // The screenshot case: Continue Watching opens with next episodes, then a film partway through.
+        val items = listOf(nextUp("know-what-you-did"), nextUp("visionquest", episode = 3), partway("pleasantville"), partway("outlander", 1, 4))
+        val side = homeBoardSide(items, hasSideColumn = true)
+        assertEquals("pleasantville", side.resume?.parentMetaId)
+        assertEquals(listOf("know-what-you-did", "visionquest"), side.upNext.map { it.parentMetaId })
     }
 
     @Test
-    fun withoutTheSideColumnEveryResumeItemStaysInTheRow() {
-        assertTrue(homeBoardResumeItems(List(3) { resume("m$it") }, hasSideColumn = false).isEmpty())
+    fun upNextHoldsOnlyTitlesThatStartFreshAndIsNeverCapped() {
+        val items = listOf(partway("m0")) + List(7) { nextUp("show$it") } + newSeason("outlander") + partway("m1")
+        val side = homeBoardSide(items, hasSideColumn = true)
+        assertEquals(8, side.upNext.size)
+        assertTrue(side.upNext.none { it.progressFraction > 0f })
+        assertEquals("outlander", side.upNext.last().parentMetaId)
+    }
+
+    @Test
+    fun aShowPartlyWatchedIsNotAlsoInUpNext() {
+        val side = homeBoardSide(listOf(nextUp("severance", episode = 3), partway("severance", 1, 2)), hasSideColumn = true)
+        assertEquals("severance", side.resume?.parentMetaId)
+        assertTrue(side.upNext.isEmpty())
+    }
+
+    @Test
+    fun theRowCarriesOnFromResumeWithTheRestOfThePartlyWatchedTitles() {
+        val items = listOf(nextUp("a"), partway("b"), nextUp("c"), partway("d"), partway("e"))
+        val side = homeBoardSide(items, hasSideColumn = true)
+        assertEquals(listOf("d", "e"), homeContinueWatchingRowItems(items, side).map { it.parentMetaId })
+    }
+
+    @Test
+    fun nothingPartlyWatchedLeavesResumeEmptyForUpNextToFillTheColumn() {
+        val side = homeBoardSide(listOf(nextUp("a"), newSeason("b")), hasSideColumn = true)
+        assertNull(side.resume)
+        assertEquals(2, side.upNext.size)
+    }
+
+    @Test
+    fun withoutTheSideColumnTheBoardIsEmptyAndTheRowKeepsEveryPartlyWatchedTitle() {
+        val items = listOf(partway("a"), nextUp("b"), partway("c"))
+        val side = homeBoardSide(items, hasSideColumn = false)
+        assertTrue(side.isEmpty)
+        assertEquals(listOf("a", "c"), homeContinueWatchingRowItems(items, side).map { it.parentMetaId })
     }
 }

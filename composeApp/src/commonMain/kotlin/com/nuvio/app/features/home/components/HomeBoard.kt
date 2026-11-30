@@ -80,6 +80,18 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
+import com.nuvio.app.isCloudLibraryContinueWatchingItem
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import nuvio.composeapp.generated.resources.cw_new_episode
+import nuvio.composeapp.generated.resources.cw_new_season
+import nuvio.composeapp.generated.resources.home_quick_look_next_episode
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_row_view_details
@@ -88,9 +100,6 @@ import nuvio.composeapp.generated.resources.compose_settings_page_continue_watch
 import nuvio.composeapp.generated.resources.cw_action_go_to_details
 import nuvio.composeapp.generated.resources.home_board_up_next
 import org.jetbrains.compose.resources.stringResource
-
-/** How many resume items the board shows itself; the Continue Watching row below holds the rest. */
-internal const val HOME_BOARD_RESUME_ITEMS = 4
 
 /** Below this content width the board is the featured title alone and resuming stays in its row. */
 internal val HomeBoardSideColumnMinWidth = 900.dp
@@ -103,19 +112,51 @@ private val BoardSideColumnWidth = 352.dp
 private val BoardGap = 14.dp
 private val tileScrim = Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color(0xEB08090B))
 
-/** The resume items the board takes: the first is the Resume tile, the rest the Up next list. */
-internal fun homeBoardResumeItems(items: List<ContinueWatchingItem>, hasSideColumn: Boolean): List<ContinueWatchingItem> =
-    if (hasSideColumn) items.take(HOME_BOARD_RESUME_ITEMS) else emptyList()
+/**
+ * What the board's side column shows (Home design "For you · first screen"). Titles are sorted by
+ * what they are, never by their place in Continue Watching: [resume] is the latest title you are
+ * partway through, [upNext] everything that starts from the beginning (the next episode after one
+ * you finished, a new episode, a new season), newest activity first and never capped.
+ */
+internal data class HomeBoardSide(
+    val resume: ContinueWatchingItem?,
+    val upNext: List<ContinueWatchingItem>,
+) {
+    val isEmpty: Boolean get() = resume == null && upNext.isEmpty()
+
+    companion object {
+        val Empty = HomeBoardSide(resume = null, upNext = emptyList())
+    }
+}
+
+/**
+ * Sorts the tab's Continue Watching items into the board. A show you are partway through is never
+ * also in Up next: one show, one place. Without the side column the board shows nothing.
+ */
+internal fun homeBoardSide(items: List<ContinueWatchingItem>, hasSideColumn: Boolean): HomeBoardSide {
+    if (!hasSideColumn) return HomeBoardSide.Empty
+    val inProgress = items.filter { it.isInProgressForContinueWatchingRow() }
+    val started = inProgress.mapTo(HashSet()) { it.parentMetaId }
+    val upNext = items.filter { !it.isInProgressForContinueWatchingRow() && it.parentMetaId !in started }
+    return HomeBoardSide(resume = inProgress.firstOrNull(), upNext = upNext)
+}
+
+/** The Continue Watching row under the board: the titles you are partway through, less the Resume tile's. */
+internal fun homeContinueWatchingRowItems(items: List<ContinueWatchingItem>, side: HomeBoardSide): List<ContinueWatchingItem> {
+    val resumeKey = side.resume?.let(::continueWatchingItemKey)
+    return items.filter { it.isInProgressForContinueWatchingRow() && continueWatchingItemKey(it) != resumeKey }
+}
 
 /**
  * Desktop Home's opening board: the featured carousel as a tile beside a Resume tile and an Up
- * next list. With nothing to resume, or while [expanded], the featured tile takes the whole width.
+ * next list. Either tile fills the column when the other has nothing, and with neither, or while
+ * [expanded], the featured tile takes the whole width.
  */
 @Composable
 internal fun HomeBoard(
     height: Dp,
     expanded: Boolean,
-    resumeItems: List<ContinueWatchingItem>,
+    side: HomeBoardSide,
     onResumeClick: ((ContinueWatchingItem) -> Unit)?,
     onResumeLongPress: ((ContinueWatchingItem) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -128,48 +169,77 @@ internal fun HomeBoard(
             Modifier.weight(1f).fillMaxHeight().clip(BoardTileShape)
                 .border(1.dp, RedesignColors.hairline, BoardTileShape),
         ) { featured() }
-        val resume = resumeItems.firstOrNull()
+        // While folding away the column keeps drawing what it last showed.
+        val lastShown = remember { arrayOfNulls<HomeBoardSide>(1) }
+        if (!side.isEmpty) lastShown[0] = side
+        val shown = if (side.isEmpty) lastShown[0] ?: side else side
         // While the featured tile is expanded it takes the whole board and the side column folds away.
         // While Continue Watching is still loading the column holds its place as two placeholders
         // (Home design "For you · loading") and crossfades into Resume / Up next, or folds away.
         AnimatedVisibility(
-            visible = (resume != null || sideLoading) && !expanded,
+            visible = (!side.isEmpty || sideLoading) && !expanded,
             enter = fadeIn(tween(240, delayMillis = 120)) + expandHorizontally(tween(360, easing = FastOutSlowInEasing), expandFrom = Alignment.Start),
             exit = fadeOut(tween(160)) + shrinkHorizontally(tween(360, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start),
         ) {
-            Crossfade(targetState = resume != null, animationSpec = tween(320), label = "home_board_side") { loaded ->
-                Column(
-                    Modifier.padding(start = BoardGap).width(BoardSideColumnWidth).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(BoardGap),
-                ) {
-                    val shown = resumeItems.firstOrNull()
-                    if (!loaded || shown == null) {
-                        repeat(2) {
+            Crossfade(targetState = !shown.isEmpty, animationSpec = tween(320), label = "home_board_side") { loaded ->
+                Column(Modifier.padding(start = BoardGap).width(BoardSideColumnWidth).fillMaxHeight()) {
+                    if (!loaded) {
+                        repeat(2) { index ->
+                            if (index > 0) Spacer(Modifier.height(BoardGap))
                             Box(Modifier.weight(1f).fillMaxWidth().skeleton(BoardTileShape).testTag("home_board_side_skeleton"))
                         }
                     } else {
-                        val upNext = resumeItems.drop(1)
-                        HomeResumeTile(
-                            item = shown,
-                            onClick = onResumeClick,
-                            onLongPress = onResumeLongPress,
-                            onDetails = onResumeDetails,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                        )
-                        if (upNext.isNotEmpty()) {
-                            HomeUpNextCard(
-                                items = upNext,
-                                onClick = onResumeClick,
-                                onLongPress = onResumeLongPress,
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                            )
-                        }
+                        HomeBoardSideColumn(shown, onResumeClick, onResumeLongPress, onResumeDetails)
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * Resume above Up next, each half the column. When one has nothing the other grows to the full
+ * height and the empty one shrinks and fades out (Home design "For you · column states").
+ */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.HomeBoardSideColumn(
+    side: HomeBoardSide,
+    onResumeClick: ((ContinueWatchingItem) -> Unit)?,
+    onResumeLongPress: ((ContinueWatchingItem) -> Unit)?,
+    onResumeDetails: ((ContinueWatchingItem) -> Unit)?,
+) {
+    val lastResume = remember { arrayOfNulls<ContinueWatchingItem>(1) }
+    side.resume?.let { lastResume[0] = it }
+    val lastUpNext = remember { arrayOf(emptyList<ContinueWatchingItem>()) }
+    if (side.upNext.isNotEmpty()) lastUpNext[0] = side.upNext
+    val spec = tween<Float>(360, easing = FastOutSlowInEasing)
+    val resumeWeight by animateFloatAsState(if (side.resume != null) 1f else 0f, spec, label = "board_resume_weight")
+    val upNextWeight by animateFloatAsState(if (side.upNext.isNotEmpty()) 1f else 0f, spec, label = "board_up_next_weight")
+    val resumeItem = side.resume ?: lastResume[0]
+    if (resumeWeight > MinTileWeight && resumeItem != null) {
+        HomeResumeTile(
+            item = resumeItem,
+            onClick = onResumeClick,
+            onLongPress = onResumeLongPress,
+            // Cloud files have no Details page, so their tile shows no (i).
+            onDetails = onResumeDetails?.takeIf { !resumeItem.isCloudLibraryContinueWatchingItem() },
+            modifier = Modifier.weight(resumeWeight).fillMaxWidth().graphicsLayer { alpha = resumeWeight },
+        )
+    }
+    Spacer(Modifier.height(BoardGap * minOf(resumeWeight, upNextWeight)))
+    val upNextItems = side.upNext.ifEmpty { lastUpNext[0] }
+    if (upNextWeight > MinTileWeight && upNextItems.isNotEmpty()) {
+        HomeUpNextCard(
+            items = upNextItems,
+            fullColumn = side.resume == null,
+            onClick = onResumeClick,
+            onLongPress = onResumeLongPress,
+            modifier = Modifier.weight(upNextWeight).fillMaxWidth().graphicsLayer { alpha = upNextWeight },
+        )
+    }
+}
+
+private const val MinTileWeight = 0.001f
 
 private fun ContinueWatchingItem.boardArtwork(): String? =
     background ?: episodeThumbnail ?: imageUrl ?: poster
@@ -287,13 +357,22 @@ private fun HomeResumeDetailsButton(onClick: () -> Unit) {
     }
 }
 
+/**
+ * Up next for you: every title that starts from the beginning, each with its tag (Next episode,
+ * New episode, New season, or when it airs). Rows keep one height and the list scrolls inside the
+ * tile, its foot fading while more rows wait below, so nothing is dropped.
+ */
 @Composable
 private fun HomeUpNextCard(
     items: List<ContinueWatchingItem>,
+    fullColumn: Boolean,
     onClick: ((ContinueWatchingItem) -> Unit)?,
     onLongPress: ((ContinueWatchingItem) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val listState = rememberLazyListState()
+    val footFade by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, tween(200), label = "up_next_foot")
+    val rowHeight = if (fullColumn) UpNextFullRowHeight else UpNextRowHeight
     Column(
         modifier.clip(BoardTileShape).background(RedesignColors.fill).border(1.dp, RedesignColors.hairline, BoardTileShape)
             .padding(horizontal = 10.dp, vertical = 12.dp).testTag("home_board_up_next"),
@@ -301,58 +380,125 @@ private fun HomeUpNextCard(
         Text(
             text = stringResource(Res.string.home_board_up_next).uppercase(),
             style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 0.1.em),
-            modifier = Modifier.padding(horizontal = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 4.dp),
         )
-        items.forEach { item ->
-            androidx.compose.runtime.key(continueWatchingItemKey(item)) {
-                val interaction = remember { MutableInteractionSource() }
-                val hovered by interaction.collectIsHoveredAsState()
-                val fill by animateColorAsState(if (hovered) RedesignColors.fill else Color.Transparent, tween(160), label = "up_next_row")
-                // The options menu zooms the row's 16:9 still, not the thin row itself.
-                var thumbBounds by remember { mutableStateOf<Rect?>(null) }
-                val artwork = item.boardArtwork()
-                val openOptions = onLongPress?.let { longPress ->
-                    {
-                        thumbBounds?.let { bounds ->
-                            PosterZoomAnchorHolder.stash(PosterZoomAnchor(bounds, artwork, UpNextThumbRadius))
-                        }
-                        longPress(item)
-                    }
-                }
-                Row(
-                    Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(fill)
-                        .then(
-                            if (onClick == null) Modifier else Modifier.hoverable(interaction).combinedClickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                role = Role.Button,
-                                onLongClick = openOptions,
-                                onClick = { onClick(item) },
-                            ).secondaryClick(openOptions),
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (footFade > 0f) {
+                        drawRect(
+                            Brush.verticalGradient(
+                                0.78f to Color.Black,
+                                1f to Color.Black.copy(alpha = 1f - footFade),
+                            ),
+                            blendMode = BlendMode.DstIn,
                         )
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NuvioAsyncImage(
-                        model = artwork,
-                        contentDescription = null,
-                        modifier = Modifier.width(64.dp).height(36.dp)
-                            .onGloballyPositioned { thumbBounds = it.boundsInRoot() }
-                            .clip(RoundedCornerShape(UpNextThumbRadius)).background(RedesignColors.fill),
-                        contentScale = ContentScale.Crop,
-                    )
-                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                        Text(item.title, style = redesignText(13.5.sp, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (item.subtitle.isNotBlank()) {
-                            Text(item.subtitle, style = redesignText(12.sp, color = RedesignColors.textMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Box(Modifier.size(26.dp).clip(CircleShape).background(RedesignColors.fillStrong), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = RedesignColors.textPrimary, modifier = Modifier.size(15.dp))
                     }
                 }
+                .testTag("home_board_up_next_list"),
+        ) {
+            items(items, key = { continueWatchingItemKey(it) }) { item ->
+                HomeUpNextRow(item, rowHeight, onClick, onLongPress, Modifier.animateItem())
             }
         }
+    }
+}
+
+@Composable
+private fun HomeUpNextRow(
+    item: ContinueWatchingItem,
+    height: Dp,
+    onClick: ((ContinueWatchingItem) -> Unit)?,
+    onLongPress: ((ContinueWatchingItem) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val fill by animateColorAsState(if (hovered) RedesignColors.fill else Color.Transparent, tween(160), label = "up_next_row")
+    // The options menu zooms the row's 16:9 still, not the thin row itself.
+    var thumbBounds by remember { mutableStateOf<Rect?>(null) }
+    val artwork = item.boardArtwork()
+    val openOptions = onLongPress?.let { longPress ->
+        {
+            thumbBounds?.let { bounds ->
+                PosterZoomAnchorHolder.stash(PosterZoomAnchor(bounds, artwork, UpNextThumbRadius))
+            }
+            longPress(item)
+        }
+    }
+    Row(
+        modifier.height(height).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(fill)
+            .then(
+                if (onClick == null) Modifier else Modifier.hoverable(interaction).combinedClickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onLongClick = openOptions,
+                    onClick = { onClick(item) },
+                ).secondaryClick(openOptions),
+            )
+            .padding(horizontal = 6.dp)
+            .testTag("home_board_up_next_row"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NuvioAsyncImage(
+            model = artwork,
+            contentDescription = null,
+            modifier = Modifier.width(64.dp).height(36.dp)
+                .onGloballyPositioned { thumbBounds = it.boundsInRoot() }
+                .clip(RoundedCornerShape(UpNextThumbRadius)).background(RedesignColors.fill),
+            contentScale = ContentScale.Crop,
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(item.title, style = redesignText(13.5.sp, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val tag = upNextTag(item)
+                Text(
+                    tag.label.uppercase(),
+                    style = redesignText(
+                        10.5.sp,
+                        FontWeight.Bold,
+                        if (tag.isNew) Color(0xFF0B0C0E) else Color(0xFFD7DADE),
+                        letterSpacing = 0.04.em,
+                    ),
+                    maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                        .background(if (tag.isNew) RedesignColors.textPrimary else RedesignColors.fillStrong)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                        .testTag("home_board_up_next_tag"),
+                )
+                Text(
+                    cwMetaLine(item),
+                    style = redesignText(12.sp, color = RedesignColors.textMuted),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
+        Box(Modifier.size(26.dp).clip(CircleShape).background(RedesignColors.fillStrong), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = RedesignColors.textPrimary, modifier = Modifier.size(15.dp))
+        }
+    }
+}
+
+private val UpNextRowHeight = 54.dp
+private val UpNextFullRowHeight = 58.dp
+
+private class UpNextTag(val label: String, val isNew: Boolean)
+
+/** An episode not aired yet says when it airs; otherwise New season, New episode or Next episode. */
+@Composable
+private fun upNextTag(item: ContinueWatchingItem): UpNextTag {
+    val airs = computeAirDateBadgeText(item.released, CurrentDateProvider.todayIsoDate())
+    return when {
+        airs != null -> UpNextTag(airs, isNew = false)
+        item.isNewSeasonRelease -> UpNextTag(stringResource(Res.string.cw_new_season), isNew = true)
+        item.isReleaseAlert -> UpNextTag(stringResource(Res.string.cw_new_episode), isNew = true)
+        else -> UpNextTag(stringResource(Res.string.home_quick_look_next_episode), isNew = false)
     }
 }
 
