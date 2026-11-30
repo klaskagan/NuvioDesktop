@@ -10,6 +10,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.ScrollWheel
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
@@ -123,6 +128,39 @@ class HomeBoardResumeTileTest {
         val board = compose.onNodeWithTag("home_board").fetchSemanticsNode().boundsInRoot
         val resume = compose.onNodeWithTag("home_board_resume").fetchSemanticsNode().boundsInRoot
         assertTrue(resume.height > board.height * 0.9f, "Resume should fill the column: ${resume.height} of ${board.height}")
+    }
+
+    /**
+     * Wheeling past the end of Up next must not scroll Home under it (ui-consistency "A list
+     * scrolling inside a tile"). It recurred: the board's list was built without containedScroll().
+     */
+    @Test
+    fun upNextKeepsItsScrollFromThePage() {
+        val many = List(9) { nextUp.copy(parentMetaId = "show$it", videoId = "show$it", title = "Show $it") }
+        val page = androidx.compose.foundation.ScrollState(0)
+        compose.setContent {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.height(500.dp).verticalScroll(page),
+            ) {
+                HomeBoard(
+                    height = 420.dp,
+                    expanded = false,
+                    side = HomeBoardSide(resume = item, upNext = many),
+                    onResumeClick = null,
+                    onResumeLongPress = null,
+                ) { Box(androidx.compose.ui.Modifier.fillMaxSize().testTag("featured")) }
+                Box(androidx.compose.ui.Modifier.height(1200.dp))
+            }
+        }
+        compose.onNodeWithTag("home_board_up_next_list").performMouseInput { enter(center); scroll(200f, ScrollWheel.Vertical) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(0, page.value, "scrolling Up next moved the page") }
+        // The same wheel over the featured tile does scroll the page (so the check above can fail).
+        compose.onNodeWithTag("featured").performMouseInput { moveTo(center); scroll(200f, ScrollWheel.Vertical) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        compose.runOnIdle { assertTrue(page.value > 0, "the page itself should still scroll") }
     }
 
     /** Up next is never capped: every row is reachable by scrolling the list inside the tile. */

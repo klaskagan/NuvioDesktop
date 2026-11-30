@@ -73,6 +73,7 @@ import com.nuvio.app.core.ui.RedesignTightTracking
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.secondaryClick
+import com.nuvio.app.core.ui.containedScroll
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import androidx.compose.ui.geometry.Rect
@@ -382,9 +383,13 @@ private fun HomeUpNextCard(
             style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 0.1.em),
             modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 4.dp),
         )
+        // Wheel and trackpad scroll stay in the list: at its end the page must not scroll under the
+        // pointer (ui-consistency "A list scrolling inside a tile"). A list that fits lets the page scroll.
+        val scrollable = listState.canScrollForward || listState.canScrollBackward
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth()
+                .then(if (scrollable) Modifier.containedScroll() else Modifier)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()

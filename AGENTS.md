@@ -43,6 +43,9 @@ skill is not in the session catalog, read that file directly.
   prefetch scheduler: that per-row reveal was removed because it made scrolling
   slow. Keep collection cover shapes independent of the global media poster
   style; preserve explicit exclusions.
+- A scroller inside a scrolling page (a list in a tile or panel) must not hand its
+  leftover scroll to the page: `Modifier.containedScroll()` and a wheel-past-the-end
+  test. It has recurred, see "A list scrolling inside a tile" in `.agents/ui-consistency.md`.
 - Keep loading, empty, error, and editor states coherent; competing forms should
   not remain open together. Prevent stale asynchronous work from changing a newer
   selection or reopening a dismissed view.

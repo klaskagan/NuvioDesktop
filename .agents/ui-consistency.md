@@ -468,12 +468,15 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   A bare `LazyRow` sends a sideways swipe to Back instead of scrolling the row; it recurred on Home row
   styles and the Favorites people rows. `HorizontalScrollHistoryGuardTest` fails for a new file with a
   horizontal scroller that doesn't opt out; allowlist only with a reason no history gesture reaches it.
-- A list scrolling inside a tile (Library's Your lists, the Cloud files panel) keeps its wheel and
+- A list scrolling inside a tile (Library's Your lists, the Cloud files panel, Home's Up next) keeps its wheel and
   trackpad scroll: `Modifier.containedScroll()` before its scroller. Compose otherwise hands the
   leftover at its end to the page, which then scrolls under the pointer. A nested-scroll connection
   alone isn't enough on desktop: a wheel the list can't use bubbles to the page as a raw pointer
   event, so the modifier consumes that too. Assert the page's scroll range, not a child's bounds.
-  `LibraryDesktopUiTest.yourListsKeepsItsScrollFromThePage`.
+  `LibraryDesktopUiTest.yourListsKeepsItsScrollFromThePage`, `HomeBoardResumeTileTest.upNextKeepsItsScrollFromThePage`.
+  This keeps recurring (Library, Details, then Home's Up next on 1 Dec 2026): every new `LazyColumn`,
+  `LazyVerticalGrid` or `verticalScroll` placed inside a page that scrolls needs it, plus a test that wheels
+  past its end and asserts the page did not move. Check it by wheeling past the end in the running app.
   Details' Ratings by episode adds it only while it has rows to scroll, so a grid that fits
   lets the page scroll (`SeriesAudienceDetailsUiTest`). A grid's scroll-into-view follows
   the keyboard cursor or selection, never hover: revealing the hovered cell made the
