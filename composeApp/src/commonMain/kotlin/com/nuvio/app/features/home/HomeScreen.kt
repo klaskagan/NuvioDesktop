@@ -1158,11 +1158,7 @@ fun HomeScreen(
         label = "home_tabs_pinned",
     )
     val homeTabsTopInset = 0.dp
-    // Switching tabs from deep in the list returns to the tab strip instead of leaving the user
-    // somewhere in the middle of different rows.
-    LaunchedEffect(homeTab) {
-        if (homeListState.firstVisibleItemIndex > homeTabsIndex) homeListState.animateScrollToItem(homeTabsIndex)
-    }
+    ScrollToTabsOnHomeTabChange(homeTab, homeListState, homeTabsIndex)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)

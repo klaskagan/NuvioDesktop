@@ -121,7 +121,9 @@ internal class HistorySwipeDetector {
         if (finished) return null
         horizontal += delta.x
         vertical += abs(delta.y)
-        if (vertical >= 1f && vertical > abs(horizontal)) {
+        // Fingers often drift a little vertically before a sideways swipe: judge the axis only once
+        // the gesture has travelled a bit, so that drift doesn't cancel the whole contact.
+        if (abs(horizontal) + vertical >= 2f && vertical > abs(horizontal)) {
             finished = true
             return null
         }

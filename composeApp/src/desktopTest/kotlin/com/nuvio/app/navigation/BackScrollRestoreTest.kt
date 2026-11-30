@@ -7,24 +7,25 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.nuvio.app.features.home.HomeTab
+import com.nuvio.app.features.home.ScrollToTabsOnHomeTabChange
 import kotlinx.serialization.Serializable
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * Repro for "Back sometimes returns to the top of the page". Mirrors the app's NavDisplay setup
+ * "Back sometimes returns to the top of the page". Mirrors the app's NavDisplay setup
  * (single-pane scenes + saveable-state entry decorator), so a covered entry leaves composition and is
  * rebuilt from saved state on Back.
  */
-class BackScrollRestoreReproTest {
+class BackScrollRestoreTest {
     @get:Rule val compose = createComposeRule()
 
     @Serializable private data object Home : NavKey
@@ -32,6 +33,7 @@ class BackScrollRestoreReproTest {
 
     private var homeState: LazyListState? = null
     private var homeCompositions = 0
+    private val homeTab = mutableStateOf(HomeTab.ForYou)
 
     private fun show(home: @androidx.compose.runtime.Composable () -> Unit): NavBackStack<NavKey> {
         val stack = NavBackStack<NavKey>(Home)
@@ -74,16 +76,28 @@ class BackScrollRestoreReproTest {
         assertEquals(40, scrollPushAndBack(stack))
     }
 
-    /** HomeScreen.kt: `LaunchedEffect(homeTab) { if (index > 0) animateScrollToItem(0) }`. */
-    @Test fun homeTabEffectScrollsHomeToTopOnBack() {
-        val homeTab = "ForYou"
+    /** Home rebuilt on Back must not treat its restored tab as a tab switch. */
+    @Test fun homeKeepsScrollPositionOnBack() {
         val stack = show {
             val state = rememberLazyListState().also { homeState = it }
             LaunchedEffect(Unit) { homeCompositions++ }
-            LaunchedEffect(homeTab) { if (state.firstVisibleItemIndex > 0) state.animateScrollToItem(0) }
+            ScrollToTabsOnHomeTabChange(homeTab.value, state)
             LazyColumn(state = state) { items((0 until 100).toList()) { Text("row $it") } }
         }
         assertEquals(40, scrollPushAndBack(stack), "Back to Home must keep Home's scroll position")
+    }
+
+    @Test fun switchingHomeTabStillReturnsToTheTabStrip() {
+        show {
+            val state = rememberLazyListState().also { homeState = it }
+            ScrollToTabsOnHomeTabChange(homeTab.value, state)
+            LazyColumn(state = state) { items((0 until 100).toList()) { Text("row $it") } }
+        }
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { homeState!!.scrollToItem(40) } }
+        compose.runOnIdle { homeTab.value = HomeTab.Movies }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        assertEquals(0, homeState!!.firstVisibleItemIndex)
     }
 
     /**
@@ -105,17 +119,5 @@ class BackScrollRestoreReproTest {
         }
         assertEquals(40, scrollPushAndBack(stack, beforeBack = { data.value = emptyList() }),
             "A page whose content reloads after Back must return to where it was")
-    }
-}
-
-class HistorySwipeDriftReproTest {
-    /** A two-finger swipe that starts with a little vertical drift before turning horizontal. */
-    @Test fun horizontalSwipeWithSmallInitialVerticalDriftStillGoesBack() {
-        val session = HistorySwipeSession()
-        session.onPhase(HistoryGesturePhase.Began)
-        session.onScroll(Offset(-0.2f, 0.6f), 0, false)
-        session.onScroll(Offset(-0.3f, 0.5f), 16, false)
-        repeat(8) { session.onScroll(Offset(-1f, 0.1f), 32L + it * 16, false) }
-        assertEquals(HistorySwipe.Back, session.onPhase(HistoryGesturePhase.Ended))
     }
 }

@@ -442,6 +442,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 - Keep retained callbacks and observers current, and cancel/invalidate work when
   selection, account, profile, or screen activity changes. An older response or
   restore operation must not override a newer user navigation choice.
+- A screen under a pushed page is rebuilt on Back (NavDisplay shows one entry and restores it
+  from saved state), so every `LaunchedEffect(selection)` runs again with the same selection.
+  An effect that scrolls or resets on a selection change must compare against a saved previous
+  value and skip an unchanged one. Home's `LaunchedEffect(homeTab)` scrolled Home to the top on
+  every Back from Details. Reference: `ScrollToTabsOnHomeTabChange` (HomeTabs.kt), checked by
+  `BackScrollRestoreTest.homeKeepsScrollPositionOnBack`.
 
 ## Gesture ownership
 
@@ -450,6 +456,9 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   Do not let momentum commit a second page from the same gesture.
 - Reuse native contact phases for desktop trackpads. A fallback wheel timeout
   must not end a native gesture while fingers are still down.
+- Decide a swipe's axis only after it has travelled a little. Latching "vertical" on the first
+  unit of drift cancelled sideways swipes that began with a natural finger wobble
+  (`HistorySwipeDetector`, `smallVerticalDriftBeforeASidewaysSwipeStillGoesBack`).
 - Exclude the actual gesture-owning region from parent history gestures. Keep
   nested shelves independently scrollable and reset transient gesture work on
   disposal. `CalendarMonthPager.kt` and the shared history gesture helpers are
