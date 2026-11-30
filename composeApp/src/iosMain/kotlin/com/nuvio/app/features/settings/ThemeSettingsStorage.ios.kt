@@ -18,6 +18,7 @@ actual object ThemeSettingsStorage {
     private const val desktopNavigationLayoutKey = "desktop_navigation_layout"
     private const val pageTransitionKey = "page_transition"
     private const val shellBackdropKey = "shell_backdrop"
+    private const val settingsBackgroundKey = "settings_background"
     private const val topBarBackgroundKey = "top_bar_background"
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
@@ -124,6 +125,16 @@ actual object ThemeSettingsStorage {
         NSUserDefaults.standardUserDefaults.setObject(
             modeName,
             forKey = ProfileScopedKey.of(shellBackdropKey),
+        )
+    }
+
+    actual fun loadSettingsBackground(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(settingsBackgroundKey))
+
+    actual fun saveSettingsBackground(name: String) {
+        NSUserDefaults.standardUserDefaults.setObject(
+            name,
+            forKey = ProfileScopedKey.of(settingsBackgroundKey),
         )
     }
 

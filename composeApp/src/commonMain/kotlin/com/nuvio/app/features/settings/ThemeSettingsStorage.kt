@@ -17,6 +17,8 @@ internal expect object ThemeSettingsStorage {
     fun savePageTransition(styleName: String)
     fun loadShellBackdrop(): String?
     fun saveShellBackdrop(modeName: String)
+    fun loadSettingsBackground(): String?
+    fun saveSettingsBackground(name: String)
     fun loadTopBarBackground(): String?
     fun saveTopBarBackground(modeName: String)
     fun loadSelectedAppLanguage(): String?

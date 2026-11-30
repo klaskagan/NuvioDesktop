@@ -147,6 +147,9 @@ internal fun settingsSearchEntries(
         val controls = stringResource(Res.string.settings_player_section_controls)
         val end = stringResource(Res.string.settings_player_section_end)
         val upNext = stringResource(Res.string.settings_dest_up_next)
+        val account = stringResource(Res.string.settings_dest_account)
+        val accountSection = stringResource(Res.string.settings_account_section)
+        val profiles = stringResource(Res.string.settings_dest_profiles)
         val next = stringResource(Res.string.settings_upnext_section_next)
         val skipping = stringResource(Res.string.settings_upnext_section_skipping)
         mapOf(
@@ -188,6 +191,17 @@ internal fun settingsSearchEntries(
             "playback-p2p-enabled" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_allow), p2p, torrents),
             "playback-p2p-hide-stats" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_hide_stats), p2p, torrents),
             "playback-p2p-clear-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_clear), p2p, torrents),
+            // You group (step 4): Account & sync and Profiles keep today's keys with the pages' labels.
+            "account-status" to DesktopRegistryLabel(stringResource(Res.string.settings_account_row_title), account, accountSection),
+            "account-sign-out" to DesktopRegistryLabel(stringResource(Res.string.settings_account_sign_out_button), account, accountSection),
+            "account-delete" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_account_delete_row), account, stringResource(Res.string.settings_account_section_danger),
+                stringResource(Res.string.settings_account_delete_row_description),
+            ),
+            "remember-last-profile" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_profiles_open_last), profiles, stringResource(Res.string.settings_profiles_section_opens),
+                stringResource(Res.string.settings_profiles_open_last_description),
+            ),
         )
     }
 
@@ -456,6 +470,33 @@ internal fun settingsSearchEntries(
             category = accountCategory,
         )
     }
+    if (isDesktop) {
+        // Desktop You pages (design doc Pages → You): rows today's Settings had no search entry for.
+        val account = stringResource(Res.string.settings_dest_account)
+        val profiles = stringResource(Res.string.settings_dest_profiles)
+        val party = stringResource(Res.string.settings_dest_watch_party)
+        val together = stringResource(Res.string.settings_party_section_together)
+        addRow(
+            page = SettingsPage.Account,
+            key = "account-sync-now",
+            title = stringResource(Res.string.settings_account_sync_now),
+            description = stringResource(Res.string.settings_account_sync),
+            pageLabel = account,
+            section = stringResource(Res.string.settings_account_section),
+            category = accountCategory,
+        )
+        if (switchProfileAvailable) {
+            val who = stringResource(Res.string.settings_profiles_section_who)
+            addRow(page = SettingsPage.Profiles, key = "profiles-add", title = stringResource(Res.string.settings_profiles_add),
+                pageLabel = profiles, section = who, category = accountCategory)
+            addRow(page = SettingsPage.Profiles, key = "profiles-edit", title = stringResource(Res.string.settings_profiles_edit),
+                description = stringResource(Res.string.settings_profiles_pin_hint), pageLabel = profiles, section = who, category = accountCategory)
+        }
+        addRow(page = SettingsPage.WatchParty, key = "party-join", title = stringResource(Res.string.settings_party_join),
+            description = stringResource(Res.string.settings_party_join_line), pageLabel = party, section = together, category = accountCategory)
+        addRow(page = SettingsPage.WatchParty, key = "party-start", title = stringResource(Res.string.settings_party_start),
+            description = stringResource(Res.string.party_host_hint), pageLabel = party, section = together, category = accountCategory)
+    }
 
     // Desktop's redesigned Appearance page (design doc Pages → Look) has its own labels and sections.
     val appearanceThemeSection = stringResource(if (isDesktop) Res.string.settings_appearance_theme_section else Res.string.settings_appearance_section_theme)
@@ -512,7 +553,8 @@ internal fun settingsSearchEntries(
             PlaybackSearchRow("navigation-bar", stringResource(Res.string.settings_navigation_top_bar_style), stringResource(Res.string.settings_navigation_sidebar_style), navigationSection),
             PlaybackSearchRow("navigation-top-bar-background", stringResource(Res.string.settings_navigation_top_bar_background), "", navigationSection),
             PlaybackSearchRow("navigation-backdrop", stringResource(Res.string.settings_navigation_backdrop), stringResource(Res.string.settings_navigation_backdrop_description), backgroundSection),
-            PlaybackSearchRow("navigation-page-transition", stringResource(Res.string.settings_navigation_page_transitions), "", backgroundSection),
+            PlaybackSearchRow("navigation-settings-background", stringResource(Res.string.settings_background_row), stringResource(Res.string.settings_background_row_description), backgroundSection),
+            PlaybackSearchRow("navigation-page-transition",stringResource(Res.string.settings_navigation_page_transitions), "", backgroundSection),
         ).forEach { row ->
             addRow(
                 page = SettingsPage.NavigationBackground,
@@ -540,7 +582,8 @@ internal fun settingsSearchEntries(
         section = appearanceAppSection,
     )
     addRow(
-        page = SettingsPage.Advanced,
+        // Desktop moved it to Profiles (design doc Pages → You → "Profiles").
+        page = if (isDesktop) SettingsPage.Profiles else SettingsPage.Advanced,
         key = "remember-last-profile",
         title = stringResource(Res.string.settings_advanced_remember_last_profile),
         description = stringResource(Res.string.settings_advanced_remember_last_profile_description),

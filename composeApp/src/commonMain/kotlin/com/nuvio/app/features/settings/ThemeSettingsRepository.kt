@@ -46,6 +46,9 @@ object ThemeSettingsRepository {
     /** Desktop redesign background: blurred artwork, the theme mesh only, or the plain theme colour. */
     private val _shellBackdrop = MutableStateFlow(ShellBackdropMode.Default)
     val shellBackdrop: StateFlow<ShellBackdropMode> = _shellBackdrop.asStateFlow()
+    /** What desktop Settings sits on: plain black (default) or the app's backdrop. */
+    private val _settingsBackground = MutableStateFlow(SettingsBackground.Default)
+    val settingsBackground: StateFlow<SettingsBackground> = _settingsBackground.asStateFlow()
     /** How the desktop top bar and the bands pinned under it draw once content scrolls beneath them. */
     private val _topBarBackground = MutableStateFlow(TopBarBackground.Default)
     val topBarBackground: StateFlow<TopBarBackground> = _topBarBackground.asStateFlow()
@@ -83,6 +86,7 @@ object ThemeSettingsRepository {
         _desktopNavigationLayout.value = DesktopNavigationLayout.Default
         _pageTransition.value = NavTransitionStyle.Default
         _shellBackdrop.value = ShellBackdropMode.Default
+        _settingsBackground.value = SettingsBackground.Default
         _topBarBackground.value = TopBarBackground.Default
         NativeTabBridge.publishAccentColor(ThemeColors.White.nativeAccentHex)
         NativeTabBridge.publishLiquidGlassEnabled(false)
@@ -115,6 +119,7 @@ object ThemeSettingsRepository {
         )
         _pageTransition.value = NavTransitionStyle.fromName(ThemeSettingsStorage.loadPageTransition())
         _shellBackdrop.value = ShellBackdropMode.fromName(ThemeSettingsStorage.loadShellBackdrop())
+        _settingsBackground.value = SettingsBackground.fromName(ThemeSettingsStorage.loadSettingsBackground())
         _topBarBackground.value = TopBarBackground.fromName(ThemeSettingsStorage.loadTopBarBackground())
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
@@ -178,6 +183,13 @@ object ThemeSettingsRepository {
         if (_shellBackdrop.value == mode) return
         _shellBackdrop.value = mode
         ThemeSettingsStorage.saveShellBackdrop(mode.name)
+    }
+
+    fun setSettingsBackground(background: SettingsBackground) {
+        ensureLoaded()
+        if (_settingsBackground.value == background) return
+        _settingsBackground.value = background
+        ThemeSettingsStorage.saveSettingsBackground(background.name)
     }
 
     fun setTopBarBackground(option: TopBarBackground) {

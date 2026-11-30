@@ -30,6 +30,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 private const val FOREGROUND_PULL_DELAY_MS = 2500L
 private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
@@ -255,6 +259,11 @@ internal class ProfileSyncRequestGate {
         return result
     }
 
+    /** The running request for [profileId], if any. */
+    fun currentJob(profileId: Int): Job? = synchronized(lock) {
+        activeJob?.takeIf { activeProfileId == profileId && !it.isCompleted }
+    }
+
     fun cancel() {
         val job = synchronized(lock) {
             activeJob.also {
@@ -311,6 +320,21 @@ object SyncManager {
 
     fun pullAllForProfile(profileId: Int) {
         startFullProfilePull(profileId = profileId, reason = "requested")
+    }
+
+    private val _lastFullSyncAtMs = MutableStateFlow<Map<Int, Long>>(emptyMap())
+
+    /** When each profile last finished a full sync in this session (epoch ms). Not persisted. */
+    val lastFullSyncAtMs: StateFlow<Map<Int, Long>> = _lastFullSyncAtMs.asStateFlow()
+
+    /**
+     * Settings' Sync now: a full pull of [profileId] that skips the recent-pull throttle. Returns the
+     * running pull to wait on, or null when there's nothing to sync (signed out, anonymous, or not
+     * the active profile).
+     */
+    fun syncNow(profileId: Int): Job? {
+        startFullProfilePull(profileId = profileId, reason = "sync-now", force = true)
+        return syncRequestGate.currentJob(profileId)
     }
 
     internal fun cancelAccountSync() {
@@ -393,11 +417,12 @@ object SyncManager {
     private fun startFullProfilePull(
         profileId: Int,
         reason: String,
+        force: Boolean = false,
     ) {
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) return
         if (ProfileRepository.activeProfileId != profileId) return
-        if (hasRecentFullPull(profileId)) return
+        if (!force && hasRecentFullPull(profileId)) return
 
         val result = syncRequestGate.launch(
             scope = accountScopeSnapshot(),
@@ -433,6 +458,9 @@ object SyncManager {
                     completedAtEpochMs = EpisodeReleaseDatePlatform.nowEpochMs(),
                     result = syncResult,
                 )
+            }
+            if (syncResult.succeeded) {
+                _lastFullSyncAtMs.update { it + (profileId to EpisodeReleaseDatePlatform.nowEpochMs()) }
             }
             if (!syncResult.succeeded) {
                 log.w {
