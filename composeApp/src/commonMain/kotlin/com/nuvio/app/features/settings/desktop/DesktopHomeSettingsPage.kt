@@ -83,7 +83,12 @@ internal fun DesktopHomeSettingsPage(
     val items = home.items
     val visibleCount = items.count { it.enabled }
     val cwTitle = stringResource(Res.string.settings_home_section_continue_watching)
-    val firstRow = items.firstOrNull { it.enabled }?.displayTitle.orEmpty()
+    // A catalog row's title as Home draws it: its own name, or the name with " - Movie" when Show catalog type is on.
+    fun HomeCatalogSettingsItem.homeTitle(): String = customTitle.ifBlank {
+        if (home.showCatalogType || mediaType.isBlank() || " - " !in defaultTitle) defaultTitle else defaultTitle.substringBeforeLast(" - ")
+    }
+    val catalogRows = items.filter { it.enabled }
+    val firstRow = catalogRows.firstOrNull()?.homeTitle().orEmpty()
     val preview: @Composable (Dp) -> Unit = { height ->
         HomeLivePreview(
             palette = ThemeColors.getColorPalette(theme, customColors),
@@ -93,6 +98,7 @@ internal fun DesktopHomeSettingsPage(
             buttonLabel = stringResource(Res.string.settings_appearance_preview_button),
             showHero = home.heroEnabled,
             cw = if (cw.isVisible) ContinueWatchingPreviewStyle(cw.style, cw.useEpisodeThumbnails, cw.blurNextUp) else null,
+            nextRowTitle = (if (cw.isVisible) catalogRows.firstOrNull() else catalogRows.getOrNull(1))?.homeTitle(),
         )
     }
 

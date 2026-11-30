@@ -319,6 +319,8 @@ internal fun HomeLivePreview(
     showHero: Boolean = true,
     /** Continue Watching's card look, or null for a plain poster row (Appearance). */
     cw: ContinueWatchingPreviewStyle? = null,
+    /** The next shelf's title under the first row (Home page), so Show catalog type shows here too. */
+    nextRowTitle: String? = null,
 ) {
     val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
     var art by remember { mutableStateOf<PreviewArt?>(null) }
@@ -350,7 +352,7 @@ internal fun HomeLivePreview(
             .testTag("appearance_live_preview")
             .semantics {
                 stateDescription = "accent=${palette.secondary.value} pureBlack=$pureBlack hero=$showHero row=$rowTitle " +
-                    "cw=${cw?.style} thumbnails=${cw?.thumbnails} blur=${cw?.blur}"
+                    "cw=${cw?.style} thumbnails=${cw?.thumbnails} blur=${cw?.blur} next=$nextRowTitle"
             },
     ) {
         Crossfade(pureBlack, animationSpec = tween(160), label = "preview_backdrop") { black ->
@@ -393,6 +395,14 @@ internal fun HomeLivePreview(
                     PosterRow(shown, palette, progress = look != null)
                 } else {
                     CardRow(shown.cards, look, palette)
+                }
+            }
+            if (nextRowTitle != null) {
+                Crossfade(nextRowTitle, animationSpec = tween(160), label = "preview_next_row") { title ->
+                    Text(title, maxLines = 1, style = redesignText(11.5.sp, FontWeight.Bold), modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    repeat(5) { Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))) }
                 }
             }
         }

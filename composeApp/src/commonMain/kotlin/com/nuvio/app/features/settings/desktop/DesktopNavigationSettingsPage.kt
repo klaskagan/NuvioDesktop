@@ -5,6 +5,8 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -136,16 +138,28 @@ internal fun DesktopNavigationSettingsPage(
         preview = { height ->
             NavigationLivePreview(
                 sidebar = layout == DesktopNavigationLayout.Sidebar,
-                frosted = topBar == TopBarBackground.Frosted || topBar == TopBarBackground.Translucent,
+                bar = when (topBar) {
+                    TopBarBackground.Frosted, TopBarBackground.Translucent -> PreviewBar.Frosted
+                    TopBarBackground.Tinted -> PreviewBar.Tinted
+                    TopBarBackground.AlwaysSolid -> PreviewBar.Solid
+                    // Solid when scrolled: clear at the top of a page, where the preview sits.
+                    TopBarBackground.Solid -> PreviewBar.Clear
+                },
                 backdrop = backdrop,
                 accent = ThemeColors.getColorPalette(theme, customColors).secondary,
                 compact = style == NavBarStyle.COMPACT,
-                tabs = listOf(stringResource(Res.string.home_tab_for_you), stringResource(Res.string.home_tab_movies), stringResource(Res.string.home_tab_shows)),
-                destinations = listOf(
+                tabs = listOf(
+                    stringResource(Res.string.home_tab_for_you), stringResource(Res.string.home_tab_movies),
+                    stringResource(Res.string.home_tab_shows), stringResource(Res.string.home_tab_my_lists),
+                ),
+                // As the shell draws them: Home and Settings only in the sidebar (the top bar has Home's tabs and the avatar).
+                sidebarItems = listOf(
                     Icons.Rounded.Home to stringResource(Res.string.settings_navigation_preview_home),
                     Icons.Rounded.Search to stringResource(Res.string.settings_navigation_preview_search),
                     Icons.Rounded.VideoLibrary to stringResource(Res.string.settings_navigation_preview_library),
                     Icons.Rounded.FavoriteBorder to stringResource(Res.string.settings_navigation_preview_favorites),
+                    Icons.Rounded.CalendarMonth to stringResource(Res.string.settings_navigation_preview_calendar),
+                    Icons.Rounded.History to stringResource(Res.string.settings_navigation_preview_history),
                     Icons.Rounded.Settings to stringResource(Res.string.settings_navigation_preview_settings),
                 ),
                 height = height,
@@ -154,32 +168,41 @@ internal fun DesktopNavigationSettingsPage(
     )
 }
 
+internal enum class PreviewBar { Clear, Frosted, Tinted, Solid }
+
 /**
- * Home's chrome in miniature: the app's sections in the sidebar or the top bar (labels, or icons
- * only for Always compact), the bar frosted or solid, over the backdrop the page would have
- * (blurred artwork, the theme glow, or plain), with Home's tabs, hero and a poster row.
+ * Home's chrome in miniature, laid out like the shell: with the top bar, Home's tabs sit at its
+ * left and Search, Library, Favorites, Calendar and History at its right. With the sidebar, the
+ * sidebar lists every section and the tabs sit on the page. Labels show unless the style is
+ * Always compact. The bar is clear, frosted, tinted or solid as set, over the backdrop the page
+ * would have (blurred artwork, the theme glow, or plain), above a hero and two shelves.
  */
 @Composable
 private fun NavigationLivePreview(
     sidebar: Boolean,
-    frosted: Boolean,
+    bar: PreviewBar,
     backdrop: ShellBackdropMode,
     accent: Color,
     compact: Boolean,
     tabs: List<String>,
-    destinations: List<Pair<ImageVector, String>>,
+    sidebarItems: List<Pair<ImageVector, String>>,
     height: Dp,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val barFill by animateColorAsState(
-        if (frosted) Color(0xFF141519).copy(alpha = 0.6f) else Color(0xFF0B0C0E),
+        when (bar) {
+            PreviewBar.Clear -> Color.Transparent
+            PreviewBar.Frosted -> Color(0xFF141519).copy(alpha = 0.6f)
+            PreviewBar.Tinted -> Color(0xFF3A2E24)
+            PreviewBar.Solid -> Color(0xFF0B0C0E)
+        },
         tween(200), label = "nav_preview_bar",
     )
     Box(
         Modifier.fillMaxWidth().height(height).clip(shape).background(Color(0xFF0B0C0E))
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .testTag("navigation_live_preview")
-            .semantics { stateDescription = "sidebar=$sidebar compact=$compact frosted=$frosted backdrop=$backdrop" },
+            .semantics { stateDescription = "sidebar=$sidebar compact=$compact bar=$bar backdrop=$backdrop" },
     ) {
         Crossfade(backdrop, animationSpec = tween(200), label = "nav_preview_backdrop") { mode ->
             when (mode) {
@@ -198,41 +221,57 @@ private fun NavigationLivePreview(
                 ShellBackdropMode.Solid -> Box(Modifier.fillMaxSize().background(Color(0xFF0D0D0D)))
             }
         }
-        Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AnimatedVisibility(sidebar, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
-                Column(
-                    Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(barFill).padding(horizontal = 8.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        Column(Modifier.fillMaxSize()) {
+            AnimatedVisibility(!sidebar, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+                Row(
+                    Modifier.fillMaxWidth().height(30.dp).background(barFill).padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    destinations.forEachIndexed { index, (icon, label) -> NavDestination(icon, label, index == 0, showLabel = !compact) }
+                    tabs.forEachIndexed { index, tab -> NavLabel(tab, index == 0) }
+                    Box(Modifier.weight(1f))
+                    // Search … History, then the profile avatar that opens Settings.
+                    // Labels are drawn as short bars here: real text would not fit a miniature this wide.
+                    sidebarItems.drop(1).dropLast(1).forEach { (icon, _) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(icon, contentDescription = null, tint = RedesignColors.textSecondary, modifier = Modifier.size(11.dp))
+                            AnimatedVisibility(!compact, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+                                Box(Modifier.width(16.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(RedesignColors.textSecondary.copy(alpha = 0.6f)))
+                            }
+                        }
+                    }
+                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(999.dp)).background(accent.copy(alpha = 0.8f)))
                 }
             }
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AnimatedVisibility(!sidebar, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
-                    Row(
-                        Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(999.dp)).background(barFill).padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
+            Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AnimatedVisibility(sidebar, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+                    Column(
+                        Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(barFill).padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                     ) {
-                        destinations.forEachIndexed { index, (icon, label) -> NavDestination(icon, label, index == 0, showLabel = !compact && index == 0) }
+                        sidebarItems.forEachIndexed { index, (icon, label) -> NavDestination(icon, label, index == 0, showLabel = !compact) }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    tabs.forEachIndexed { index, tab -> NavLabel(tab, index == 0) }
-                }
-                Box(Modifier.fillMaxWidth().height(height * 0.4f).clip(RoundedCornerShape(12.dp))) {
-                    Image(
-                        painterResource(Res.drawable.seasonal_adventure_background), contentDescription = null,
-                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                // Two poster rows fill the rest, as Home's shelves would.
-                repeat(2) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.width(70.dp).height(6.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.45f)))
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            repeat(7) {
-                                Box(Modifier.width(34.dp).height(51.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.10f)))
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (sidebar) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            tabs.forEachIndexed { index, tab -> NavLabel(tab, index == 0) }
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(height * 0.38f).clip(RoundedCornerShape(12.dp))) {
+                        Image(
+                            painterResource(Res.drawable.seasonal_adventure_background), contentDescription = null,
+                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    // Two poster rows fill the rest, as Home's shelves would.
+                    repeat(2) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.width(70.dp).height(6.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.45f)))
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                repeat(7) {
+                                    Box(Modifier.width(34.dp).height(51.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.10f)))
+                                }
                             }
                         }
                     }
@@ -245,16 +284,16 @@ private fun NavigationLivePreview(
 @Composable
 private fun NavDestination(icon: ImageVector, label: String, selected: Boolean, showLabel: Boolean) {
     val tint = if (selected) RedesignColors.textPrimary else RedesignColors.textSecondary
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        if (showLabel) NavLabel(label, selected)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
+        if (showLabel) NavLabel(label, selected, small = true)
     }
 }
 
 @Composable
-private fun NavLabel(text: String, selected: Boolean) {
+private fun NavLabel(text: String, selected: Boolean, small: Boolean = false) {
     Text(
-        text, maxLines = 1,
-        style = redesignText(10.5.sp, if (selected) FontWeight.Bold else FontWeight.Medium, if (selected) RedesignColors.textPrimary else RedesignColors.textSecondary),
+        text, maxLines = 1, softWrap = false,
+        style = redesignText(if (small) 8.5.sp else 10.5.sp, if (selected) FontWeight.Bold else FontWeight.Medium, if (selected) RedesignColors.textPrimary else RedesignColors.textSecondary),
     )
 }

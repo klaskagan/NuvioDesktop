@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -406,7 +407,7 @@ private fun RailEntry(
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected }
             .testTag(tag)
-            .padding(start = if (icon != null) 12.dp else 34.dp, end = 12.dp),
+            .padding(start = if (icon != null) 12.dp else 34.dp, end = if (icon != null) 12.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -415,6 +416,10 @@ private fun RailEntry(
             label,
             style = redesignText(13.5.sp, if (selected) FontWeight.SemiBold else FontWeight.Normal, ink),
             maxLines = 1,
+            // Never wrap: a selected label is semibold and wider, and wrapping hid its last word
+            // ("Navigation &", 30 Nov).
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
