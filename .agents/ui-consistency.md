@@ -471,6 +471,11 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   arrow only while sideways movement leads by 2:1, or it flashes during ordinary vertical scrolling,
   and once it shows the history swipe consumes the scroll so the page being left doesn't drift
   (`DesktopHistoryContactTest.recognisedSwipeKeepsThePageFromScrollingAndVerticalScrollShowsNoArrow`).
+- A trackpad contact locks to one axis in its first 0.3 wheel units, as Chrome and Safari do
+  (`HistorySwipeSession.ownsContactScroll`): a sideways contact never scrolls the page, even before
+  the arrow shows, and a vertical one scrolls normally. Content that claims the contact (rows) keeps
+  it. `sidewaysContactNeverScrollsThePageEvenBeforeTheArrow` and the swipe's trailing momentum
+  (`ownsTrailingScroll`) cover the drift seen while swiping Back.
 - Exclude the actual gesture-owning region from parent history gestures. Keep
   nested shelves independently scrollable and reset transient gesture work on
   disposal. `CalendarMonthPager.kt` and the shared history gesture helpers are

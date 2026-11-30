@@ -135,6 +135,28 @@ class DesktopHistoryContactTest {
         compose.runOnIdle { assertTrue(scrolled != (list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)) }
     }
 
+    @Test fun sidewaysContactNeverScrollsThePageEvenBeforeTheArrow() {
+        val list = androidx.compose.foundation.lazy.LazyListState()
+        showHost {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), state = list) {
+                items(100) { androidx.compose.material3.Text("row $it") }
+            }
+        }
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { list.scrollToItem(20) } }
+        val start = compose.runOnIdle { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
+        phase(HistoryGesturePhase.Began)
+        // Starts sideways, below the arrow threshold, then wobbles down a little.
+        compose.onRoot().performMouseInput { enter(center); scroll(-0.3f, ScrollWheel.Horizontal) }
+        compose.onRoot().performMouseInput { advanceEventTime(16); scroll(0.2f, ScrollWheel.Vertical) }
+        compose.onRoot().performMouseInput { advanceEventTime(16); scroll(-3f, ScrollWheel.Horizontal) }
+        compose.onRoot().performMouseInput { advanceEventTime(16); scroll(0.3f, ScrollWheel.Vertical) }
+        compose.mainClock.advanceTimeBy(32)
+        compose.runOnIdle { assertEquals(start, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
+        phase(HistoryGesturePhase.Ended)
+        compose.mainClock.advanceTimeBy(500)
+        compose.runOnIdle { assertEquals(listOf(HistorySwipe.Back), actions) }
+    }
+
     private fun phase(phase: HistoryGesturePhase) {
         compose.runOnIdle { assertTrue(phases.tryEmit(phase)) }
         compose.mainClock.advanceTimeBy(32)

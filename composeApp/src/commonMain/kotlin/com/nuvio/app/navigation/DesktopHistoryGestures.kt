@@ -214,7 +214,9 @@ internal fun Modifier.desktopHistoryGestures(
                 currentPreview(session.preview)
                 // A recognised history swipe owns the rest of the scroll, so the page being left
                 // doesn't drift under the arrow with the finger's vertical wobble.
-                if (session.preview != null || session.ownsTrailingScroll) event.changes.forEach { it.consume() }
+                if (session.ownsContactScroll || session.preview != null || session.ownsTrailingScroll) {
+                    event.changes.forEach { it.consume() }
+                }
                 finishJob?.cancel()
                 if (session.needsFallbackCompletion) {
                     finishJob = scope.launch {
