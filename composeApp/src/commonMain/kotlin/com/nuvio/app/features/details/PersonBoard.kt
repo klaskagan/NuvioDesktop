@@ -1,5 +1,15 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.rememberUpdatedState
+import com.nuvio.app.features.details.components.keepListStillWhilePinned
+import com.nuvio.app.features.home.components.posterInlineAnchor
+import com.nuvio.app.features.home.components.PosterInlineOverlay
+import com.nuvio.app.features.home.components.LocalPosterInlineOverlay
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -197,6 +207,7 @@ private val PersonPortraitShape = RoundedCornerShape(12.dp)
 private const val PersonBoardFillKey = "person-board-fill"
 private val PersonBoardBottomPadding = 48.dp
 private val PersonCardWidth = 132
+private val PersonGridGap = 14.dp
 
 /** The tabs this person has content for, in the design's order; About always shows. */
 internal fun personBoardTabs(person: PersonDetail, knownFor: List<MetaPreview>?): List<PersonBoardTab> = buildList {
@@ -295,12 +306,53 @@ internal fun PersonBoardPage(
     val selected = tabs.firstOrNull { it.name == selectedName } ?: tabs.first()
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val pinned by remember(list) { derivedStateOf { list.firstVisibleItemIndex >= 1 } }
-    PersonTopBarScrollReport { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
+    val scrolledPinned by remember(list) { derivedStateOf { list.firstVisibleItemIndex >= 1 } }
+    // A tab picked from the pinned row keeps the row pinned while the new tab lays out, as on the
+    // Details board: the filler holds a window's room (detailBoardSettlingFillPx) and the row is held
+    // at the top until the tab's heights stop changing. A single scrollToItem dropped the row back
+    // down the page whenever the new tab was shorter (Career → About).
+    var keepPinned by remember(person.tmdbId) { mutableStateOf(false) }
+    val pinned = scrolledPinned || keepPinned
+    // Show more: About, pinned, scrolled to the Biography heading (design: "Show more opens About").
+    var revealBiography by remember(person.tmdbId) { mutableStateOf(false) }
+    var biographyTopPx by remember(person.tmdbId) { mutableStateOf<Float?>(null) }
+    var listTopPx by remember { mutableStateOf(0f) }
+    PersonTopBarScrollReport { keepPinned || list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
     val selectTab: (PersonBoardTab) -> Unit = { tab ->
+        if (scrolledPinned) keepPinned = true
         selectedName = tab.name
-        // A tab picked from the pinned row keeps the row at the top.
-        if (pinned) scope.launch { list.scrollToItem(1) }
+    }
+    LaunchedEffect(selected, keepPinned) {
+        if (!keepPinned) return@LaunchedEffect
+        // From the board (Show more) the page glides up to the row rather than jumping to it.
+        if (revealBiography && list.firstVisibleItemIndex < 1) list.animateScrollToItem(1)
+        var lastSizes: List<Int>? = null
+        var stableFrames = 0
+        var frames = 0
+        while (stableFrames < 2 && frames < 60) {
+            list.scrollToItem(1)
+            withFrameNanos { }
+            val sizes = list.layoutInfo.visibleItemsInfo.filter { it.index >= 2 }.map { it.size }
+            if (sizes == lastSizes) stableFrames++ else stableFrames = 0
+            lastSizes = sizes
+            frames++
+        }
+        list.scrollToItem(1)
+        keepPinned = false
+        if (revealBiography && selected == PersonBoardTab.About) {
+            revealBiography = false
+            biographyTopPx?.let { top ->
+                val tabsBottom = listTopPx + (list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.size ?: 0)
+                val gapPx = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 2 }?.size ?: 0
+                val delta = top - tabsBottom - gapPx
+                if (delta > 0f) list.animateScrollBy(delta, tween(420, easing = FastOutSlowInEasing))
+            }
+        }
+    }
+    val showBiography: () -> Unit = {
+        revealBiography = true
+        keepPinned = true
+        selectedName = PersonBoardTab.About.name
     }
     val favorite by remember(person.tmdbId) { TrackingFavorites.observePerson(person.tmdbId) }
         .collectAsState(TrackingFavorites.currentPerson(person.tmdbId))
@@ -318,7 +370,7 @@ internal fun PersonBoardPage(
         // The list starts at the bar's bottom edge (as Details' board list does), not under it with
         // top content padding: a sticky header sticks to the list's own top, so with padding the
         // pinned tabs slid up behind the merged top bar once a long tab (Career) scrolled on.
-        LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(top = listTop), contentPadding = PaddingValues(bottom = PersonBoardBottomPadding)) {
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(top = listTop).onGloballyPositioned { listTopPx = it.positionInRoot().y }, contentPadding = PaddingValues(bottom = PersonBoardBottomPadding)) {
             item(key = "person-board", contentType = "person-board") {
                 PersonBoard(
                     person = person,
@@ -334,7 +386,7 @@ internal fun PersonBoardPage(
                     avatarTransitionKey = avatarTransitionKey,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
-                    onShowAbout = { selectTab(PersonBoardTab.About) },
+                    onShowAbout = showBiography,
                     onOpenMeta = onOpenMeta,
                     onBack = onBack,
                     modifier = Modifier.padding(top = boardGap).padding(horizontal = padding),
@@ -376,8 +428,8 @@ internal fun PersonBoardPage(
                             PersonBoardTab.KnownFor -> PersonKnownForTab(person, knownFor, watchedKeys, fullyWatchedSeriesKeys, onOpenMeta)
                             PersonBoardTab.Movies -> PersonCreditsTab(person, person.movieCredits, today, watchedKeys, fullyWatchedSeriesKeys, onOpenMeta)
                             PersonBoardTab.Series -> PersonCreditsTab(person, person.tvCredits, today, watchedKeys, fullyWatchedSeriesKeys, onOpenMeta)
-                            PersonBoardTab.Photos -> PersonPhotosTab(person)
-                            PersonBoardTab.About -> PersonAboutTab(person)
+                            PersonBoardTab.Photos -> PersonPhotosTab(person, onOpenMeta)
+                            PersonBoardTab.About -> PersonAboutTab(person, onBiographyPlaced = { biographyTopPx = it })
                             PersonBoardTab.Career -> Unit
                         }
                     }
@@ -391,12 +443,18 @@ internal fun PersonBoardPage(
                 val fillPx by remember(list, tabsPx) {
                     derivedStateOf {
                         val info = list.layoutInfo
-                        detailBoardFillPx(
-                            visible = info.visibleItemsInfo.map { DetailBoardVisibleItem(it.index, it.size, it.key == PersonBoardFillKey) },
-                            // The list's own padding is scroll room too: leave it out, or the tab overshoots under the row.
-                            viewportPx = info.viewportEndOffset - info.viewportStartOffset - with(density) { PersonBoardBottomPadding.roundToPx() },
+                        // The list's own padding is scroll room too: leave it out, or the tab overshoots under the row.
+                        val viewportPx = info.viewportEndOffset - info.viewportStartOffset - with(density) { PersonBoardBottomPadding.roundToPx() }
+                        detailBoardSettlingFillPx(
+                            measuredPx = detailBoardFillPx(
+                                visible = info.visibleItemsInfo.map { DetailBoardVisibleItem(it.index, it.size, it.key == PersonBoardFillKey) },
+                                viewportPx = viewportPx,
+                                tabsPx = tabsPx,
+                                firstContentIndex = 2,
+                            ),
+                            viewportPx = viewportPx,
                             tabsPx = tabsPx,
-                            firstContentIndex = 2,
+                            settling = keepPinned,
                         )
                     }
                 }
@@ -464,6 +522,7 @@ private fun PersonBoard(
                 total = titles.size,
                 last = last,
                 showArtwork = true,
+                onOpenMeta = onOpenMeta,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
             // Coming soon only for a release within six months; Start with is something to watch today.
@@ -723,6 +782,7 @@ private fun PersonYouTile(
     total: Int,
     last: Pair<MetaPreview, String>?,
     showArtwork: Boolean,
+    onOpenMeta: (MetaPreview) -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier.boardTile().testTag("person_board_you").padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -733,16 +793,25 @@ private fun PersonYouTile(
         Spacer(Modifier.height(10.dp))
         BoardProgressBar(if (total > 0) watched.toFloat() / total else 0f, Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The last title opens its Details, as Start with's poster does.
+        val interaction = remember { MutableInteractionSource() }
+        val hovered by interaction.collectIsHoveredAsState()
+        val lastColor by animateColorAsState(if (hovered) RedesignColors.textPrimary else RedesignColors.textMuted, tween(160), label = "person_you_last")
+        val lastClick = if (last != null) {
+            Modifier.clip(RoundedCornerShape(8.dp)).hoverable(interaction)
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onOpenMeta(last.first) }
+                .testTag("person_board_last_watched")
+        } else Modifier
+        Row(lastClick, verticalAlignment = Alignment.CenterVertically) {
             if (showArtwork && last != null) {
                 Box(Modifier.size(width = 44.dp, height = 66.dp).clip(RoundedCornerShape(7.dp)).background(RedesignColors.fill)) {
-                    NuvioAsyncImage(model = last.first.poster, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    NuvioAsyncImage(model = last.first.poster, contentDescription = last.first.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
                 Spacer(Modifier.width(12.dp))
             }
             Text(
                 last?.let { stringResource(Res.string.person_board_last_watched, it.second) } ?: stringResource(Res.string.person_board_none_watched),
-                style = redesignText(12.5.sp, color = RedesignColors.textMuted),
+                style = redesignText(12.5.sp, color = lastColor),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -844,7 +913,10 @@ private fun PersonTabsBar(
     horizontalPadding: Dp,
     tint: Color?,
 ) {
-    Box(Modifier.fillMaxWidth().height(DetailBoardTabsHeight).testTag("person_board_tabs")) {
+    val pinnedNow by rememberUpdatedState(pinned)
+    // Clicking a tab focuses it, and focus's bring-into-view would scroll the list back to the row's
+    // place in it; pinned, the row drops those requests (as Details' tabs do).
+    Box(Modifier.fillMaxWidth().height(DetailBoardTabsHeight).keepListStillWhilePinned { pinnedNow }.testTag("person_board_tabs")) {
         PinnedBarBackground(scrolled = pinned, hazeState = null, tint = tint)
         val hairline by animateColorAsState(if (pinned) Color.Transparent else RedesignColors.hairline, tween(220), label = "person_tabs_hairline")
         Box(Modifier.align(Alignment.BottomStart).padding(horizontal = horizontalPadding).fillMaxWidth().height(1.dp).background(hairline))
@@ -912,33 +984,43 @@ private fun PersonPosterGrid(
         person.careerCredits.filterKeys { it != CareerDepartment.Acting && it != CareerDepartment.Self }.values.flatten()
             .associateBy { it.media.stableKey() }
     }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Inline expand opens over the neighbours here (the labels under the posters would look broken
+    // if the row slid): first column grows right, last column left, the rest from the centre.
+    val columns = ((maxWidth + PersonGridGap) / (PersonCardWidth.dp + PersonGridGap)).toInt().coerceAtLeast(1)
     FlowRow(
         Modifier.fillMaxWidth().testTag("person_board_grid"),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(PersonGridGap),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        items.forEach { media ->
+        items.forEachIndexed { index, media ->
             val key = media.stableKey()
             val credit = creditsByKey[key] ?: crewByKey[key]
             val episodes = credit?.episodeCount
             val episodesLabel = episodes?.let { pluralStringResource(Res.plurals.person_credit_episode_count, it, it) }
             val line = personCardLine(media, credit) { episodesLabel.orEmpty() }
+            var raised by remember(key) { mutableStateOf(false) }
+            val anchor = posterInlineAnchor(index, columns)
+            val overlay = remember(key, anchor) { PosterInlineOverlay(anchor) { raised = it } }
             // Title and role under the poster (design frame). The card's own labels follow the global
             // "hide labels" setting, which would drop the role, so the board draws them itself.
-            Column(Modifier.width(PersonCardWidth.dp)) {
-                HomePosterCard(
-                    item = media,
-                    basePosterWidthDp = PersonCardWidth,
-                    respectGlobalPosterStyle = false,
-                    showTitleBelow = false,
-                    isWatched = WatchingState.isPosterWatched(watchedKeys, media, fullyWatchedSeriesKeys),
-                    onClick = { onOpenMeta(media) },
-                )
+            Column(Modifier.zIndex(if (raised) 1f else 0f).width(PersonCardWidth.dp)) {
+                CompositionLocalProvider(LocalPosterInlineOverlay provides overlay) {
+                    HomePosterCard(
+                        item = media,
+                        basePosterWidthDp = PersonCardWidth,
+                        respectGlobalPosterStyle = false,
+                        showTitleBelow = false,
+                        isWatched = WatchingState.isPosterWatched(watchedKeys, media, fullyWatchedSeriesKeys),
+                        onClick = { onOpenMeta(media) },
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(media.name, style = redesignText(13.5.sp, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 line?.let { Text(it, style = redesignText(12.sp, color = RedesignColors.textMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("person_board_card_line")) }
             }
         }
+    }
     }
 }
 
@@ -1207,7 +1289,7 @@ private enum class PersonPhotoKind { Stills, Portraits }
 
 /** Photos: tagged stills first (what people open most), then portraits; a tile opens the Gallery viewer. */
 @Composable
-private fun PersonPhotosTab(person: PersonDetail) {
+private fun PersonPhotosTab(person: PersonDetail, onOpenMeta: (MetaPreview) -> Unit) {
     val kinds = buildList {
         if (person.taggedImages.isNotEmpty()) add(PersonPhotoKind.Stills)
         if (person.portraits.isNotEmpty()) add(PersonPhotoKind.Portraits)
@@ -1251,8 +1333,31 @@ private fun PersonPhotosTab(person: PersonDetail) {
         }
     }
     viewer?.let { start ->
-        GalleryViewer(images = images, start = start.coerceIn(0, (images.size - 1).coerceAtLeast(0)), title = person.name, onSetBackground = null, onClose = { viewer = null })
+        val titleOf = remember(person) { personTaggedImageTitles(person) }
+        GalleryViewer(
+            images = images,
+            start = start.coerceIn(0, (images.size - 1).coerceAtLeast(0)),
+            title = person.name,
+            onSetBackground = null,
+            onClose = { viewer = null },
+            // A still's caption names its title: it opens that title's Details.
+            onOpenCaption = { image -> titleOf[image.url]?.let { media -> { viewer = null; onOpenMeta(media) } } },
+        )
     }
+}
+
+/**
+ * The title each tagged image is from (by image URL), from the person's own credits: by TMDB id
+ * first, then by name for images TMDB tags without one (episode stills).
+ */
+internal fun personTaggedImageTitles(person: PersonDetail): Map<String, MetaPreview> {
+    val credits = (person.movieCredits + person.tvCredits).distinctBy { it.stableKey() }
+    val byKey = credits.associateBy { it.stableKey() }
+    val byName = credits.groupBy { it.name.trim().lowercase() }.filterValues { it.size == 1 }.mapValues { it.value.first() }
+    return person.taggedImages.mapNotNull { image ->
+        val media = image.mediaKey?.let(byKey::get) ?: image.title?.trim()?.lowercase()?.let(byName::get)
+        media?.let { image.url to it }
+    }.toMap()
 }
 
 @Composable
@@ -1284,7 +1389,7 @@ private fun PersonPhotoTile(image: GalleryImage, still: Boolean, modifier: Modif
 // ─── About ───────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun PersonAboutTab(person: PersonDetail) {
+private fun PersonAboutTab(person: PersonDetail, onBiographyPlaced: (Float) -> Unit) {
     val wikidata by produceState<PersonWikidata?>(null, person.tmdbId) { value = PersonWikidataRepository.load(person.tmdbId) }
     val region = remember { androidx.compose.ui.text.intl.Locale.current.region }
     val personal = buildList {
@@ -1330,7 +1435,7 @@ private fun PersonAboutTab(person: PersonDetail) {
             }
         }
         person.biography?.takeIf { it.isNotBlank() }?.let { bio ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.onGloballyPositioned { onBiographyPlaced(it.positionInRoot().y) }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(Res.string.person_detail_biography), style = redesignText(18.sp, FontWeight.Bold))
                 Text(bio, style = redesignText(14.5.sp, color = RedesignColors.textSecondary, lineHeight = 22.sp), modifier = Modifier.widthIn(max = 900.dp).testTag("person_board_bio"))
             }

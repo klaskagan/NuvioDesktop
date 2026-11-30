@@ -109,7 +109,12 @@ Person Details opening with no transition). Apply these to every redesigned scre
   cards, so the title stays readable); `HomePosterHoverPreview` hands the card a
   `PosterHoverOverlay` to draw inside its artwork. Only something that moves the row waits for
   the hover delay: the Inline expand style (`PosterInlineExpand`), which grids turn off because a
-  cell can't widen. ⓘ, Space or press-and-hold opens Quick look (`PosterQuickLook`, one host in
+  cell can't widen. A grid that keeps it (the person board's poster grids, labels under each poster)
+  provides `LocalPosterInlineOverlay`: the card opens over its neighbours, growing right from the
+  first column, left from the last and from the centre elsewhere (`posterInlineAnchor`), and the
+  cell raises its `zIndex` while open. Without it the card widened inside a fixed-width cell, spilled
+  off the left edge from the first column and was painted over by the cell after it.
+  Regression: `PersonBoardRulesTest.gridCardsGrowAwayFromTheEdges`. ⓘ, Space or press-and-hold opens Quick look (`PosterQuickLook`, one host in
   the shell; `LocalPosterPressAndHold`), and right-click keeps the poster menu. Quick look's
   trailer uses the Details board's controls (mute and Fullscreen on a dark plate) and expands in
   place, the same player continuing; Play trailer opens Quick look already expanded, and Esc or
@@ -241,7 +246,10 @@ Person Details opening with no transition). Apply these to every redesigned scre
     picked from the pinned row let the list scroll back, and the row lost its frosted surface, Back
     and logo. It now reuses the filler (`tagTabsFillItem`) and the hold (`TagTabsPinState`) in
     `StreamingProviderPage.kt`; regression:
-    `TagHeroExpandUiTest.aShortTabPickedFromThePinnedRowKeepsItPinned`.
+    `TagHeroExpandUiTest.aShortTabPickedFromThePinnedRowKeepsItPinned`. The person board had the
+    filler but only a single `scrollToItem` on a tab pick, so Career → About dropped the row too; it
+    now holds like Details (`keepPinned`, `detailBoardSettlingFillPx`, `keepListStillWhilePinned`).
+    Regression: `PersonCreditsNavigationTest.aTabPickedFromThePinnedRowKeepsItPinned`.
   - The board item pins itself in the list (`LocalPinnableContainer`), so it stays composed while
     scrolled away under the pinned row. Unpinned, the list dropped it and rebuilt the whole board on
     the way back up, which froze scrolling from the pinned row to the top. The same test checks it

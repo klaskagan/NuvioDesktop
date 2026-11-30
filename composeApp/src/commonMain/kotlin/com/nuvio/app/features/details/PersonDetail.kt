@@ -35,6 +35,8 @@ data class PersonTaggedImage(
     val url: String,
     val thumbnail: String,
     val title: String?,
+    /** "movie:tmdb:1893" or "series:tmdb:1399", the [MetaPreview.stableKey] of the title it is from. */
+    val mediaKey: String? = null,
     /** Width over height; posters are about 0.67, stills and backdrops about 1.78. */
     val aspectRatio: Float,
 )

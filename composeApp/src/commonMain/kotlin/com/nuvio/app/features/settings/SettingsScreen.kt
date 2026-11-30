@@ -118,6 +118,13 @@ import com.nuvio.app.features.settings.desktop.DesktopSettingsLegacyPageLayout
 import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
 import com.nuvio.app.features.settings.desktop.DesktopAppearanceSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopAudioSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopStreamsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopPlayerSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopUpNextSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopVideoSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopDownloadsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopP2pSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopDetailsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopHomeSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopNavigationSettingsPage
@@ -156,6 +163,13 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.PosterCustomization,
     SettingsPage.MetaScreen,
     SettingsPage.NavigationBackground,
+    SettingsPage.PlaybackAudio,
+    SettingsPage.PlaybackVideo,
+    SettingsPage.Downloads,
+    SettingsPage.PlaybackP2p,
+    SettingsPage.PlaybackUpNext,
+    SettingsPage.PlaybackPlayer,
+    SettingsPage.PlaybackStreamSelection,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1257,6 +1271,41 @@ private fun TabletSettingsScreen(
                 )
                 shown == SettingsPage.NavigationBackground && shown.usesDesktopRedesignLayout() -> DesktopNavigationSettingsPage(
                     eyebrow = stringResource(Res.string.settings_rail_group_look),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackAudio && shown.usesDesktopRedesignLayout() -> DesktopAudioSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackVideo && shown.usesDesktopRedesignLayout() -> DesktopVideoSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.Downloads && shown.usesDesktopRedesignLayout() -> DesktopDownloadsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackP2p && shown.usesDesktopRedesignLayout() -> DesktopP2pSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackUpNext && shown.usesDesktopRedesignLayout() -> DesktopUpNextSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackPlayer && shown.usesDesktopRedesignLayout() -> DesktopPlayerSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.PlaybackStreamSelection && shown.usesDesktopRedesignLayout() -> DesktopStreamsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_redesign_group_watch),
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
                 )

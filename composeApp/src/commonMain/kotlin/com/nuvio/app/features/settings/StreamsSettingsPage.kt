@@ -332,7 +332,7 @@ private fun PlayerBadgesDialog(
 }
 
 @Composable
-private fun badgeRulesPreview(rules: StreamBadgeRules): String {
+internal fun badgeRulesPreview(rules: StreamBadgeRules): String {
     val normalizedRules = rules.normalized()
     return if (normalizedRules.hasImport) {
         stringResource(
@@ -391,7 +391,7 @@ private fun StreamBadgePositionDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun BadgeUrlManagerDialog(
+internal fun BadgeUrlManagerDialog(
     currentRules: StreamBadgeRules,
     onDismiss: () -> Unit,
 ) {

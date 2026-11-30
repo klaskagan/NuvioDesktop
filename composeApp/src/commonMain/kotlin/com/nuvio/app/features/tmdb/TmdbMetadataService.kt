@@ -252,6 +252,14 @@ object TmdbMetadataService {
                         url = url,
                         thumbnail = buildImageUrl(image.filePath, "w780") ?: url,
                         title = (image.media?.title ?: image.media?.name)?.takeIf { it.isNotBlank() },
+                        // The title the image is from, so the viewer's caption can open it.
+                        mediaKey = image.media?.id?.takeIf { it > 0 }?.let { id ->
+                            when (image.mediaType) {
+                                "movie" -> "movie:tmdb:$id"
+                                "tv" -> "series:tmdb:$id"
+                                else -> null
+                            }
+                        },
                         aspectRatio = (image.aspectRatio ?: if (image.imageType == "poster") 0.667 else 1.778).toFloat(),
                     )
                 },
@@ -2239,11 +2247,12 @@ private data class TmdbPersonTaggedImage(
     @SerialName("file_path") val filePath: String? = null,
     @SerialName("aspect_ratio") val aspectRatio: Double? = null,
     @SerialName("image_type") val imageType: String? = null,
+    @SerialName("media_type") val mediaType: String? = null,
     val media: TmdbPersonTaggedMedia? = null,
 )
 
 @Serializable
-private data class TmdbPersonTaggedMedia(val title: String? = null, val name: String? = null)
+private data class TmdbPersonTaggedMedia(val id: Int? = null, val title: String? = null, val name: String? = null)
 
 // ─── Entity Browse (Company / Network) Models ───
 
