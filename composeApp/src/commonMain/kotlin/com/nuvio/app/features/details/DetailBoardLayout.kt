@@ -539,65 +539,76 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
             var rateOpen by remember(meta.id) { mutableStateOf(false) }
             // The title column is wide enough for the open Rate strip (BoardTitleColumnMaxWidth), so ✕
             // and ✓ fit inside it rather than overflowing (an overflow hides them from the hand cursor).
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                BoardPlayButton(
-                    label = args.playButtonLabel,
-                    enabled = args.isPrimaryPlayEnabled,
-                    onClick = args.onPrimaryPlayClick,
-                    onLongClick = args.onPrimaryPlayLongClick.takeIf { args.showManualPlayOption },
-                    modifier = Modifier.testTag("detail_board_play").onGloballyPositioned { board.onPlayAnchor(it.boundsInRoot()) },
-                )
-                // Long-click opens Save to list under Library, the same picker as Watch it your way's Lists.
-                val listsState = remember { MutableTransitionState(false) }
-                var libraryBounds by remember { mutableStateOf(Rect.Zero) }
-                BoardActionPill(
-                    label = stringResource(Res.string.detail_board_library),
-                    icon = if (args.isSaved) Icons.Rounded.Check else Icons.Rounded.Add,
-                    active = args.isSaved,
-                    onClick = args.onSaveClick,
-                    onLongClick = if (args.listsPopup != null) ({ listsState.targetState = true }) else args.onSaveLongClick,
-                    iconOnly = rateOpen,
-                    modifier = Modifier.testTag("detail_board_library").onGloballyPositioned { libraryBounds = it.boundsInWindow() },
-                )
+            // The popovers sit beside the row, never in it: an open Popup is a row child, and the row's
+            // spacing around it pushed Watched, Trailer, Rate and ⋯ sideways while Save to list was open.
+            val listsState = remember(meta.id) { MutableTransitionState(false) }
+            var libraryBounds by remember(meta.id) { mutableStateOf(Rect.Zero) }
+            var moreBounds by remember(meta.id) { mutableStateOf(Rect.Zero) }
+            Box {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BoardPlayButton(
+                        label = args.playButtonLabel,
+                        enabled = args.isPrimaryPlayEnabled,
+                        onClick = args.onPrimaryPlayClick,
+                        onLongClick = args.onPrimaryPlayLongClick.takeIf { args.showManualPlayOption },
+                        modifier = Modifier.testTag("detail_board_play").onGloballyPositioned { board.onPlayAnchor(it.boundsInRoot()) },
+                    )
+                    // Long-click opens Save to list under Library, the same picker as Watch it your way's Lists.
+                    BoardActionPill(
+                        label = stringResource(Res.string.detail_board_library),
+                        icon = if (args.isSaved) Icons.Rounded.Check else Icons.Rounded.Add,
+                        active = args.isSaved,
+                        onClick = args.onSaveClick,
+                        onLongClick = if (args.listsPopup != null) ({ listsState.targetState = true }) else args.onSaveLongClick,
+                        iconOnly = rateOpen,
+                        modifier = Modifier.testTag("detail_board_library").onGloballyPositioned { libraryBounds = it.boundsInWindow() },
+                    )
+                    BoardActionPill(
+                        label = stringResource(Res.string.detail_board_watched),
+                        icon = if (args.isWatched) Icons.Rounded.Check else Icons.Rounded.CheckCircleOutline,
+                        active = args.isWatched,
+                        onClick = args.onWatchedClick,
+                        iconOnly = rateOpen,
+                        modifier = Modifier.testTag("detail_board_watched"),
+                    )
+                    val trailer = remember(meta.trailers) { rankDesktopHeroTrailers(meta.trailers).firstOrNull() ?: meta.trailers.firstOrNull() }
+                    if (trailer != null) {
+                        BoardActionPill(
+                            label = stringResource(Res.string.detail_board_trailer),
+                            icon = Icons.Rounded.Movie,
+                            onClick = { args.onTrailerClick(trailer) },
+                            iconOnly = rateOpen,
+                            modifier = Modifier.testTag("detail_board_trailer"),
+                        )
+                    }
+                    val ratingMedia = remember(meta) { meta.ratingReference() }
+                    val ratingState by rememberRatingState(ratingMedia)
+                    val favoriteState = rememberFavoriteState(ratingMedia)
+                    // Rate B rates the whole title; episodes are rated from their card's menu.
+                    if (ratingState.isAvailable || favoriteState.isAvailable) {
+                        // A strip opened by hover stays open while the pointer is on the hero or one of its
+                        // menus is up, so moving on to ⋯ or Library doesn't fold it away from under the pointer.
+                        BoardRateControl(
+                            media = ratingMedia, rating = ratingState, favorite = favoriteState, onOpenChange = { rateOpen = it },
+                            holdOpen = moreState.targetState || listsState.targetState,
+                        )
+                    }
+                    if (args.titleMenuActions.isNotEmpty()) {
+                        BoardActionPill(
+                            label = stringResource(Res.string.detail_board_more_actions),
+                            icon = Icons.Rounded.MoreHoriz,
+                            onClick = { moreState.targetState = !moreState.targetState },
+                            iconOnly = true,
+                            outlined = moreState.targetState,
+                            modifier = Modifier.testTag("detail_board_more_actions").onGloballyPositioned { moreBounds = it.boundsInWindow() },
+                        )
+                    }
+                }
                 args.listsPopup?.let { lists ->
                     val dismiss = { listsState.targetState = false }
                     BoardAnchoredPopover(listsState, libraryBounds, libraryBounds, BoardPopoverPlacement.Under, dismiss) { lists(dismiss) }
                 }
-                BoardActionPill(
-                    label = stringResource(Res.string.detail_board_watched),
-                    icon = if (args.isWatched) Icons.Rounded.Check else Icons.Rounded.CheckCircleOutline,
-                    active = args.isWatched,
-                    onClick = args.onWatchedClick,
-                    iconOnly = rateOpen,
-                    modifier = Modifier.testTag("detail_board_watched"),
-                )
-                val trailer = remember(meta.trailers) { rankDesktopHeroTrailers(meta.trailers).firstOrNull() ?: meta.trailers.firstOrNull() }
-                if (trailer != null) {
-                    BoardActionPill(
-                        label = stringResource(Res.string.detail_board_trailer),
-                        icon = Icons.Rounded.Movie,
-                        onClick = { args.onTrailerClick(trailer) },
-                        iconOnly = rateOpen,
-                        modifier = Modifier.testTag("detail_board_trailer"),
-                    )
-                }
-                val ratingMedia = remember(meta) { meta.ratingReference() }
-                val ratingState by rememberRatingState(ratingMedia)
-                val favoriteState = rememberFavoriteState(ratingMedia)
-                // Rate B rates the whole title; episodes are rated from their card's menu.
-                if (ratingState.isAvailable || favoriteState.isAvailable) {
-                    BoardRateControl(media = ratingMedia, rating = ratingState, favorite = favoriteState, onOpenChange = { rateOpen = it })
-                }
                 if (args.titleMenuActions.isNotEmpty()) {
-                    var moreBounds by remember(meta.id) { mutableStateOf(Rect.Zero) }
-                    BoardActionPill(
-                        label = stringResource(Res.string.detail_board_more_actions),
-                        icon = Icons.Rounded.MoreHoriz,
-                        onClick = { moreState.targetState = !moreState.targetState },
-                        iconOnly = true,
-                        outlined = moreState.targetState,
-                        modifier = Modifier.testTag("detail_board_more_actions").onGloballyPositioned { moreBounds = it.boundsInWindow() },
-                    )
                     val dismiss = { moreState.targetState = false }
                     BoardAnchoredPopover(moreState, moreBounds, moreBounds, BoardPopoverPlacement.Below, dismiss) {
                         val nub = LocalPopoverNub.current

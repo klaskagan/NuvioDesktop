@@ -109,7 +109,10 @@ match the design".
   the action (just left of the cell itself, as in the frames; not left of the whole column) or
   `Under` an action-row button. Sources opens Quick pick under its own cell (`onClickAt`). Quick pick has the arrow too
   (`Modifier.popoverNub`, first in the panel's modifier, placed by `quickPickPlacement`). Give a new action `popup` +
-  `popupPlacement` on `DetailSecondaryAction`; don't hand-roll a `Popup`. The tile's action
+  `popupPlacement` on `DetailSecondaryAction`; don't hand-roll a `Popup`. Call `BoardAnchoredPopover`
+  outside any spaced `Row`/`Column` (in a `Box` beside it): an open Popup is a zero-size child that still
+  gets the row's spacing, so Save to list slid Watched, Trailer, Rate and ⋯ sideways. Regression:
+  `DetailBoardSideColumnUiTest.movieSideTilesKeepTheirBottomPadding`. The tile's action
   subtitles are hidden in the design (`.wg6 span small{display:none}`): icon and name only.
   The panel's arrow is drawn outside the caller's modifier, because `animateContentSize` clips
   to bounds and hid it. Build popover content synchronously where it is cheap: an async load

@@ -105,6 +105,34 @@ class BoardRateStripUiTest {
     }
 
     /**
+     * On Details a hover-opened strip stays open while the pointer is anywhere on the hero. Closing it
+     * as the pointer moved on to ⋯ slid ⋯ back left, out from under the pointer.
+     */
+    @Test fun hoverOpenedStripStaysOpenWhileTheHeroIsHovered() = runDesktopComposeUiTest(width = 900, height = 300) {
+        val heroHovered = androidx.compose.runtime.mutableStateOf(true)
+        setContent {
+            AppEnvironment {
+                androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.features.details.components.LocalBoardHeroHovered provides heroHovered) {
+                    BoardRateControl(
+                        media = media,
+                        rating = TrackingRatingState(TrackingProviderId.TRAKT, null),
+                        favorite = TrackingFavoriteState(TrackingProviderId.TRAKT, false),
+                        onOpenChange = {},
+                    )
+                }
+            }
+        }
+        onNodeWithTag("detail_board_rate_idle").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(500); waitForIdle()
+        onRoot().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(5f, 295f)) }
+        mainClock.advanceTimeBy(1_500); waitForIdle()
+        onNodeWithTag("detail_board_rate_strip").assertExists()
+        heroHovered.value = false
+        mainClock.advanceTimeBy(800); waitForIdle()
+        onNodeWithTag("detail_board_rate_strip").assertDoesNotExist()
+    }
+
+    /**
      * With the strip open beside Play and three icon-only buttons, ✕ and ✓ sit inside the title
      * column's bounds. Overflowing the column clipped their semantics bounds, which the hand cursor
      * reads, so hovering them showed an arrow.
@@ -132,8 +160,11 @@ class BoardRateStripUiTest {
         onNodeWithTag("detail_board_rate_remove").assertIsDisplayed()
         onNodeWithTag("detail_board_rate_save").assertIsDisplayed()
         val column = onRoot().fetchSemanticsNode().boundsInWindow
-        val save = onNodeWithTag("detail_board_rate_save").fetchSemanticsNode().boundsInWindow
-        kotlin.test.assertTrue(save.width > 30f, "✓ is clipped: $save in $column")
+        // ✕ ends the strip ("Rate B · states": stars, number, ♥, ✓, ✕); both are 30dp discs.
+        listOf("detail_board_rate_save", "detail_board_rate_remove").forEach { tag ->
+            val bounds = onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
+            kotlin.test.assertTrue(bounds.width >= 29f, "$tag is clipped: $bounds in $column")
+        }
     }
 
     /** People names wrap onto another line instead of being cut off. */

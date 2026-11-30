@@ -169,6 +169,17 @@ class DetailBoardSideColumnUiTest {
         onNodeWithTag("detail_board_featured").performMouseInput { rightClick(center) }
         mainClock.advanceTimeBy(450)
         menu.assertIsDisplayed()
+        onNodeWithTag("detail_board_popover_dim", useUnmergedTree = true)
+            .performTouchInput { click(androidx.compose.ui.geometry.Offset(20f, 20f)) }
+        mainClock.advanceTimeBy(450)
+        // Save to list opens under Library without moving the row: the open popover was a row child
+        // once, and the row's spacing slid Watched, Trailer, Rate and ⋯ sideways while it was up.
+        val rowTags = listOf("detail_board_watched", "detail_board_more_actions")
+        val before = rowTags.map { onNodeWithTag(it).getUnclippedBoundsInRoot().left }
+        onNodeWithTag("detail_board_library").performTouchInput { longClick() }
+        mainClock.advanceTimeBy(450)
+        onNodeWithTag("detail_board_popover_dim", useUnmergedTree = true).assertExists()
+        assertEquals(before, rowTags.map { onNodeWithTag(it).getUnclippedBoundsInRoot().left })
 
     }
 

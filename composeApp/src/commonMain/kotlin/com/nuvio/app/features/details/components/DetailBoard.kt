@@ -1,6 +1,9 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
@@ -225,6 +228,12 @@ internal fun BoardProgressBar(fraction: Float, modifier: Modifier = Modifier) {
 }
 
 /**
+ * Whether the pointer is over the board's featured (hero) tile. A Rate strip opened by hover stays
+ * open while it is, so moving along the action row to ⋯ doesn't fold the strip and slide ⋯ away.
+ */
+internal val LocalBoardHeroHovered = compositionLocalOf<State<Boolean>?> { null }
+
+/**
  * Desktop Details' opening board, on Home's board geometry: the title as a featured tile beside a
  * column of personal tiles. Without side tiles, or while [expanded] (the trailer), the featured
  * tile takes the whole width.
@@ -246,7 +255,12 @@ internal fun DetailBoard(
         label = "detail_board_height",
     )
     Row(modifier.fillMaxWidth().height(height).testTag("detail_board")) {
-        Box(Modifier.weight(1f).fillMaxHeight().boardTile().testTag("detail_board_featured"), content = featured)
+        val heroInteraction = remember { MutableInteractionSource() }
+        val heroHovered = heroInteraction.collectIsHoveredAsState()
+        Box(Modifier.weight(1f).fillMaxHeight().boardTile().hoverable(heroInteraction).testTag("detail_board_featured")) {
+            val box = this
+            CompositionLocalProvider(LocalBoardHeroHovered provides heroHovered) { box.featured() }
+        }
         AnimatedVisibility(
             visible = hasSide && !expanded,
             enter = fadeIn(tween(240, delayMillis = 120)) + expandHorizontally(tween(BoardMotionMillis, easing = FastOutSlowInEasing), expandFrom = Alignment.Start),

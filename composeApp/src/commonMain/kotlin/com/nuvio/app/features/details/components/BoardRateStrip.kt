@@ -3,6 +3,7 @@ package com.nuvio.app.features.details.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -51,6 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -94,7 +99,13 @@ import kotlin.math.roundToInt
 
 private const val RateHoverCloseDelayMillis = 420L
 private val RatingGold = Color(0xFFF5C518)
-private val FavoriteRed = Color(0xFFFF6B6B)
+private val FavoriteRed = Color(0xFFF09595)
+// "Rate B · states": a light frosted strip, unlike the dark pills around it, so it reads as open.
+private val StripFill = Color(0x24FFFFFF)
+private val StripBorder = Color(0x4DFFFFFF)
+private val StripDivider = Color(0x33FFFFFF)
+private val StarOff = Color(0x59FFFFFF)
+private val SaveReady = Color(0xFF7BE0B0)
 
 /**
  * The value a key press picks in the strip: ← → step, 1–9 pick that score and 0 picks 10. Null for
@@ -133,6 +144,8 @@ internal fun BoardRateControl(
     height: Dp = 44.dp,
     /** Always the strip (an episode's context menu), never the idle button. */
     alwaysOpen: Boolean = false,
+    /** Keeps a hover-opened strip open after the pointer leaves it (a menu of the hero is up). */
+    holdOpen: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     var pinned by remember { mutableStateOf(false) }
@@ -144,12 +157,14 @@ internal fun BoardRateControl(
     var saving by remember { mutableStateOf(false) }
     // Hover opens the strip on the way in; Cancel or Esc closes it even while the pointer is still over it.
     var hoverOpen by remember { mutableStateOf(false) }
-    // Leaving closes it only after the row's resize has settled: the row shifts while the strip
-    // opens, and a pointer that ends up just outside for a moment must not close it (it flickered).
-    LaunchedEffect(hovered) {
+    // On Details the strip stays open while the pointer is anywhere on the hero: closing it as the
+    // pointer moved on to ⋯ slid ⋯ away from under it. Elsewhere leaving the strip closes it, only
+    // after the row's resize has settled so a pointer that ends up just outside doesn't flicker it.
+    val heroHovered = LocalBoardHeroHovered.current?.value == true
+    LaunchedEffect(hovered, heroHovered, holdOpen) {
         if (hovered) {
             hoverOpen = true
-        } else {
+        } else if (!heroHovered && !holdOpen) {
             delay(RateHoverCloseDelayMillis)
             hoverOpen = false
         }
@@ -251,7 +266,7 @@ internal fun BoardRateControl(
                     }
                 }
                 // The chip starts and ends with an icon (★ 8 ♥, or ♥ alone), so it is padded evenly to stay centred.
-                1 -> RatePill(height, onClick = { pinned = true }, tag = "detail_board_rate_chip", padding = PaddingValues(horizontal = 14.dp)) {
+                1 -> RatePill(height, onClick = { pinned = true }, tag = "detail_board_rate_chip", padding = PaddingValues(horizontal = 14.dp), gold = saved != null) {
                     if (saved != null) {
                         Icon(Icons.Rounded.Star, contentDescription = null, tint = RatingGold, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -264,9 +279,22 @@ internal fun BoardRateControl(
                 }
                 else -> {
                     val shown = preview.takeIf { it > 0 } ?: picked
+                    val ready = rating.isAvailable && picked > 0 && picked != saved
+                    // A picked, unsaved score rings the strip in gold and turns ✓ green, as in "3 · Click a star".
+                    val ring by animateColorAsState(if (ready) RatingGold.copy(alpha = 0.25f) else Color.Transparent, tween(200), label = "rate_ring")
                     Row(
-                        Modifier.height(height).clip(CircleShape).background(Color(0xCC101114)).border(1.dp, RedesignColors.hairlineFocused, CircleShape)
-                            .padding(start = 12.dp, end = 6.dp)
+                        // Drawn outside the strip's bounds, so the ring never changes the row's height.
+                        Modifier.drawBehind {
+                            val out = 3.dp.toPx()
+                            drawRoundRect(
+                                ring,
+                                topLeft = Offset(-out, -out),
+                                size = Size(size.width + out * 2, size.height + out * 2),
+                                cornerRadius = CornerRadius(size.height / 2 + out),
+                            )
+                        }
+                            .height(height).clip(CircleShape).background(StripFill).border(1.dp, StripBorder, CircleShape)
+                            .padding(start = 14.dp, end = 8.dp)
                             .testTag("detail_board_rate_strip"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -276,33 +304,41 @@ internal fun BoardRateControl(
                                 val starInteraction = remember { MutableInteractionSource() }
                                 val starHovered by starInteraction.collectIsHoveredAsState()
                                 LaunchedEffect(starHovered) { if (starHovered) preview = value else if (preview == value) preview = 0 }
-                                val tint by animateColorAsState(if (lit) RatingGold else RedesignColors.textMuted, tween(120), label = "rate_star")
-                                Icon(
-                                    if (lit) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                    contentDescription = null,
-                                    tint = tint,
-                                    modifier = Modifier.size(22.dp)
-                                        .graphicsLayer { val s = if (value == picked) settle.value else 1f; scaleX = s; scaleY = s }
+                                val tint by animateColorAsState(if (lit) RatingGold else StarOff, tween(120), label = "rate_star")
+                                // The star under the pointer lifts, so it is clear which score a click sets.
+                                val lift by animateFloatAsState(if (value == preview) 1.25f else 1f, tween(140), label = "rate_star_lift")
+                                Box(
+                                    Modifier.size(width = 21.dp, height = 28.dp)
                                         .hoverable(starInteraction)
                                         .clickable(interactionSource = starInteraction, indication = null, role = Role.Button) { pick(value) }
                                         .semantics { contentDescription = "$value" }
                                         .testTag("detail_board_rate_star_$value"),
-                                )
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        if (lit) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                        contentDescription = null,
+                                        tint = tint,
+                                        modifier = Modifier.size(20.dp)
+                                            .graphicsLayer { val s = lift * (if (value == picked) settle.value else 1f); scaleX = s; scaleY = s },
+                                    )
+                                }
                             }
                             Text(
                                 if (shown > 0) "$shown" else "–",
-                                style = redesignText(13.sp, FontWeight.SemiBold, if (shown > 0) RedesignColors.textPrimary else RedesignColors.textMuted),
+                                style = redesignText(17.sp, FontWeight.Bold, if (shown > 0) RedesignColors.textPrimary else RedesignColors.textMuted),
                                 maxLines = 1,
                                 // Fixed width (just the number): a word label changed the strip's width as stars were hovered.
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(start = 6.dp, end = 6.dp).width(28.dp).testTag("detail_board_rate_label"),
+                                modifier = Modifier.padding(start = 6.dp).width(26.dp).testTag("detail_board_rate_label"),
                             )
+                            Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(22.dp).background(StripDivider))
                         }
                         if (favorite.isAvailable) {
                             StripButton(
                                 icon = if (favorite.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                 description = stringResource(Res.string.rating_favorite, favorite.provider?.displayName.orEmpty()),
-                                tint = if (favorite.isFavorite) FavoriteRed else RedesignColors.textSecondary,
+                                tint = FavoriteRed,
                                 tag = "detail_board_rate_favorite",
                             ) {
                                 scope.launch {
@@ -312,21 +348,27 @@ internal fun BoardRateControl(
                                 }
                             }
                         }
-                        if (rating.isAvailable && saved != null) {
-                            StripButton(Icons.Rounded.Close, stringResource(Res.string.action_remove), RedesignColors.textSecondary, "detail_board_rate_remove") { save(null) }
-                        } else {
-                            StripButton(Icons.Rounded.Close, stringResource(Res.string.action_cancel), RedesignColors.textSecondary, "detail_board_rate_cancel") { close() }
-                        }
                         if (rating.isAvailable) {
-                            Box(Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }) {
+                            val saveFill by animateColorAsState(if (ready) SaveReady else RedesignColors.textPrimary, tween(200), label = "rate_save_fill")
+                            val glow by animateColorAsState(if (ready) SaveReady.copy(alpha = 0.25f) else Color.Transparent, tween(200), label = "rate_save_glow")
+                            Box(
+                                Modifier.padding(start = 4.dp).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
+                                    .border(6.dp, glow, CircleShape).padding(6.dp),
+                            ) {
                                 StripButton(
                                     Icons.Rounded.Check,
                                     stringResource(Res.string.action_save),
-                                    if (picked > 0 && picked != saved) RedesignOnLight else RedesignColors.textMuted,
+                                    RedesignOnLight,
                                     "detail_board_rate_save",
-                                    filled = picked > 0 && picked != saved,
-                                ) { if (picked > 0 && picked != saved) save(picked) }
+                                    fill = saveFill,
+                                    spacing = 0.dp,
+                                ) { if (ready) save(picked) }
                             }
+                        }
+                        if (rating.isAvailable && saved != null) {
+                            StripButton(Icons.Rounded.Close, stringResource(Res.string.action_remove), RedesignColors.textMuted, "detail_board_rate_remove", spacing = 0.dp) { save(null) }
+                        } else {
+                            StripButton(Icons.Rounded.Close, stringResource(Res.string.action_cancel), RedesignColors.textMuted, "detail_board_rate_cancel", spacing = 0.dp) { close() }
                         }
                     }
                 }
@@ -341,13 +383,23 @@ private fun RatePill(
     onClick: () -> Unit,
     tag: String = "detail_board_rate_idle",
     padding: PaddingValues = PaddingValues(start = 14.dp, end = 18.dp),
+    /** The saved chip is tinted gold ("Rate B · states", 4 · Saved). */
+    gold: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val fill by animateColorAsState(if (hovered) RedesignColors.fillStrong else Color(0x33101114), tween(180), label = "rate_pill")
+    val fill by animateColorAsState(
+        when {
+            gold -> RatingGold.copy(alpha = if (hovered) 0.24f else 0.16f)
+            hovered -> RedesignColors.fillStrong
+            else -> Color(0x33101114)
+        },
+        tween(180),
+        label = "rate_pill",
+    )
     Row(
-        Modifier.height(height).clip(CircleShape).background(fill).border(1.dp, RedesignColors.hairline, CircleShape)
+        Modifier.height(height).clip(CircleShape).background(fill).border(1.dp, if (gold) RatingGold.copy(alpha = 0.45f) else RedesignColors.hairline, CircleShape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .testTag(tag)
@@ -362,29 +414,23 @@ private fun StripButton(
     description: String,
     tint: Color,
     tag: String,
-    filled: Boolean = false,
+    /** A solid disc (✓); otherwise the button only shows a fill on hover. */
+    fill: Color? = null,
+    spacing: Dp = 4.dp,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val fill by animateColorAsState(
-        when {
-            filled -> RedesignColors.textPrimary
-            hovered -> RedesignColors.fillStrong
-            else -> Color.Transparent
-        },
-        tween(160),
-        label = "strip_button",
-    )
+    val hoverFill by animateColorAsState(if (hovered) RedesignColors.fillStrong else Color.Transparent, tween(160), label = "strip_button")
     Box(
-        Modifier.padding(start = 4.dp).size(34.dp).clip(CircleShape).background(fill)
+        Modifier.padding(start = spacing).size(30.dp).clip(CircleShape).background(fill ?: hoverFill)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
     }
 }
 
