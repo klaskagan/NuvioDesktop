@@ -140,6 +140,9 @@ internal fun settingsSearchEntries(
         val output = stringResource(Res.string.settings_audio_section_output)
         val decoding = stringResource(Res.string.settings_video_section_decoding)
         val torrents = stringResource(Res.string.settings_p2p_section)
+        val player = stringResource(Res.string.settings_dest_player)
+        val controls = stringResource(Res.string.settings_player_section_controls)
+        val end = stringResource(Res.string.settings_player_section_end)
         val upNext = stringResource(Res.string.settings_dest_up_next)
         val next = stringResource(Res.string.settings_upnext_section_next)
         val skipping = stringResource(Res.string.settings_upnext_section_skipping)
@@ -160,6 +163,13 @@ internal fun settingsSearchEntries(
             "playback-anime-skip-client" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_anime_skip_client_id), upNext, skipping),
             "playback-intro-submit" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_submit), upNext, skipping),
             "playback-introdb-key" to DesktopRegistryLabel(stringResource(Res.string.settings_upnext_introdb_key), upNext, skipping),
+            "playback-loading-overlay" to DesktopRegistryLabel(stringResource(Res.string.settings_player_loading_screen), player, controls),
+            "playback-pause-overlay" to DesktopRegistryLabel(stringResource(Res.string.settings_player_pause_overlay), player, controls),
+            "playback-seek-preview" to DesktopRegistryLabel(stringResource(Res.string.settings_player_seek_thumbnails), player, controls),
+            "playback-exo-chapters" to DesktopRegistryLabel(stringResource(Res.string.settings_player_chapters), player, controls),
+            "playback-chapter-title" to DesktopRegistryLabel(stringResource(Res.string.settings_player_chapter_name), player, controls),
+            "playback-movie-recommendations" to DesktopRegistryLabel(stringResource(Res.string.settings_player_recommendations), player, end),
+            "playback-movie-recommendation-timing" to DesktopRegistryLabel(stringResource(Res.string.settings_player_recommendations_timing), player, end),
             "playback-p2p-enabled" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_allow), p2p, torrents),
             "playback-p2p-hide-stats" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_hide_stats), p2p, torrents),
             "playback-p2p-clear-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_clear), p2p, torrents),
@@ -856,6 +866,19 @@ internal fun settingsSearchEntries(
             addRow(SettingsPage.PlaybackVideo, "video-rtx-hdr", stringResource(Res.string.settings_playback_nvidia_rtx_hdr),
                 stringResource(Res.string.settings_playback_nvidia_rtx_hdr_desc), video, rtx, generalCategory)
         }
+        // Player rows desktop's search lacked (desktop shows them on the Player page).
+        val playerPage = stringResource(Res.string.settings_dest_player)
+        val controlsSection = stringResource(Res.string.settings_player_section_controls)
+        addRow(SettingsPage.PlaybackInterface, "playback-loading-status", stringResource(Res.string.settings_player_loading_steps),
+            stringResource(Res.string.playback_show_loading_status_sub), playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackInterface, "playback-parental-guide", stringResource(Res.string.settings_player_content_warnings),
+            stringResource(Res.string.settings_playback_parental_guide_description), playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackInterface, "playback-hold-to-speed", stringResource(Res.string.settings_player_hold_to_speed),
+            stringResource(Res.string.settings_player_hold_to_speed_description), playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackInterface, "playback-hold-speed", stringResource(Res.string.settings_player_hold_speed),
+            "", playerPage, controlsSection, generalCategory)
+        addRow(SettingsPage.PlaybackPlayer, "player-football-lineups", stringResource(Res.string.settings_player_section_lineups),
+            stringResource(Res.string.football_lineups_pitchapi_key_description), playerPage, stringResource(Res.string.settings_player_section_lineups), generalCategory)
         val upNextPage = stringResource(Res.string.settings_dest_up_next)
         val nextSection = stringResource(Res.string.settings_upnext_section_next)
         addRow(SettingsPage.PlaybackUpNext, "playback-auto-play-fallback", stringResource(Res.string.settings_upnext_fallback),

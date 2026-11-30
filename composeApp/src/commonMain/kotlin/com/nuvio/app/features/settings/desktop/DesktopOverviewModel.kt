@@ -490,6 +490,16 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         }))
         put("playback-anime-skip", OverviewKeyedControl(OverviewControl.Toggle(player.animeSkipEnabled, PlayerSettingsRepository::setAnimeSkipEnabled)))
         put("playback-intro-submit", OverviewKeyedControl(OverviewControl.Toggle(player.introSubmitEnabled, PlayerSettingsRepository::setIntroSubmitEnabled)))
+        // Watch: Player.
+        put("playback-loading-overlay", OverviewKeyedControl(OverviewControl.Toggle(player.showLoadingOverlay, PlayerSettingsRepository::setShowLoadingOverlay)))
+        put("playback-loading-status", OverviewKeyedControl(OverviewControl.Toggle(player.showPlayerLoadingStatus, PlayerSettingsRepository::setShowPlayerLoadingStatus)))
+        put("playback-pause-overlay", OverviewKeyedControl(OverviewControl.Toggle(player.pauseOverlayEnabled, PlayerSettingsRepository::setPauseOverlayEnabled)))
+        put("playback-seek-preview", OverviewKeyedControl(OverviewControl.Toggle(player.seekPreviewEnabled, PlayerSettingsRepository::setSeekPreviewEnabled)))
+        put("playback-exo-chapters", OverviewKeyedControl(OverviewControl.Toggle(player.androidExoChaptersEnabled, PlayerSettingsRepository::setAndroidExoChaptersEnabled)))
+        put("playback-chapter-title", OverviewKeyedControl(OverviewControl.Toggle(player.chapterTitleEnabled, PlayerSettingsRepository::setChapterTitleEnabled)))
+        put("playback-parental-guide", OverviewKeyedControl(OverviewControl.Toggle(player.showParentalGuide, PlayerSettingsRepository::setShowParentalGuide)))
+        put("playback-hold-to-speed", OverviewKeyedControl(OverviewControl.Toggle(player.holdToSpeedEnabled, PlayerSettingsRepository::setHoldToSpeedEnabled)))
+        put("playback-movie-recommendations", OverviewKeyedControl(OverviewControl.Toggle(player.movieRecommendationsEnabled, PlayerSettingsRepository::setMovieRecommendationsEnabled)))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

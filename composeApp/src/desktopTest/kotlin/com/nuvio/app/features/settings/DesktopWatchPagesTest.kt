@@ -18,6 +18,9 @@ import com.nuvio.app.features.settings.desktop.DesktopAudioSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopDownloadsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopP2pSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopUpNextSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopPlayerSettingsPage
+import androidx.compose.ui.semantics.SemanticsProperties
+import kotlin.test.assertTrue
 import com.nuvio.app.features.settings.desktop.DesktopVideoSettingsPage
 import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
 import java.io.File
@@ -136,6 +139,30 @@ class DesktopWatchPagesTest {
         } finally {
             PlayerSettingsRepository.setNextEpisodeThresholdMode(original.nextEpisodeThresholdMode)
             PlayerSettingsRepository.setSkipIntroEnabled(original.skipIntroEnabled)
+        }
+    }
+
+    @Test fun playerChaptersAndPreview() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        PlayerSettingsRepository.ensureLoaded()
+        val original = PlayerSettingsRepository.uiState.value
+        try {
+            runOnIdle {
+                PlayerSettingsRepository.setAndroidExoChaptersEnabled(true)
+                PlayerSettingsRepository.setChapterTitleEnabled(true)
+            }
+            show { DesktopPlayerSettingsPage(eyebrow = "Watch", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+            capture("player-1360")
+            fun preview() = onNodeWithTag("player_live_preview").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+            assertTrue("chapterName=true" in preview(), preview())
+            // The chapter name needs chapters on the bar: it hides with them, and the preview drops both.
+            onNodeWithTag("player_chapters").performClick()
+            settle()
+            assertEquals(0, count("player_chapter_name"))
+            assertTrue("chapters=false chapterName=false" in preview(), preview())
+        } finally {
+            PlayerSettingsRepository.setAndroidExoChaptersEnabled(original.androidExoChaptersEnabled)
+            PlayerSettingsRepository.setChapterTitleEnabled(original.chapterTitleEnabled)
         }
     }
 }

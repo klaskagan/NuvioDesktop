@@ -230,7 +230,7 @@ private fun HoldToSpeedValueDialog(
     }
 }
 
-private val com.nuvio.app.features.player.MovieRecommendationTiming.labelRes: StringResource
+internal val com.nuvio.app.features.player.MovieRecommendationTiming.labelRes: StringResource
     get() = when (this) {
         com.nuvio.app.features.player.MovieRecommendationTiming.INTRODB -> Res.string.settings_playback_movie_recommendation_introdb
         com.nuvio.app.features.player.MovieRecommendationTiming.FINAL_FOUR_MINUTES -> Res.string.settings_playback_movie_recommendation_four_minutes
