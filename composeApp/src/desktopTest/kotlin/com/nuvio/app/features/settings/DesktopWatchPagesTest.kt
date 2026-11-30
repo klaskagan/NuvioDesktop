@@ -19,6 +19,9 @@ import com.nuvio.app.features.settings.desktop.DesktopDownloadsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopP2pSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopUpNextSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopPlayerSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopStreamsSettingsPage
+import com.nuvio.app.features.streams.StreamAutoPlayMode
+import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import androidx.compose.ui.semantics.SemanticsProperties
 import kotlin.test.assertTrue
 import com.nuvio.app.features.settings.desktop.DesktopVideoSettingsPage
@@ -163,6 +166,43 @@ class DesktopWatchPagesTest {
         } finally {
             PlayerSettingsRepository.setAndroidExoChaptersEnabled(original.androidExoChaptersEnabled)
             PlayerSettingsRepository.setChapterTitleEnabled(original.chapterTitleEnabled)
+        }
+    }
+
+    @Test fun streamsRowsAndPreview() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        PlayerSettingsRepository.ensureLoaded()
+        StreamBadgeSettingsRepository.ensureLoaded()
+        val player = PlayerSettingsRepository.uiState.value
+        val sizeBadges = StreamBadgeSettingsRepository.uiState.value.showFileSizeBadges
+        try {
+            runOnIdle {
+                PlayerSettingsRepository.setStreamAutoPlayMode(StreamAutoPlayMode.MANUAL)
+                PlayerSettingsRepository.setStreamReuseLastLinkEnabled(true)
+                StreamBadgeSettingsRepository.setShowFileSizeBadges(true)
+            }
+            show { DesktopStreamsSettingsPage(eyebrow = "Watch", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+            capture("streams-1360")
+            // Keep the last link for collapses with Reuse.
+            assertEquals(1, count("streams_keep_for"))
+            onNodeWithTag("streams_reuse").performClick()
+            settle()
+            assertEquals(0, count("streams_keep_for"))
+            // Manual picking: Try the next source can't be turned on.
+            assertEquals(0, count("streams_try_next"))
+            // File size badges change the Sources preview.
+            fun preview() = onNodeWithTag("streams_live_preview").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+            assertTrue("size=true" in preview(), preview())
+            onNodeWithTag("settings_toc_results").performClick()
+            mainClock.advanceTimeBy(1_000)
+            settle()
+            onNodeWithTag("streams_size_badges").performClick()
+            settle()
+            assertTrue("size=false" in preview(), preview())
+        } finally {
+            PlayerSettingsRepository.setStreamAutoPlayMode(player.streamAutoPlayMode)
+            PlayerSettingsRepository.setStreamReuseLastLinkEnabled(player.streamReuseLastLinkEnabled)
+            StreamBadgeSettingsRepository.setShowFileSizeBadges(sizeBadges)
         }
     }
 }

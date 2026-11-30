@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
+import com.nuvio.app.features.streams.StreamBadgePlacement
+import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
 import com.nuvio.app.core.ui.TopBarBackground
 import com.nuvio.app.features.settings.NavBarStyle
@@ -306,6 +309,12 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         RedesignMenuOption("2", stringResource(Res.string.settings_playback_decoder_prefer_app)),
     )
     val thresholdModes = NextEpisodeThresholdMode.entries.associate { it.name to stringResource(it.labelRes) }
+    val streamBadges by remember { StreamBadgeSettingsRepository.ensureLoaded(); StreamBadgeSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val streamModes = StreamAutoPlayMode.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
+    val badgePlacements = mapOf(
+        StreamBadgePlacement.TOP.name to stringResource(Res.string.settings_stream_badge_position_top),
+        StreamBadgePlacement.BOTTOM.name to stringResource(Res.string.settings_stream_badge_position_bottom),
+    )
     var p2pConsent by remember { mutableStateOf(false) }
     if (p2pConsent) {
         P2pConsentDialog(
@@ -500,6 +509,17 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         put("playback-parental-guide", OverviewKeyedControl(OverviewControl.Toggle(player.showParentalGuide, PlayerSettingsRepository::setShowParentalGuide)))
         put("playback-hold-to-speed", OverviewKeyedControl(OverviewControl.Toggle(player.holdToSpeedEnabled, PlayerSettingsRepository::setHoldToSpeedEnabled)))
         put("playback-movie-recommendations", OverviewKeyedControl(OverviewControl.Toggle(player.movieRecommendationsEnabled, PlayerSettingsRepository::setMovieRecommendationsEnabled)))
+        // Watch: Streams & sources. Pattern, allowed addons and plugins and badge packs open their editors on the page.
+        put("playback-stream-mode", OverviewKeyedControl(menu(streamModes, player.streamAutoPlayMode.name) { name ->
+            StreamAutoPlayMode.entries.firstOrNull { it.name == name }?.let(PlayerSettingsRepository::setStreamAutoPlayMode)
+        }))
+        put("playback-reuse-last-link", OverviewKeyedControl(OverviewControl.Toggle(player.streamReuseLastLinkEnabled, PlayerSettingsRepository::setStreamReuseLastLinkEnabled)))
+        put("playback-fallback-next", OverviewKeyedControl(OverviewControl.Toggle(player.streamAutoPlayFallbackOnFailure, PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure)))
+        put("stream-addon-logo", OverviewKeyedControl(OverviewControl.Toggle(streamBadges.showAddonLogo, StreamBadgeSettingsRepository::setShowAddonLogo)))
+        put("stream-size-badges", OverviewKeyedControl(OverviewControl.Toggle(streamBadges.showFileSizeBadges, StreamBadgeSettingsRepository::setShowFileSizeBadges)))
+        put("stream-badge-position", OverviewKeyedControl(OverviewControl.Choice(badgePlacements.keys.toList(), streamBadges.badgePlacement.name, badgePlacements) { name ->
+            StreamBadgePlacement.entries.firstOrNull { it.name == name }?.let(StreamBadgeSettingsRepository::setBadgePlacement)
+        }))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

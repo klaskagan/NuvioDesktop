@@ -140,6 +140,9 @@ internal fun settingsSearchEntries(
         val output = stringResource(Res.string.settings_audio_section_output)
         val decoding = stringResource(Res.string.settings_video_section_decoding)
         val torrents = stringResource(Res.string.settings_p2p_section)
+        val streams = stringResource(Res.string.settings_dest_streams)
+        val picking = stringResource(Res.string.settings_streams_section_picking)
+        val results = stringResource(Res.string.settings_streams_section_results)
         val player = stringResource(Res.string.settings_dest_player)
         val controls = stringResource(Res.string.settings_player_section_controls)
         val end = stringResource(Res.string.settings_player_section_end)
@@ -170,6 +173,18 @@ internal fun settingsSearchEntries(
             "playback-chapter-title" to DesktopRegistryLabel(stringResource(Res.string.settings_player_chapter_name), player, controls),
             "playback-movie-recommendations" to DesktopRegistryLabel(stringResource(Res.string.settings_player_recommendations), player, end),
             "playback-movie-recommendation-timing" to DesktopRegistryLabel(stringResource(Res.string.settings_player_recommendations_timing), player, end),
+            "playback-stream-mode" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_when_play), streams, picking),
+            "playback-regex-pattern" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_pattern), streams, picking),
+            "playback-reuse-last-link" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_reuse), streams, picking),
+            "playback-last-link-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_keep_for), streams, picking),
+            "playback-stream-timeout" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_wait), streams, picking),
+            "playback-source-scope" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_sources), streams, picking),
+            "playback-allowed-addons" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_allowed_addons), streams, picking),
+            "playback-allowed-plugins" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_allowed_plugins), streams, picking),
+            "stream-addon-logo" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_addon_logo), streams, results),
+            "stream-size-badges" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_size_badges), streams, results),
+            "stream-badge-position" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_badge_position), streams, results),
+            "stream-badge-urls" to DesktopRegistryLabel(stringResource(Res.string.settings_streams_badge_packs), streams, results),
             "playback-p2p-enabled" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_allow), p2p, torrents),
             "playback-p2p-hide-stats" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_hide_stats), p2p, torrents),
             "playback-p2p-clear-cache" to DesktopRegistryLabel(stringResource(Res.string.settings_p2p_clear), p2p, torrents),
@@ -866,6 +881,20 @@ internal fun settingsSearchEntries(
             addRow(SettingsPage.PlaybackVideo, "video-rtx-hdr", stringResource(Res.string.settings_playback_nvidia_rtx_hdr),
                 stringResource(Res.string.settings_playback_nvidia_rtx_hdr_desc), video, rtx, generalCategory)
         }
+        // Streams & sources rows desktop's search lacked.
+        val streamsPageLabel = stringResource(Res.string.settings_dest_streams)
+        val failsSection = stringResource(Res.string.settings_streams_section_fails)
+        val resultsSection = stringResource(Res.string.settings_streams_section_results)
+        addRow(SettingsPage.PlaybackStreamSelection, "playback-fallback-next", stringResource(Res.string.settings_streams_try_next),
+            stringResource(Res.string.settings_playback_fallback_next_source_description), streamsPageLabel, failsSection, generalCategory)
+        addRow(SettingsPage.PlaybackStreamSelection, "playback-fallback-max-sources", stringResource(Res.string.settings_streams_sources_to_try),
+            "", streamsPageLabel, failsSection, generalCategory)
+        addRow(SettingsPage.PlaybackStreamSelection, "playback-fallback-startup-timeout", stringResource(Res.string.settings_streams_start_time),
+            "", streamsPageLabel, failsSection, generalCategory)
+        addRow(SettingsPage.Streams, "stream-badges-in-player", stringResource(Res.string.settings_streams_badges_in_player),
+            stringResource(Res.string.settings_stream_badges_in_player_description), streamsPageLabel, resultsSection, generalCategory)
+        addRow(SettingsPage.Streams, "stream-player-badge-pack", stringResource(Res.string.settings_streams_player_pack),
+            "", streamsPageLabel, resultsSection, generalCategory)
         // Player rows desktop's search lacked (desktop shows them on the Player page).
         val playerPage = stringResource(Res.string.settings_dest_player)
         val controlsSection = stringResource(Res.string.settings_player_section_controls)

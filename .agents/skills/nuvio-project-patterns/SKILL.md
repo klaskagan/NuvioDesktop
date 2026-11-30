@@ -437,6 +437,16 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   Hero trailer With sound, Show all and Hide all). Keep today's options and don't invent behaviour.
   `DesktopAppearanceSettingsPageTest`, `DesktopHomeSettingsPageTest` and `DesktopLookPagesTest` write
   PNGs to `build/reports/settings-look`.
+- **Watch pages (build step 4, group 2):** Player, Streams & sources, Up next & skipping, Audio,
+  Video, Downloads and P2P streaming are redrawn (`features/settings/desktop/Desktop*SettingsPage(s).kt`).
+  Show what desktop has today, not the design's full list. Downmix (Android FFmpeg only), Play with and
+  Classic controls (no external player or classic layout on desktop), and the design's Android libmpv and
+  iOS video rows stay off desktop. The playback registry rows keep their keys. Their desktop labels
+  and sections come from the `desktopWatch` table in `settingsSearchEntries`, where null hides a row.
+  Rows desktop's search lacked are added under `if (isDesktop)`. Secret keys (Anime Skip client ID,
+  IntroDB key) are inline `SettingsTextField`s with Save (`InlineKeyField`). Football lineups keep
+  today's block on Player until Integrations is redrawn. `DesktopWatchPagesTest` covers the group and
+  writes PNGs to `build/reports/settings-watch`.
 - **Page layout is shared:** `features/settings/desktop/DesktopSettingsPageLayout.kt` (title block,
   640 + 340 columns, scroll-spy "On this page", sticky preview, narrow strip and pills, the faded
   viewport under the bar) and `DesktopSettingsControls.kt` (row, toggle, segmented, dropdown,

@@ -371,4 +371,26 @@
     <string name="settings_player_preview_chapter">Chapter 3 · The Lobby</string>
     <string name="settings_player_preview_warning">16+ · Violence</string>
     <string name="settings_player_preview_paused">You’re watching</string>
+    <!-- Streams & sources page -->
+    <string name="settings_streams_section_picking">Picking a source</string>
+    <string name="settings_streams_when_play">When you press Play</string>
+    <string name="settings_streams_pattern">Pattern to match</string>
+    <string name="settings_streams_reuse">Reuse the last link</string>
+    <string name="settings_streams_keep_for">Keep the last link for</string>
+    <string name="settings_streams_wait">Wait for addons</string>
+    <string name="settings_streams_sources">Sources to use</string>
+    <string name="settings_streams_allowed_addons">Allowed addons</string>
+    <string name="settings_streams_allowed_plugins">Allowed plugins</string>
+    <string name="settings_streams_section_fails">When a source fails</string>
+    <string name="settings_streams_try_next">Try the next source</string>
+    <string name="settings_streams_try_next_manual">Available when Play picks the source for you</string>
+    <string name="settings_streams_sources_to_try">Sources to try</string>
+    <string name="settings_streams_start_time">Time for a source to start</string>
+    <string name="settings_streams_section_results">Results</string>
+    <string name="settings_streams_addon_logo">Addon logo and name</string>
+    <string name="settings_streams_size_badges">File size badges</string>
+    <string name="settings_streams_badge_position">Badge position</string>
+    <string name="settings_streams_badge_packs">Badge packs</string>
+    <string name="settings_streams_badges_in_player">Badges in the player</string>
+    <string name="settings_streams_player_pack">Player badge pack</string>
 </resources>
