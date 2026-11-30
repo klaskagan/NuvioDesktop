@@ -53,6 +53,7 @@ actual fun HeroTrailerPlayerSurface(
     onReady: () -> Unit,
     onEnded: () -> Unit,
     onError: () -> Unit,
+    clock: DesktopHeroTrailerClock?,
 ) {
     key(sourceUrl, sourceAudioUrl, startPositionMillis) {
         val surface = rememberDesktopTrailerSession(
@@ -64,6 +65,7 @@ actual fun HeroTrailerPlayerSurface(
             onReady = onReady,
             onEnded = onEnded,
             onError = onError,
+            clock = clock,
         )
         surface(modifier, fillFrame)
     }
