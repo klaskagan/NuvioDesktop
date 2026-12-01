@@ -253,9 +253,16 @@ internal fun RedesignPillButton(
     active: Boolean = false,
     primary: Boolean = false,
     leading: ImageVector? = null,
+    /** Dims the pill and ignores clicks (a sign-in form that isn't filled in yet). */
+    enabled: Boolean = true,
+    /** The design's pending pill: a spinner before the label, clicks ignored. */
+    loading: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        if (enabled || loading) 1f else 0.45f, tween(PillMotionMillis), label = "pill_button_alpha",
+    )
     val fill by animateColorAsState(
         when {
             primary -> if (hovered) Color.White else RedesignColors.textPrimary
@@ -278,16 +285,20 @@ internal fun RedesignPillButton(
     val ink = if (primary) RedesignOnLight else RedesignColors.textPrimary
     val iconInk = if (primary) RedesignOnLight else RedesignColors.textSecondary
     Row(
-        modifier.height(PillHeight).clip(CircleShape).background(fill)
+        modifier.height(PillHeight).graphicsLayer { this.alpha = alpha }.clip(CircleShape).background(fill)
             .border(1.dp, edge, CircleShape)
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled && !loading, role = Role.Button, onClick = onClick)
             .padding(start = if (leading != null) 14.dp else 16.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         // Centred when a caller stretches the pill (a popover's main button).
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (leading != null) Icon(leading, contentDescription = null, tint = iconInk, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+        if (loading) {
+            NuvioLoadingIndicator(modifier = Modifier.padding(end = 8.dp).size(14.dp), color = iconInk, size = 14.dp)
+        } else if (leading != null) {
+            Icon(leading, contentDescription = null, tint = iconInk, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+        }
         if (prefix != null) {
             Text(prefix, style = redesignText(13.sp, FontWeight.Medium, if (active) RedesignColors.textSecondary else RedesignColors.textMuted), maxLines = 1)
             Box(Modifier.width(6.dp))

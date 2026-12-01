@@ -1,6 +1,14 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.RedesignColors
+import com.nuvio.app.core.ui.redesignText
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,19 +81,18 @@ import nuvio.composeapp.generated.resources.servers_sign_in_title
 import nuvio.composeapp.generated.resources.servers_signing_in
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlexSignInSheet(
     provider: PlexProvider,
     onConnected: (ServerConnection) -> Unit,
     onDismiss: () -> Unit,
+    dialog: Boolean = false,
 ) {
-    val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val host = rememberSignInHost(dialog)
     val flow = remember(provider) {
         PlexSignInFlow(provider, scope, onConnected = { connection ->
-            scope.launch { dismissNuvioBottomSheet(sheetState) { onConnected(connection) } }
+            scope.launch { host.close { onConnected(connection) } }
         })
     }
     val state by flow.state.collectAsStateWithLifecycle()
@@ -93,23 +100,15 @@ internal fun PlexSignInSheet(
     LaunchedEffect(flow) { flow.start() }
     DisposableEffect(flow) { onDispose { flow.close() } }
 
-    NuvioModalBottomSheet(
-        onDismissRequest = { if (!state.busy) onDismiss() },
-        sheetState = sheetState,
+    ServerSignInContainer(
+        host = host,
+        busy = state.busy,
+        onDismiss = onDismiss,
+        wide = state.step == PlexSignInStep.SERVERS || state.step == PlexSignInStep.USERS,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = tokens.spacing.sheetPadding,
-                    end = tokens.spacing.sheetPadding,
-                    bottom = tokens.spacing.sheetPadding,
-                ),
-        ) {
-            when (state.step) {
-                PlexSignInStep.CODE -> CodeStep(state, flow)
+        SignInSteps(state.step) { step ->
+            when (step) {
+                PlexSignInStep.CODE -> if (LocalSignInDialog.current) DialogCodeStep(state, flow) else CodeStep(state, flow)
                 PlexSignInStep.SERVERS -> ServersStep(state, flow)
                 PlexSignInStep.USERS -> UsersStep(state, flow)
                 PlexSignInStep.PIN -> PinStep(state, flow)
@@ -120,6 +119,72 @@ internal fun PlexSignInSheet(
                 PlexSignInStep.FAILED -> FailedStep(state, flow)
             }
         }
+    }
+}
+
+/**
+ * The dialog's first step, drawn to the "Plex: sign in" frame: Continue with Plex on top, a
+ * divider, then the route for another device. The two routes need different Plex codes (the
+ * browser's is long), so the lower part offers the short code until it is asked for, and then
+ * shows it while the browser route stays one click away.
+ */
+@Composable
+private fun DialogCodeStep(state: PlexSignInState, flow: PlexSignInFlow) {
+    val uriHandler = LocalUriHandler.current
+    var opened by remember(state.pin) { mutableStateOf(false) }
+    val browser = state.mode == PlexCodeMode.BROWSER
+    SheetHeader(
+        title = stringResource(Res.string.servers_sign_in_title, "Plex"),
+        subtitle = stringResource(Res.string.plex_sign_in_subtitle),
+    )
+    Spacer(modifier = Modifier.height(18.dp))
+    when (state.codePhase) {
+        PlexCodePhase.STARTING -> SignInStatusLine(stringResource(Res.string.plex_code_starting), loading = true)
+        PlexCodePhase.EXPIRED -> {
+            SignInStatusLine(stringResource(Res.string.plex_code_expired), error = true)
+            SignInActions(primary = SignInAction(stringResource(Res.string.plex_new_code), tag = "plex_new_code") { flow.newCode() })
+            return
+        }
+        else -> Unit
+    }
+    if (state.codePhase == PlexCodePhase.STARTING) return
+    val page = state.authPage
+    SignInDialogButton(
+        SignInAction(stringResource(Res.string.plex_continue), enabled = !browser || page != null, tag = "plex_continue") {
+            if (!browser) {
+                flow.newCode(PlexCodeMode.BROWSER)
+            } else if (page != null && runCatching { uriHandler.openUri(page) }.isSuccess) {
+                opened = true
+            }
+        },
+        primary = browser,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (browser && opened) {
+        Spacer(modifier = Modifier.height(12.dp))
+        SignInStatusLine(stringResource(Res.string.plex_browser_waiting), loading = true)
+    }
+    Spacer(modifier = Modifier.height(20.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
+    Spacer(modifier = Modifier.height(20.dp))
+    if (browser) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(Res.string.plex_code_instructions, PlexAccountClient.LINK_PAGE),
+                style = redesignText(13.5.sp, color = RedesignColors.textSecondary, lineHeight = 19.sp),
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
+            SignInDialogButton(SignInAction(stringResource(Res.string.plex_use_code), tag = "plex_use_code") { flow.newCode(PlexCodeMode.LINK) })
+        }
+        return
+    }
+    state.pin?.let { pin ->
+        Text(
+            stringResource(Res.string.plex_code_instructions, PlexAccountClient.LINK_PAGE),
+            style = redesignText(13.5.sp, color = RedesignColors.textSecondary, lineHeight = 19.sp),
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        SignInCodeCard(shownCode = pin.code, copyText = pin.code, waiting = stringResource(Res.string.plex_code_waiting))
     }
 }
 
@@ -201,6 +266,7 @@ private fun ServersStep(state: PlexSignInState, flow: PlexSignInFlow) {
         }
     }
     ErrorLine(state.error)
+    if (LocalSignInDialog.current) SignInActions()
 }
 
 @Composable
@@ -219,7 +285,7 @@ private fun UsersStep(state: PlexSignInState, flow: PlexSignInFlow) {
         onPick = flow::pickUser,
     )
     ErrorLine(state.error)
-    SignInTextButton(stringResource(Res.string.action_back), enabled = !state.busy) { flow.back() }
+    SignInActions(secondary = listOf(SignInAction(stringResource(Res.string.action_back), enabled = !state.busy) { flow.back() }))
 }
 
 @Composable
@@ -245,8 +311,8 @@ private fun FailedStep(state: PlexSignInState, flow: PlexSignInFlow) {
         subtitle = stringResource(Res.string.plex_sign_in_subtitle),
     )
     ErrorLine(state.error ?: ServerFailure.FAILED)
-    Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-    SignInPrimaryButton(stringResource(Res.string.action_retry)) { flow.newCode() }
+    if (!LocalSignInDialog.current) Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
+    SignInActions(primary = SignInAction(stringResource(Res.string.action_retry)) { flow.newCode() })
 }
 
 @Composable
@@ -254,6 +320,7 @@ private fun Waiting(title: String, message: String) {
     SheetHeader(title = title, subtitle = "")
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
     SignInStatusLine(message, loading = true)
+    if (LocalSignInDialog.current) SignInActions()
 }
 
 @Composable

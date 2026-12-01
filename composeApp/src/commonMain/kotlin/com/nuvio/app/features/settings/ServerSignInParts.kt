@@ -1,6 +1,23 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.RedesignColors
+import com.nuvio.app.core.ui.RedesignPillButton
+import com.nuvio.app.core.ui.redesignText
+import com.nuvio.app.features.settings.desktop.SettingsRow
+import com.nuvio.app.features.settings.desktop.SettingsRowGroup
+import nuvio.composeapp.generated.resources.servers_choose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +65,28 @@ internal fun SignInCodeCard(shownCode: String, copyText: String, waiting: String
     val tokens = MaterialTheme.nuvio
     val clipboard = LocalClipboardManager.current
     var copied by remember(copyText) { mutableStateOf(false) }
+    if (LocalSignInDialog.current) {
+        // The design's code box: 30 sp bold, wide tracking, on a faint 14 dp panel. Click copies.
+        Text(
+            text = shownCode,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.06f))
+                .clickable(role = Role.Button) {
+                    clipboard.setText(AnnotatedString(copyText))
+                    copied = true
+                }
+                .padding(vertical = 14.dp)
+                .testTag("server_sign_in_code"),
+            style = redesignText(30.sp, FontWeight.Bold),
+            letterSpacing = 6.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        SignInStatusLine(if (copied) stringResource(Res.string.servers_code_copied) else waiting, loading = !copied)
+        return
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -82,6 +121,35 @@ internal fun <T> SignInPicker(
     enabled: (T) -> Boolean,
     onPick: (T) -> Unit,
 ) {
+    if (LocalSignInDialog.current) {
+        // The design's server list: a row per entry with how it can be reached, and Choose on the
+        // ones that can be picked (the first one white). Unreachable entries stay, dimmed, without it.
+        val choose = stringResource(Res.string.servers_choose)
+        val firstEnabled = items.firstOrNull(enabled)
+        SettingsRowGroup {
+            items.forEachIndexed { index, item ->
+                val canPick = enabled(item)
+                SettingsRow(
+                    title = title(item),
+                    description = description(item).takeIf { it.isNotBlank() },
+                    first = index == 0,
+                    enabled = canPick,
+                    onClick = { onPick(item) },
+                    role = Role.Button,
+                    tag = "server_sign_in_pick_$index",
+                    leading = {
+                        Box(
+                            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f)),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(icon, contentDescription = null, tint = RedesignColors.textSecondary, modifier = Modifier.size(18.dp)) }
+                    },
+                ) {
+                    if (canPick) RedesignPillButton(label = choose, onClick = { onPick(item) }, primary = item == firstEnabled)
+                }
+            }
+        }
+        return
+    }
     SettingsGroup(isTablet = false) {
         items.forEachIndexed { index, item ->
             if (index > 0) SettingsGroupDivider(isTablet = false)
@@ -114,6 +182,27 @@ internal fun SignInPinStep(
     var pin by remember(key) { mutableStateOf("") }
     SheetHeader(title = stringResource(Res.string.servers_pin_title, name), subtitle = subtitle)
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
+    if (LocalSignInDialog.current) {
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(key) { runCatching { focus.requestFocus() } }
+        SignInTextField(
+            value = pin,
+            onValueChange = { value -> pin = value.filter(Char::isDigit).take(maxLength) },
+            label = stringResource(Res.string.servers_pin_hint),
+            secret = true,
+            enabled = !busy,
+            onImeAction = { if (pin.isNotBlank()) onSubmit(pin) },
+            focusRequester = focus,
+            tag = "server_sign_in_pin",
+        )
+        if (wrong) SignInErrorText(stringResource(Res.string.servers_pin_wrong))
+        error()
+        SignInActions(
+            primary = SignInAction(stringResource(Res.string.servers_connect), enabled = pin.isNotBlank() && !busy, loading = busy) { onSubmit(pin) },
+            secondary = listOfNotNull(onBack?.let { back -> SignInAction(stringResource(Res.string.action_back), enabled = !busy, onClick = back) }),
+        )
+        return
+    }
     SettingsSecretTextField(
         value = pin,
         onValueChange = { value -> pin = value.filter(Char::isDigit).take(maxLength) },
@@ -140,6 +229,17 @@ internal fun SignInPinStep(
 @Composable
 internal fun SignInStatusLine(text: String, loading: Boolean = false, error: Boolean = false) {
     val tokens = MaterialTheme.nuvio
+    if (LocalSignInDialog.current) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (loading) NuvioLoadingIndicator(modifier = Modifier.size(12.dp), color = RedesignColors.textMuted, size = 12.dp)
+            Text(
+                text = text,
+                style = redesignText(12.5.sp, color = if (error) SignInDialogError else RedesignColors.textMuted, lineHeight = 17.sp),
+                modifier = Modifier.testTag("server_sign_in_status"),
+            )
+        }
+        return
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
@@ -157,8 +257,15 @@ internal fun SignInStatusLine(text: String, loading: Boolean = false, error: Boo
 internal fun SignInErrorText(text: String?) {
     text ?: return
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s10))
+    if (LocalSignInDialog.current) {
+        Text(text = text, style = redesignText(12.5.sp, color = SignInDialogError, lineHeight = 17.sp), modifier = Modifier.testTag("server_sign_in_error"))
+        return
+    }
     Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.danger)
 }
+
+/** The design's light error red, readable on the dialog's near-black panel. */
+internal val SignInDialogError = Color(0xFFF3A2A2)
 
 @Composable
 internal fun SignInPrimaryButton(text: String, enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {

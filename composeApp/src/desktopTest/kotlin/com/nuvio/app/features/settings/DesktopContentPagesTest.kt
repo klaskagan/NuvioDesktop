@@ -12,7 +12,11 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onAllNodesWithText
@@ -299,6 +303,54 @@ class DesktopContentPagesTest {
             onNodeWithTag("server_remove").performClick()
             settle()
             onNodeWithText("Remove this server?").assertExists()
+        }
+    }
+    /**
+     * The design's Sign-in frames: adding Jellyfin (or Emby) or Silo opens a centred dialog, not a
+     * bottom sheet. Connect waits for the form, and Cancel closes it with its fade.
+     * Plex isn't driven here: its first step asks plex.tv for a code.
+     */
+    @Test fun serverSignInOpensAsACentredDialog() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        ServerRepository.ensureLoaded()
+        withState(ServerRepository, ServersUiState()) {
+            show { DesktopMediaServersSettingsPage(eyebrow = "Content", topInset = 64.dp, scrollToTopRequests = emptyFlow(), onServerClick = {}) }
+            onNodeWithTag("server_add_button_jellyfin").performClick()
+            settle()
+            assertEquals(1, count("server_sign_in_dialog"))
+            onNodeWithText("Sign in to Jellyfin").assertExists()
+            listOf("server_sign_in_address", "server_sign_in_username", "server_sign_in_password").forEach { assertEquals(1, count(it)) }
+            onNodeWithTag("server_sign_in_connect").assertIsNotEnabled()
+            onNodeWithTag("server_sign_in_address").performTextInput("http://192.168.1.10:8096")
+            onNodeWithTag("server_sign_in_username").performTextInput("viktoras")
+            settle()
+            onNodeWithTag("server_sign_in_connect").assertIsEnabled()
+            // The password stays hidden until its eye is clicked.
+            onNodeWithTag("server_sign_in_password").performTextInput("secret")
+            settle()
+            onNodeWithTag("server_sign_in_password").assert(
+                androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                    androidx.compose.ui.semantics.SemanticsProperties.EditableText,
+                    androidx.compose.ui.text.AnnotatedString("••••••"),
+                ),
+            )
+            capture("sign-in-jellyfin-1360")
+            onNodeWithTag("server_sign_in_cancel").performClick()
+            settle()
+            assertEquals(0, count("server_sign_in_dialog"))
+
+            onNodeWithTag("server_add_button_silo").performClick()
+            settle()
+            assertEquals(1, count("server_sign_in_dialog"))
+            onNodeWithText("Sign in to Silo").assertExists()
+            onNodeWithTag("server_sign_in_continue").assertIsNotEnabled()
+            onNodeWithTag("server_sign_in_address").performTextInput("https://silo.example.com")
+            settle()
+            onNodeWithTag("server_sign_in_continue").assertIsEnabled()
+            capture("sign-in-silo-1360")
+            onNodeWithTag("server_sign_in_cancel").performClick()
+            settle()
+            assertEquals(0, count("server_sign_in_dialog"))
         }
     }
 }

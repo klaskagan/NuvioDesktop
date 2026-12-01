@@ -542,6 +542,16 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   tracker by feeding `TrackingProviderCard`, never a separate card, so it gets the unified layout, the
   in-card sign-in code step and Disconnect's confirmation. Tags are `tracking_card_<brand>[_connect|_sync|…]`.
   `DesktopServicesPagesTest.trackingBrandCardsShowEachStateWithItsActions` covers the states.
+- **Sign-in dialogs (media servers):** Plex, Silo and Jellyfin/Emby sign-in open as the design's
+  centred dialog from the redesigned Media servers pages (`ServerSignInSheet(dialog = true)`), and
+  stay today's bottom sheet on phones and tablets. The flows (`PlexSignInFlow`, `SiloSignInFlow`) are
+  shared. Only the surface changes: `ServerSignInDialog.kt` has the host (`rememberSignInHost`,
+  `ServerSignInContainer`: 460 dp, 520 for a server list, fade-in, `close` animates out before
+  `onConnected`), `SignInSteps` (crossfading steps), `SignInActions` (footer: other routes left,
+  Cancel and the white main pill right) and `SignInTextField`. The parts in `ServerSignInParts.kt`
+  branch on `LocalSignInDialog`. Add a sign-in step through these, never a sheet-only control.
+  Plex's browser and code routes need different PINs, so the dialog shows one at a time with the
+  other one click away. `DesktopContentPagesTest.serverSignInOpensAsACentredDialog` covers it.
 - **System pages:** Notifications, Advanced and About are redrawn to their frames in
   `DesktopSystemSettingsPages.kt` (1 Dec). Advanced no longer links Paired TVs (it has its own rail
   page). About's footer goes in `legacyItems` (the layout's only slot after the sections). Paired TVs
