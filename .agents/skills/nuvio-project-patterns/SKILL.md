@@ -297,6 +297,10 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   re-suppress the Compose opening when a source arrives, or hide the opening on `isLoading` alone.
   The page fades in over 0.25 s, and `nativeOpeningPainted` (Compose then grows the black host
   canvas to full size) is sent only when that fade completes (`revealAfterFirstPaintAnimated`).
+  The macOS first-paint deadline routes to the Compose playback error while the host stays small.
+  A timer that revealed the surface without WebKit's acknowledgement could show black before the
+  page painted. Late `firstPaint` after the deadline must leave the surface hidden. Regression:
+  `NativePlayerControllerTeardownTest.controlsPaintTimeoutReportsStartupErrorWithoutExpandingTheHost`.
   Sent at its start, the black host showed through the half-transparent page as a ~100 ms dark dip
   at the handoff (28 Nov 2026). The Compose opening reveals itself once its backdrop loads, so the
   backdrop uses `openingArtworkRequest` (no crossfade, `OpeningArtworkRequestTest`): the app's
