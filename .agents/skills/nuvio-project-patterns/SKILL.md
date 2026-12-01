@@ -143,6 +143,10 @@ match the design".
 - **Library button state** reads `LibraryRepository.isSavedByDefault`: in the list its toggle
   adds to (Trakt's watchlist), not in any list. Status trackers (WeTrakr, Simkl) count any status,
   because their toggle clears every status.
+- **Cast & crew data:** slow TMDB episode requests used to erase completed cast and network data
+  when the shared enrichment deadline expired. Keep completed results from each branch and use
+  addon data for the rest. Regression: `TmdbMetadataServiceTest.episode timeout keeps credits and
+  show details`.
 - **Board-only tab inputs:** anything only the board has (gallery images, the reviews
   source) is added in `boardContentArgs` in `MetaDetailsScreen.kt`. Tab visibility and
   tab content both read those args (`detailBoardItems` takes no separate `hasContent`).
