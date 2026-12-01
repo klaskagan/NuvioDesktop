@@ -224,6 +224,8 @@ internal data class AppTabActions(
     val updaterState: kotlinx.coroutines.flow.StateFlow<com.nuvio.app.features.updater.AppUpdaterUiState>? = null,
     val onTestUpdateBannerClick: (() -> Unit)? = null,
     val onCollectionsSettingsClick: () -> Unit = {},
+    /** Desktop Settings → Catalogs & discovery: New collection. */
+    val onNewCollectionSettingsClick: (() -> Unit)? = null,
     val onWatchPartySettingsClick: () -> Unit = {},
     /** Desktop Settings → Profiles: switch profile (after any PIN), as the top bar's switcher does. */
     val onSettingsProfileSelected: ((com.nuvio.app.features.profiles.NuvioProfile) -> Unit)? = null,
@@ -390,6 +392,7 @@ internal fun AppTabHost(
                     onCheckForUpdatesClick = actions.onCheckForUpdatesClick,
                     onTestUpdateBannerClick = actions.onTestUpdateBannerClick,
                     onCollectionsClick = actions.onCollectionsSettingsClick,
+                    onNewCollectionClick = actions.onNewCollectionSettingsClick,
                     onWatchPartyClick = actions.onWatchPartySettingsClick,
                     onProfileSelected = actions.onSettingsProfileSelected,
                     onOpenWatchParty = actions.onOpenWatchParty,

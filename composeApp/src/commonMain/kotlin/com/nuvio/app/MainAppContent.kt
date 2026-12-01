@@ -1965,6 +1965,9 @@ internal fun MainAppContent(
                                     null
                                 },
                                 onCollectionsSettingsClick = { navController.navigate(CollectionsRoute(collectionsTitle)) },
+                                onNewCollectionSettingsClick = {
+                                    navController.navigate(CollectionEditorRoute(collectionId = null, title = newCollectionTitle))
+                                },
                                 onWatchPartySettingsClick = { navController.navigate(PartyRoute(title = watchPartyTitle)) },
                                 onSettingsProfileSelected = selectNavigationProfile,
                                 onOpenWatchParty = { code -> navController.navigate(PartyRoute(code = code, title = watchPartyTitle)) },

@@ -41,6 +41,7 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerPlatformFeatures
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isDesktop
+import com.nuvio.app.features.servers.ServerProviders
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.*
@@ -136,6 +137,9 @@ internal fun settingsSearchEntries(
         val audio = stringResource(Res.string.settings_dest_audio)
         val video = stringResource(Res.string.settings_dest_video)
         val p2p = stringResource(Res.string.settings_dest_p2p)
+        val catalogs = stringResource(Res.string.settings_dest_catalogs)
+        val catalogCollections = stringResource(Res.string.settings_catalogs_section_collections)
+        val catalogSearch = stringResource(Res.string.settings_catalogs_section_search)
         val language = stringResource(Res.string.settings_audio_section_language)
         val output = stringResource(Res.string.settings_audio_section_output)
         val decoding = stringResource(Res.string.settings_video_section_decoding)
@@ -202,6 +206,21 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_profiles_open_last), profiles, stringResource(Res.string.settings_profiles_section_opens),
                 stringResource(Res.string.settings_profiles_open_last_description),
             ),
+            // Content group (step 4): Catalogs & discovery owns Collections and Search's rows.
+            "content-discovery" to DesktopRegistryLabel(catalogs, catalogs, "", stringResource(Res.string.settings_dest_catalogs_description)),
+            "collections" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_catalogs_your_collections), catalogs, catalogCollections,
+                stringResource(Res.string.settings_catalogs_your_collections_description),
+            ),
+            "recent-searches" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_content_discovery_recent_searches), catalogs, catalogSearch,
+                stringResource(Res.string.settings_content_discovery_recent_searches_description),
+            ),
+            "hide-unplayable-search-results" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_content_discovery_hide_unplayable), catalogs, catalogSearch,
+                stringResource(Res.string.settings_content_discovery_hide_unplayable_description),
+            ),
+            "streaming-availability-country" to DesktopRegistryLabel(stringResource(Res.string.search_streaming_country), catalogs, catalogSearch),
         )
     }
 
@@ -686,6 +705,68 @@ internal fun settingsSearchEntries(
             key = "plugins",
             title = pluginsPage,
             description = stringResource(Res.string.settings_content_discovery_plugins_description),
+        )
+    }
+    if (isDesktop) {
+        // Content pages' own rows (design doc Pages → Content), so search and Overview's Add find them.
+        val addonsLabel = stringResource(Res.string.settings_dest_addons)
+        addRow(
+            page = SettingsPage.Addons,
+            key = "addons-install",
+            title = stringResource(Res.string.settings_addons_url_row),
+            pageLabel = addonsLabel,
+            section = stringResource(Res.string.settings_addons_section_add),
+        )
+        addRow(
+            page = SettingsPage.Addons,
+            key = "addons-installed",
+            title = stringResource(Res.string.settings_addons_section_installed),
+            description = stringResource(Res.string.settings_addons_reorder_hint),
+            pageLabel = addonsLabel,
+            section = stringResource(Res.string.settings_addons_section_installed),
+        )
+        if (pluginsEnabled) {
+            val pluginsLabel = stringResource(Res.string.settings_dest_plugins)
+            val pluginsSection = stringResource(Res.string.settings_plugins_section_plugins)
+            addRow(
+                page = SettingsPage.Plugins,
+                key = "plugins-enabled",
+                title = stringResource(Res.string.plugins_enable_globally_title),
+                description = stringResource(Res.string.plugins_enable_globally_desc),
+                pageLabel = pluginsLabel,
+                section = pluginsSection,
+            )
+            addRow(
+                page = SettingsPage.Plugins,
+                key = "plugins-group-by-repository",
+                title = stringResource(Res.string.plugins_group_by_repo_title),
+                description = stringResource(Res.string.plugins_group_by_repo_desc),
+                pageLabel = pluginsLabel,
+                section = pluginsSection,
+            )
+            addRow(
+                page = SettingsPage.Plugins,
+                key = "plugins-add-repository",
+                title = stringResource(Res.string.settings_plugins_url_row),
+                description = stringResource(Res.string.plugins_empty_repos_subtitle),
+                pageLabel = pluginsLabel,
+                section = stringResource(Res.string.settings_plugins_section_add),
+            )
+        }
+        addRow(
+            page = SettingsPage.ContentDiscovery,
+            key = "collections-new",
+            title = stringResource(Res.string.settings_catalogs_new_collection),
+            pageLabel = stringResource(Res.string.settings_dest_catalogs),
+            section = stringResource(Res.string.settings_catalogs_section_collections),
+        )
+        addRow(
+            page = SettingsPage.MediaServers,
+            key = "media-servers-add",
+            title = stringResource(Res.string.settings_servers_section_add),
+            description = ServerProviders.registered.joinToString(", ") { it.displayName },
+            pageLabel = stringResource(Res.string.settings_dest_media_servers),
+            section = stringResource(Res.string.settings_servers_section_add),
         )
     }
     addPage(

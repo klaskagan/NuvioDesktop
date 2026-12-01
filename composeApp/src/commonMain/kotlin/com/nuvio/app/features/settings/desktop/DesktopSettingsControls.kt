@@ -157,6 +157,8 @@ internal fun SettingsRow(
     highlight: List<String> = emptyList(),
     /** Lets Settings search move keyboard focus into its first result. */
     focusRequester: FocusRequester? = null,
+    /** A logo before the label (media server providers). */
+    leading: (@Composable () -> Unit)? = null,
     control: @Composable RowScope.() -> Unit = {},
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -187,6 +189,7 @@ internal fun SettingsRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            leading?.invoke()
             Column(Modifier.weight(1f)) {
                 Text(settingsSearchMarked(title, highlight), style = redesignText(14.5.sp, FontWeight.Medium))
                 if (description != null) {

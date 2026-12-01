@@ -133,6 +133,10 @@ import com.nuvio.app.features.settings.desktop.DesktopHomeSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopNavigationSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopPostersSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopAddonsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopCatalogsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopMediaServerSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopMediaServersSettingsPage
 import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
 import com.nuvio.app.features.settings.desktop.desktopDestination
 import com.nuvio.app.features.settings.desktop.desktopParentPage
@@ -176,6 +180,11 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.PlaybackUpNext,
     SettingsPage.PlaybackPlayer,
     SettingsPage.PlaybackStreamSelection,
+    SettingsPage.Addons,
+    SettingsPage.Plugins,
+    SettingsPage.ContentDiscovery,
+    SettingsPage.MediaServers,
+    SettingsPage.MediaServer,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -232,11 +241,13 @@ fun SettingsScreen(
     onCheckForUpdatesClick: (() -> Unit)? = null,
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
+    /** Desktop Catalogs & discovery: open the collection editor on a new collection. */
     onWatchPartyClick: () -> Unit = {},
     /** Desktop Profiles page: switch to a profile (the top bar switcher's route, after any PIN). */
     onProfileSelected: ((com.nuvio.app.features.profiles.NuvioProfile) -> Unit)? = null,
     /** Desktop Watch party page: open the party screen, with a code to join or "" for the current party. */
     onOpenWatchParty: ((code: String) -> Unit)? = null,
+    onNewCollectionClick: (() -> Unit)? = null,
     /** Desktop Overview's Update tile: whether an update is ready. */
     updaterState: kotlinx.coroutines.flow.StateFlow<com.nuvio.app.features.updater.AppUpdaterUiState>? = null,
 ) {
@@ -502,6 +513,7 @@ fun SettingsScreen(
                         onWatchPartyClick = onWatchPartyClick,
                         onProfileSelected = onProfileSelected,
                         onOpenWatchParty = onOpenWatchParty,
+                        onNewCollectionClick = onNewCollectionClick,
                         updaterState = updaterState,
                     )
                 } else {
@@ -981,6 +993,7 @@ private fun TabletSettingsScreen(
     onWatchPartyClick: () -> Unit = {},
     onProfileSelected: ((com.nuvio.app.features.profiles.NuvioProfile) -> Unit)? = null,
     onOpenWatchParty: ((code: String) -> Unit)? = null,
+    onNewCollectionClick: (() -> Unit)? = null,
     updaterState: kotlinx.coroutines.flow.StateFlow<com.nuvio.app.features.updater.AppUpdaterUiState>? = null,
 ) {
     val navBarScrollState = LocalNuvioNavBarScrollState.current
@@ -1340,6 +1353,34 @@ private fun TabletSettingsScreen(
                     eyebrow = stringResource(Res.string.settings_redesign_group_watch),
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.Addons && shown.usesDesktopRedesignLayout() -> DesktopAddonsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_content),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.Plugins && shown.usesDesktopRedesignLayout() && AppFeaturePolicy.pluginsEnabled -> DesktopPluginsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_content),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.ContentDiscovery && shown.usesDesktopRedesignLayout() -> DesktopCatalogsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_content),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onCollectionsClick = onCollectionsClick,
+                    onNewCollectionClick = onNewCollectionClick,
+                )
+                shown == SettingsPage.MediaServers && shown.usesDesktopRedesignLayout() -> DesktopMediaServersSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_content),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onServerClick = { openDesktopPage(SettingsPage.MediaServer) },
+                )
+                shown == SettingsPage.MediaServer && shown.usesDesktopRedesignLayout() -> DesktopMediaServerSettingsPage(
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onBack = onNavigateBack,
                 )
                 shown == SettingsPage.PlaybackSubtitles && shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
                     topInset = inset,

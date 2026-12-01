@@ -459,6 +459,21 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   same registry key). Watch party hosting still starts from the player. Join opens `PartyRoute(code)`,
   and the design's reaction and chat switches wait for settings behind them. The join form is today's
   `JoinContent` from `PartyScreen.kt` (user, 1 Dec 2026: keep that UI), not a settings row.
+- **Content pages (build step 4, group 4):** Addons, Plugins, Catalogs & discovery, Media servers and
+  a server's sub-page are redrawn (`DesktopAddonsSettingsPage.kt`, `DesktopContentSettingsPages.kt`,
+  and `desktopMain/.../DesktopPluginsSettingsPage.desktop.kt`, an `expect` because the plugin runtime
+  and its settings dialog aren't in commonMain). List rows share `DesktopContentListRow.kt`: logo, name,
+  version, status badges, one line that expands in place on click, 32 dp round tools and a toggle with
+  its own hit target. Addons reorder with `ReorderableColumn` (a list inside one section item, so not a
+  lazy reorder state): the whole row is the handle, Option+↑/↓ moves the focused row and focus follows
+  it by index. Catalogs & discovery owns Collections (count, New opens `CollectionEditorRoute(null)` via
+  `onNewCollectionClick`) and Search's rows. Its old Sources links are rail pages, and Go3 stays on
+  Integrations. Dialogs a page opens (install, consent, remove, country picker, server sign-in) compose
+  outside the lazy list, so the country picker is split into `rememberStreamingCountryPicker` and
+  `StreamingCountryDialog`. Registry rows desktop added keep search lean: a row's description is
+  search text too, and a borrowed description that mentioned "subtitles" pushed the shell test's
+  hand-off row out of a "subtit" search. `DesktopContentPagesTest` seeds the repositories in memory
+  and writes PNGs to `build/reports/settings-content`.
 - **Settings background (1 Dec 2026, user):** Settings sits on plain black by default (the party
   screen's look), not the shell backdrop. `ThemeSettingsRepository.settingsBackground`
   (`SettingsBackground.Black` or `App`) gates the backdrop in `MainTabsDestination`, and the choice is
