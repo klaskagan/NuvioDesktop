@@ -1448,6 +1448,41 @@ internal fun settingsSearchEntries(
         if (com.nuvio.app.features.go3.Go3Catalog.loader != null) {
             addRow(SettingsPage.Integrations, "integrations-go3", "Go3", stringResource(Res.string.settings_integrations_go3_reset), integrationsLabel, "Go3")
         }
+        // Debrid (desktop redesign): Accounts, Links, Results, Filters and the Filters sub-page.
+        val debridLabel = stringResource(Res.string.settings_dest_debrid)
+        val debridLinks = stringResource(Res.string.settings_debrid_section_links)
+        val debridResults = stringResource(Res.string.settings_debrid_section_results)
+        val debridFilters = stringResource(Res.string.settings_debrid_section_filters)
+        addRow(SettingsPage.Debrid, "debrid-accounts", stringResource(Res.string.settings_debrid_section_accounts),
+            stringResource(Res.string.settings_debrid_section_providers), debridLabel, stringResource(Res.string.settings_debrid_section_accounts))
+        addRow(SettingsPage.Debrid, "debrid-cloud-library", stringResource(Res.string.settings_debrid_cloud_library),
+            stringResource(Res.string.settings_debrid_cloud_library_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-resolve-links", stringResource(Res.string.settings_debrid_enable),
+            stringResource(Res.string.settings_debrid_enable_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-resolve-with", stringResource(Res.string.settings_debrid_resolve_with),
+            stringResource(Res.string.settings_debrid_resolve_with_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-prepare", stringResource(Res.string.settings_debrid_prepare_instant_playback),
+            stringResource(Res.string.settings_debrid_prepare_instant_playback_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-max-results", stringResource(Res.string.settings_debrid_max_results),
+            stringResource(Res.string.settings_debrid_max_results_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-sort", stringResource(Res.string.settings_debrid_sort_results),
+            stringResource(Res.string.settings_debrid_sort_results_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-per-resolution", stringResource(Res.string.settings_debrid_per_resolution_limit),
+            stringResource(Res.string.settings_debrid_per_resolution_limit_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-per-quality", stringResource(Res.string.settings_debrid_per_quality_limit),
+            stringResource(Res.string.settings_debrid_per_quality_limit_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-size", stringResource(Res.string.settings_debrid_size_range),
+            stringResource(Res.string.settings_debrid_size_range_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-name-template", stringResource(Res.string.settings_debrid_name_template),
+            stringResource(Res.string.settings_debrid_name_template_description), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-description-template", stringResource(Res.string.settings_debrid_description_template),
+            stringResource(Res.string.settings_debrid_description_template_description), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-reset-templates", stringResource(Res.string.settings_debrid_formatter_reset_title),
+            stringResource(Res.string.settings_debrid_formatter_reset_subtitle), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-filters", stringResource(Res.string.settings_debrid_section_filters),
+            stringResource(Res.string.settings_debrid_filters_description), debridLabel, debridFilters)
+        addRow(SettingsPage.DebridFilters, "debrid-more-filters", stringResource(Res.string.settings_debrid_more_filters),
+            stringResource(Res.string.settings_debrid_more_filters_description), debridLabel, debridFilters)
         if (FootballLineupsKey.isSupported) {
             val lineups = stringResource(Res.string.settings_integrations_section_lineups)
             addRow(SettingsPage.Integrations, "integrations-football-lineups", stringResource(Res.string.settings_integrations_lineups_key),

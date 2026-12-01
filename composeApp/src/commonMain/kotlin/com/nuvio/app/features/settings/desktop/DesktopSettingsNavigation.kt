@@ -122,7 +122,7 @@ internal val SettingsPage.desktopDestination: DesktopSettingsDestination
         SettingsPage.TraktAuthentication -> DesktopSettingsDestination.Tracking
         SettingsPage.MdbListRatings -> DesktopSettingsDestination.Ratings
         SettingsPage.TmdbEnrichment -> DesktopSettingsDestination.Tmdb
-        SettingsPage.Debrid -> DesktopSettingsDestination.Debrid
+        SettingsPage.Debrid, SettingsPage.DebridFilters -> DesktopSettingsDestination.Debrid
         SettingsPage.Integrations, SettingsPage.Go3 -> DesktopSettingsDestination.Integrations
         SettingsPage.Notifications -> DesktopSettingsDestination.Notifications
         SettingsPage.PairedTvs -> DesktopSettingsDestination.PairedTvs
@@ -134,6 +134,7 @@ internal val SettingsPage.desktopDestination: DesktopSettingsDestination
 internal val SettingsPage.desktopParentPage: SettingsPage?
     get() = when (this) {
         SettingsPage.MediaServer -> SettingsPage.MediaServers
+        SettingsPage.DebridFilters -> SettingsPage.Debrid
         SettingsPage.SupportersContributors, SettingsPage.LicensesAttributions -> SettingsPage.About
         else -> null
     }

@@ -481,13 +481,20 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   through `expect object FootballLineupsKey` (read, save, validate). The registry hides
   `player-football-lineups` on desktop and adds `integrations-football-lineups`.
   `DesktopServicesPagesTest` writes PNGs to `build/reports/settings-services`.
-- **Hosting today's page body in the redesign (Tracking, Debrid):** when a page's logic is large
+- **Debrid (redrawn 1 Dec):** `DesktopDebridSettingsPages.kt` has Accounts (rows open today's key or
+  device dialogs), Links, Results and Filters as real sections, and the `SettingsPage.DebridFilters`
+  sub-page (Back, desktop parent Debrid) that replaces the 23 nested filter dialogs: Preferred,
+  Required and Excluded as a segmented control over `DebridFilterCategory` chip rows. A preferred list
+  emptied falls back to every option (`normalized()` does the same). Languages show the first 13
+  plus selected ones until Show all. A fresh profile has every known resolution Required (legacy
+  minimum-quality migration), so More filters reads "7 set": that is today's state, not a bug.
+- **Hosting today's page body in the redesign (Tracking):** when a page's logic is large
   (pickers, availability, fallbacks), host today's composables instead of rewriting them.
   `LocalSettingsRedesignRows` (in `SettingsComponents.kt`) makes `SettingsSection`, `SettingsGroup`,
   `SettingsGroupDivider`, `SettingsNavigationRow` and `SettingsSwitchRow` draw with the redesign
   controls, and a page's own value rows can branch on it too (`TrackingPreferenceActionRow`,
   `DebridPreferenceRow`: a value pill that opens today's picker). Tracking hosts its inner composables
-  as sections. Debrid passes its lazy body as `DesktopSettingsPageLayout(legacyItems = …)`.
+  as sections. A page can pass a lazy body as `DesktopSettingsPageLayout(legacyItems = …)` (System pages do).
   Such bodies resolve strings inside the lazy list, which deadlocks in `runResourceBlocking` on first
   load during scroll (Tracking's wheel-scroll test hung, 1 Dec). Call `PreloadSettingsStrings(prefixes)`
   in the page's composition so those loads are cache hits. Regression: the page test's wheel scroll.

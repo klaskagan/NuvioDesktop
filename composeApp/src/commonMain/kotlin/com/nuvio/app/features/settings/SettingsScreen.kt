@@ -142,6 +142,7 @@ import com.nuvio.app.features.settings.desktop.DesktopDebridSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopTrackingSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopCatalogsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServerSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopDebridFiltersSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServersSettingsPage
 import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
 import com.nuvio.app.features.settings.desktop.desktopDestination
@@ -196,6 +197,7 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.Integrations,
     SettingsPage.TraktAuthentication,
     SettingsPage.Debrid,
+    SettingsPage.DebridFilters,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -892,7 +894,7 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     settings = mdbListSettings,
                 )
-                SettingsPage.Debrid -> debridSettingsContent(
+                SettingsPage.Debrid, SettingsPage.DebridFilters -> debridSettingsContent(
                     isTablet = false,
                     settings = debridSettings,
                 )
@@ -1169,7 +1171,7 @@ private fun TabletSettingsScreen(
                             isTablet = true,
                             settings = mdbListSettings,
                         )
-                        SettingsPage.Debrid -> debridSettingsContent(
+                        SettingsPage.Debrid, SettingsPage.DebridFilters -> debridSettingsContent(
                             isTablet = true,
                             settings = debridSettings,
                         )
@@ -1402,6 +1404,12 @@ private fun TabletSettingsScreen(
                     eyebrow = stringResource(Res.string.settings_rail_group_services),
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
+                    onOpenFilters = { openDesktopPage(SettingsPage.DebridFilters) },
+                )
+                shown == SettingsPage.DebridFilters && shown.usesDesktopRedesignLayout() -> DesktopDebridFiltersSettingsPage(
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onBack = onNavigateBack,
                 )
                 shown == SettingsPage.TmdbEnrichment && shown.usesDesktopRedesignLayout() -> DesktopTmdbSettingsPage(
                     eyebrow = stringResource(Res.string.settings_rail_group_services),

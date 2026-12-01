@@ -268,6 +268,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Services,
         parentPage = Integrations,
     ),
+    DebridFilters(
+        titleRes = Res.string.settings_debrid_filters_title,
+        category = SettingsCategory.Services,
+        parentPage = Debrid,
+    ),
     TraktAuthentication(
         titleRes = Res.string.compose_settings_page_tracking,
         category = SettingsCategory.Services,
@@ -337,7 +342,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Integrations -> Icons.Default.Link
         SettingsPage.TmdbEnrichment -> Icons.Default.Link
         SettingsPage.MdbListRatings -> Icons.Default.Link
-        SettingsPage.Debrid -> Icons.Default.Link
+        SettingsPage.Debrid, SettingsPage.DebridFilters -> Icons.Default.Link
         SettingsPage.TraktAuthentication -> Icons.Default.Sync
         SettingsPage.PlaybackPlayer -> Icons.Default.SmartDisplay
         SettingsPage.PlaybackStreamSelection -> Icons.AutoMirrored.Filled.PlaylistPlay

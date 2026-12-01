@@ -24,8 +24,6 @@ import com.nuvio.app.features.mdblist.MdbListMetadataService
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.settings.DiscordRichPresenceRepository
 import com.nuvio.app.features.settings.FootballLineupsKey
-import com.nuvio.app.features.settings.debridSettingsContent
-import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.settings.AnimeIdPreferenceSection
 import com.nuvio.app.features.settings.LocalSettingsRedesignRows
 import com.nuvio.app.features.settings.MdbListLibraryListsSection
@@ -420,26 +418,4 @@ internal fun PreloadSettingsStrings(vararg prefixes: String) {
         // A key missing from the default language (settings_debrid_provider_torbox_description) throws: skip it.
         kotlinx.coroutines.runBlocking { resources.forEach { runCatching { org.jetbrains.compose.resources.getString(it) } } }
     }
-}
-
-/**
- * Settings → Debrid in the desktop redesign (design doc Pages → Services → "Debrid"): today's page
- * body, every account, link, result and filter row with its dialogs, drawn with the redesign's rows
- * in the settings column. Not split into the design's sections yet (no On this page), and the
- * filter editors are still today's dialogs, not the Filters sub-page.
- */
-@Composable
-internal fun DesktopDebridSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
-    val settings by remember { DebridSettingsRepository.ensureLoaded(); DebridSettingsRepository.uiState }.collectAsStateWithLifecycle()
-    // Today's rows resolve strings inside the lazy list: load them here first (see PreloadSettingsStrings).
-    PreloadSettingsStrings("settings_debrid_", "debrid_")
-    DesktopSettingsPageLayout(
-        eyebrow = eyebrow,
-        title = stringResource(Res.string.settings_dest_debrid),
-        description = stringResource(Res.string.settings_dest_debrid_description),
-        sections = emptyList(),
-        topInset = topInset,
-        scrollToTopRequests = scrollToTopRequests,
-        legacyItems = { debridSettingsContent(isTablet = true, settings = settings) },
-    )
 }

@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -202,15 +204,91 @@ class DesktopServicesPagesTest {
         onSyncRequested = onSync, onDisconnect = onDisconnect,
     )
 
-    @Test fun debridHostsTodaysRowsAndScrollsToTheEnd() = runDesktopComposeUiTest(width = 1360, height = 850) {
-        requireIsolatedStorage()
-        show { DesktopDebridSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
-        capture("debrid-1360")
-        // Today's rows compose inside the wheel's scroll handling, all the way down.
-        repeat(12) {
-            onNodeWithTag("settings_page_list").performMouseInput { scroll(8f) }
-            settle()
+    /** Gives every visible Debrid account a test key with link resolving on, and restores the original state after [block]. */
+    private fun withDebridAccounts(block: () -> Unit) {
+        val repo = com.nuvio.app.features.debrid.DebridSettingsRepository
+        repo.ensureLoaded()
+        val original = repo.uiState.value
+        val providers = com.nuvio.app.features.debrid.DebridProviders.visible()
+        try {
+            providers.forEach { repo.setProviderApiKey(it.id, "test-key-${it.id}") }
+            repo.setLinkResolvingEnabled(true)
+            block()
+        } finally {
+            providers.forEach { repo.setProviderApiKey(it.id, original.apiKeyFor(it.id)) }
+            repo.setLinkResolvingEnabled(original.enabled)
+            repo.setStreamPreferences(original.streamPreferences)
         }
-        capture("debrid-scrolled")
+    }
+
+    @Test fun debridShowsTheDesignSectionsAndScrollsToTheEnd() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        withDebridAccounts {
+            var openedFilters = false
+            show { DesktopDebridSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow(), onOpenFilters = { openedFilters = true }) }
+            assertEquals(1, count("settings_section_accounts"))
+            capture("debrid-1360")
+            repeat(12) {
+                onNodeWithTag("settings_page_list").performMouseInput { scroll(8f) }
+                settle()
+            }
+            onNodeWithTag("settings_page_list").performScrollToKey("section_results")
+            settle()
+            assertEquals(1, count("settings_section_results"))
+            capture("debrid-results")
+            onNodeWithTag("settings_page_list").performScrollToKey("section_filters")
+            settle()
+            capture("debrid-filters-section")
+            // A preferred chip applies at once. Turning the last one off falls back to every option, as today.
+            val repo = com.nuvio.app.features.debrid.DebridSettingsRepository
+            val before = repo.uiState.value.streamPreferences.preferredResolutions
+            onNodeWithTag("debrid_chip_resolutions_preferred_P2160").performClick()
+            settle()
+            assertEquals(before - com.nuvio.app.features.debrid.DebridStreamResolution.P2160, repo.uiState.value.streamPreferences.preferredResolutions)
+            onNodeWithTag("settings_page_list").performScrollToNode(hasTestTag("debrid_more_filters"))
+            settle()
+            onNodeWithTag("debrid_more_filters").performClick()
+            assertTrue(openedFilters)
+        }
+    }
+
+    @Test fun debridWithoutAnAccountHidesResultsAndFilters() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        show { DesktopDebridSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow(), onOpenFilters = {}) }
+        assertEquals(1, count("settings_section_accounts"))
+        assertEquals(0, count("settings_section_results"))
+        assertEquals(0, count("settings_section_filters"))
+        capture("debrid-no-account")
+    }
+
+    @Test fun debridFiltersSubPageSwitchesKindsAndClears() = runDesktopComposeUiTest(width = 1360, height = 950) {
+        requireIsolatedStorage()
+        withDebridAccounts {
+            var back = false
+            show { com.nuvio.app.features.settings.desktop.DesktopDebridFiltersSettingsPage(topInset = 64.dp, scrollToTopRequests = emptyFlow(), onBack = { back = true }) }
+            capture("debrid-filters-preferred")
+            val repo = com.nuvio.app.features.debrid.DebridSettingsRepository
+            onNodeWithTag("debrid_filter_mode_Excluded").performClick()
+            settle()
+            onNodeWithTag("debrid_chip_resolutions_excluded_P480").performClick()
+            onNodeWithTag("debrid_chip_encodes_excluded_AV1").performClick()
+            settle()
+            assertEquals(listOf(com.nuvio.app.features.debrid.DebridStreamResolution.P480), repo.uiState.value.streamPreferences.excludedResolutions)
+            assertEquals(1, count("debrid_filter_release_groups"))
+            capture("debrid-filters-excluded")
+            // Languages collapse to the common ones until Show all.
+            assertEquals(0, count("debrid_chip_languages_excluded_AF"))
+            onNodeWithTag("settings_page_list").performScrollToNode(hasTestTag("debrid_filter_languages_more"))
+            onNodeWithTag("debrid_filter_languages_more").performClick()
+            settle()
+            assertEquals(1, count("debrid_chip_languages_excluded_AF"))
+            onNodeWithTag("settings_page_list").performScrollToNode(hasTestTag("debrid_filters_clear_all"))
+            settle()
+            onNodeWithTag("debrid_filters_clear_all").performClick()
+            settle()
+            assertTrue(repo.uiState.value.streamPreferences.excludedResolutions.isEmpty())
+            assertTrue(repo.uiState.value.streamPreferences.excludedEncodes.isEmpty())
+            assertFalse(back)
+        }
     }
 }
