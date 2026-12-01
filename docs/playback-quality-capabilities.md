@@ -170,10 +170,14 @@ list. It does not inspect every media file or reject language/timeline differenc
   playback starts. If no matching selection cache exists, fetch once in the
   background at playback start. Opening Quality never fetches sources or probes
   tracks/manifests. Source-list updates refresh the in-memory quality choices.
-- Show one entry per reported resolution, descending. Preserve provider/source
-  order within a tier and prefer the currently playing source for its own tier.
-  Omit unknown quality metadata. Keep every original entry, including duplicates,
-  in the cloud Sources menu and preserve its explicit Reload action.
+- Show one entry per reported resolution, descending. Keep the currently
+  playing source for its own tier. For other tiers, prefer playable releases
+  tagged with the primary audio language, then the secondary language. Use the
+  same language tags as Sources, followed by cache availability and provider
+  order. Download-only releases remain unavailable. Untagged releases still
+  work as fallbacks. Omit unknown quality metadata and keep every original
+  entry in the Sources menu, including duplicates. Regression coverage is in
+  `PlayerRuntimeQualityTest.qualityMenuUsesPreferredThenSecondaryAudioForEligibleReleases`.
 - Use a separate dynamic quality badge, following Mobile Enhanced's quality pill.
   Display 4K, 1080p, 720p and other standard tiers. Classify cropped frames using
   width and height together: 1280x688 is 720p, never a new 688p tier.

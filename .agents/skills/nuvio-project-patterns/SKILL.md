@@ -251,6 +251,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `streamRowInfo` fields (`headline`, `details`, `releaseName`, `languages`) added to
   `PlayerControlSourceItem`, grouped by `quality`. Keep the existing keys (S subtitles, T/A audio, C sources,
   E episodes) unless the user changes them.
+- **Quality release selection:** keep the current release for its own resolution. Rank other
+  playable releases by the configured audio priority using Sources row language tags, then by
+  cache availability and provider order. A tagged download-only release cannot win over a
+  playable one. The regression in `PlayerRuntimeQualityTest` uses Russian, English and Polish
+  releases in one tier and checks that English wins until a playable Russian release is present.
 - **Edges and panels (29 Nov 2026):** the top row and the bar share one edge inset, `--hp` (40 from
   1024 wide). Side panels (`.side-panel`, `.subtitle-style-panel`) sit between the top buttons and
   the seek track (`--side-panel-top`, `--side-panel-bottom`) and never cover a control; `side-open`

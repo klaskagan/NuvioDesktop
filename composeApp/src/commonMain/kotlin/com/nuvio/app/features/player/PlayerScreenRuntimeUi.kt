@@ -100,7 +100,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     LaunchedEffect(hasPlaybackError) {
         if (hasPlaybackError) prepareSourcesForPlayerControls()
     }
-    LaunchedEffect(sourceStreamsState.groups, activeVideoId, activeSeasonNumber, activeEpisodeNumber, qualitySwitching, playbackSnapshot.videoWidth, playbackSnapshot.videoHeight) {
+    LaunchedEffect(
+        sourceStreamsState.groups, activeVideoId, activeSeasonNumber, activeEpisodeNumber, qualitySwitching,
+        playbackSnapshot.videoWidth, playbackSnapshot.videoHeight, preferredAudioLanguageTargets,
+    ) {
         if (!qualitySwitching) discoverPlayerQuality()
     }
     DisposableEffect(runtime) {
