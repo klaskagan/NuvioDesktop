@@ -23,6 +23,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -666,47 +668,48 @@ object TmdbMetadataService {
         meta: MetaDetails,
         fallbackItemId: String,
         settings: TmdbSettings,
+        timeoutMs: Long,
+    ): MetaDetails = enrichMetaWithinDeadline(
+        meta = meta,
+        settings = settings,
+        timeoutMs = timeoutMs,
+        resolveTmdbId = { tmdbType ->
+            TmdbService.ensureTmdbId(meta.id, tmdbType, fallbackImdbId = meta.imdbId)
+                ?: TmdbService.ensureTmdbId(fallbackItemId, tmdbType, fallbackImdbId = meta.imdbId)
+        },
+        fetchCore = { tmdbId, tmdbType -> fetchEnrichment(tmdbId, tmdbType, settings.language, settings) },
+        fetchEpisodes = { tmdbId, seasons -> fetchEpisodeEnrichment(tmdbId, seasons, settings.language) },
+    )
+
+    internal suspend fun enrichMetaWithinDeadline(
+        meta: MetaDetails,
+        settings: TmdbSettings,
+        timeoutMs: Long,
+        resolveTmdbId: suspend (String) -> String?,
+        fetchCore: suspend (String, String) -> TmdbEnrichment?,
+        fetchEpisodes: suspend (String, List<Int>) -> Map<Pair<Int, Int>, TmdbEpisodeEnrichment>,
     ): MetaDetails {
         if (!settings.enabled) return meta
 
-        val tmdbType = normalizeMetaType(meta.type)
-        val tmdbId = TmdbService.ensureTmdbId(meta.id, tmdbType, fallbackImdbId = meta.imdbId)
-            ?: TmdbService.ensureTmdbId(fallbackItemId, tmdbType, fallbackImdbId = meta.imdbId)
-            ?: return meta
-
-        val needsEpisodes = (
-            settings.useEpisodes || settings.useSeasonPosters
-        ) && tmdbType == "tv"
-        val (enrichment, episodeMap) = coroutineScope {
-            val enrichmentDeferred = async {
-                fetchEnrichment(
-                    tmdbId = tmdbId,
-                    mediaType = tmdbType,
-                    language = settings.language,
-                    settings = settings,
-                )
-            }
-            val episodeDeferred = if (needsEpisodes) {
-                async {
+        var enrichment: TmdbEnrichment? = null
+        var episodeMap: Map<Pair<Int, Int>, TmdbEpisodeEnrichment> = emptyMap()
+        withTimeoutOrNull(timeoutMs) {
+            val tmdbType = normalizeMetaType(meta.type)
+            val tmdbId = resolveTmdbId(tmdbType) ?: return@withTimeoutOrNull
+            // The same deadline bounds both branches. Keep completed results when the other
+            // branch runs out of time, so episode requests cannot erase cast and show details.
+            coroutineScope {
+                launch { enrichment = fetchCore(tmdbId, tmdbType) }
+                if (tmdbType == "tv" && (settings.useEpisodes || settings.useSeasonPosters)) {
                     val seasons = meta.videos.mapNotNull { it.season }.distinct()
-                    fetchEpisodeEnrichment(
-                        tmdbId = tmdbId,
-                        seasonNumbers = seasons,
-                        language = settings.language,
-                    )
+                    if (seasons.isNotEmpty()) {
+                        launch { episodeMap = fetchEpisodes(tmdbId, seasons) }
+                    }
                 }
-            } else {
-                null
             }
-            enrichmentDeferred.await() to episodeDeferred?.await()
         }
 
-        return applyEnrichment(
-            meta = meta,
-            enrichment = enrichment,
-            episodeMap = episodeMap.orEmpty(),
-            settings = settings,
-        )
+        return applyEnrichment(meta, enrichment, episodeMap, settings)
     }
 
     suspend fun fetchStandaloneMeta(

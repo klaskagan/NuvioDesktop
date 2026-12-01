@@ -4,6 +4,10 @@ import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,6 +15,82 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TmdbMetadataServiceTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `episode timeout keeps credits and show details`() = runTest {
+        val episode = MetaVideo(id = "ep1", title = "Addon episode", season = 1, episode = 1)
+        val meta = MetaDetails(id = "tt1234567", type = "series", name = "Addon series", videos = listOf(episode))
+        val person = MetaPerson(name = "Cast member", role = "Lead")
+        val network = MetaCompany(name = "Station")
+        var episodeRequestCancelled = false
+
+        val result = TmdbMetadataService.enrichMetaWithinDeadline(
+            meta = meta,
+            settings = TmdbSettings(enabled = true, useMoreLikeThis = false),
+            timeoutMs = 5_000,
+            resolveTmdbId = { "123" },
+            fetchCore = { _, _ ->
+                delay(100)
+                TmdbEnrichment(
+                    localizedTitle = "TMDB series",
+                    description = null,
+                    genres = emptyList(),
+                    backdrop = null,
+                    logo = null,
+                    poster = null,
+                    people = listOf(person),
+                    director = emptyList(),
+                    writer = emptyList(),
+                    releaseInfo = null,
+                    rating = null,
+                    runtimeMinutes = null,
+                    ageRating = null,
+                    status = "Returning Series",
+                    countries = emptyList(),
+                    language = null,
+                    productionCompanies = emptyList(),
+                    networks = listOf(network),
+                )
+            },
+            fetchEpisodes = { _, seasons ->
+                assertEquals(listOf(1), seasons)
+                try {
+                    awaitCancellation()
+                } finally {
+                    episodeRequestCancelled = true
+                }
+            },
+        )
+
+        assertEquals(5_000L, testScheduler.currentTime)
+        assertTrue(episodeRequestCancelled)
+        assertEquals(listOf(person), result.cast)
+        assertEquals(listOf(network), result.networks)
+        assertEquals("Returning Series", result.status)
+        assertEquals(listOf(episode), result.videos)
+    }
+
+    @Test
+    fun `core timeout preserves completed episode enrichment`() = runTest {
+        val episode = MetaVideo(id = "ep1", title = "Addon episode", season = 1, episode = 1)
+        val meta = MetaDetails(id = "tt1234567", type = "series", name = "Addon series", videos = listOf(episode))
+        val result = TmdbMetadataService.enrichMetaWithinDeadline(
+            meta = meta,
+            settings = TmdbSettings(enabled = true, useMoreLikeThis = false),
+            timeoutMs = 5_000,
+            resolveTmdbId = { "123" },
+            fetchCore = { _, _ -> awaitCancellation() },
+            fetchEpisodes = { _, _ ->
+                mapOf((1 to 1) to TmdbEpisodeEnrichment(
+                    title = "TMDB episode", overview = null, thumbnail = null, airDate = null, runtimeMinutes = null,
+                ))
+            },
+        )
+
+        assertEquals(meta.name, result.name)
+        assertEquals("TMDB episode", result.videos.single().title)
+    }
+
     @Test
     fun `buildStandaloneMeta maps tmdb enrichment without addon meta`() {
         val enrichment = TmdbEnrichment(
