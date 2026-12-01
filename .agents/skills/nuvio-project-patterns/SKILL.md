@@ -143,6 +143,11 @@ match the design".
 - **Library button state** reads `LibraryRepository.isSavedByDefault`: in the list its toggle
   adds to (Trakt's watchlist), not in any list. Status trackers (WeTrakr, Simkl) count any status,
   because their toggle clears every status.
+  For Trakt, an automatic refresh request can return while an existing refresh is still
+  publishing snapshots. Keep the membership write and its rollback under the repository's
+  refresh mutex so a pre-write snapshot cannot restore a removed title. To check this,
+  hold a mocked watchlist GET with a saved title, request removal, release the GET and
+  assert that the removal posts after the refresh and the title stays absent.
 - **Board-only tab inputs:** anything only the board has (gallery images, the reviews
   source) is added in `boardContentArgs` in `MetaDetailsScreen.kt`. Tab visibility and
   tab content both read those args (`detailBoardItems` takes no separate `hasContent`).
