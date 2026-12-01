@@ -217,6 +217,8 @@ internal fun HomeBoard(
     sideLoading: Boolean = false,
     onSavedFilmClick: ((HomeSavedFilm) -> Unit)? = null,
     onSavedFilmLongPress: ((HomeSavedFilm) -> Unit)? = null,
+    /** The Home tab: Up next crossfades between tabs' lists instead of reordering rows. */
+    upNextKey: Any? = null,
     featured: @Composable () -> Unit,
 ) {
     Row(modifier.fillMaxWidth().height(height).testTag("home_board")) {
@@ -244,7 +246,7 @@ internal fun HomeBoard(
                             Box(Modifier.weight(1f).fillMaxWidth().skeleton(BoardTileShape).testTag("home_board_side_skeleton"))
                         }
                     } else {
-                        HomeBoardSideColumn(shown, onResumeClick, onResumeLongPress, onResumeDetails, onSavedFilmClick, onSavedFilmLongPress)
+                        HomeBoardSideColumn(shown, onResumeClick, onResumeLongPress, onResumeDetails, onSavedFilmClick, onSavedFilmLongPress, upNextKey)
                     }
                 }
             }
@@ -264,6 +266,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HomeBoardSideColumn(
     onResumeDetails: ((ContinueWatchingItem) -> Unit)?,
     onSavedFilmClick: ((HomeSavedFilm) -> Unit)?,
     onSavedFilmLongPress: ((HomeSavedFilm) -> Unit)?,
+    upNextKey: Any?,
 ) {
     val lastResume = remember { arrayOfNulls<ContinueWatchingItem>(1) }
     side.resume?.let { lastResume[0] = it }
@@ -294,6 +297,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HomeBoardSideColumn(
             onLongPress = onResumeLongPress,
             onFilmClick = onSavedFilmClick,
             onFilmLongPress = onSavedFilmLongPress,
+            listKey = upNextKey,
             modifier = Modifier.weight(upNextWeight).fillMaxWidth().graphicsLayer { alpha = upNextWeight },
         )
     }
@@ -432,10 +436,13 @@ private fun HomeUpNextCard(
     onFilmClick: ((HomeSavedFilm) -> Unit)?,
     onFilmLongPress: ((HomeSavedFilm) -> Unit)?,
     modifier: Modifier = Modifier,
+    listKey: Any? = null,
 ) {
-    val listState = rememberLazyListState()
-    val footFade by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, tween(200), label = "up_next_foot")
     val rowHeight = if (fullColumn) UpNextFullRowHeight else UpNextRowHeight
+    // Each tab's list arrives whole: switching For you / Movies / Shows crossfades one list into the
+    // next instead of moving rows around (user, 1 Dec). The list fading out keeps the rows it had.
+    val shownLists = remember { mutableMapOf<Any?, Pair<List<ContinueWatchingItem>, List<HomeSavedFilm>>>() }
+    shownLists[listKey] = items to films
     Column(
         modifier.clip(BoardTileShape).background(RedesignColors.fill).border(1.dp, RedesignColors.hairline, BoardTileShape)
             .padding(horizontal = 10.dp, vertical = 12.dp).testTag("home_board_up_next"),
@@ -445,53 +452,77 @@ private fun HomeUpNextCard(
             style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 0.1.em),
             modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 4.dp),
         )
-        // Wheel and trackpad scroll stay in the list: at its end the page must not scroll under the
-        // pointer (ui-consistency "A list scrolling inside a tile"). A list that fits lets the page scroll.
-        val scrollable = listState.canScrollForward || listState.canScrollBackward
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth()
-                .then(if (scrollable) Modifier.containedScroll() else Modifier)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    if (footFade > 0f) {
-                        drawRect(
-                            Brush.verticalGradient(
-                                0.78f to Color.Black,
-                                1f to Color.Black.copy(alpha = 1f - footFade),
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
+        Crossfade(
+            targetState = listKey,
+            animationSpec = tween(240),
+            label = "up_next_tab",
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { key ->
+            val (shownItems, shownFilms) = if (key == listKey) items to films else shownLists[key] ?: (items to films)
+            HomeUpNextList(shownItems, shownFilms, rowHeight, onClick, onLongPress, onFilmClick, onFilmLongPress)
+        }
+    }
+}
+
+/** One tab's Up next rows: episodes, then films; rows fold in and out only within the same tab. */
+@Composable
+private fun HomeUpNextList(
+    items: List<ContinueWatchingItem>,
+    films: List<HomeSavedFilm>,
+    rowHeight: Dp,
+    onClick: ((ContinueWatchingItem) -> Unit)?,
+    onLongPress: ((ContinueWatchingItem) -> Unit)?,
+    onFilmClick: ((HomeSavedFilm) -> Unit)?,
+    onFilmLongPress: ((HomeSavedFilm) -> Unit)?,
+) {
+    val listState = rememberLazyListState()
+    val footFade by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, tween(200), label = "up_next_foot")
+    // Wheel and trackpad scroll stay in the list: at its end the page must not scroll under the
+    // pointer (ui-consistency "A list scrolling inside a tile"). A list that fits lets the page scroll.
+    val scrollable = listState.canScrollForward || listState.canScrollBackward
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize()
+            .then(if (scrollable) Modifier.containedScroll() else Modifier)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (footFade > 0f) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0.78f to Color.Black,
+                            1f to Color.Black.copy(alpha = 1f - footFade),
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
                 }
-                .testTag("home_board_up_next_list"),
-        ) {
-            items(items, key = { continueWatchingItemKey(it) }) { item ->
-                val tag = upNextTag(item)
-                HomeUpNextRow(
-                    artwork = item.boardArtwork(),
-                    title = item.title,
-                    tag = tag,
-                    line = cwMetaLine(item),
-                    height = rowHeight,
-                    onClick = onClick?.let { { it(item) } },
-                    onLongPress = onLongPress?.let { { it(item) } },
-                    modifier = Modifier.animateItem(),
-                )
             }
-            items(films, key = { "film:${it.item.type}:${it.item.id}" }) { film ->
-                HomeUpNextRow(
-                    artwork = film.item.banner ?: film.item.landscapePoster ?: film.item.poster,
-                    title = film.item.name,
-                    tag = UpNextTag(film.listTitle ?: stringResource(Res.string.library_source_saved), isNew = false),
-                    line = savedFilmLine(film.item),
-                    height = rowHeight,
-                    onClick = onFilmClick?.let { { it(film) } },
-                    onLongPress = onFilmLongPress?.let { { it(film) } },
-                    modifier = Modifier.animateItem().testTag("home_board_up_next_film"),
-                )
-            }
+            .testTag("home_board_up_next_list"),
+    ) {
+        items(items, key = { continueWatchingItemKey(it) }) { item ->
+            val tag = upNextTag(item)
+            HomeUpNextRow(
+                artwork = item.boardArtwork(),
+                title = item.title,
+                tag = tag,
+                line = cwMetaLine(item),
+                height = rowHeight,
+                onClick = onClick?.let { { it(item) } },
+                onLongPress = onLongPress?.let { { it(item) } },
+                modifier = Modifier.animateItem(),
+            )
+        }
+        items(films, key = { "film:${it.item.type}:${it.item.id}" }) { film ->
+            HomeUpNextRow(
+                artwork = film.item.banner ?: film.item.landscapePoster ?: film.item.poster,
+                title = film.item.name,
+                tag = UpNextTag(film.listTitle ?: stringResource(Res.string.library_source_saved), isNew = false),
+                line = savedFilmLine(film.item),
+                height = rowHeight,
+                onClick = onFilmClick?.let { { it(film) } },
+                onLongPress = onFilmLongPress?.let { { it(film) } },
+                modifier = Modifier.animateItem().testTag("home_board_up_next_film"),
+            )
         }
     }
 }

@@ -1354,6 +1354,7 @@ fun HomeScreen(
                             onResumeDetails = onContinueWatchingDetails,
                             onSavedFilmClick = onSavedFilmClick,
                             onSavedFilmLongPress = onSavedFilmLongPress,
+                            upNextKey = homeTab,
                             modifier = Modifier.padding(horizontal = homeSectionPadding).padding(top = 4.dp, bottom = 18.dp)
                                 .then(reorderDimModifier),
                             sideLoading = showHeroSkeleton && boardHasSideColumn && continueWatchingPreferences.isVisible,
