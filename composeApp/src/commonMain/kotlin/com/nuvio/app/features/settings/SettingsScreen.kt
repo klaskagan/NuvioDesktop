@@ -114,7 +114,8 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.rounded.Groups
 import com.nuvio.app.features.downloads.DownloadsFolder
 import com.nuvio.app.features.settings.desktop.DesktopSettingsDestination
-import com.nuvio.app.features.settings.desktop.DesktopSettingsLegacyPageLayout
+import com.nuvio.app.features.settings.desktop.PreloadSettingsStrings
+import com.nuvio.app.features.settings.desktop.DesktopSettingsPageLayout
 import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
 import com.nuvio.app.features.settings.desktop.DesktopAppearanceSettingsPage
@@ -1427,11 +1428,19 @@ private fun TabletSettingsScreen(
                 else -> {
                     val collectionsTitle = stringResource(Res.string.collections_header)
                     val collectionsDescription = stringResource(Res.string.settings_content_discovery_collections_description)
-                    DesktopSettingsLegacyPageLayout(
+                    // Pages not redrawn yet (System and About's sub-pages): today's bodies on the redesigned
+                    // layout, drawn with the redesign's rows. Their strings load here first, outside the list.
+                    PreloadSettingsStrings(
+                        "settings_advanced_", "settings_notifications_", "settings_licenses_", "settings_paired_",
+                        "settings_supporters_", "community_", "updates_", "sentry_", "compose_about_",
+                        "compose_settings_", "handoff_", "tv_handoff_", "action_",
+                    )
+                    DesktopSettingsPageLayout(
                         eyebrow = if (parent != null) stringResource(parent.desktopDestination.titleRes)
                             else destination.group?.let { stringResource(it.labelRes) }.orEmpty(),
                         title = stringResource(if (parent != null) shown.titleRes else destination.titleRes),
                         description = if (parent != null) "" else stringResource(destination.descriptionRes),
+                        sections = emptyList(),
                         topInset = inset,
                         onBack = if (parent != null) onNavigateBack else null,
                         scrollToTopRequests = scrollToTopRequests,

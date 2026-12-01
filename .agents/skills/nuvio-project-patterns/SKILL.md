@@ -491,6 +491,12 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   Such bodies resolve strings inside the lazy list, which deadlocks in `runResourceBlocking` on first
   load during scroll (Tracking's wheel-scroll test hung, 1 Dec). Call `PreloadSettingsStrings(prefixes)`
   in the page's composition so those loads are cache hits. Regression: the page test's wheel scroll.
+- **System pages (build step 4, group 6):** Notifications, Paired TVs, Advanced, About and About's
+  sub-pages are the shell's fallback branch: `DesktopSettingsPageLayout(sections = emptyList())` hosting
+  `legacyPageContent` through `legacyItems`, with `PreloadSettingsStrings` for their string prefixes.
+  `DesktopSettingsLegacyPageLayout` is now only used by Settings search results. A page that gets a
+  real redraw joins `DesktopRedesignedPages` as before. `DesktopSettingsShellTest.systemPagesUseTheRedesignedLayoutAndScroll`
+  writes PNGs to `build/reports/settings-system`.
 - **Settings background (1 Dec 2026, user):** Settings sits on plain black by default (the party
   screen's look), not the shell backdrop. `ThemeSettingsRepository.settingsBackground`
   (`SettingsBackground.Black` or `App`) gates the backdrop in `MainTabsDestination`, and the choice is

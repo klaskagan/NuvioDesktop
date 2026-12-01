@@ -32,6 +32,7 @@ import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.TabsRoute
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import androidx.compose.ui.test.performMouseInput
 import kotlin.test.assertEquals
 
 /**
@@ -185,6 +186,26 @@ class DesktopSettingsShellTest {
                 javax.imageio.ImageIO.write(
                     onRoot().captureToImage().toAwtImage(), "png", java.io.File(directory, "search-$query-$width.png"),
                 )
+            }
+        }
+    }
+
+    /** System pages and About's sub-pages host today's bodies on the redesigned layout. */
+    @Test fun systemPagesUseTheRedesignedLayoutAndScroll() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        showSettings()
+        val directory = java.io.File("build/reports/settings-system").apply { mkdirs() }
+        listOf("Advanced", "About", "PairedTvs", "LicensesAttributions").forEach { page ->
+            runOnIdle { navigator.openDesktopSettings(page) }
+            settle()
+            onNodeWithTag("settings_page_list").assertExists()
+            javax.imageio.ImageIO.write(
+                onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toAwtImage(), "png", java.io.File(directory, "$page.png"),
+            )
+            // Today's rows compose inside the wheel's scroll handling.
+            repeat(6) {
+                onNodeWithTag("settings_page_list").performMouseInput { scroll(8f) }
+                settle()
             }
         }
     }
