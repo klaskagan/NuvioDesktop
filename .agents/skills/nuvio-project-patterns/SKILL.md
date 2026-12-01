@@ -133,6 +133,10 @@ match the design".
 - **Trakt comments:** POST /comments wants the item as Trakt returns it (title, year, ids); a bare
   `{"ids":{"imdb":…}}` show was refused with 400 invalid_request_body, so posting never worked.
   `TraktCommentsRepository.post` looks the show/film up first. Regression: `TraktCommentBodyTest`.
+- **TMDB API requests** share an in-flight response by full URL through `TmdbApiRequests`.
+  Home prefetch and Details could otherwise fetch the same endpoint concurrently. Keep language
+  and credential variants separate, and leave completed results to each caller's metadata cache.
+  `TmdbApiRequestsTest` checks overlap, cancellation and retry.
 - **More like this / watched filters:** a filter that hides watched titles must use the same rule as
   the poster ✓ (`MovieRecommendationRules.isWatched`, which counts `fullyWatchedSeriesKeys`). Filtering
   on watched keys alone kept fully watched series, ✓ and all, under "Unwatched only". Cards use the

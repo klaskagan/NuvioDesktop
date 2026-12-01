@@ -4,7 +4,6 @@ import com.nuvio.app.isDesktop
 
 import co.touchlab.kermit.Logger
 import io.ktor.http.encodeURLParameter
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
@@ -1236,7 +1235,7 @@ object TmdbMetadataService {
         val apiKey = TmdbSettingsRepository.effectiveApiKey().takeIf(String::isNotBlank) ?: return null
         val url = buildTmdbUrl(endpoint = endpoint, apiKey = apiKey, query = query)
         return runCatching {
-            json.decodeFromString<T>(httpGetText(url))
+            json.decodeFromString<T>(TmdbApiRequests.shared.get(url))
         }.onFailure { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
             log.w { "TMDB request failed for $endpoint: ${error.message}" }
