@@ -44,6 +44,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.animation.Crossfade
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -142,15 +145,37 @@ private const val HomePageRowMotionMillis = 360
  * the 64 dp band under the top bar.
  */
 @Composable
-internal fun HomePageNameBand(name: String, logoUrl: String?, modifier: Modifier = Modifier) {
+internal fun HomePageNameBand(name: String, logoUrl: String?, modifier: Modifier = Modifier, brandLogo: CollageLogo? = null) {
     Row(
         modifier.fillMaxWidth().height(HomePageNameBandHeight).testTag("home_page_name"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        HomePageLogo(logoUrl, 40.dp)
-        Text(name, style = redesignText(26.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A studio's page (opened from its Collage banner) shows its logo in the name's place, as the banner does.
+        Crossfade(targetState = brandLogo, animationSpec = tween(320), label = "page_brand_logo") { brand ->
+            if (brand != null) {
+                BrandLogoImage(brand, name, 40.dp)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomePageLogo(logoUrl, 40.dp)
+                    Text(name, style = redesignText(26.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
+}
+
+/** A brand logo alone, white when it is a dark wordmark. */
+@Composable
+internal fun BrandLogoImage(brand: CollageLogo, name: String, height: Dp) {
+    NuvioAsyncImage(
+        model = brand.url,
+        contentDescription = name,
+        modifier = Modifier.height(height).widthIn(max = height * 5).testTag("home_page_brand_logo"),
+        contentScale = ContentScale.Fit,
+        alignment = Alignment.CenterStart,
+        colorFilter = if (brand.whiten) ColorFilter.tint(Color.White, BlendMode.SrcIn) else null,
+    )
 }
 
 @Composable
@@ -185,6 +210,8 @@ internal fun HomePageFilterRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
     /** The page's backdrop colour, for the Tinted top-bar setting (as Details' tabs row). */
     tint: Color? = null,
+    /** A studio's logo, shown alone in the name's place. */
+    brandLogo: CollageLogo? = null,
 ) {
     val pinnedNow by rememberUpdatedState(pinned)
     Box(
@@ -204,15 +231,19 @@ internal fun HomePageFilterRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RedesignIconButton("Back", onBack, modifier = Modifier.testTag("page_back"), vector = Icons.AutoMirrored.Rounded.ArrowBack, size = 40.dp)
                     Spacer(Modifier.width(16.dp))
-                    HomePageLogo(logoUrl, 26.dp)
-                    if (!logoUrl.isNullOrBlank()) Spacer(Modifier.width(10.dp))
-                    Text(
-                        name,
-                        style = redesignText(16.sp, FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = if (horizontalPadding < 28.dp) 140.dp else 260.dp).testTag("home_page_pinned_name"),
-                    )
+                    if (brandLogo != null) {
+                        BrandLogoImage(brandLogo, name, 26.dp)
+                    } else {
+                        HomePageLogo(logoUrl, 26.dp)
+                        if (!logoUrl.isNullOrBlank()) Spacer(Modifier.width(10.dp))
+                        Text(
+                            name,
+                            style = redesignText(16.sp, FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = if (horizontalPadding < 28.dp) 140.dp else 260.dp).testTag("home_page_pinned_name"),
+                        )
+                    }
                     Box(Modifier.padding(horizontal = 18.dp).width(1.dp).height(24.dp).background(RedesignColors.hairline))
                 }
             }

@@ -84,6 +84,12 @@ import com.nuvio.app.features.home.HomeRowStyle
 import com.nuvio.app.features.home.HomeRowStyleChoice
 import com.nuvio.app.features.home.HomeRowStyleNeed
 import com.nuvio.app.features.home.homeRowStyleChoices
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.core.ui.NuvioAsyncImage
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.layout.ContentScale
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -176,6 +182,8 @@ internal fun HomeRowStylePicker(
     currentStyle: HomeRowStyle? = null,
     onStyle: ((HomeRowStyle) -> Unit)? = null,
     excluded: Set<HomeRowStyleChoice> = emptySet(),
+    backdropKey: String? = null,
+    backdropChoices: List<MetaPreview>? = null,
 ) {
     val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     // Rows publish what they can fill as they draw; a row not on screen falls back to its kind.
@@ -193,6 +201,11 @@ internal fun HomeRowStylePicker(
     val save: (HomeRowStyle) -> Unit = onStyle ?: { HomeCatalogSettingsRepository.setRowStyle(shelfKey, it) }
     // "Row style · Editorial description": typed live into the row, saved on Enter or close.
     var description by remember(shelfKey) { mutableStateOf(state.rowDescriptions[shelfKey].orEmpty()) }
+    // "Row style · Collage background": the titles the row published, the first one by default.
+    // "Row style · Collage background": None (the plain banner, the default), then the row's titles.
+    val backdropSaveKey = backdropKey ?: shelfKey
+    val backdropTitles = backdropChoices ?: CollageBackdropChoices.of(backdropSaveKey).orEmpty()
+    val pickedBackdrop = collageBackdropItem(backdropTitles, state.rowBackdrops[backdropSaveKey])?.stableKey()
     val rowTitle = title ?: state.items.firstOrNull { it.key == shelfKey }?.let { it.customTitle.ifBlank { it.defaultTitle } }
 
     val visible = remember { MutableTransitionState(false) }
@@ -232,8 +245,10 @@ internal fun HomeRowStylePicker(
                         if (choice.sizes != null) {
                             // Stays open: the size switch slides in under the grid (Medium to start).
                             if (!choice.matches(shownStyle)) save(choice.applied)
-                        } else if (choice == HomeRowStyleChoice.EditorialBand) {
-                            // Stays open: the Row description field slides in under the grid.
+                        } else if (choice == HomeRowStyleChoice.EditorialBand ||
+                            (choice == HomeRowStyleChoice.CollageBanner && backdropTitles.isNotEmpty())
+                        ) {
+                            // Stays open: the Row description field (or the Background strip) slides in under the grid.
                             save(choice.applied)
                         } else {
                             save(choice.applied)
@@ -247,6 +262,9 @@ internal fun HomeRowStylePicker(
                         RowDescriptionDrafts.update(shelfKey, it)
                     },
                     onDescriptionDone = dismiss,
+                    backdropChoices = backdropTitles,
+                    backdropKey = pickedBackdrop,
+                    onBackdrop = { item -> HomeCatalogSettingsRepository.setRowBackdrop(backdropSaveKey, item?.stableKey()) },
                 )
             }
         }
@@ -303,6 +321,9 @@ private fun RowStylePanel(
     description: String = "",
     onDescription: (String) -> Unit = {},
     onDescriptionDone: () -> Unit = {},
+    backdropChoices: List<MetaPreview> = emptyList(),
+    backdropKey: String? = null,
+    onBackdrop: (MetaPreview?) -> Unit = {},
 ) {
     Column(
         Modifier.width(PanelWidth)
@@ -365,6 +386,79 @@ private fun RowStylePanel(
             exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
         ) {
             RowDescriptionField(description, onDescription, onDescriptionDone)
+        }
+        AnimatedVisibility(
+            visible = currentStyle == HomeRowStyle.CollageBanner && backdropChoices.isNotEmpty(),
+            enter = expandVertically(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(180, delayMillis = 40)),
+            exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
+        ) {
+            CollageBackdropStrip(backdropChoices, backdropKey, onBackdrop)
+        }
+    }
+}
+
+/** "Row style · Collage background": the row's titles as landscape thumbs; the picked one is outlined. */
+@Composable
+private fun CollageBackdropStrip(items: List<MetaPreview>, selectedKey: String?, onPick: (MetaPreview?) -> Unit) {
+    Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp).fillMaxWidth()) {
+        Text(
+            stringResource(Res.string.home_row_background).uppercase(),
+            style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 0.1.em),
+            modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().testTag("home_collage_backdrop_strip"),
+        ) {
+            item(key = "none") { BackdropThumb(null, selected = selectedKey == null, onClick = { onPick(null) }) }
+            items(items, key = { it.stableKey() }) { item ->
+                BackdropThumb(item, selected = item.stableKey() == selectedKey, onClick = { onPick(item) })
+            }
+        }
+        Text(
+            stringResource(Res.string.home_row_background_hint),
+            style = redesignText(11.5.sp, FontWeight.Normal, RedesignColors.textMuted),
+            modifier = Modifier.padding(start = 6.dp, top = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun BackdropThumb(item: MetaPreview?, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val outline by animateColorAsState(
+        when {
+            selected -> RedesignColors.textPrimary
+            hovered -> RedesignColors.hairlineFocused
+            else -> Color.Transparent
+        },
+        tween(160),
+        label = "collage_backdrop_thumb_outline",
+    )
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.size(112.dp, 63.dp).clip(shape).background(RedesignColors.fill)
+            .border(2.dp, outline, shape)
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }
+            .testTag("home_collage_backdrop_${item?.stableKey() ?: "none"}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (item == null) {
+            // The banner as it is without a backdrop: its plain fill.
+            Text(
+                stringResource(Res.string.home_row_background_none),
+                style = redesignText(12.sp, FontWeight.SemiBold, RedesignColors.textSecondary),
+            )
+        } else {
+            NuvioAsyncImage(
+                model = rememberTitleLandscapeArt(item),
+                contentDescription = item.name,
+                modifier = Modifier.fillMaxSize().padding(2.dp).clip(RoundedCornerShape(6.dp)),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }
