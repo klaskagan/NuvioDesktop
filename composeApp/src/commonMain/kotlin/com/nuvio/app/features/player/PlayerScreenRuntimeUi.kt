@@ -1943,6 +1943,7 @@ private fun PlayerScreenRuntime.nextSourceAfterError(): Pair<Int, StreamItem>? {
         val key = stream.playerSourceIdentityKey()
         !isCurrentPlayerControlStream(stream) &&
             (key == null || key !in tried) &&
+            !stream.matchesFailedP2pTorrent(activeTorrentInfoHash, tried) &&
             stream.isSelectableForPlayback(canResolveDebrid)
     }
     val pick = nextSourceFallbackCandidate(

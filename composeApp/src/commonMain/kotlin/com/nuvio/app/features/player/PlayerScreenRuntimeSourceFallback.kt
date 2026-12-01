@@ -6,6 +6,7 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.isDesktop
@@ -86,6 +87,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
 
     activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
     val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
+    val failedTorrentHash = activeTorrentInfoHash
     val failedAddonId = activeProviderAddonId
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
@@ -113,6 +115,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     triedKeys = sourceFallbackTriedKeys,
                     failedAddonId = failedAddonId,
                     failedInfoHash = failedInfoHash,
+                    failedTorrentHash = failedTorrentHash,
                 )
                 if (next == null) {
                     val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
@@ -131,7 +134,10 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     else -> null
                 }
                 val url = playable?.playableDirectUrl
-                if (playable == null || url.isNullOrBlank() || url == failedUrl) {
+                val torrent = playable?.takeIf {
+                    isP2pStream(it) && P2pSettingsRepository.isVisible && p2pSettingsUiState.p2pEnabled
+                }
+                if (playable == null || (torrent == null && (url.isNullOrBlank() || url == failedUrl))) {
                     log.d { "Fallback source from ${next.addonName} has no playable link, trying the next one" }
                     continue
                 }
@@ -144,7 +150,12 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     sourceFallbackAttempts + 1,
                     maxSources + 1,
                 )
-                playReplacementSource(playable, url, videoId)
+                if (torrent != null) {
+                    switchToP2pSourceStream(torrent)
+                    autoSelectedSourceUrl = activeSourceUrl
+                } else {
+                    playReplacementSource(playable, checkNotNull(url), videoId)
+                }
                 return@launch
             }
         } finally {
@@ -184,10 +195,12 @@ internal fun nextSourceFallbackCandidate(
     installedAddonNames: Set<String> = AddonRepository.uiState.value.addons.enabledAddons().map { it.displayTitle }.toSet(),
     debridEnabled: Boolean = DebridSettingsRepository.snapshot().canResolvePlayableLinks,
     activeResolverProviderId: String? = DebridSettingsRepository.snapshot().activeResolverProviderId,
+    failedTorrentHash: String? = null,
 ): StreamItem? {
     val untried = streams.filterNot { stream ->
         val key = stream.playerSourceIdentityKey()
         (key != null && key in triedKeys) ||
+            stream.matchesFailedP2pTorrent(failedTorrentHash, triedKeys) ||
             (failedInfoHash != null && stream.addonId == failedAddonId &&
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
@@ -202,4 +215,10 @@ internal fun nextSourceFallbackCandidate(
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
     ).readyStreams.firstOrNull()
+}
+
+internal fun StreamItem.matchesFailedP2pTorrent(failedTorrentHash: String?, triedKeys: Set<String>): Boolean {
+    if (playableDirectUrl != null) return false
+    val hash = p2pInfoHash?.trim()?.lowercase() ?: return false
+    return hash.equals(failedTorrentHash, ignoreCase = true) || triedKeys.any { it.startsWith("torrent:$hash:") }
 }

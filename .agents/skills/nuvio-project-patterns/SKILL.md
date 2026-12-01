@@ -330,6 +330,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   page covers it (open, see known bugs). The logo fill only moves forward
   across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
   rest with P2P progress or mpv's buffer percent; full once mpv is ready.
+- **Torrent startup:** metadata or route preparation can remain suspended when no peers are
+  reachable. Keep the startup deadline around the engine call so cancellation releases the
+  pending start. Carry the automatic-selection flag into the player so the configured fallback
+  can skip the failed hash across add-ons and keep the pending resume point. Verify timeout,
+  cancellation, successful startup and replacement with `PlayerP2pStartupTest`.
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
   because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
