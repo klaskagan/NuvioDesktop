@@ -204,6 +204,7 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.Notifications,
     SettingsPage.Advanced,
     SettingsPage.About,
+    SettingsPage.LicensesAttributions,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1416,6 +1417,11 @@ private fun TabletSettingsScreen(
                     eyebrow = stringResource(Res.string.settings_rail_group_system),
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.LicensesAttributions && shown.usesDesktopRedesignLayout() -> DesktopLicensesAttributionsPage(
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onBack = onNavigateBack,
                 )
                 shown == SettingsPage.About && shown.usesDesktopRedesignLayout() -> DesktopAboutSettingsPage(
                     eyebrow = stringResource(Res.string.settings_rail_group_system),

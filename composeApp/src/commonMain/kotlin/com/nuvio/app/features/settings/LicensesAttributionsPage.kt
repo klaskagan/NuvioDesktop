@@ -87,6 +87,76 @@ fun LicensesAttributionsSettingsScreen(
     }
 }
 
+/**
+ * About → Licenses & attribution in the desktop redesign (design doc More pages → "Licenses &amp;
+ * attribution"): Nuvio, Data and services, Playback and Libraries as row groups. Each row keeps
+ * today's full text (TMDB's required notice included) and opens its link in the browser.
+ */
+@Composable
+internal fun DesktopLicensesAttributionsPage(
+    topInset: androidx.compose.ui.unit.Dp,
+    scrollToTopRequests: kotlinx.coroutines.flow.Flow<Unit>,
+    onBack: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    fun open(link: String) { runCatching { uriHandler.openUri(link) } }
+    class Row(val title: String, val body: String, val link: String, val logo: IntegrationLogo?, val logoUrl: String?)
+    @Composable fun license(item: LicenseItem) = Row(
+        stringResource(item.titleRes),
+        stringResource(item.bodyRes) + " " + stringResource(item.licenseRes),
+        item.link, null, null,
+    )
+    val app = license(appLicenseItem())
+    val data = attributionItems().map { Row(stringResource(it.titleRes), stringResource(it.bodyRes), it.link, it.logo, it.logoUrl) }
+    val playback = license(platformLicenseItem())
+    val haze = license(
+        LicenseItem(
+            titleRes = Res.string.settings_licenses_attributions_haze_title,
+            bodyRes = Res.string.settings_licenses_attributions_haze_body,
+            licenseRes = Res.string.settings_licenses_attributions_haze_license,
+            link = HazeLicenseUrl,
+        ),
+    )
+    @Composable fun rows(items: List<Row>, keyPrefix: String) {
+        items.forEachIndexed { index, row ->
+            com.nuvio.app.features.settings.desktop.SettingsRow(
+                row.title,
+                description = row.body,
+                first = index == 0,
+                onClick = { open(row.link) },
+                tag = "licenses_${keyPrefix}_$index",
+                leading = when {
+                    row.logo != null -> { { Image(integrationLogoPainter(row.logo), contentDescription = null, modifier = Modifier.size(32.dp), contentScale = ContentScale.Fit) } }
+                    row.logoUrl != null -> { { AsyncImage(model = row.logoUrl, contentDescription = null, modifier = Modifier.size(32.dp), contentScale = ContentScale.Fit) } }
+                    else -> null
+                },
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = null,
+                    tint = com.nuvio.app.core.ui.RedesignColors.textMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+    val sections = listOf(
+        com.nuvio.app.features.settings.desktop.DesktopSettingsSection("nuvio", stringResource(Res.string.settings_licenses_section_nuvio)) { rows(listOf(app), "nuvio") },
+        com.nuvio.app.features.settings.desktop.DesktopSettingsSection("data", stringResource(Res.string.settings_licenses_section_data)) { rows(data, "data") },
+        com.nuvio.app.features.settings.desktop.DesktopSettingsSection("playback", stringResource(Res.string.settings_licenses_section_playback)) { rows(listOf(playback), "playback") },
+        com.nuvio.app.features.settings.desktop.DesktopSettingsSection("libraries", stringResource(Res.string.settings_licenses_section_libraries)) { rows(listOf(haze), "libraries") },
+    )
+    com.nuvio.app.features.settings.desktop.DesktopSettingsPageLayout(
+        eyebrow = stringResource(Res.string.settings_dest_about),
+        title = stringResource(Res.string.compose_settings_page_licenses_attributions),
+        description = stringResource(Res.string.settings_licenses_description),
+        sections = sections,
+        topInset = topInset,
+        onBack = onBack,
+        scrollToTopRequests = scrollToTopRequests,
+    )
+}
+
 internal fun LazyListScope.licensesAttributionsContent(
     isTablet: Boolean,
 ) {

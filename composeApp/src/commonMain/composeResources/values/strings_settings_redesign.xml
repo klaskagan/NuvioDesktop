@@ -548,4 +548,9 @@
     <string name="settings_about_section_credits">Credits</string>
     <string name="settings_about_section_developer">Developer</string>
     <string name="settings_about_show">Show</string>
+    <string name="settings_licenses_section_nuvio">Nuvio</string>
+    <string name="settings_licenses_section_data">Data and services</string>
+    <string name="settings_licenses_section_playback">Playback</string>
+    <string name="settings_licenses_section_libraries">Libraries</string>
+    <string name="settings_licenses_description">Licenses for Nuvio and the services and libraries it uses.</string>
 </resources>
