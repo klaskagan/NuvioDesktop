@@ -231,6 +231,7 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
     val weTrakrSync by WeTrakrTracker.sync.state.collectAsStateWithLifecycle()
     val traktComments by remember { TraktCommentsSettings.ensureLoaded(); TraktCommentsSettings.enabled }.collectAsStateWithLifecycle()
     val p2p by remember { P2pSettingsRepository.ensureLoaded(); P2pSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val amoled by remember { ThemeSettingsRepository.ensureLoaded(); ThemeSettingsRepository.amoledEnabled }.collectAsStateWithLifecycle()
     val appLanguage by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
     val controllerNavigation by DesktopNavigationPreference.enabled.collectAsStateWithLifecycle()
@@ -302,6 +303,8 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
     val navStyles = listOf(NavBarStyle.ADAPTIVE, NavBarStyle.EXPANDED, NavBarStyle.COMPACT).associate { it.name to stringResource(it.labelRes) }
     val topBarOptions = TopBarBackground.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
     val backdrops = ShellBackdropMode.entries.associate { it.name to stringResource(it.labelRes) }
+    val settingsBackground by ThemeSettingsRepository.settingsBackground.collectAsStateWithLifecycle()
+    val settingsBackgrounds = com.nuvio.app.features.settings.SettingsBackground.entries.associate { it.name to stringResource(it.labelRes) }
     val transitions = NavTransitionStyle.entries.associate { it.name to stringResource(it.labelRes) }
     val decoderOptions = listOf(
         RedesignMenuOption("0", stringResource(Res.string.settings_playback_decoder_device_only)),
@@ -481,6 +484,9 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         put("navigation-backdrop", OverviewKeyedControl(OverviewControl.Choice(backdrops.keys.toList(), shellBackdrop.name, backdrops) { name ->
             ShellBackdropMode.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setShellBackdrop)
         }))
+        put("navigation-settings-background", OverviewKeyedControl(OverviewControl.Choice(settingsBackgrounds.keys.toList(), settingsBackground.name, settingsBackgrounds) { name ->
+            com.nuvio.app.features.settings.SettingsBackground.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setSettingsBackground)
+        }))
         put("navigation-page-transition", OverviewKeyedControl(OverviewControl.Choice(transitions.keys.toList(), pageTransition.name, transitions) { name ->
             NavTransitionStyle.entries.firstOrNull { it.name == name }?.let(ThemeSettingsRepository::setPageTransition)
         }))
@@ -520,6 +526,7 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         put("stream-badge-position", OverviewKeyedControl(OverviewControl.Choice(badgePlacements.keys.toList(), streamBadges.badgePlacement.name, badgePlacements) { name ->
             StreamBadgePlacement.entries.firstOrNull { it.name == name }?.let(StreamBadgeSettingsRepository::setBadgePlacement)
         }))
+        put("remember-last-profile", OverviewKeyedControl(OverviewControl.Toggle(profileState.rememberLastProfileEnabled, ProfileRepository::setRememberLastProfileEnabled)))
         put("trakt-comments", OverviewKeyedControl(OverviewControl.Toggle(traktComments, TraktCommentsSettings::setEnabled)))
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->

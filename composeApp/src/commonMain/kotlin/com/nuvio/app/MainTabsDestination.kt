@@ -174,10 +174,13 @@ internal fun MainTabsDestination(
         val shellBackdropMode = LocalShellBackdropMode.current
         val shellBackdropController = remember { if (isDesktop) BackdropFocusController() else null }
         val shellBackdropEnabled = shellBackdropController != null && shellBackdropMode != ShellBackdropMode.Solid
+        val settingsBackground by ThemeSettingsRepository.settingsBackground.collectAsStateWithLifecycle()
         val shellBackdropVisible = shellBackdropEnabled && (
             selectedTab in ShellBackdropTabs ||
-                // Redesigned Settings pages (Subtitles so far) sit on the backdrop too.
+                // Settings sits on plain black unless "Settings background" is Same as the app. The
+                // backdrop fades out (260 ms below), so switching tabs never pops.
                 (selectedTab == AppScreenTab.Settings &&
+                    settingsBackground == com.nuvio.app.features.settings.SettingsBackground.App &&
                     com.nuvio.app.features.settings.settingsPageUsesShellBackdrop(state.desktopSettingsPageName))
             )
         val shellBackdropAlpha by animateFloatAsState(

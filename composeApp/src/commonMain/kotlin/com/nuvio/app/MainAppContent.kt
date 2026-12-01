@@ -68,9 +68,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import com.nuvio.app.navigation.rememberHistorySavedStateDecorator
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.nuvio.app.core.ui.PlatformBackHandler
@@ -272,7 +272,7 @@ internal fun MainAppContent(
         val navBackStack = rememberNavBackStack(navigationSavedStateConfiguration, initialRoute)
         val desktopHistory = remember(navBackStack) {
             if (isDesktop && !useNativeNavigation) DesktopNavigationHistory(
-                DesktopNavigationLocation(tab = initialTab, routes = navBackStack.filterIsInstance<AppRoute>()),
+                DesktopNavigationLocation(tab = initialTab, routes = navBackStack.filterIsInstance<AppRoute>(), homeTab = com.nuvio.app.features.home.HomeTabSelection.tab),
                 tabAvailable = { (it != AppScreenTab.History || historyAvailable.value) && (it != AppScreenTab.Favorites || favoritesAvailable.value) },
                 routeAvailable = { route ->
                     when (route) {
@@ -318,6 +318,17 @@ internal fun MainAppContent(
                 },
                 onLocalPop = { if (usePosterNavigation.value) posterNavigation.clear() },
             )
+        }
+        if (desktopHistory != null) {
+            DisposableEffect(navController) {
+                val select: (com.nuvio.app.features.home.HomeTab) -> Unit = navController::selectHomeTab
+                com.nuvio.app.features.home.HomeTabSelection.navigator = select
+                onDispose {
+                    if (com.nuvio.app.features.home.HomeTabSelection.navigator === select) {
+                        com.nuvio.app.features.home.HomeTabSelection.navigator = null
+                    }
+                }
+            }
         }
         LaunchedEffect(historyAvailable.value, favoritesAvailable.value) {
             if (!historyAvailable.value || !favoritesAvailable.value) navController.removeUnavailableDesktopTabs()
@@ -1725,7 +1736,7 @@ internal fun MainAppContent(
                         .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
                     onBack = navigateBack,
                     entryDecorators = listOf(
-                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
+                        rememberHistorySavedStateDecorator<NavKey>(desktopHistory),
                         routeDisposalDecorator,
                     ),
                     sharedTransitionScope = this@SharedTransitionLayout,
@@ -1955,6 +1966,8 @@ internal fun MainAppContent(
                                 },
                                 onCollectionsSettingsClick = { navController.navigate(CollectionsRoute(collectionsTitle)) },
                                 onWatchPartySettingsClick = { navController.navigate(PartyRoute(title = watchPartyTitle)) },
+                                onSettingsProfileSelected = selectNavigationProfile,
+                                onOpenWatchParty = { code -> navController.navigate(PartyRoute(code = code, title = watchPartyTitle)) },
                                 onFolderClick = { collectionId, folderId ->
                                     val folderTitle = CollectionRepository.collections.value
                                         .firstOrNull { it.id == collectionId }

@@ -119,6 +119,9 @@ import com.nuvio.app.features.settings.desktop.DesktopSettingsOverview
 import com.nuvio.app.features.settings.desktop.DesktopSettingsShell
 import com.nuvio.app.features.settings.desktop.DesktopAppearanceSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopAudioSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopAccountSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopProfilesSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopWatchPartySettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopStreamsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopPlayerSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopUpNextSettingsPage
@@ -157,6 +160,9 @@ internal fun SettingsPage.usesDesktopRedesignLayout(): Boolean =
 
 /** Rail pages drawn in the redesign so far (build step 4 goes group by group). */
 private val DesktopRedesignedPages = setOf(
+    SettingsPage.Account,
+    SettingsPage.Profiles,
+    SettingsPage.WatchParty,
     SettingsPage.PlaybackSubtitles,
     SettingsPage.Appearance,
     SettingsPage.Homescreen,
@@ -227,6 +233,10 @@ fun SettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
+    /** Desktop Profiles page: switch to a profile (the top bar switcher's route, after any PIN). */
+    onProfileSelected: ((com.nuvio.app.features.profiles.NuvioProfile) -> Unit)? = null,
+    /** Desktop Watch party page: open the party screen, with a code to join or "" for the current party. */
+    onOpenWatchParty: ((code: String) -> Unit)? = null,
     /** Desktop Overview's Update tile: whether an update is ready. */
     updaterState: kotlinx.coroutines.flow.StateFlow<com.nuvio.app.features.updater.AppUpdaterUiState>? = null,
 ) {
@@ -490,6 +500,8 @@ fun SettingsScreen(
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
                         onWatchPartyClick = onWatchPartyClick,
+                        onProfileSelected = onProfileSelected,
+                        onOpenWatchParty = onOpenWatchParty,
                         updaterState = updaterState,
                     )
                 } else {
@@ -967,6 +979,8 @@ private fun TabletSettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
+    onProfileSelected: ((com.nuvio.app.features.profiles.NuvioProfile) -> Unit)? = null,
+    onOpenWatchParty: ((code: String) -> Unit)? = null,
     updaterState: kotlinx.coroutines.flow.StateFlow<com.nuvio.app.features.updater.AppUpdaterUiState>? = null,
 ) {
     val navBarScrollState = LocalNuvioNavBarScrollState.current
@@ -1245,6 +1259,24 @@ private fun TabletSettingsScreen(
                     onSwitchProfile = onSwitchProfile,
                     updater = updater,
                     onCheckForUpdates = onCheckForUpdatesClick,
+                )
+                shown == SettingsPage.Account && shown.usesDesktopRedesignLayout() -> DesktopAccountSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_you),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.Profiles && shown.usesDesktopRedesignLayout() -> DesktopProfilesSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_you),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onProfileSelected = onProfileSelected,
+                    onManageProfiles = onSwitchProfile,
+                )
+                shown == SettingsPage.WatchParty && shown.usesDesktopRedesignLayout() -> DesktopWatchPartySettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_you),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onOpenParty = onOpenWatchParty ?: { _ -> onWatchPartyClick() },
                 )
                 shown == SettingsPage.Appearance && shown.usesDesktopRedesignLayout() -> DesktopAppearanceSettingsPage(
                     eyebrow = stringResource(Res.string.settings_rail_group_look),

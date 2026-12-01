@@ -94,8 +94,10 @@ internal class HistorySwipeDetector {
     private var vertical = 0f
     private var finished = false
 
+    // The arrow shows only once sideways movement clearly leads: a vertical scroll with a little
+    // sideways wobble must not flash it while the axis is still undecided.
     val preview: HistorySwipePreview?
-        get() = if (finished || abs(horizontal) < 0.15f) null else HistorySwipePreview(
+        get() = if (finished || abs(horizontal) < 0.5f || abs(horizontal) < vertical * 2f) null else HistorySwipePreview(
             direction = if (horizontal < 0f) HistorySwipe.Back else HistorySwipe.Forward,
             progress = (abs(horizontal) / 3f).coerceIn(0f, 1f),
         )
@@ -121,7 +123,9 @@ internal class HistorySwipeDetector {
         if (finished) return null
         horizontal += delta.x
         vertical += abs(delta.y)
-        if (vertical >= 1f && vertical > abs(horizontal)) {
+        // Fingers often drift a little vertically before a sideways swipe: judge the axis only once
+        // the gesture has travelled a bit, so that drift doesn't cancel the whole contact.
+        if (abs(horizontal) + vertical >= 2f && vertical > abs(horizontal)) {
             finished = true
             return null
         }
@@ -208,6 +212,11 @@ internal fun Modifier.desktopHistoryGestures(
                 val blocked = event.changes.any { currentExclusions?.contains(it.position + origin) == true }
                 session.onScroll(delta, time, blocked || event.changes.any { it.isConsumed })
                 currentPreview(session.preview)
+                // A recognised history swipe owns the rest of the scroll, so the page being left
+                // doesn't drift under the arrow with the finger's vertical wobble.
+                if (session.ownsContactScroll || session.preview != null || session.ownsTrailingScroll) {
+                    event.changes.forEach { it.consume() }
+                }
                 finishJob?.cancel()
                 if (session.needsFallbackCompletion) {
                     finishJob = scope.launch {

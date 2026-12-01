@@ -1,6 +1,9 @@
 package com.nuvio.app.features.home
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,6 +41,13 @@ import org.jetbrains.compose.resources.stringResource
  */
 internal object HomeTabSelection {
     var tab by mutableStateOf(HomeTab.ForYou)
+
+    /** Desktop records Home tab switches in its Back history; it installs this while the app runs. */
+    var navigator: ((HomeTab) -> Unit)? = null
+
+    fun select(next: HomeTab) {
+        navigator?.invoke(next) ?: run { tab = next }
+    }
 }
 
 /** Home's tabs as the top bar's leading entries; none is selected while another screen is showing. */
@@ -51,7 +61,7 @@ internal fun rememberHomeNavigationTabs(homeSelected: Boolean, onOpenHome: () ->
             labels = labels,
             selectedIndex = selected.ordinal.takeIf { homeSelected },
             onSelect = { index ->
-                HomeTabSelection.tab = HomeTab.entries[index]
+                HomeTabSelection.select(HomeTab.entries[index])
                 openHome()
             },
         )
@@ -161,5 +171,20 @@ internal fun HomeTabsBar(
                 .padding(top = topInset + 18.dp, bottom = 16.dp)
                 .testTag("home_tabs"),
         )
+    }
+}
+
+/**
+ * Switching Home tabs from deep in the list returns to the tab strip at [tabsIndex]. Only a real
+ * change counts: Home leaves composition under a pushed page and is rebuilt on Back, and a plain
+ * `LaunchedEffect(tab)` would then scroll the restored list to the top.
+ */
+@Composable
+internal fun ScrollToTabsOnHomeTabChange(tab: HomeTab, listState: LazyListState, tabsIndex: Int = 0) {
+    var shownTab by rememberSaveable { mutableStateOf(tab.name) }
+    LaunchedEffect(tab) {
+        if (shownTab == tab.name) return@LaunchedEffect
+        shownTab = tab.name
+        if (listState.firstVisibleItemIndex > tabsIndex) listState.animateScrollToItem(tabsIndex)
     }
 }

@@ -448,6 +448,23 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   IntroDB key) are inline `SettingsTextField`s with Save (`InlineKeyField`). Football lineups keep
   today's block on Player until Integrations is redrawn. `DesktopWatchPagesTest` covers the group and
   writes PNGs to `build/reports/settings-watch`.
+- **You pages (build step 4, group 3):** Account & sync, Profiles and Watch party are redrawn
+  (`features/settings/desktop/DesktopYouSettingsPages.kt`). Account keeps today's Sign out and Delete
+  confirmations (`NuvioStatusModal`) and the deletion error line. Sync now is `SyncManager.syncNow`, a
+  forced full pull whose job the button waits on, and "synced N min ago" is `lastFullSyncAtMs`, which
+  is in memory only (no sync time is stored). Profiles switches through `onProfileSelected`, the top
+  bar switcher's `selectNavigationProfile`, after `PinEntryDialog` for locked profiles. Add and Edit
+  open today's picker (`onSwitchProfile`). PINs stay per profile, so the design's "Lock profiles with
+  a PIN" switch isn't built. Remember last profile moved here from Advanced (hidden there on desktop,
+  same registry key). Watch party hosting still starts from the player. Join opens `PartyRoute(code)`,
+  and the design's reaction and chat switches wait for settings behind them. The join form is today's
+  `JoinContent` from `PartyScreen.kt` (user, 1 Dec 2026: keep that UI), not a settings row.
+- **Settings background (1 Dec 2026, user):** Settings sits on plain black by default (the party
+  screen's look), not the shell backdrop. `ThemeSettingsRepository.settingsBackground`
+  (`SettingsBackground.Black` or `App`) gates the backdrop in `MainTabsDestination`, and the choice is
+  a row on Navigation & background (`navigation-settings-background`). `DesktopYouPagesTest`
+  seeds auth and profiles in memory and writes PNGs to `build/reports/settings-you`. A dialog is its
+  own window root, so captures write every root (`onAllNodes(isRoot())`).
 - **Page layout is shared:** `features/settings/desktop/DesktopSettingsPageLayout.kt` (title block,
   640 + 340 columns, scroll-spy "On this page", sticky preview, narrow strip and pills, the faded
   viewport under the bar) and `DesktopSettingsControls.kt` (row, toggle, segmented, dropdown,

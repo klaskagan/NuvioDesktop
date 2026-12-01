@@ -30,6 +30,7 @@ internal fun HomePosterHoverTrailer(
     soundEnabled: Boolean,
     startPositionSeconds: Int,
     modifier: Modifier = Modifier,
+    clock: com.nuvio.app.features.details.components.DesktopHeroTrailerClock? = null,
 ) {
     var trailerReady by remember(playbackSource?.videoUrl, playbackSource?.audioUrl) { mutableStateOf(false) }
     var trailerFinished by remember(playbackSource?.videoUrl, playbackSource?.audioUrl) { mutableStateOf(false) }
@@ -71,6 +72,7 @@ internal fun HomePosterHoverTrailer(
                 trailerReady = false
                 trailerFinished = true
             },
+            clock = clock,
         )
     }
 }

@@ -24,7 +24,7 @@ internal data class DesktopHeroTrailerPreview(
  * can't seek leave [seeker] null, and the bar is then display-only.
  */
 @Stable
-internal class DesktopHeroTrailerClock {
+class DesktopHeroTrailerClock {
     var positionMs by mutableLongStateOf(0L)
     var durationMs by mutableLongStateOf(0L)
 

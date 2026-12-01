@@ -241,4 +241,45 @@ class DesktopNavigationHistoryTest {
         assertFalse(navigator.canPopBackStack())
         assertEquals(1, history.generation)
     }
+
+    @Test
+    fun homeTabSwitchesAreBackStepsOnlyWhileHomeShows() {
+        val history = DesktopNavigationHistory(DesktopNavigationLocation())
+        history.selectHomeTab(com.nuvio.app.features.home.HomeTab.Movies)
+        history.selectHomeTab(com.nuvio.app.features.home.HomeTab.Shows)
+        assertEquals(com.nuvio.app.features.home.HomeTab.Movies, history.back()?.homeTab)
+        assertEquals(com.nuvio.app.features.home.HomeTab.ForYou, history.back()?.homeTab)
+        assertEquals(com.nuvio.app.features.home.HomeTab.Movies, history.forward()?.homeTab)
+        // Picked on a pushed page, the tab rides along: Back still returns to Home on Movies.
+        history.visitRoutes(listOf(TabsRoute, DetailRoute("movie", "a")))
+        history.selectHomeTab(com.nuvio.app.features.home.HomeTab.Shows)
+        val back = history.back()
+        assertEquals(listOf<AppRoute>(TabsRoute), back?.routes)
+        assertEquals(com.nuvio.app.features.home.HomeTab.Movies, back?.homeTab)
+    }
+
+    @Test
+    fun navigatorBackRestoresTheHomeTabOnScreen() {
+        val history = DesktopNavigationHistory(DesktopNavigationLocation())
+        val navigator = NuvioNavigator(NavBackStack<NavKey>(TabsRoute), desktopHistory = history)
+        com.nuvio.app.features.home.HomeTabSelection.tab = com.nuvio.app.features.home.HomeTab.ForYou
+        navigator.selectHomeTab(com.nuvio.app.features.home.HomeTab.Movies)
+        assertEquals(com.nuvio.app.features.home.HomeTab.Movies, com.nuvio.app.features.home.HomeTabSelection.tab)
+        assertTrue(navigator.popBackStack())
+        assertEquals(com.nuvio.app.features.home.HomeTab.ForYou, com.nuvio.app.features.home.HomeTabSelection.tab)
+    }
+
+    @Test
+    fun returnableRoutesCoverBothDirectionsButNeverThePlayer() {
+        val history = DesktopNavigationHistory(DesktopNavigationLocation())
+        val details = DetailRoute("movie", "a")
+        history.visitRoutes(listOf(TabsRoute, details))
+        history.visit(DesktopNavigationLocation(tab = AppScreenTab.Search))
+        assertTrue(details in history.returnableRoutes())
+        history.back()
+        history.back()
+        assertTrue(details in history.returnableRoutes(), "Forward can still return to Details")
+        history.visit(DesktopNavigationLocation(tab = AppScreenTab.Library))
+        assertFalse(details in history.returnableRoutes(), "A new visit drops the forward history")
+    }
 }

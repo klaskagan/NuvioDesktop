@@ -46,4 +46,21 @@ class HistorySwipeDetectorTest {
         assertNull(detector.onScroll(Offset(-2f, 0f), 30, false))
         assertNull(detector.onScroll(Offset(2f, 0f), 600, false))
     }
+
+    @Test fun smallVerticalDriftBeforeASidewaysSwipeStillGoesBack() {
+        val session = HistorySwipeSession()
+        session.onPhase(HistoryGesturePhase.Began)
+        session.onScroll(Offset(-0.2f, 0.6f), 0, false)
+        session.onScroll(Offset(-0.3f, 0.5f), 16, false)
+        repeat(8) { session.onScroll(Offset(-1f, 0.1f), 32L + it * 16, false) }
+        assertEquals(HistorySwipe.Back, session.onPhase(HistoryGesturePhase.Ended))
+    }
+
+    @Test fun verticalScrollWithASidewaysWobbleShowsNoArrow() {
+        val detector = HistorySwipeDetector()
+        detector.onScroll(Offset(-0.6f, 1f), 0, false)
+        assertNull(detector.preview)
+        detector.onScroll(Offset(-0.3f, 1f), 16, false)
+        assertNull(detector.preview)
+    }
 }

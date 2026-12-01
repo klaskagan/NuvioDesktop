@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.geometry.Offset
+import kotlin.math.abs
 
 internal enum class HistoryGesturePhase { Began, Ended, Cancelled, Unphased, Momentum }
 
@@ -30,11 +31,30 @@ internal class HistorySwipeSession {
     private var nativeSequence = false
     private var fingersDown = false
     private var momentum = false
+    private var swipeTaken = false
+    // Axis lock ("rails", as in Chrome/Safari): a contact is sideways or vertical from its first
+    // few hundredths of a wheel unit, and a sideways one never scrolls the page under it.
+    private var sideways = 0f
+    private var upDown = 0f
+    private var contentOwns = false
     val preview: HistorySwipePreview? get() = detector.preview
+
+    /** While fingers are down: the history swipe takes this contact's scroll away from the page. */
+    val ownsContactScroll: Boolean get() = nativeSequence && fingersDown && !contentOwns &&
+        (sideways + upDown < AxisLockDistance || sideways > upDown)
     val needsFallbackCompletion: Boolean get() = !nativeSequence
+    /**
+     * True from the release that took a history swipe until the next contact: the trackpad's
+     * momentum belongs to that swipe and must not scroll the page sliding away or the one arriving.
+     */
+    val ownsTrailingScroll: Boolean get() = swipeTaken
 
     fun onPhase(phase: HistoryGesturePhase): HistorySwipe? = when (phase) {
         HistoryGesturePhase.Began -> {
+            swipeTaken = false
+            sideways = 0f
+            upDown = 0f
+            contentOwns = false
             nativeSequence = true
             fingersDown = true
             momentum = false
@@ -44,7 +64,7 @@ internal class HistorySwipeSession {
         HistoryGesturePhase.Ended -> {
             val wasDown = fingersDown
             fingersDown = false
-            if (wasDown) detector.finish() else null
+            (if (wasDown) detector.finish() else null).also { swipeTaken = it != null }
         }
         HistoryGesturePhase.Cancelled -> {
             fingersDown = false
@@ -53,6 +73,7 @@ internal class HistorySwipeSession {
             null
         }
         HistoryGesturePhase.Unphased -> {
+            swipeTaken = false
             if (nativeSequence) detector.reset()
             nativeSequence = false
             momentum = false
@@ -64,6 +85,15 @@ internal class HistorySwipeSession {
 
     fun onScroll(delta: Offset, time: Long, blocked: Boolean) {
         if (momentum || nativeSequence && !fingersDown) return
+        if (fingersDown) {
+            // A row or other content that claims the contact keeps it, as before.
+            if (blocked) contentOwns = true
+            // Lock the axis once: later wobble doesn't flip a decided contact.
+            if (sideways + upDown < AxisLockDistance) {
+                sideways += abs(delta.x)
+                upDown += abs(delta.y)
+            }
+        }
         detector.onScroll(delta, time, blocked, preserveSession = fingersDown)
     }
 
@@ -74,3 +104,6 @@ internal class HistorySwipeSession {
         fingersDown = false
     }
 }
+
+/** Wheel units a contact travels before its axis is decided; the page waits that long. */
+private const val AxisLockDistance = 0.3f

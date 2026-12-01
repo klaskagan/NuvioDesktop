@@ -86,7 +86,8 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    item {
+    // Desktop shows Remember last profile on Profiles (Settings redesign, You group).
+    if (!com.nuvio.app.isDesktop) item {
         SettingsSection(
             title = stringResource(Res.string.settings_advanced_section_startup),
             isTablet = isTablet,

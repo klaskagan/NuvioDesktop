@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nuvio.app.AppScreenTab
+import com.nuvio.app.features.home.HomeTab
 import com.nuvio.app.features.settings.SettingsCategory
 import com.nuvio.app.features.settings.SettingsPage
 import com.nuvio.app.features.settings.desktop.desktopParentPage
@@ -15,6 +16,7 @@ internal data class DesktopNavigationLocation(
     val settingsPage: SettingsPage = SettingsPage.Root,
     val settingsCategory: SettingsCategory = SettingsCategory.Look,
     val routes: List<AppRoute> = listOf(TabsRoute),
+    val homeTab: HomeTab = HomeTab.ForYou,
 ) {
     val isSettingsRootRoute: Boolean get() = tab == AppScreenTab.Settings && routes.lastOrNull() == TabsRoute
 }
@@ -32,7 +34,10 @@ internal class DesktopNavigationHistory(
     private val disposed = mutableStateListOf<AppRoute>()
     var generation by mutableIntStateOf(0)
         private set
+    /** Set by a fresh push (not Back/Forward) until that page's saved state is cleared. */
+    var freshlyOpened: AppRoute? = null
     private var profileInitialized = false
+
     private var profileIdentity: Any? = null
 
     private fun restorable(location: DesktopNavigationLocation): Boolean =
@@ -75,6 +80,23 @@ internal class DesktopNavigationHistory(
     }
 
     fun visitRoutes(routes: List<AppRoute>) = visit(current.copy(routes = routes))
+
+    /**
+     * A Home tab switch is a Back step while Home is showing. Picked from another screen it only
+     * travels with the current place, so the Home that opens next shows it.
+     */
+    fun selectHomeTab(tab: HomeTab) {
+        if (tab == current.homeTab) return
+        if (current.tab == AppScreenTab.Home && current.routes == listOf(TabsRoute)) visit(current.copy(homeTab = tab))
+        else current = current.copy(homeTab = tab)
+    }
+
+    /** Routes Back or Forward can still return to; their pages keep their saved state. */
+    fun returnableRoutes(): Set<AppRoute> = buildSet {
+        addAll(current.routes)
+        past.forEach { addAll(it.routes) }
+        future.forEach { addAll(it.routes) }
+    }.filterTo(mutableSetOf()) { it !is PlayerRoute && it !in disposed }
 
     fun back(): DesktopNavigationLocation? {
         val departed = current

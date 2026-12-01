@@ -54,6 +54,7 @@ import com.nuvio.app.core.ui.NavTransitionStyle
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignMenuOption
 import com.nuvio.app.core.ui.ShellBackdropMode
+import com.nuvio.app.features.settings.SettingsBackground
 import com.nuvio.app.core.ui.ThemeColors
 import com.nuvio.app.core.ui.TopBarBackground
 import com.nuvio.app.core.ui.redesignText
@@ -101,6 +102,10 @@ internal fun DesktopNavigationSettingsPage(
     val sBackdrop = stringResource(Res.string.settings_navigation_backdrop)
     val sBackdropDescription = stringResource(Res.string.settings_navigation_backdrop_description)
     val sTransition = stringResource(Res.string.settings_navigation_page_transitions)
+    val settingsBackground by ThemeSettingsRepository.settingsBackground.collectAsStateWithLifecycle()
+    val settingsBackgroundLabels = SettingsBackground.entries.associateWith { stringResource(it.labelRes) }
+    val sSettingsBackground = stringResource(Res.string.settings_background_row)
+    val sSettingsBackgroundDescription = stringResource(Res.string.settings_background_row_description)
 
     val sections = listOf(
         DesktopSettingsSection("navigation", sNavigation) {
@@ -121,6 +126,12 @@ internal fun DesktopNavigationSettingsPage(
         DesktopSettingsSection("background", sBackground) {
             SettingsRow(sBackdrop, description = sBackdropDescription, first = true) {
                 SettingsSegmented(backdropLabels.keys.toList(), backdrop, { backdropLabels.getValue(it) }, ThemeSettingsRepository::setShellBackdrop, tag = "navigation_backdrop")
+            }
+            SettingsRow(sSettingsBackground, description = sSettingsBackgroundDescription) {
+                SettingsSegmented(
+                    settingsBackgroundLabels.keys.toList(), settingsBackground, { settingsBackgroundLabels.getValue(it) },
+                    ThemeSettingsRepository::setSettingsBackground, tag = "navigation_settings_background",
+                )
             }
             SettingsRow(sTransition) {
                 SettingsSegmented(transitionLabels.keys.toList(), transition, { transitionLabels.getValue(it) }, ThemeSettingsRepository::setPageTransition, tag = "navigation_transition")

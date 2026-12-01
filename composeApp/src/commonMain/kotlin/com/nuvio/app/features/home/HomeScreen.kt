@@ -1139,11 +1139,8 @@ fun HomeScreen(
         label = "home_tabs_pinned",
     )
     val homeTabsTopInset = 0.dp
-    // Switching tabs from deep in the list returns to the tab strip instead of leaving the user
-    // somewhere in the middle of different rows.
-    LaunchedEffect(homeTab) {
-        if (homeListState.firstVisibleItemIndex > homeTabsIndex) homeListState.animateScrollToItem(homeTabsIndex)
-    }
+    ScrollToTabsOnHomeTabChange(homeTab, homeListState, homeTabsIndex)
+    com.nuvio.app.core.ui.KeepScrollAnchorOnRebuild(homeListState)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
@@ -1289,7 +1286,7 @@ fun HomeScreen(
                 stickyHeader(key = "home_tabs", contentType = "tabs") {
                     HomeTabsBar(
                         selected = homeTab,
-                        onSelect = { HomeTabSelection.tab = it },
+                        onSelect = { HomeTabSelection.select(it) },
                         pinnedColor = homeTabsColor,
                         horizontalPadding = homeSectionPadding,
                         topInset = homeTabsTopInset,
