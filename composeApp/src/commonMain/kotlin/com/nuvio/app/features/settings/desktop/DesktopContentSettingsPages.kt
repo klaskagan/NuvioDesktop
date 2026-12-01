@@ -288,6 +288,7 @@ internal fun DesktopMediaServersSettingsPage(
                 open(connection)
             },
             onDismiss = { signIn = null },
+            dialog = true,
         )
     }
 }
@@ -434,6 +435,7 @@ internal fun DesktopMediaServerSettingsPage(
                 MediaServerSelection.connectionId = connected.id
             },
             onDismiss = { signIn = null },
+            dialog = true,
         )
     }
 }

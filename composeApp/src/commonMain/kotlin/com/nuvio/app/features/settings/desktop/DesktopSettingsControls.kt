@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
@@ -559,6 +560,11 @@ internal fun SettingsTextField(
     tag: String? = null,
     /** An API key or token: dots until the eye reveals it, as today's SettingsSecretTextField. */
     secret: Boolean = false,
+    enabled: Boolean = true,
+    /** Return (or the keypad's Enter) submits, as in the sign-in dialogs. */
+    onSubmit: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -586,11 +592,26 @@ internal fun SettingsTextField(
             maxLines = if (singleLine || secret) 1 else 4,
             textStyle = textStyle,
             visualTransformation = if (secret && !revealed) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-            keyboardOptions = if (secret && !revealed) androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password) else androidx.compose.foundation.text.KeyboardOptions.Default,
+            keyboardOptions = when {
+                secret && !revealed -> androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password)
+                keyboardType != null -> androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType, autoCorrectEnabled = false)
+                else -> androidx.compose.foundation.text.KeyboardOptions.Default
+            },
+            enabled = enabled,
             cursorBrush = androidx.compose.ui.graphics.SolidColor(RedesignColors.textPrimary),
             interactionSource = interaction,
             modifier = Modifier
                 .weight(1f)
+                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                .then(
+                    if (onSubmit != null) {
+                        Modifier.onPreviewKeyEvent { event ->
+                            val enter = event.key == androidx.compose.ui.input.key.Key.Enter || event.key == androidx.compose.ui.input.key.Key.NumPadEnter
+                            if (enter && event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) onSubmit()
+                            enter
+                        }
+                    } else Modifier,
+                )
                 .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
                 .padding(start = 14.dp, end = if (secret) 4.dp else 14.dp, top = 10.dp, bottom = 10.dp),
             decorationBox = { inner ->

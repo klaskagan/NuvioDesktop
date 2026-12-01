@@ -1,6 +1,11 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.RedesignColors
+import com.nuvio.app.core.ui.redesignText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,20 +82,19 @@ import nuvio.composeapp.generated.resources.silo_use_code
 import nuvio.composeapp.generated.resources.silo_use_password
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SiloSignInSheet(
     provider: SiloProvider,
     address: String,
     onConnected: (ServerConnection) -> Unit,
     onDismiss: () -> Unit,
+    dialog: Boolean = false,
 ) {
-    val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val host = rememberSignInHost(dialog)
     val flow = remember(provider) {
         SiloSignInFlow(provider, scope, onConnected = { connection ->
-            scope.launch { dismissNuvioBottomSheet(sheetState) { onConnected(connection) } }
+            scope.launch { host.close { onConnected(connection) } }
         })
     }
     val state by flow.state.collectAsStateWithLifecycle()
@@ -98,27 +102,18 @@ internal fun SiloSignInSheet(
     LaunchedEffect(flow) { flow.start() }
     DisposableEffect(flow) { onDispose { flow.stop() } }
 
-    NuvioModalBottomSheet(
-        onDismissRequest = {
-            if (!state.busy) {
-                flow.close()
-                onDismiss()
-            }
+    ServerSignInContainer(
+        host = host,
+        busy = state.busy,
+        onDismiss = {
+            flow.close()
+            onDismiss()
         },
-        sheetState = sheetState,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = tokens.spacing.sheetPadding,
-                    end = tokens.spacing.sheetPadding,
-                    bottom = tokens.spacing.sheetPadding,
-                ),
-        ) {
-            when (state.step) {
+        // Address and Finding are one step on screen: the field stays while the server is looked up.
+        val shownStep = if (state.step == SiloSignInStep.FINDING) SiloSignInStep.ADDRESS else state.step
+        SignInSteps(shownStep) { step ->
+            when (step) {
                 SiloSignInStep.ADDRESS, SiloSignInStep.FINDING -> AddressStep(state, flow, address)
                 SiloSignInStep.CODE -> CodeStep(state, flow)
                 SiloSignInStep.PASSWORD -> PasswordStep(state, flow)
@@ -128,12 +123,13 @@ internal fun SiloSignInSheet(
                     SheetHeader(title = stringResource(Res.string.servers_sign_in_title, serverName(state)), subtitle = "")
                     Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
                     SignInStatusLine(stringResource(Res.string.servers_signing_in), loading = true)
+                    if (LocalSignInDialog.current) SignInActions()
                 }
                 SiloSignInStep.FAILED -> {
                     SheetHeader(title = stringResource(Res.string.servers_sign_in_title, serverName(state)), subtitle = "")
                     ErrorLine(state)
-                    Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-                    SignInPrimaryButton(stringResource(Res.string.action_retry)) { flow.backToAddress() }
+                    if (!LocalSignInDialog.current) Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
+                    SignInActions(primary = SignInAction(stringResource(Res.string.action_retry)) { flow.backToAddress() })
                 }
             }
         }
@@ -147,36 +143,36 @@ private fun serverName(state: SiloSignInState): String = state.server?.name ?: "
 private fun AddressStep(state: SiloSignInState, flow: SiloSignInFlow, initial: String) {
     var address by rememberSaveable { mutableStateOf(initial) }
     val finding = state.step == SiloSignInStep.FINDING
+    val dialog = LocalSignInDialog.current
+    val focus = remember { FocusRequester() }
+    if (dialog) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     SheetHeader(
         title = stringResource(Res.string.servers_sign_in_title, "Silo"),
         subtitle = stringResource(Res.string.silo_address_subtitle),
     )
-    Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-    OutlinedTextField(
+    Spacer(modifier = Modifier.height(if (dialog) 16.dp else NuvioTokens.Space.s20))
+    SignInTextField(
         value = address,
         onValueChange = { address = it },
-        modifier = Modifier.fillMaxWidth(),
+        label = stringResource(Res.string.servers_address),
+        placeholder = stringResource(Res.string.silo_address_hint),
         enabled = !finding,
-        singleLine = true,
-        label = { Text(stringResource(Res.string.servers_address)) },
-        placeholder = { Text(stringResource(Res.string.silo_address_hint)) },
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
-            keyboardType = KeyboardType.Uri,
-            imeAction = ImeAction.Go,
-        ),
-        keyboardActions = KeyboardActions(onGo = { flow.find(address) }),
-        shape = MaterialTheme.nuvio.shapes.button,
-        colors = sheetFieldColors(),
+        keyboardType = KeyboardType.Uri,
+        imeAction = ImeAction.Go,
+        onImeAction = { if (address.isNotBlank()) flow.find(address) },
+        focusRequester = focus,
+        tag = "server_sign_in_address",
     )
     ErrorLine(state)
-    Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-    SignInPrimaryButton(
-        text = stringResource(if (finding) Res.string.silo_finding else Res.string.action_continue),
-        enabled = address.isNotBlank() && !finding,
-        loading = finding,
-    ) { flow.find(address) }
+    if (!dialog) Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
+    SignInActions(
+        primary = SignInAction(
+            label = stringResource(if (finding) Res.string.silo_finding else Res.string.action_continue),
+            enabled = address.isNotBlank() && !finding,
+            loading = finding,
+            tag = "server_sign_in_continue",
+        ) { flow.find(address) },
+    )
 }
 
 @Composable
@@ -203,6 +199,19 @@ private fun CodeStep(state: SiloSignInState, flow: SiloSignInFlow) {
             Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
             SignInPrimaryButton(stringResource(Res.string.silo_new_code)) { flow.newCode() }
         }
+        code != null && LocalSignInDialog.current -> {
+            // The "Silo: sign in" frame: instructions, the code box, then Approve in browser in the footer.
+            Text(
+                text = stringResource(Res.string.silo_code_instructions, code.link),
+                style = redesignText(13.5.sp, color = RedesignColors.textSecondary, lineHeight = 19.sp),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            SignInCodeCard(
+                shownCode = code.shownCode,
+                copyText = code.userCode,
+                waiting = stringResource(Res.string.silo_code_waiting),
+            )
+        }
         code != null -> {
             SignInPrimaryButton(stringResource(Res.string.silo_approve_in_browser)) {
                 runCatching { uriHandler.openUri(code.linkWithCode) }
@@ -222,6 +231,21 @@ private fun CodeStep(state: SiloSignInState, flow: SiloSignInFlow) {
         }
     }
     ErrorLine(state)
+    if (LocalSignInDialog.current) {
+        SignInActions(
+            primary = code?.takeIf { state.codePhase == SiloCodePhase.WAITING }?.let {
+                SignInAction(stringResource(Res.string.silo_approve_in_browser), tag = "silo_approve_in_browser") {
+                    runCatching { uriHandler.openUri(it.linkWithCode) }
+                }
+            },
+            secondary = listOfNotNull(
+                SignInAction(stringResource(Res.string.action_back), enabled = !state.busy) { flow.backToAddress() },
+                SignInAction(stringResource(Res.string.silo_use_password), enabled = !state.busy, tag = "silo_use_password") { flow.usePassword() }
+                    .takeIf { server.passwordSignIn },
+            ),
+        )
+        return
+    }
     if (server.passwordSignIn) {
         SignInTextButton(stringResource(Res.string.silo_use_password), enabled = !state.busy) { flow.usePassword() }
     }
@@ -230,58 +254,64 @@ private fun CodeStep(state: SiloSignInState, flow: SiloSignInFlow) {
 
 @Composable
 private fun PasswordStep(state: SiloSignInState, flow: SiloSignInFlow) {
-    val tokens = MaterialTheme.nuvio
     val server = state.server ?: return
+    val dialog = LocalSignInDialog.current
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    fun submit() = flow.signInWithPassword(username.trim(), password)
+    fun submit() {
+        if (username.isBlank() || password.isEmpty() || state.busy) return
+        flow.signInWithPassword(username.trim(), password)
+        password = ""
+    }
+    val focus = remember { FocusRequester() }
+    if (dialog) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     SheetHeader(
         title = stringResource(Res.string.servers_sign_in_title, server.name),
         subtitle = stringResource(Res.string.silo_password_subtitle, server.name),
     )
-    Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-    Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12)) {
-        OutlinedTextField(
+    Spacer(modifier = Modifier.height(if (dialog) 16.dp else NuvioTokens.Space.s20))
+    Column(verticalArrangement = Arrangement.spacedBy(if (dialog) 10.dp else NuvioTokens.Space.s12)) {
+        SignInTextField(
             value = username,
             onValueChange = { username = it },
-            modifier = Modifier.fillMaxWidth(),
+            label = stringResource(Res.string.servers_username),
             enabled = !state.busy,
-            singleLine = true,
-            label = { Text(stringResource(Res.string.servers_username)) },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Next,
-            ),
-            shape = tokens.shapes.button,
-            colors = sheetFieldColors(),
+            focusRequester = focus,
+            tag = "server_sign_in_username",
         )
-        SettingsSecretTextField(
+        SignInTextField(
             value = password,
             onValueChange = { password = it },
             label = stringResource(Res.string.servers_password),
-            modifier = Modifier.fillMaxWidth(),
             enabled = !state.busy,
-            shape = tokens.shapes.button,
-            colors = sheetFieldColors(),
+            secret = true,
             imeAction = ImeAction.Done,
-            keyboardActions = KeyboardActions(onDone = { submit() }),
+            onImeAction = ::submit,
+            tag = "server_sign_in_password",
         )
     }
     ErrorLine(state)
-    Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-    SignInPrimaryButton(
-        text = stringResource(Res.string.servers_connect),
-        enabled = username.isNotBlank() && password.isNotEmpty() && !state.busy,
-        loading = state.busy,
-    ) {
-        submit()
-        password = ""
-    }
-    if (server.codeSignIn) {
-        SignInTextButton(stringResource(Res.string.silo_use_code), enabled = !state.busy) { flow.useCode() }
-    }
-    SignInTextButton(stringResource(Res.string.action_back), enabled = !state.busy) { flow.backToAddress() }
+    if (!dialog) Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
+    SignInActions(
+        primary = SignInAction(
+            label = stringResource(Res.string.servers_connect),
+            enabled = username.isNotBlank() && password.isNotEmpty() && !state.busy,
+            loading = state.busy,
+            tag = "server_sign_in_connect",
+            onClick = ::submit,
+        ),
+        secondary = if (dialog) {
+            listOfNotNull(
+                SignInAction(stringResource(Res.string.action_back), enabled = !state.busy) { flow.backToAddress() },
+                SignInAction(stringResource(Res.string.silo_use_code), enabled = !state.busy) { flow.useCode() }.takeIf { server.codeSignIn },
+            )
+        } else {
+            listOfNotNull(
+                SignInAction(stringResource(Res.string.silo_use_code), enabled = !state.busy) { flow.useCode() }.takeIf { server.codeSignIn },
+                SignInAction(stringResource(Res.string.action_back), enabled = !state.busy) { flow.backToAddress() },
+            )
+        },
+    )
 }
 
 @Composable
@@ -297,6 +327,7 @@ private fun ProfilesStep(state: SiloSignInState, flow: SiloSignInFlow) {
         onPick = flow::pickProfile,
     )
     ErrorLine(state)
+    if (LocalSignInDialog.current) SignInActions()
 }
 
 @Composable

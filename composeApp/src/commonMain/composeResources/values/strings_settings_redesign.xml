@@ -553,4 +553,5 @@
     <string name="settings_licenses_section_playback">Playback</string>
     <string name="settings_licenses_section_libraries">Libraries</string>
     <string name="settings_licenses_description">Licenses for Nuvio and the services and libraries it uses.</string>
+    <string name="servers_choose">Choose</string>
 </resources>
