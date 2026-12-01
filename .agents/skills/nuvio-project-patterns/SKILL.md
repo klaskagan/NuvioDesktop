@@ -121,6 +121,10 @@ match the design".
 - **Ambient backdrops** (`ShellBackdrop`): create the page's `BackdropFocusController(artwork)` with
   the artwork it already knows. Without it the page opened on black and faded in (party page,
   returning to Details), even with the blurred image cached.
+  When the destination artwork is uncached, retain the previous rendered bitmap until the
+  destination's blur is ready. Cinematic Details also retains that bitmap while metadata is
+  pending, since a slow load can outlast the normal mesh fallback timer. Regression:
+  `ShellBackdropUiTest.cinematicBackdropKeepsRenderedArtworkAcrossSlowMetadataAndUncachedEntry`.
   A redesigned surface still honours the feature's own settings: the Details board ignored
   Settings → Details page → Background Mode from the board redesign until 29 Nov 2026. On the
   board Cinematic = blurred artwork, Dominant Color = the artwork's main colour, Normal = the
