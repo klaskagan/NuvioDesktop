@@ -201,7 +201,6 @@ internal fun HomeRowStylePicker(
     val save: (HomeRowStyle) -> Unit = onStyle ?: { HomeCatalogSettingsRepository.setRowStyle(shelfKey, it) }
     // "Row style · Editorial description": typed live into the row, saved on Enter or close.
     var description by remember(shelfKey) { mutableStateOf(state.rowDescriptions[shelfKey].orEmpty()) }
-    // "Row style · Collage background": the titles the row published, the first one by default.
     // "Row style · Collage background": None (the plain banner, the default), then the row's titles.
     val backdropSaveKey = backdropKey ?: shelfKey
     val backdropTitles = backdropChoices ?: CollageBackdropChoices.of(backdropSaveKey).orEmpty()
@@ -245,10 +244,11 @@ internal fun HomeRowStylePicker(
                         if (choice.sizes != null) {
                             // Stays open: the size switch slides in under the grid (Medium to start).
                             if (!choice.matches(shownStyle)) save(choice.applied)
-                        } else if (choice == HomeRowStyleChoice.EditorialBand ||
-                            (choice == HomeRowStyleChoice.CollageBanner && backdropTitles.isNotEmpty())
-                        ) {
+                        } else if (choice == HomeRowStyleChoice.EditorialBand || choice == HomeRowStyleChoice.CollageBanner) {
                             // Stays open: the Row description field (or the Background strip) slides in under the grid.
+                            // A Home row only publishes its titles once it draws as a collage, so the strip
+                            // can arrive a frame after the pick: closing on "no titles yet" shut the picker
+                            // before a background could be chosen (1 Dec 2026).
                             save(choice.applied)
                         } else {
                             save(choice.applied)

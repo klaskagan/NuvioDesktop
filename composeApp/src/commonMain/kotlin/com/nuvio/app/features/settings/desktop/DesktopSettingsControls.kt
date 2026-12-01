@@ -41,6 +41,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_hide_secret
+import nuvio.composeapp.generated.resources.settings_show_secret
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -550,32 +557,66 @@ internal fun SettingsTextField(
     monospace: Boolean = false,
     singleLine: Boolean = true,
     tag: String? = null,
+    /** An API key or token: dots until the eye reveals it, as today's SettingsSecretTextField. */
+    secret: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    var revealed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val showLabel = stringResource(Res.string.settings_show_secret)
+    val hideLabel = stringResource(Res.string.settings_hide_secret)
     val textStyle = redesignText(13.sp, color = RedesignColors.textPrimary, lineHeight = 18.sp).let {
         if (monospace) it.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) else it
     }
-    androidx.compose.foundation.text.BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = singleLine,
-        maxLines = if (singleLine) 1 else 4,
-        textStyle = textStyle,
-        cursorBrush = androidx.compose.ui.graphics.SolidColor(RedesignColors.textPrimary),
-        interactionSource = interaction,
-        modifier = modifier
+    val shape = RoundedCornerShape(12.dp)
+    // The frame holds the field and, for a secret, the reveal eye beside it: an eye inside the
+    // field's decoration only focused the field, the click never reached it.
+    Row(
+        modifier
             .settingsFocusRing(focused, 12.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
             .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-            .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        decorationBox = { inner ->
-            Box {
-                if (value.isEmpty()) Text(placeholder, style = textStyle.copy(color = RedesignColors.textMuted))
-                inner()
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = singleLine || secret,
+            maxLines = if (singleLine || secret) 1 else 4,
+            textStyle = textStyle,
+            visualTransformation = if (secret && !revealed) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            keyboardOptions = if (secret && !revealed) androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password) else androidx.compose.foundation.text.KeyboardOptions.Default,
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(RedesignColors.textPrimary),
+            interactionSource = interaction,
+            modifier = Modifier
+                .weight(1f)
+                .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
+                .padding(start = 14.dp, end = if (secret) 4.dp else 14.dp, top = 10.dp, bottom = 10.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) Text(placeholder, style = textStyle.copy(color = RedesignColors.textMuted))
+                    inner()
+                }
+            },
+        )
+        if (secret) {
+            Box(
+                Modifier
+                    .padding(end = 6.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = if (revealed) hideLabel else showLabel) { revealed = !revealed }
+                    .then(tag?.let { Modifier.testTag("${it}_reveal") } ?: Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    contentDescription = if (revealed) hideLabel else showLabel,
+                    tint = RedesignColors.textMuted,
+                    modifier = Modifier.size(18.dp),
+                )
             }
-        },
-    )
+        }
+    }
 }

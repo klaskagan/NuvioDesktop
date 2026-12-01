@@ -255,6 +255,12 @@ internal data class SearchDiscoveryShelvesUi(
     val retry: () -> Unit = {},
     /** The region the region-filtered rails were loaded for; null for tags without one. */
     val region: String? = null,
+    /**
+     * The region a service's own rows use. Known as soon as the country is resolved, so the rows load alongside the carousels instead of after them: waiting
+     * for every carousel's playability check delayed the Collage banners by seconds (1 Dec 2026).
+     * It changes to the fallback when the carousels end up using it.
+     */
+    val rowsRegion: String? = null,
     /** Set when the streaming country had no catalog for the service and the fallback region is shown. */
     val fallbackCountry: String? = null,
 ) {
@@ -313,6 +319,7 @@ internal fun rememberSearchDiscoveryShelves(
             }
             is DiscoveryRegion.Resolved -> discoveryRegion
         }
+        shelves.state = shelves.state.copy(rowsRegion = resolved.code)
         val loaded = loadTagShelves(selection, resolved.code, day, loadRail, filterResults)
         if (selection.kind == DiscoveryKind.Provider && loaded.region != null) StreamingCatalogRegion.record(selection.name, loaded.region)
         shelves.completedRequest = request
@@ -321,6 +328,7 @@ internal fun rememberSearchDiscoveryShelves(
             failed = loaded.failed,
             hidResults = loaded.hidResults,
             region = loaded.region,
+            rowsRegion = loaded.region,
             fallbackCountry = if (!loaded.usedFallback) null else {
                 runCatching { SearchStreamingCountry.regions()[STREAMING_FALLBACK_REGION] }.getOrNull() ?: STREAMING_FALLBACK_REGION
             },

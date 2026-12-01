@@ -105,4 +105,16 @@ class DesktopSystemPagesTest {
         onNodeWithTag("about_licenses").performClick()
         assertTrue(checked && supporters && licenses)
     }
+
+    @Test fun licensesGroupEveryCreditAndKeepBack() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        var back = false
+        show { DesktopLicensesAttributionsPage(topInset = 64.dp, scrollToTopRequests = emptyFlow(), onBack = { back = true }) }
+        assertEquals(1, count("settings_section_nuvio"))
+        assertEquals(1, count("settings_section_data"))
+        // Every data source of today's page keeps its row.
+        assertEquals(1, count("licenses_data_7"))
+        capture("licenses")
+        assertTrue(!back)
+    }
 }

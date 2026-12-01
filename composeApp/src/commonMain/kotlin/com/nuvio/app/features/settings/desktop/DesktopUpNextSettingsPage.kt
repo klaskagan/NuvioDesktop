@@ -199,6 +199,8 @@ internal fun InlineKeyField(
     placeholder: String,
     saveLabel: String,
     tag: String,
+    /** Keys and tokens show as dots (today's fields did). The TMDB language is plain text. */
+    secret: Boolean = true,
     onSave: () -> Unit,
 ) {
     Row(
@@ -206,7 +208,7 @@ internal fun InlineKeyField(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsTextField(value, onValueChange, placeholder, monospace = true, modifier = Modifier.weight(1f), tag = tag)
+        SettingsTextField(value, onValueChange, placeholder, monospace = true, modifier = Modifier.weight(1f), tag = tag, secret = secret)
         if (value.trim() != stored) SettingsButton(saveLabel, onSave, tag = "${tag}_save")
     }
 }

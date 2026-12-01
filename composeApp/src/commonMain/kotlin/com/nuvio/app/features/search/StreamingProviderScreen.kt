@@ -208,7 +208,7 @@ internal fun StreamingProviderScreen(
         } ?: sourceTopTen.sections)
         val sourceCollectionRows = rememberStreamingCollectionRows(
             selection = selection,
-            region = shelves.region,
+            region = shelves.rowsRegion,
             addons = addonsUiState.addons,
             active = active,
         )

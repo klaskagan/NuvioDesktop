@@ -724,6 +724,8 @@ private fun LazyListScope.tagTabsFillItem(listState: androidx.compose.foundation
 
 internal class StreamingCollectionRowsCache {
     var key: Any? = null
+    /** The key being loaded: its rows show as they arrive, before [key] is set. */
+    var loadingKey: Any? = null
     var state by mutableStateOf<List<HomeCatalogSection>>(emptyList())
 }
 
@@ -739,7 +741,7 @@ internal fun rememberStreamingCollectionRows(
     addons: List<ManagedAddon>,
     active: Boolean,
     filterResults: suspend (List<MetaPreview>) -> List<MetaPreview> = SearchRepository::filterDiscoveryResults,
-    loadRows: suspend (CollectionFolder, String, List<ManagedAddon>, suspend (List<MetaPreview>) -> List<MetaPreview>) -> List<HomeCatalogSection> =
+    loadRows: suspend (CollectionFolder, String, List<ManagedAddon>, suspend (List<MetaPreview>) -> List<MetaPreview>, (List<HomeCatalogSection>) -> Unit) -> List<HomeCatalogSection> =
         StreamingCollection::loadRows,
 ): List<HomeCatalogSection> {
     val session = LocalSearchDiscoverySession.current ?: remember { SearchDiscoverySession() }
@@ -756,11 +758,16 @@ internal fun rememberStreamingCollectionRows(
             return@LaunchedEffect
         }
         if (region == null) return@LaunchedEffect
-        val rows = loadRows(folder, region, addons, filterResults)
+        cache.loadingKey = key
+        cache.state = emptyList()
+        val rows = loadRows(folder, region, addons, filterResults) { partial -> if (cache.loadingKey == key) cache.state = partial }
         cache.key = key
         cache.state = rows
     }
-    return if (cache.key == key) cache.state else emptyList()
+    // Read before the key check: the keys are plain fields, so the state read is what redraws the
+    // page as rows arrive.
+    val state = cache.state
+    return if (cache.key == key || cache.loadingKey == key) state else emptyList()
 }
 
 // ---------- Header controls: tabs, fallback note, Customize rows ----------

@@ -365,6 +365,14 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   "Decisions and motion" table. `NuvioNavigator.openDesktopSettings` canonicalizes on the way in,
   so history only holds rail pages. `DesktopNavigationHistoryTest` covers the whole table and
   checks that every old page is hosted by its rail page (nothing dropped).
+- **Keys stay hidden.** A redrawn field keeps today's field's behavior, not just its value. API
+  keys, tokens and client IDs use `SettingsTextField(secret = true)` (dots plus a reveal eye, like
+  today's `SettingsSecretTextField`). `InlineKeyField` is secret by default. Only plain values
+  (the TMDB language) pass `secret = false`. On 1 Dec the redesigned TMDB, Ratings, Integrations
+  and Up next pages showed keys in clear text. The eye sits beside the field, not in its
+  decoration box (a click there only focused the field). Compose desktop keeps the Password
+  semantics after a reveal, so test the eye's action label. Regression check:
+  `DesktopServicesPagesTest.apiKeyFieldsAreHiddenUntilRevealed`.
 - **Shell (build step 1):** `DesktopSettingsShell.kt` draws the rail (search, Overview pinned,
   six groups, auto-scroll to the active page) and switches pages with the hero-carousel fade and
   12 dp lift. Desktop always uses it, at any window width. A rail page not redrawn yet shows
