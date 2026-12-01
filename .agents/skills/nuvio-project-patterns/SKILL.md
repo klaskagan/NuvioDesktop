@@ -491,6 +491,11 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   Such bodies resolve strings inside the lazy list, which deadlocks in `runResourceBlocking` on first
   load during scroll (Tracking's wheel-scroll test hung, 1 Dec). Call `PreloadSettingsStrings(prefixes)`
   in the page's composition so those loads are cache hits. Regression: the page test's wheel scroll.
+- **Tracking brand cards:** every tracker (Trakt, WeTrakr, Simkl, MDBList) goes through
+  `TrackingProviderCard`, which hands off to `TrackingBrandCard` under `LocalSettingsRedesignRows`. Add a
+  tracker by feeding `TrackingProviderCard`, never a separate card, so it gets the unified layout, the
+  in-card sign-in code step and Disconnect's confirmation. Tags are `tracking_card_<brand>[_connect|_sync|…]`.
+  `DesktopServicesPagesTest.trackingBrandCardsShowEachStateWithItsActions` covers the states.
 - **System pages (build step 4, group 6):** Notifications, Paired TVs, Advanced, About and About's
   sub-pages are the shell's fallback branch: `DesktopSettingsPageLayout(sections = emptyList())` hosting
   `legacyPageContent` through `legacyItems`, with `PreloadSettingsStrings` for their string prefixes.

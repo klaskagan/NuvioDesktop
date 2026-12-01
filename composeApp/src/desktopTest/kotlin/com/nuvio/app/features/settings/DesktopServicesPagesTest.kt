@@ -28,6 +28,12 @@ import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.test.assertTextEquals
 
 /**
  * Settings → Services in the desktop redesign (design doc Pages → Services): TMDB, Ratings and
@@ -124,6 +130,12 @@ class DesktopServicesPagesTest {
         assertEquals(1, count("settings_section_accounts"))
         // Nothing is connected in isolated storage, so no Trakt, Simkl or MDBList sections.
         assertEquals(0, count("settings_section_trakt"))
+        // Every tracker shows the unified brand card, not connected, with Connect as the main action.
+        for (brand in listOf("trakt", "wetrakr", "simkl", "mdblist")) {
+            assertEquals(1, count("tracking_card_$brand"), brand)
+            assertEquals(1, count("tracking_card_${brand}_connect"), brand)
+        }
+        onNodeWithTag("tracking_card_trakt_title").assertTextEquals("Not connected")
         capture("tracking-1360")
         // Today's rows compose inside the wheel's scroll handling.
         repeat(4) {
@@ -135,6 +147,60 @@ class DesktopServicesPagesTest {
         assertEquals(1, count("settings_section_used_for"))
         capture("tracking-scrolled")
     }
+
+    @Test fun trackingBrandCardsShowEachStateWithItsActions() = runDesktopComposeUiTest(width = 900, height = 760) {
+        var disconnected = false
+        var synced = false
+        var cancelled = false
+        show {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRedesignRows provides true) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.padding(24.dp).width(640.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                ) {
+                    fakeCard(TrackingBrand.TRAKT, TrackingConnectionCardMode.CONNECTED, onDisconnect = { disconnected = true })
+                    fakeCard(TrackingBrand.MDBLIST, TrackingConnectionCardMode.CONNECTED, status = "Last synced today 17:40", onSync = { synced = true })
+                    fakeCard(TrackingBrand.SIMKL, TrackingConnectionCardMode.AWAITING_APPROVAL, code = "A7KQ-29", onCancel = { cancelled = true })
+                }
+            }
+        }
+        onNodeWithTag("tracking_card_trakt_title").assertTextEquals("Connected as klaskagan")
+        onNodeWithTag("tracking_card_mdblist_status").assertTextEquals("Last synced today 17:40")
+        onNodeWithTag("tracking_card_simkl_code").assertTextEquals("A7KQ-29")
+        assertEquals(1, count("tracking_card_simkl_copy"))
+        assertEquals(1, count("tracking_card_simkl_open"))
+        capture("tracking-cards-states")
+        onNodeWithTag("tracking_card_mdblist_sync").performClick()
+        onNodeWithTag("tracking_card_simkl_cancel").performClick()
+        settle()
+        assertTrue(synced)
+        assertTrue(cancelled)
+        // Disconnect asks first.
+        onNodeWithTag("tracking_card_trakt_disconnect").performClick()
+        settle()
+        assertFalse(disconnected)
+        capture("tracking-cards-disconnect-confirm")
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun fakeCard(
+        brand: TrackingBrand,
+        mode: TrackingConnectionCardMode,
+        status: String? = null,
+        code: String? = null,
+        onDisconnect: () -> Unit = {},
+        onSync: (() -> Unit)? = null,
+        onCancel: () -> Unit = {},
+    ) = TrackingProviderCard(
+        brand = brand, mode = mode, credentialsConfigured = true, isLoading = false,
+        connectedLabel = "Connected as klaskagan", connectedDescription = "Watchlist, progress, Continue Watching, scrobbles and lists.",
+        signInDescription = "Sign in to sync.", finishSignInLabel = "Finish signing in",
+        approvalDescription = "Open simkl.com/pin and enter this code.", connectLabel = "Connect", openLoginLabel = "Open simkl.com",
+        disconnectLabel = "Disconnect", missingCredentialsMessage = "Missing client ID", approvalCode = code,
+        syncLabel = onSync?.let { "Sync now" }, statusMessage = status, websiteLabel = "Visit", websiteUrl = "https://example.com",
+        onConnectRequested = { null }, onResumeAuthorization = { null }, onCancelAuthorization = onCancel,
+        onSyncRequested = onSync, onDisconnect = onDisconnect,
+    )
 
     @Test fun debridHostsTodaysRowsAndScrollsToTheEnd() = runDesktopComposeUiTest(width = 1360, height = 850) {
         requireIsolatedStorage()
