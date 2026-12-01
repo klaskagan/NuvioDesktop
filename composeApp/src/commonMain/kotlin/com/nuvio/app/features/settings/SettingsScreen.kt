@@ -143,6 +143,9 @@ import com.nuvio.app.features.settings.desktop.DesktopTrackingSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopCatalogsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServerSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopDebridFiltersSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopNotificationsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopAdvancedSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopAboutSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServersSettingsPage
 import com.nuvio.app.features.settings.desktop.desktopCanonicalPage
 import com.nuvio.app.features.settings.desktop.desktopDestination
@@ -198,6 +201,9 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.TraktAuthentication,
     SettingsPage.Debrid,
     SettingsPage.DebridFilters,
+    SettingsPage.Notifications,
+    SettingsPage.Advanced,
+    SettingsPage.About,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1405,6 +1411,26 @@ private fun TabletSettingsScreen(
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
                     onOpenFilters = { openDesktopPage(SettingsPage.DebridFilters) },
+                )
+                shown == SettingsPage.Notifications && shown.usesDesktopRedesignLayout() && AppFeaturePolicy.notificationsEnabled -> DesktopNotificationsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_system),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.About && shown.usesDesktopRedesignLayout() -> DesktopAboutSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_system),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onSupportersContributorsClick = { openDesktopPage(SettingsPage.SupportersContributors) },
+                    onLicensesAttributionsClick = { openDesktopPage(SettingsPage.LicensesAttributions) },
+                    onCheckForUpdatesClick = onCheckForUpdatesClick,
+                    onTestUpdateBannerClick = onTestUpdateBannerClick,
+                    showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
+                )
+                shown == SettingsPage.Advanced && shown.usesDesktopRedesignLayout() -> DesktopAdvancedSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_system),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
                 )
                 shown == SettingsPage.DebridFilters && shown.usesDesktopRedesignLayout() -> DesktopDebridFiltersSettingsPage(
                     topInset = inset,

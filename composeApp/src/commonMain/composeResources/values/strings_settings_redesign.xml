@@ -531,4 +531,21 @@
     <string name="settings_debrid_filter_preferred_hint">Preferred</string>
     <string name="settings_debrid_filter_show_all">Show all %1$d</string>
     <string name="settings_debrid_filter_show_fewer">Show fewer</string>
+    <string name="settings_notifications_new_episode_alerts">New episode alerts</string>
+    <string name="settings_notifications_new_episode_alerts_description">For shows in your library</string>
+    <string name="settings_notifications_scheduled_row">Scheduled on this device</string>
+    <string name="settings_notifications_scheduled_value">%1$d alerts</string>
+    <string name="settings_notifications_scheduled_off">Off</string>
+    <string name="settings_notifications_test_row">Send a test notification</string>
+    <string name="settings_notifications_test_button">Send test</string>
+    <string name="settings_notifications_test_sending">Sending…</string>
+    <string name="settings_advanced_crash_reports">Send crash reports</string>
+    <string name="settings_advanced_clear_cw_cache_title">Clear Continue Watching cache</string>
+    <string name="settings_advanced_clear_button">Clear</string>
+    <string name="settings_about_section_version">Version</string>
+    <string name="settings_about_version_title">Nuvio %1$s (%2$s)</string>
+    <string name="settings_about_check_now">Check now</string>
+    <string name="settings_about_section_credits">Credits</string>
+    <string name="settings_about_section_developer">Developer</string>
+    <string name="settings_about_show">Show</string>
 </resources>

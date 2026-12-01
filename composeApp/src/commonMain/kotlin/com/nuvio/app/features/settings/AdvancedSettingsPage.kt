@@ -237,7 +237,7 @@ internal fun LazyListScope.advancedSettingsContent(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun SentrySettingsDialog(
+internal fun SentrySettingsDialog(
     enabled: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,

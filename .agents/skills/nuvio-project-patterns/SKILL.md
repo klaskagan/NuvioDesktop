@@ -503,8 +503,10 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   tracker by feeding `TrackingProviderCard`, never a separate card, so it gets the unified layout, the
   in-card sign-in code step and Disconnect's confirmation. Tags are `tracking_card_<brand>[_connect|_sync|…]`.
   `DesktopServicesPagesTest.trackingBrandCardsShowEachStateWithItsActions` covers the states.
-- **System pages (build step 4, group 6):** Notifications, Paired TVs, Advanced, About and About's
-  sub-pages are the shell's fallback branch: `DesktopSettingsPageLayout(sections = emptyList())` hosting
+- **System pages:** Notifications, Advanced and About are redrawn to their frames in
+  `DesktopSystemSettingsPages.kt` (1 Dec). Advanced no longer links Paired TVs (it has its own rail
+  page). About's footer goes in `legacyItems` (the layout's only slot after the sections). Paired TVs
+  and About's sub-pages stay on the shell's fallback branch: `DesktopSettingsPageLayout(sections = emptyList())` hosting
   `legacyPageContent` through `legacyItems`, with `PreloadSettingsStrings` for their string prefixes.
   `DesktopSettingsLegacyPageLayout` is now only used by Settings search results. A page that gets a
   real redraw joins `DesktopRedesignedPages` as before. `DesktopSettingsShellTest.systemPagesUseTheRedesignedLayoutAndScroll`
