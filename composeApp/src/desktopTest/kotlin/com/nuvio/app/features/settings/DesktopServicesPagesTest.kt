@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -18,6 +19,8 @@ import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.settings.desktop.DesktopIntegrationsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopRatingsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopDebridSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopTrackingSettingsPage
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import java.io.File
 import javax.imageio.ImageIO
@@ -113,5 +116,35 @@ class DesktopServicesPagesTest {
         // No key stored in isolated storage, so there's nothing to remove.
         assertEquals(0, count("integrations_lineups_remove"))
         capture("integrations-1360")
+    }
+
+    @Test fun trackingShowsAccountsAndUsedForAndScrolls() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        show { DesktopTrackingSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+        assertEquals(1, count("settings_section_accounts"))
+        // Nothing is connected in isolated storage, so no Trakt, Simkl or MDBList sections.
+        assertEquals(0, count("settings_section_trakt"))
+        capture("tracking-1360")
+        // Today's rows compose inside the wheel's scroll handling.
+        repeat(4) {
+            onNodeWithTag("settings_page_list").performMouseInput { scroll(6f) }
+            settle()
+        }
+        onNodeWithTag("settings_page_list").performScrollToKey("section_used_for")
+        settle()
+        assertEquals(1, count("settings_section_used_for"))
+        capture("tracking-scrolled")
+    }
+
+    @Test fun debridHostsTodaysRowsAndScrollsToTheEnd() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        show { DesktopDebridSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+        capture("debrid-1360")
+        // Today's rows compose inside the wheel's scroll handling, all the way down.
+        repeat(12) {
+            onNodeWithTag("settings_page_list").performMouseInput { scroll(8f) }
+            settle()
+        }
+        capture("debrid-scrolled")
     }
 }

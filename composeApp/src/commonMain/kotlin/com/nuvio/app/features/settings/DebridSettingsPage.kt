@@ -705,6 +705,12 @@ private fun DebridPreferenceRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        com.nuvio.app.features.settings.desktop.SettingsRow(title, description = description, first = true, enabled = enabled) {
+            com.nuvio.app.features.settings.desktop.SettingsValueButton(value, { if (enabled) onClick() })
+        }
+        return
+    }
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
     val verticalPadding = if (isTablet) 16.dp else 14.dp
     Row(
@@ -1711,6 +1717,12 @@ private fun DebridInfoRow(
     isTablet: Boolean,
     text: String,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+            com.nuvio.app.features.settings.desktop.ContentDetailText(text, muted = true)
+        }
+        return
+    }
     Text(
         text = text,
         modifier = Modifier

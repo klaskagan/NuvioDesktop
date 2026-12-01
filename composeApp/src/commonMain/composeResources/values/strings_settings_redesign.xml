@@ -497,4 +497,5 @@
     <string name="settings_ratings_hero_description">Show MDBList ratings on Home’s hero</string>
     <string name="settings_integrations_section_lineups">Football lineups</string>
     <string name="settings_integrations_lineups_validate">Validate and save</string>
+    <string name="settings_tracking_used_for">Used for</string>
 </resources>

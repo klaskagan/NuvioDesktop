@@ -479,8 +479,18 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   (`InlineKeyField`). Integrations holds Discord (hidden from Advanced on desktop), Kinopoisk, Go3 and
   the football lineups key, which moved from Player. Its store is desktop code, so commonMain reaches it
   through `expect object FootballLineupsKey` (read, save, validate). The registry hides
-  `player-football-lineups` on desktop and adds `integrations-football-lineups`. Tracking and Debrid
-  are still today's bodies. `DesktopServicesPagesTest` writes PNGs to `build/reports/settings-services`.
+  `player-football-lineups` on desktop and adds `integrations-football-lineups`.
+  `DesktopServicesPagesTest` writes PNGs to `build/reports/settings-services`.
+- **Hosting today's page body in the redesign (Tracking, Debrid):** when a page's logic is large
+  (pickers, availability, fallbacks), host today's composables instead of rewriting them.
+  `LocalSettingsRedesignRows` (in `SettingsComponents.kt`) makes `SettingsSection`, `SettingsGroup`,
+  `SettingsGroupDivider`, `SettingsNavigationRow` and `SettingsSwitchRow` draw with the redesign
+  controls, and a page's own value rows can branch on it too (`TrackingPreferenceActionRow`,
+  `DebridPreferenceRow`: a value pill that opens today's picker). Tracking hosts its inner composables
+  as sections. Debrid passes its lazy body as `DesktopSettingsPageLayout(legacyItems = …)`.
+  Such bodies resolve strings inside the lazy list, which deadlocks in `runResourceBlocking` on first
+  load during scroll (Tracking's wheel-scroll test hung, 1 Dec). Call `PreloadSettingsStrings(prefixes)`
+  in the page's composition so those loads are cache hits. Regression: the page test's wheel scroll.
 - **Settings background (1 Dec 2026, user):** Settings sits on plain black by default (the party
   screen's look), not the shell backdrop. `ThemeSettingsRepository.settingsBackground`
   (`SettingsBackground.Black` or `App`) gates the backdrop in `MainTabsDestination`, and the choice is

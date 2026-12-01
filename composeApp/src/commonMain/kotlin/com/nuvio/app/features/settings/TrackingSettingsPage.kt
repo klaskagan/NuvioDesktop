@@ -230,7 +230,7 @@ private enum class TrackingDataPicker {
 }
 
 @Composable
-private fun TrackingDataSources(
+internal fun TrackingDataSources(
     isTablet: Boolean,
     settingsUiState: TrackingSettingsUiState,
     traktConnected: Boolean,
@@ -513,7 +513,7 @@ private enum class TrackingViewingPicker {
 }
 
 @Composable
-private fun TrackingViewingAndDiscovery(
+internal fun TrackingViewingAndDiscovery(
     isTablet: Boolean,
     settingsUiState: TrackingSettingsUiState,
     traktConnected: Boolean,
@@ -579,6 +579,23 @@ private fun TrackingPreferenceActionRow(
     isLoading: Boolean = false,
     enabled: Boolean = true,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        // Desktop redesign: the chosen value is a pill that opens today's picker.
+        com.nuvio.app.features.settings.desktop.SettingsRow(
+            title = title,
+            description = listOfNotNull(description, supportingMessage?.takeIf(String::isNotBlank)).joinToString("\n"),
+            first = true,
+            enabled = enabled,
+        ) {
+            if (isLoading) NuvioLoadingIndicator(modifier = Modifier.size(16.dp))
+            if (value.isNotBlank()) {
+                com.nuvio.app.features.settings.desktop.SettingsValueButton(value, { if (enabled) onClick() })
+            } else {
+                com.nuvio.app.features.settings.desktop.SettingsButton("…", { if (enabled) onClick() })
+            }
+        }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     SettingsNavigationRow(
         title = title,
@@ -883,7 +900,7 @@ internal fun effectiveTrackingRecommendationsSource(
 }
 
 @Composable
-private fun MdbListLibraryListsSection(isTablet: Boolean) {
+internal fun MdbListLibraryListsSection(isTablet: Boolean) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     val options by remember { MdbListTracker.library.listOptions }.collectAsStateWithLifecycle(emptyList())
     val isRefreshing by remember { MdbListTracker.library.isRefreshing }.collectAsStateWithLifecycle(false)
@@ -920,7 +937,7 @@ private fun MdbListLibraryListsSection(isTablet: Boolean) {
 }
 
 @Composable
-private fun AnimeIdPreferenceSection(
+internal fun AnimeIdPreferenceSection(
     isTablet: Boolean,
     settingsUiState: TrackingSettingsUiState,
 ) {

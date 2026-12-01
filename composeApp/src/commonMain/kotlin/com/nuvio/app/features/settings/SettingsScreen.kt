@@ -137,6 +137,8 @@ import com.nuvio.app.features.settings.desktop.DesktopAddonsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopIntegrationsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopRatingsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopDebridSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopTrackingSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopCatalogsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServerSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServersSettingsPage
@@ -191,6 +193,8 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.TmdbEnrichment,
     SettingsPage.MdbListRatings,
     SettingsPage.Integrations,
+    SettingsPage.TraktAuthentication,
+    SettingsPage.Debrid,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1387,6 +1391,16 @@ private fun TabletSettingsScreen(
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
                     onBack = onNavigateBack,
+                )
+                shown == SettingsPage.TraktAuthentication && shown.usesDesktopRedesignLayout() -> DesktopTrackingSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_services),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.Debrid && shown.usesDesktopRedesignLayout() -> DesktopDebridSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_services),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
                 )
                 shown == SettingsPage.TmdbEnrichment && shown.usesDesktopRedesignLayout() -> DesktopTmdbSettingsPage(
                     eyebrow = stringResource(Res.string.settings_rail_group_services),

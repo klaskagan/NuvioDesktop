@@ -2,7 +2,10 @@ package com.nuvio.app.features.settings.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -21,6 +24,21 @@ import com.nuvio.app.features.mdblist.MdbListMetadataService
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.settings.DiscordRichPresenceRepository
 import com.nuvio.app.features.settings.FootballLineupsKey
+import com.nuvio.app.features.settings.debridSettingsContent
+import com.nuvio.app.features.debrid.DebridSettingsRepository
+import com.nuvio.app.features.settings.AnimeIdPreferenceSection
+import com.nuvio.app.features.settings.LocalSettingsRedesignRows
+import com.nuvio.app.features.settings.MdbListLibraryListsSection
+import com.nuvio.app.features.settings.TrackingDataSources
+import com.nuvio.app.features.settings.TrackingProviderCards
+import com.nuvio.app.features.settings.TrackingViewingAndDiscovery
+import com.nuvio.app.features.mdblist.MdbListTracker
+import com.nuvio.app.features.simkl.SimklAuthRepository
+import com.nuvio.app.features.simkl.SimklConnectionMode
+import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.trakt.TraktAuthRepository
+import com.nuvio.app.features.trakt.TraktCommentsSettings
+import com.nuvio.app.features.trakt.TraktConnectionMode
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.normalizeLanguage
 import kotlinx.coroutines.flow.Flow
@@ -325,5 +343,103 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
             Go3Catalog.action("signout")
         },
         onDismiss = { confirmGo3Reset = false },
+    )
+}
+
+/**
+ * Settings → Tracking in the desktop redesign (design doc Pages → Services → "Tracking"): today's
+ * colored provider cards under Accounts, then what each feature uses (Used for), and the Trakt,
+ * Simkl and MDBList sections that appear once each is connected. The rows are today's
+ * (`TrackingDataSources` and siblings) drawn with the redesign's controls through
+ * [LocalSettingsRedesignRows], so their fallbacks, availability rules and pickers stay as they are.
+ * The value pill opens today's picker.
+ */
+@Composable
+internal fun DesktopTrackingSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
+    val trakt by remember { TraktAuthRepository.ensureLoaded(); TraktAuthRepository.uiState }.collectAsStateWithLifecycle()
+    val simkl by remember { SimklAuthRepository.ensureLoaded(); SimklAuthRepository.uiState }.collectAsStateWithLifecycle()
+    val comments by remember { TraktCommentsSettings.ensureLoaded(); TraktCommentsSettings.enabled }.collectAsStateWithLifecycle()
+    val mdbListConnected by remember { MdbListTracker.ensureLoaded(); MdbListTracker.isAuthenticated }.collectAsStateWithLifecycle()
+    val settings by remember { TrackingSettingsRepository.ensureLoaded(); TrackingSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val traktConnected = trakt.mode == TraktConnectionMode.CONNECTED
+    val simklConnected = simkl.mode == SimklConnectionMode.CONNECTED
+
+    // Today's rows below resolve their own strings inside the page's lazy list, where a first load
+    // blocks (DesktopServicesPagesTest's wheel scroll hung on it). Load them here first.
+    PreloadSettingsStrings("settings_tracking_", "tracking_", "trakt_", "settings_trakt_", "settings_mdblist_", "simkl_", "wetrakr_", "mdblist_")
+    val sAccounts = stringResource(Res.string.settings_tracking_services)
+    val sUsedFor = stringResource(Res.string.settings_tracking_used_for)
+    val sTrakt = stringResource(Res.string.settings_tracking_viewing_discovery)
+    val sSimkl = stringResource(Res.string.settings_tracking_anime_section)
+    val sMdbList = stringResource(Res.string.settings_tracking_mdblist_section)
+
+    val bridged: (@Composable ColumnScope.() -> Unit) -> (@Composable ColumnScope.() -> Unit) = { body ->
+        { CompositionLocalProvider(LocalSettingsRedesignRows provides true) { Column { body() } } }
+    }
+    val sections = buildList {
+        add(DesktopSettingsSection("accounts", sAccounts, grouped = false, content = bridged {
+            TrackingProviderCards(isTablet = true, traktUiState = trakt, simklUiState = simkl)
+        }))
+        add(DesktopSettingsSection("used_for", sUsedFor, grouped = false, content = bridged {
+            TrackingDataSources(isTablet = true, settingsUiState = settings, traktConnected = traktConnected, simklConnected = simklConnected)
+        }))
+        if (traktConnected) add(DesktopSettingsSection("trakt", sTrakt, grouped = false, content = bridged {
+            TrackingViewingAndDiscovery(
+                isTablet = true, settingsUiState = settings, traktConnected = true,
+                commentsEnabled = comments, onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
+            )
+        }))
+        if (simklConnected) add(DesktopSettingsSection("simkl", sSimkl, grouped = false, content = bridged {
+            AnimeIdPreferenceSection(isTablet = true, settingsUiState = settings)
+        }))
+        if (mdbListConnected) add(DesktopSettingsSection("mdblist", sMdbList, grouped = false, content = bridged {
+            MdbListLibraryListsSection(isTablet = true)
+        }))
+    }
+
+    DesktopSettingsPageLayout(
+        eyebrow = eyebrow,
+        title = stringResource(Res.string.settings_dest_tracking),
+        description = stringResource(Res.string.settings_dest_tracking_description),
+        sections = sections,
+        topInset = topInset,
+        scrollToTopRequests = scrollToTopRequests,
+    )
+}
+
+/**
+ * Loads every string whose key starts with one of [prefixes] in the page's own composition, so a
+ * hosted legacy body that resolves its strings inside the page's lazy list only hits the cache.
+ * A first load there blocks on the resource reader inside scroll handling and never finished.
+ */
+@Composable
+internal fun PreloadSettingsStrings(vararg prefixes: String) {
+    val keys = prefixes.toList()
+    remember(keys) {
+        val resources = Res.allStringResources.filterKeys { key -> keys.any { key.startsWith(it) } }.values
+        // A key missing from the default language (settings_debrid_provider_torbox_description) throws: skip it.
+        kotlinx.coroutines.runBlocking { resources.forEach { runCatching { org.jetbrains.compose.resources.getString(it) } } }
+    }
+}
+
+/**
+ * Settings → Debrid in the desktop redesign (design doc Pages → Services → "Debrid"): today's page
+ * body, every account, link, result and filter row with its dialogs, drawn with the redesign's rows
+ * in the settings column. Not split into the design's sections yet (no On this page), and the
+ * filter editors are still today's dialogs, not the Filters sub-page.
+ */
+@Composable
+internal fun DesktopDebridSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
+    val settings by remember { DebridSettingsRepository.ensureLoaded(); DebridSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    // Today's rows resolve strings inside the lazy list: load them here first (see PreloadSettingsStrings).
+    PreloadSettingsStrings("settings_debrid_", "debrid_")
+    DesktopSettingsPageLayout(
+        eyebrow = eyebrow,
+        title = stringResource(Res.string.settings_dest_debrid),
+        description = stringResource(Res.string.settings_dest_debrid_description),
+        sections = emptyList(),
+        topInset = topInset,
+        scrollToTopRequests = scrollToTopRequests,
+        legacyItems = { debridSettingsContent(isTablet = true, settings = settings) },
     )
 }

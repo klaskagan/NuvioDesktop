@@ -3,6 +3,8 @@ package com.nuvio.app.features.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,12 +106,23 @@ private fun SettingsCard(
     }
 }
 
+/**
+ * True while a page body built from these shared rows is hosted on a redrawn desktop Settings page
+ * (Tracking): groups, dividers, navigation and switch rows then draw with the redesign's controls
+ * (`features/settings/desktop`), so the body keeps its logic and pickers and matches the new pages.
+ */
+internal val LocalSettingsRedesignRows = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 internal fun SettingsGroup(
     isTablet: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        com.nuvio.app.features.settings.desktop.SettingsRowGroup(modifier, content)
+        return
+    }
     SettingsCard(
         isTablet = isTablet,
         modifier = modifier,
@@ -120,6 +133,10 @@ internal fun SettingsGroup(
 
 @Composable
 internal fun SettingsGroupDivider(isTablet: Boolean) {
+    if (LocalSettingsRedesignRows.current) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(com.nuvio.app.features.settings.desktop.SettingsGroupLine))
+        return
+    }
     val tokens = MaterialTheme.nuvio
     HorizontalDivider(
         modifier = Modifier.padding(start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2),
@@ -229,6 +246,21 @@ internal fun SettingsSection(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    // Today's labels are upper case. The redesign writes them in sentence case.
+                    if (title == title.uppercase()) title.lowercase().replaceFirstChar { it.uppercase() } else title,
+                    style = com.nuvio.app.core.ui.redesignText(13.sp, FontWeight.SemiBold, com.nuvio.app.core.ui.RedesignColors.textSecondary),
+                    modifier = Modifier.weight(1f),
+                )
+                Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            }
+            content()
+        }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     Column {
         Row(
@@ -261,6 +293,33 @@ internal fun SettingsNavigationRow(
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        com.nuvio.app.features.settings.desktop.SettingsRow(
+            title = title,
+            description = description?.takeIf { it.isNotBlank() },
+            first = true,
+            enabled = enabled,
+            onClick = onClick,
+            role = androidx.compose.ui.semantics.Role.Button,
+            leading = if (icon != null || iconPainter != null) {
+                {
+                    Box(
+                        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (iconPainter != null) {
+                            androidx.compose.foundation.Image(iconPainter, contentDescription = null, modifier = Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                        } else if (icon != null) {
+                            Icon(icon, contentDescription = null, tint = com.nuvio.app.core.ui.RedesignColors.textSecondary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            } else null,
+        ) {
+            if (trailingContent != null) trailingContent() else com.nuvio.app.features.settings.desktop.ChevronValue(null)
+        }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val iconSize = if (isTablet) 42.dp else 36.dp
     val verticalPadding = if (isTablet) 16.dp else 14.dp
@@ -344,6 +403,17 @@ internal fun SettingsSwitchRow(
     horizontalPadding: Dp = if (isTablet) 20.dp else 16.dp,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        com.nuvio.app.features.settings.desktop.SettingsToggleRow(
+            title = title,
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            description = description?.takeIf { it.isNotBlank() },
+            first = true,
+            enabled = enabled,
+        )
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val verticalPadding = if (isTablet) 16.dp else 14.dp
 
