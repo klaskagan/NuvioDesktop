@@ -1,6 +1,15 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +53,8 @@ class HomeRowStylePickerTest {
             block()
         } finally {
             repository.setRowStyle(key, HomeRowStyle.Automatic)
+            repository.setRowBackdrop(key, null)
+            CollageBackdropChoices.publish(key, emptyList())
             AppKeyboardShortcuts.clearOverlayEscapes()
             repository.onProfileChanged()
         }
@@ -168,6 +179,65 @@ class HomeRowStylePickerTest {
             assertEquals(null, collageBackdropItem(titles, null))
             onNodeWithTag("home_collage_backdrop_none").performClick()
             runOnIdle { assertEquals(null, HomeCatalogSettingsRepository.uiState.value.rowBackdrops[key]) }
+        }
+    }
+
+    @Test
+    fun collageBannerStaysOpenUntilAHomeRowPublishesItsTitles() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        withFixture {
+            // A Home row shares its titles only once it draws as a collage, after the pick.
+            CollageBackdropChoices.publish(key, emptyList())
+            var open by mutableStateOf(true)
+            setContent {
+                AppEnvironment {
+                    if (open) HomeRowStylePicker(key, onDismiss = { open = false }, anchor = Rect(100f, 40f, 250f, 120f), rowSupplies = setOf(HomeRowStyleNeed.Titles))
+                }
+            }
+            onNodeWithTag("home_row_style_option_collage-banner").performClick()
+            runOnIdle { assertEquals(true, open) }
+            onNodeWithTag("home_collage_backdrop_strip", useUnmergedTree = true).assertDoesNotExist()
+            val titles = (1..3).map { MetaPreview(id = "tt$it", type = "movie", name = "Title $it", banner = "https://example.invalid/$it.jpg") }
+            runOnIdle { CollageBackdropChoices.publish(key, titles) }
+            onNodeWithTag("home_collage_backdrop_strip", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithTag("home_collage_backdrop_movie:tt2").performClick()
+            runOnIdle { assertEquals("movie:tt2", HomeCatalogSettingsRepository.uiState.value.rowBackdrops[key]) }
+        }
+    }
+
+    @Test
+    fun pickingCollageFromTheRowsMoreMenuKeepsThePickerOpen() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        withFixture {
+            setContent {
+                AppEnvironment {
+                    val settings by HomeCatalogSettingsRepository.uiState.collectAsState()
+                    val style = settings.rowStyles[key] ?: HomeRowStyle.Automatic
+                    val header = homeRowHeader(
+                        key = key,
+                        title = "Picker shelf",
+                        reorder = remember { HomeRowReorderState {} },
+                        hide = remember { HomeRowHideState { _, _ -> } },
+                        canReorder = false,
+                        rowStyle = style,
+                        onReorder = {},
+                        dragHandle = Modifier,
+                        styleBinding = RowStyleBinding(style, { HomeCatalogSettingsRepository.setRowStyle(key, it) }, supplies = setOf(HomeRowStyleNeed.Titles)),
+                        canHide = false,
+                    )
+                    // As on Home: a band style draws the row's ⋯ in the band's corner, not in the shelf header.
+                    if (style == HomeRowStyle.CollageBanner) {
+                        Box(Modifier.fillMaxWidth().testTag("band")) { Row(Modifier.align(Alignment.TopEnd)) { header.actions?.invoke(this) } }
+                    } else {
+                        Column { Row { header.actions?.invoke(this) } }
+                    }
+                }
+            }
+            onNodeWithTag("home_row_more").performClick()
+            onNodeWithTag("home_row_style").performClick()
+            onNodeWithTag("home_row_style_option_collage-banner").performClick()
+            onNodeWithTag("band").assertExists()
+            // The ⋯ it opened from is gone; the picker stays for the Background strip.
+            onNodeWithTag("home_row_style_picker").assertIsDisplayed()
+            onNodeWithTag("home_row_style_option_collage-banner").assertIsSelected()
         }
     }
 
