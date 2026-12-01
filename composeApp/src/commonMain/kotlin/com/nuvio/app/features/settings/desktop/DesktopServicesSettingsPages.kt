@@ -87,7 +87,7 @@ internal fun DesktopTmdbSettingsPage(eyebrow: String, topInset: Dp, scrollToTopR
             SettingsRow(sLanguage, description = sLanguageDescription)
             InlineKeyField(
                 value = languageDraft, onValueChange = { languageDraft = it }, stored = settings.language,
-                placeholder = sLanguagePlaceholder, saveLabel = sSave, tag = "tmdb_language",
+                placeholder = sLanguagePlaceholder, saveLabel = sSave, tag = "tmdb_language", secret = false,
                 onSave = {
                     languageDraft = normalizeLanguage(languageDraft)
                     TmdbSettingsRepository.setLanguage(languageDraft)

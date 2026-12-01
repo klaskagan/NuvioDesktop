@@ -1,6 +1,8 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
@@ -34,8 +36,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assert
 
 /**
  * Settings → Services in the desktop redesign (design doc Pages → Services): TMDB, Ratings and
@@ -94,6 +98,28 @@ class DesktopServicesPagesTest {
         onNodeWithTag("settings_page_list").performMouseInput { scroll(6f) }
         settle()
         TmdbSettingsRepository.setEnabled(true)
+    }
+
+    /**
+     * Regression (1 Dec): the redesign showed API keys in plain text. Today's fields hid them behind
+     * an eye. Compose desktop keeps the field's Password flag after a reveal, so the reveal is
+     * checked on the eye's action label. The captures show dots, then the text.
+     */
+    @Test fun apiKeyFieldsAreHiddenUntilRevealed() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        show { com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+        val password = androidx.compose.ui.semantics.SemanticsProperties.Password
+        onNodeWithTag("tmdb_api_key").assert(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(password))
+        onNodeWithTag("tmdb_language").assert(androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(password))
+        fun revealLabel() = onNodeWithTag("tmdb_api_key_reveal", useUnmergedTree = true).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label
+        assertEquals("Show value", revealLabel())
+        onNodeWithTag("tmdb_api_key").performTextInput("secret-test-key")
+        capture("tmdb-key-hidden")
+        onNodeWithTag("tmdb_api_key_reveal").performClick()
+        settle()
+        assertEquals("Hide value", revealLabel())
+        capture("tmdb-key-revealed")
     }
 
     @Test fun ratingsShowProvidersAndAskForCredentials() = runDesktopComposeUiTest(width = 1360, height = 850) {

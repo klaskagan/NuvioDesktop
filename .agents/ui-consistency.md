@@ -547,6 +547,12 @@ rule, 28 Nov 2026). Three existing strings still have one:
 when you next touch those strings. To check, grep the `composeResources/values`
 strings for `;` outside entities.
 
+A redrawn input keeps the old input's privacy: API keys, tokens, PINs and passwords
+show as dots with a reveal eye, never clear text. Before replacing a field, check
+whether it used `SettingsSecretTextField` or a password transformation. Settings'
+redesign field is `SettingsTextField(secret = true)` (1 Dec 2026 regression, see the
+project skill's "Keys stay hidden").
+
 When Settings categories or parent pages change, update desktop history defaults
 and retained category-name mappings as well as both responsive Settings screens.
 The grouped Settings reorganization exposed stale desktop enum references during
