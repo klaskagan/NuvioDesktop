@@ -59,6 +59,17 @@ private val trailerPlaybackKeys = mapOf(
     KeyEvent.VK_ENTER to Key.Enter,
 )
 
+/** Keys a modal layer (the command palette) claims through [AppKeyboardShortcuts.handleModalKey]. */
+private val paletteKeys = mapOf(
+    KeyEvent.VK_UP to Key.DirectionUp,
+    KeyEvent.VK_DOWN to Key.DirectionDown,
+    KeyEvent.VK_LEFT to Key.DirectionLeft,
+    KeyEvent.VK_RIGHT to Key.DirectionRight,
+    KeyEvent.VK_ENTER to Key.Enter,
+    KeyEvent.VK_TAB to Key.Tab,
+    KeyEvent.VK_BACK_SPACE to Key.Backspace,
+)
+
 /** Seeds the incoming screen exactly once per route change and moves focus as requested. */
 private fun FocusManager.seedRouteFocusIfNeeded(): Boolean {
     val generation = ControllerFocusEngine.routeGeneration.value
@@ -268,6 +279,17 @@ private fun InstallNavigationKeyDispatcher(
                 event.keyCode in nativePlayerShortcutKeys
             ) {
                 return@KeyEventDispatcher true
+            }
+
+            // The command palette's keys (↑ ↓ ← → Enter Tab) go to it before anything moves focus.
+            if (!isPlayerActive) {
+                val key = paletteKeys[event.keyCode]
+                val command = event.isMetaDown || event.isControlDown
+                if (key != null && !event.isAltDown && !event.isShiftDown &&
+                    AppKeyboardShortcuts.handleModalKey(key, command)
+                ) {
+                    return@KeyEventDispatcher true
+                }
             }
 
             // An in-page player (the Details board's expanded trailer) claims its playback keys here,

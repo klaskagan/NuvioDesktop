@@ -109,6 +109,26 @@ object AppKeyboardShortcuts {
     fun handleFind() {
         if (findHandlers.lastOrNull()?.invoke() != true) requestSearchFocus()
     }
+
+    private val commandPalette = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** ⌘K from the window: opens the command palette, or closes it when open (MainAppContent hosts it). */
+    val commandPaletteRequests: SharedFlow<Unit> = commandPalette.asSharedFlow()
+
+    fun toggleCommandPalette() {
+        commandPalette.tryEmit(Unit)
+    }
+
+    // A modal layer with its own field (the command palette) takes ↑ ↓ ← → Enter and Tab before the
+    // desktop key dispatcher moves focus with them, even while its text field has focus.
+    private var modalKeys: ((Key, Boolean) -> Boolean)? = null
+
+    internal fun claimModalKeys(handler: ((Key, Boolean) -> Boolean)?) {
+        modalKeys = handler
+    }
+
+    /** A key press from the desktop key dispatcher; [command] is ⌘ (or Ctrl). True when a modal layer used it. */
+    fun handleModalKey(key: Key, command: Boolean): Boolean = modalKeys?.invoke(key, command) == true
 }
 
 /** Claims ⌘F for a screen's own search while [enabled]. [onFind] returns whether it used the key. */

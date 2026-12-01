@@ -210,6 +210,17 @@ private val DesktopRedesignedPages = setOf(
 @Suppress("UNUSED_PARAMETER")
 internal fun settingsPageUsesShellBackdrop(pageName: String?): Boolean = isDesktop
 
+/** The rail as shown: every page this build and profile can open (Settings' rail, the ⌘K palette). */
+internal fun desktopSettingsDestinations(profilesAvailable: Boolean, watchPartyAvailable: Boolean): List<DesktopSettingsDestination> =
+    DesktopSettingsDestination.entries.filter { destination ->
+        when (destination) {
+            DesktopSettingsDestination.Profiles -> profilesAvailable
+            DesktopSettingsDestination.WatchParty -> watchPartyAvailable
+            DesktopSettingsDestination.Plugins -> AppFeaturePolicy.pluginsEnabled
+            else -> destination.page.isEnabledByPolicy()
+        }
+    }
+
 private fun SettingsPage.isEnabledByPolicy(): Boolean =
     when (this) {
         SettingsPage.SupportersContributors -> AppFeaturePolicy.supportersContributorsPageEnabled
@@ -1232,14 +1243,10 @@ private fun TabletSettingsScreen(
     val categoryEntryRequester = remember { FocusRequester() }
 
     if (isDesktop) {
-        val destinations = DesktopSettingsDestination.entries.filter { destination ->
-            when (destination) {
-                DesktopSettingsDestination.Profiles -> onSwitchProfile != null
-                DesktopSettingsDestination.WatchParty -> watchPartyClick != null
-                DesktopSettingsDestination.Plugins -> AppFeaturePolicy.pluginsEnabled
-                else -> destination.page.isEnabledByPolicy()
-            }
-        }
+        val destinations = desktopSettingsDestinations(
+            profilesAvailable = onSwitchProfile != null,
+            watchPartyAvailable = watchPartyClick != null,
+        )
         val openDesktopPage: (SettingsPage) -> Unit = { target ->
             navBarScrollState?.expand()
             onPageChange(target)

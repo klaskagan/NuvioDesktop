@@ -1551,6 +1551,9 @@ internal fun settingsSearchEntries(
         PlaybackSearchRow("trakt-continue-watching-window", stringResource(Res.string.trakt_continue_watching_window), stringResource(Res.string.trakt_continue_watching_subtitle)),
         PlaybackSearchRow("trakt-comments", stringResource(Res.string.settings_trakt_comments), stringResource(Res.string.settings_trakt_comments_description)),
         PlaybackSearchRow("trakt-more-like-this-source", stringResource(Res.string.trakt_more_like_this_source_title), stringResource(Res.string.trakt_more_like_this_source_subtitle)),
+        // Tracking's Favorites rows (the ⌘K palette and Settings search found nothing for "fav").
+        PlaybackSearchRow("tracking-favorite-titles", stringResource(Res.string.settings_tracking_favorites_titles), stringResource(Res.string.settings_tracking_favorites_titles_description)),
+        PlaybackSearchRow("tracking-favorite-people", stringResource(Res.string.settings_tracking_favorites_people), stringResource(Res.string.settings_tracking_favorites_people_description)),
     ).forEach { row ->
         addRow(
             page = SettingsPage.TraktAuthentication,

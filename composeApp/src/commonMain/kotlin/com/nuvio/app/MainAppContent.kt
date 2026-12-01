@@ -613,6 +613,21 @@ internal fun MainAppContent(
         }
     }
 
+    val commandPalette = remember { com.nuvio.app.features.palette.CommandPaletteState() }
+    LaunchedEffect(Unit) {
+        AppKeyboardShortcuts.commandPaletteRequests.collect {
+            when {
+                commandPalette.isOpen -> commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle, "")
+                // Not available during playback (v1).
+                desktopHistory == null || navController.currentRoute is PlayerRoute -> Unit
+                else -> commandPalette.open()
+            }
+        }
+    }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute is PlayerRoute) commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle, "")
+    }
+
     LaunchedEffect(Unit) {
         AppKeyboardShortcuts.focusSearchRequests.collect {
             if (selectedTab != AppScreenTab.Search) activateTab(AppScreenTab.Search)
@@ -2892,6 +2907,53 @@ internal fun MainAppContent(
                     .align(Alignment.BottomCenter)
                     .zIndex(15f),
             )
+
+            // ⌘K command palette (Command palette design). Desktop only, never over the player.
+            if (desktopHistory != null) {
+                fun openPaletteTab(tab: AppScreenTab) {
+                    if (navController.currentRoute is TabsRoute) activateTab(tab) else selectDetailNavigationTab(tab)
+                }
+                com.nuvio.app.features.palette.CommandPaletteHost(
+                    state = commandPalette,
+                    surface = shellMenuSurface.color,
+                    historyAvailable = historyAvailable.value,
+                    favoritesAvailable = favoritesAvailable.value,
+                    onRun = { target ->
+                        when (target) {
+                            is com.nuvio.app.features.palette.PaletteTarget.Tab -> openPaletteTab(target.tab)
+                            is com.nuvio.app.features.palette.PaletteTarget.HomeSection -> {
+                                navController.selectHomeTab(target.tab)
+                                openPaletteTab(AppScreenTab.Home)
+                            }
+                            com.nuvio.app.features.palette.PaletteTarget.Downloads ->
+                                navController.navigate(DownloadsRoute(downloadsTitle))
+                            is com.nuvio.app.features.palette.PaletteTarget.Folder -> navController.navigate(
+                                if (com.nuvio.app.features.collection.StreamingCollection.provider(target.collectionId, target.folderId) != null) {
+                                    StreamingProviderRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
+                                } else {
+                                    FolderDetailRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
+                                },
+                            )
+                            is com.nuvio.app.features.palette.PaletteTarget.SettingsRailPage ->
+                                navController.openDesktopSettings(target.page.name, leavePage = true)
+                            is com.nuvio.app.features.palette.PaletteTarget.Setting -> when (val setting = target.target) {
+                                is com.nuvio.app.features.settings.SettingsSearchTarget.Page ->
+                                    navController.openDesktopSettings(setting.page.name, leavePage = true)
+                                com.nuvio.app.features.settings.SettingsSearchTarget.Collections ->
+                                    navController.openDesktopSettings("ContentDiscovery", leavePage = true)
+                                com.nuvio.app.features.settings.SettingsSearchTarget.SwitchProfile -> onSwitchProfile()
+                                com.nuvio.app.features.settings.SettingsSearchTarget.CheckForUpdates ->
+                                    appUpdaterController.checkForUpdates(force = true, showNoUpdateFeedback = true)
+                            }
+                        }
+                    },
+                    onSearchEverything = { query, _ ->
+                        if (navController.currentRoute !is TabsRoute) selectDetailNavigationTab(AppScreenTab.Search)
+                        AppKeyboardShortcuts.requestSearchFocus(query)
+                    },
+                    modifier = Modifier.zIndex(18f),
+                )
+            }
 
             NuvioToastHost(
                 modifier = Modifier

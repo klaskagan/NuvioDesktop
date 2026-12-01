@@ -405,7 +405,7 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   ⌘F finds in the current screen: a screen claims it with `FindShortcutHandler`, and unclaimed it
   falls back to top-bar Search (`AppKeyboardShortcuts.handleFind`, Main.kt). In Settings ⌘F
   focuses the rail's field, and ⌘F again hands the text over (`requestSearchFocus(query)`, which
-  SearchScreen types in). ⌘K always opens top-bar Search. `DesktopSettingsShellTest` covers results,
+  SearchScreen types in). ⌘K opens the command palette (see below), whose Tab hands its query to Search the same way. `DesktopSettingsShellTest` covers results,
   close spellings, Esc and the hand-off. A setting row in the results opens its page. Rows don't
   work in place yet, and Return doesn't yet land on the row itself (that needs redrawn pages' row keys).
 - **Overview (build step 3):** `DesktopSettingsOverview.kt` is a `LazyVerticalStaggeredGrid` (three
@@ -533,6 +533,23 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 - **Branch:** a worktree cut from `nuvio-redesign`, merged back there, never into develop.
 - **Finish:** check the frame in the running app, update its `STATUS` row and `CHANGELOG` in
   `gen_settings.py`, regenerate, republish both pages, and say what changed in the tracker.
+
+## Command palette (⌘K)
+
+- **Source of truth:** the Command palette design, https://claude.ai/artifact/3rhoCagjMPftqFKW4oWKNL, and its
+  tracker, https://claude.ai/artifact/WGi3g8emmCPTn6rAV38UpC. Sources: `~/Documents/Nuvio/design/command-palette/`
+  (`STATUS`, `NEXT_UP`, `CHANGELOG` in `gen_palette.py`; README has the publish routine).
+- **Code:** `features/palette/` (`CommandPaletteModels.kt` ranking and groups, `CommandPalette.kt` the panel and
+  keys, `CommandPaletteHost.kt` builds Go to and Settings rows). MainAppContent hosts it above the shell
+  (desktop only) and routes `PaletteTarget`s. Main.kt's ⌘K calls `AppKeyboardShortcuts.toggleCommandPalette()`;
+  it is ignored on `PlayerRoute` and the palette closes when the player opens.
+- **Never a second list:** settings rows come from `settingsSearchEntries` filtered by `desktopSettingsSearch`,
+  and rail pages from `desktopSettingsDestinations` (shared with Settings' rail).
+- **Keys:** the palette's field has focus, so the AWT key dispatcher would move focus with ↑ ↓ and take Enter
+  when keyboard navigation is on. The palette claims ↑ ↓ ← → Enter Tab ⌘⌫ through
+  `AppKeyboardShortcuts.claimModalKeys` (checked first in `PlatformKeyboardNavigation.desktop.kt`) and the
+  field's `onPreviewKeyEvent` (the path UI tests use). Esc goes through `OverlayEscapeHandler`: clear, then close.
+- **Tests:** `CommandPaletteModelsTest`, `CommandPaletteTest` (no isolation needed).
 
 ## Integrate state and behavior
 

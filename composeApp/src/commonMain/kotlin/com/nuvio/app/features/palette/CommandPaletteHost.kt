@@ -1,0 +1,163 @@
+package com.nuvio.app.features.palette
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.AppScreenTab
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.collection.StreamingCollection
+import com.nuvio.app.features.home.HomeTab
+import com.nuvio.app.features.party.PartyRepository
+import com.nuvio.app.features.settings.SettingsSearchTarget
+import com.nuvio.app.features.settings.desktop.desktopDestination
+import com.nuvio.app.features.settings.desktop.desktopSettingsSearch
+import com.nuvio.app.features.settings.desktopSettingsDestinations
+import com.nuvio.app.features.settings.icon
+import com.nuvio.app.features.settings.settingsSearchEntries
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The palette as MainAppContent hosts it on desktop: Go to from the top bar, Home tabs and
+ * collection folders, Settings from the rail and the setting registry.
+ */
+@Composable
+internal fun CommandPaletteHost(
+    state: CommandPaletteState,
+    surface: Color,
+    historyAvailable: Boolean,
+    favoritesAvailable: Boolean,
+    onRun: (PaletteTarget) -> Unit,
+    onSearchEverything: (query: String, scope: PaletteScope) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!state.visibility.currentState && !state.visibility.targetState) return
+    val goTo = rememberGoToItems(historyAvailable, favoritesAvailable)
+    val partyAvailable by PartyRepository.available.collectAsStateWithLifecycle()
+    val destinations = remember(partyAvailable) {
+        desktopSettingsDestinations(profilesAvailable = true, watchPartyAvailable = partyAvailable)
+    }
+    val railTitles = destinations.associateWith { stringResource(it.titleRes) }
+    val groupTitles = destinations.mapNotNull { it.group }.distinct().associateWith { stringResource(it.labelRes) }
+    val settingsPageLabel = stringResource(Res.string.palette_settings_page)
+    val railItems = remember(destinations, railTitles, groupTitles) {
+        destinations.map { destination ->
+            val group = destination.group?.let(groupTitles::get)
+            PaletteItem(
+                key = "rail:${destination.name}",
+                label = railTitles.getValue(destination),
+                group = PaletteGroup.Settings,
+                target = PaletteTarget.SettingsRailPage(destination.page),
+                subtitle = listOfNotNull(settingsPageLabel, group).joinToString(" · "),
+                icon = destination.page.icon,
+                keywords = group.orEmpty().lowercase(),
+            )
+        }
+    }
+    CommandPalette(
+        state = state,
+        surface = surface,
+        goTo = goTo,
+        settingsItems = { query ->
+            if (query.isBlank()) emptyList() else {
+                // The one registry, filtered exactly like Settings search.
+                val entries = settingsSearchEntries(
+                    isTablet = true,
+                    pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
+                    notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
+                    externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
+                    supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
+                    accountDeletionEnabled = AppFeaturePolicy.accountDeletionEnabled,
+                    personalMediaAddonCopyEnabled = AppFeaturePolicy.personalMediaAddonCopyEnabled,
+                    liquidGlassNativeTabBarSupported = false,
+                    switchProfileAvailable = true,
+                    checkForUpdatesAvailable = AppFeaturePolicy.inAppUpdaterEnabled,
+                )
+                remember(query, entries, destinations, railTitles) {
+                    val pages = railItems.filter { paletteMatchScore(it.label, query, it.keywords) != null }
+                    val rows = desktopSettingsSearch(query, entries, destinations, railTitles).groups.flatMap { group ->
+                        val page = railTitles.getValue(group.destination)
+                        val crumb = listOfNotNull(group.destination.group?.let(groupTitles::get), page).joinToString(" › ")
+                        group.entries
+                            // A page's own registry entry is the rail page row above.
+                            .filterNot { it.target is SettingsSearchTarget.Page && it.title.equals(page, ignoreCase = true) }
+                            .map { entry ->
+                                PaletteItem(
+                                    key = "setting:${entry.key}",
+                                    label = entry.title,
+                                    group = PaletteGroup.Settings,
+                                    target = PaletteTarget.Setting(entry.target),
+                                    subtitle = crumb,
+                                    icon = entry.icon,
+                                    keywords = entry.searchableText,
+                                )
+                            }
+                    }
+                    pages + rows
+                }
+            }
+        },
+        onRun = onRun,
+        onSearchEverything = onSearchEverything,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun rememberGoToItems(historyAvailable: Boolean, favoritesAvailable: Boolean): List<PaletteItem> {
+    val home = stringResource(Res.string.compose_nav_home)
+    val homeTabs = HomeTab.entries.associateWith { stringResource(it.labelRes) }
+    val search = stringResource(Res.string.compose_nav_search)
+    val library = stringResource(Res.string.compose_nav_library)
+    val calendar = stringResource(Res.string.calendar_screen_title)
+    val history = stringResource(Res.string.history_title)
+    val favorites = stringResource(Res.string.favorites_title)
+    val downloads = stringResource(Res.string.compose_settings_root_downloads_title)
+    val settings = stringResource(Res.string.compose_nav_settings)
+    val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
+    return remember(historyAvailable, favoritesAvailable, collections, homeTabs) {
+        buildList {
+            fun place(key: String, label: String, target: PaletteTarget, icon: androidx.compose.ui.graphics.vector.ImageVector, subtitle: String? = null) =
+                add(PaletteItem("goto:$key", label, PaletteGroup.GoTo, target, subtitle, icon, keywords = subtitle.orEmpty().lowercase()))
+            place("home", home, PaletteTarget.Tab(AppScreenTab.Home), Icons.Rounded.Home)
+            HomeTab.entries.forEach { tab -> place("home-${tab.name}", homeTabs.getValue(tab), PaletteTarget.HomeSection(tab), Icons.Rounded.Home, home) }
+            place("search", search, PaletteTarget.Tab(AppScreenTab.Search), Icons.Rounded.Search)
+            place("library", library, PaletteTarget.Tab(AppScreenTab.Library), Icons.Rounded.VideoLibrary)
+            place("calendar", calendar, PaletteTarget.Tab(AppScreenTab.Calendar), Icons.Rounded.CalendarMonth)
+            if (historyAvailable) place("history", history, PaletteTarget.Tab(AppScreenTab.History), Icons.Rounded.History)
+            if (favoritesAvailable) place("favorites", favorites, PaletteTarget.Tab(AppScreenTab.Favorites), Icons.Rounded.FavoriteBorder)
+            if (AppFeaturePolicy.downloadsEnabled) place("downloads", downloads, PaletteTarget.Downloads, Icons.Rounded.Download)
+            place("settings", settings, PaletteTarget.Tab(AppScreenTab.Settings), Icons.Rounded.Settings)
+            // Collection folders and streaming service pages, under their collection's name.
+            collections.forEach { collection ->
+                collection.folders.forEach { folder ->
+                    if (folder.title.isBlank()) return@forEach
+                    val service = StreamingCollection.provider(collection.id, folder.id) != null
+                    place(
+                        key = "folder-${collection.id}-${folder.id}",
+                        label = folder.title,
+                        target = PaletteTarget.Folder(collection.id, folder.id, folder.title),
+                        icon = if (service) Icons.Rounded.LiveTv else Icons.Rounded.Folder,
+                        subtitle = collection.title,
+                    )
+                }
+            }
+        }
+    }
+}
