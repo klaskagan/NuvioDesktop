@@ -1,0 +1,117 @@
+package com.nuvio.app.features.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.AppEnvironment
+import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.settings.desktop.DesktopIntegrationsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopRatingsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import java.io.File
+import javax.imageio.ImageIO
+import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import kotlin.test.assertEquals
+
+/**
+ * Settings → Services in the desktop redesign (design doc Pages → Services): TMDB, Ratings and
+ * Integrations. Writes PNGs to build/reports/settings-services.
+ * Run with -I scripts/desktop-ui-tests.init.gradle.
+ */
+@OptIn(ExperimentalTestApi::class)
+class DesktopServicesPagesTest {
+    private fun requireIsolatedStorage() = assumeTrue(
+        "Writes TMDB and MDBList settings: use scripts/desktop-ui-tests.init.gradle",
+        System.getProperty("nuvio.test.isolatedHome") == "true",
+    )
+
+    private fun SkikoComposeUiTest.show(page: @Composable () -> Unit) {
+        setContent { AppEnvironment { page() } }
+        settle()
+    }
+
+    private fun SkikoComposeUiTest.settle() {
+        mainClock.advanceTimeBy(600)
+        waitForIdle()
+    }
+
+    private fun SkikoComposeUiTest.capture(name: String) {
+        settle()
+        val directory = File("build/reports/settings-services").apply { mkdirs() }
+        onAllNodes(isRoot()).fetchSemanticsNodes().indices.forEach { i ->
+            val suffix = if (i == 0) "" else "-dialog$i"
+            ImageIO.write(onAllNodes(isRoot())[i].captureToImage().toAwtImage(), "png", File(directory, "$name$suffix.png"))
+        }
+    }
+
+    private fun SkikoComposeUiTest.count(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().size
+
+    @Test fun tmdbModulesCollapseWhileEnrichmentIsOffAndKeysSave() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        TmdbSettingsRepository.ensureLoaded()
+        TmdbSettingsRepository.setEnabled(true)
+        show { DesktopTmdbSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+        assertEquals(1, count("tmdb_module_artwork"))
+        assertEquals(0, count("tmdb_modules_off"))
+        capture("tmdb-1360")
+
+        onNodeWithTag("tmdb_enabled").performClick()
+        settle()
+        assertEquals(false, TmdbSettingsRepository.uiState.value.enabled)
+        assertEquals(0, count("tmdb_module_artwork"))
+        assertEquals(1, count("tmdb_modules_off"))
+
+        // Save shows only while the field differs from what's stored.
+        assertEquals(0, count("tmdb_language_save"))
+        onNodeWithTag("tmdb_language").performTextInput("x")
+        settle()
+        assertEquals(1, count("tmdb_language_save"))
+        // Rows compose inside the wheel's scroll handling.
+        onNodeWithTag("settings_page_list").performMouseInput { scroll(6f) }
+        settle()
+        TmdbSettingsRepository.setEnabled(true)
+    }
+
+    @Test fun ratingsShowProvidersAndAskForCredentials() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        MdbListSettingsRepository.ensureLoaded()
+        var openedTracking = 0
+        show { DesktopRatingsSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow(), onOpenTracking = { openedTracking++ }) }
+        // Isolated storage has no MDBList account or key.
+        assertEquals(1, count("ratings_needs_credentials"))
+        assertEquals(0, count("ratings_account"))
+        assertEquals(1, count("ratings_api_key"))
+        capture("ratings-1360")
+        onNodeWithTag("ratings_enabled").performClick()
+        settle()
+        assertEquals(true, MdbListSettingsRepository.uiState.value.enabled)
+        assertEquals(1, count("ratings_hero"))
+        onNodeWithTag("ratings_enabled").performClick()
+        settle()
+        assertEquals(0, openedTracking)
+    }
+
+    @Test fun integrationsHoldDiscordKinopoiskAndFootballLineups() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        show { DesktopIntegrationsSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
+        assertEquals(1, count("integrations_kinopoisk"))
+        assertEquals(1, count("integrations_lineups"))
+        assertEquals(if (DiscordRichPresenceRepository.isSupported) 1 else 0, count("integrations_discord"))
+        // No key stored in isolated storage, so there's nothing to remove.
+        assertEquals(0, count("integrations_lineups_remove"))
+        capture("integrations-1360")
+    }
+}

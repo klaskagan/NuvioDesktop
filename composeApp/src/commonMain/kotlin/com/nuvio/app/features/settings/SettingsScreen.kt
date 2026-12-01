@@ -134,6 +134,9 @@ import com.nuvio.app.features.settings.desktop.DesktopNavigationSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopPostersSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopSubtitlesSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopAddonsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopIntegrationsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopRatingsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopCatalogsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServerSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopMediaServersSettingsPage
@@ -185,6 +188,9 @@ private val DesktopRedesignedPages = setOf(
     SettingsPage.ContentDiscovery,
     SettingsPage.MediaServers,
     SettingsPage.MediaServer,
+    SettingsPage.TmdbEnrichment,
+    SettingsPage.MdbListRatings,
+    SettingsPage.Integrations,
 )
 
 /** Desktop Settings sits on the shell backdrop on every page: the rail and columns are frosted. */
@@ -1381,6 +1387,22 @@ private fun TabletSettingsScreen(
                     topInset = inset,
                     scrollToTopRequests = scrollToTopRequests,
                     onBack = onNavigateBack,
+                )
+                shown == SettingsPage.TmdbEnrichment && shown.usesDesktopRedesignLayout() -> DesktopTmdbSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_services),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                )
+                shown == SettingsPage.MdbListRatings && shown.usesDesktopRedesignLayout() -> DesktopRatingsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_services),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onOpenTracking = { openDesktopPage(SettingsPage.TraktAuthentication) },
+                )
+                shown == SettingsPage.Integrations && shown.usesDesktopRedesignLayout() -> DesktopIntegrationsSettingsPage(
+                    eyebrow = stringResource(Res.string.settings_rail_group_services),
+                    topInset = inset,
+                    scrollToTopRequests = scrollToTopRequests,
                 )
                 shown == SettingsPage.PlaybackSubtitles && shown.usesDesktopRedesignLayout() -> DesktopSubtitlesSettingsPage(
                     topInset = inset,

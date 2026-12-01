@@ -177,7 +177,8 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    if (DiscordRichPresenceRepository.isSupported) {
+    // Desktop shows Discord on Integrations (Settings redesign, Services group).
+    if (DiscordRichPresenceRepository.isSupported && !com.nuvio.app.isDesktop) {
         item {
             val discordEnabledFlow = remember {
                 DiscordRichPresenceRepository.ensureLoaded()

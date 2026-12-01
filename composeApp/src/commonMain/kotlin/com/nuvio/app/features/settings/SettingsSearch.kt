@@ -140,6 +140,11 @@ internal fun settingsSearchEntries(
         val catalogs = stringResource(Res.string.settings_dest_catalogs)
         val catalogCollections = stringResource(Res.string.settings_catalogs_section_collections)
         val catalogSearch = stringResource(Res.string.settings_catalogs_section_search)
+        val tmdb = stringResource(Res.string.settings_dest_tmdb)
+        val tmdbUseFor = stringResource(Res.string.settings_tmdb_use_for)
+        val ratings = stringResource(Res.string.settings_dest_ratings)
+        val ratingsSection = stringResource(Res.string.settings_ratings_section)
+        val ratingsProviders = stringResource(Res.string.settings_ratings_section_providers)
         val language = stringResource(Res.string.settings_audio_section_language)
         val output = stringResource(Res.string.settings_audio_section_output)
         val decoding = stringResource(Res.string.settings_video_section_decoding)
@@ -221,7 +226,29 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_content_discovery_hide_unplayable_description),
             ),
             "streaming-availability-country" to DesktopRegistryLabel(stringResource(Res.string.search_streaming_country), catalogs, catalogSearch),
-        )
+            // Services group (step 4): TMDB and Ratings keep their keys with the pages' labels. Football
+            // lineups moved from Player to Integrations (a new key, since the target page changed).
+            "player-football-lineups" to null,
+            "tmdb" to DesktopRegistryLabel(tmdb, tmdb, "", stringResource(Res.string.settings_dest_tmdb_description)),
+            "tmdb-enable" to DesktopRegistryLabel(stringResource(Res.string.settings_tmdb_enrichment_row), tmdb, tmdb, stringResource(Res.string.settings_tmdb_enrichment_row_description)),
+            "tmdb-language" to DesktopRegistryLabel(stringResource(Res.string.settings_tmdb_language_row), tmdb, tmdb, stringResource(Res.string.settings_tmdb_preferred_language_description)),
+            "tmdb-api-key" to DesktopRegistryLabel(stringResource(Res.string.settings_tmdb_key_row), tmdb, tmdb, stringResource(Res.string.settings_tmdb_key_row_description)),
+            "mdblist" to DesktopRegistryLabel(ratings, ratings, "", stringResource(Res.string.settings_dest_ratings_description)),
+            "mdb-enable" to DesktopRegistryLabel(stringResource(Res.string.settings_ratings_enable), ratings, ratingsSection, stringResource(Res.string.settings_ratings_enable_description)),
+            "mdb-show-on-hero" to DesktopRegistryLabel(stringResource(Res.string.settings_ratings_hero), ratings, ratingsSection, stringResource(Res.string.settings_ratings_hero_description)),
+            "mdb-api-key" to DesktopRegistryLabel(stringResource(Res.string.settings_mdb_api_key_title), ratings, stringResource(Res.string.settings_ratings_section_key), stringResource(Res.string.settings_mdb_ratings_key_override_description)),
+        ) + listOf(
+            "tmdb-trailers" to Res.string.settings_tmdb_module_trailers, "tmdb-artwork" to Res.string.settings_tmdb_module_artwork,
+            "tmdb-basic-info" to Res.string.settings_tmdb_module_basic_info, "tmdb-details" to Res.string.settings_tmdb_module_details,
+            "tmdb-credits" to Res.string.settings_tmdb_module_credits, "tmdb-companies" to Res.string.settings_tmdb_module_production_companies,
+            "tmdb-networks" to Res.string.settings_tmdb_module_networks, "tmdb-episodes" to Res.string.settings_tmdb_module_episodes,
+            "tmdb-season-posters" to Res.string.settings_tmdb_module_season_posters, "tmdb-more-like-this" to Res.string.settings_tmdb_module_more_like_this,
+            "tmdb-collections" to Res.string.settings_tmdb_module_collections,
+        ).associate { (key, title) -> key to DesktopRegistryLabel(stringResource(title), tmdb, tmdbUseFor) } + listOf(
+            "mdb-imdb" to Res.string.source_imdb, "mdb-tmdb" to Res.string.source_tmdb, "mdb-tomatoes" to Res.string.source_rotten_tomatoes,
+            "mdb-metacritic" to Res.string.source_metacritic, "mdb-trakt" to Res.string.source_trakt, "mdb-letterboxd" to Res.string.source_letterboxd,
+            "mdb-audience" to Res.string.source_audience_score,
+        ).associate { (key, title) -> key to DesktopRegistryLabel(stringResource(title), ratings, ratingsProviders) }
     }
 
     fun add(
@@ -1404,6 +1431,28 @@ internal fun settingsSearchEntries(
             pageLabel = mdbListPage,
             section = row.sectionOverride ?: stringResource(Res.string.settings_mdb_section_title),
         )
+    }
+
+    if (isDesktop) {
+        // Rows desktop's Services pages show that today's registry lacked.
+        val ratingsLabel = stringResource(Res.string.settings_dest_ratings)
+        addRow(SettingsPage.MdbListRatings, "mdb-mal", stringResource(Res.string.source_mal), "", ratingsLabel, stringResource(Res.string.settings_ratings_section_providers))
+        val integrationsLabel = stringResource(Res.string.settings_dest_integrations)
+        val otherSection = stringResource(Res.string.settings_integrations_section_other)
+        if (DiscordRichPresenceRepository.isSupported) {
+            addRow(SettingsPage.Integrations, "integrations-discord", stringResource(Res.string.settings_advanced_discord_rich_presence),
+                stringResource(Res.string.settings_advanced_discord_rich_presence_description), integrationsLabel, otherSection)
+        }
+        addRow(SettingsPage.Integrations, "integrations-kinopoisk", stringResource(Res.string.settings_integrations_kinopoisk_key),
+            stringResource(Res.string.settings_kinopoisk_description), integrationsLabel, otherSection)
+        if (com.nuvio.app.features.go3.Go3Catalog.loader != null) {
+            addRow(SettingsPage.Integrations, "integrations-go3", "Go3", stringResource(Res.string.settings_integrations_go3_reset), integrationsLabel, "Go3")
+        }
+        if (FootballLineupsKey.isSupported) {
+            val lineups = stringResource(Res.string.settings_integrations_section_lineups)
+            addRow(SettingsPage.Integrations, "integrations-football-lineups", stringResource(Res.string.settings_integrations_lineups_key),
+                stringResource(Res.string.settings_integrations_lineups_none), integrationsLabel, lineups)
+        }
     }
 
     if (notificationsEnabled) {

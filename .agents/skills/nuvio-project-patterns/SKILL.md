@@ -474,6 +474,13 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   search text too, and a borrowed description that mentioned "subtitles" pushed the shell test's
   hand-off row out of a "subtit" search. `DesktopContentPagesTest` seeds the repositories in memory
   and writes PNGs to `build/reports/settings-content`.
+- **Services pages, part 1 (build step 4, group 5):** TMDB, Ratings and Integrations are redrawn
+  (`DesktopServicesSettingsPages.kt`). Keys and the TMDB language stay inline fields with Save
+  (`InlineKeyField`). Integrations holds Discord (hidden from Advanced on desktop), Kinopoisk, Go3 and
+  the football lineups key, which moved from Player. Its store is desktop code, so commonMain reaches it
+  through `expect object FootballLineupsKey` (read, save, validate). The registry hides
+  `player-football-lineups` on desktop and adds `integrations-football-lineups`. Tracking and Debrid
+  are still today's bodies. `DesktopServicesPagesTest` writes PNGs to `build/reports/settings-services`.
 - **Settings background (1 Dec 2026, user):** Settings sits on plain black by default (the party
   screen's look), not the shell backdrop. `ThemeSettingsRepository.settingsBackground`
   (`SettingsBackground.Black` or `App`) gates the backdrop in `MainTabsDestination`, and the choice is
