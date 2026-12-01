@@ -205,6 +205,8 @@ internal data class AppTabActions(
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     /** Opens a resume item's Details page (Home board's (i) and the options sheet). */
     val onContinueWatchingDetails: ((ContinueWatchingItem) -> Unit)? = null,
+    /** Movies' Up next: the library menu for a film from the Library source's Save list. */
+    val onSavedFilmLongPress: ((com.nuvio.app.features.home.components.HomeSavedFilm) -> Unit)? = null,
     val onSwitchProfile: (() -> Unit)? = null,
     val onDesktopSettingsPageChange: ((String) -> Unit)? = null,
     val onDesktopSettingsCategoryChange: ((String) -> Unit)? = null,
@@ -292,6 +294,9 @@ internal fun AppTabHost(
                         onContinueWatchingClick = actions.onContinueWatchingClick,
                         onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
                         onContinueWatchingDetails = actions.onContinueWatchingDetails,
+                        // Movies' Up next plays a saved film the way Library's lead tile does.
+                        onSavedFilmClick = actions.onLibraryPlay?.let { play -> { film -> play(film.item) } },
+                        onSavedFilmLongPress = actions.onSavedFilmLongPress,
                         continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                         onFolderClick = actions.onFolderClick,
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,

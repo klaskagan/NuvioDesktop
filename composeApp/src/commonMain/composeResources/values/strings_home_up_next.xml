@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home design "Movies · Up next row menu": the red row names the Library source's Save list. -->
+    <string name="home_up_next_remove_from">Remove from %1$s</string>
+    <!-- Undo pill after removing a film from Movies' Up next: "<film> removed from <list>". -->
+    <string name="home_up_next_removed_from">%1$s removed from %2$s</string>
+    <string name="home_up_next_marked_watched">%1$s marked as watched</string>
+</resources>

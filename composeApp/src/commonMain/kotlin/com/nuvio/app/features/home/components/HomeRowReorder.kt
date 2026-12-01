@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
@@ -251,6 +252,33 @@ internal class HomeRowHideState(
     }
 }
 
+/**
+ * A "<what happened> · Undo" pill at Home's foot for actions taken outside the row menu, such as
+ * removing a film from Movies' Up next (Home design "Movies · Up next row menu"). The shell's menu
+ * shows it; [HomeRowBottomPill] draws it for 5 s like a hidden row's.
+ */
+internal object HomeUndoToast {
+    class Entry(val text: String, val undo: () -> Unit, val id: Long)
+
+    var entry by mutableStateOf<Entry?>(null)
+        private set
+    private var nextId = 0L
+
+    fun show(text: String, undo: () -> Unit) {
+        entry = Entry(text, undo, ++nextId)
+    }
+
+    fun undo() {
+        val shown = entry ?: return
+        entry = null
+        shown.undo()
+    }
+
+    fun dismiss(id: Long) {
+        if (entry?.id == id) entry = null
+    }
+}
+
 private val RowButtonSize = 32.dp
 
 
@@ -466,6 +494,14 @@ internal fun HomeRowBottomPill(
         delay(5_000)
         hide.dismiss(shown.id)
     }
+    val undoable = HomeUndoToast.entry
+    LaunchedEffect(undoable?.id) {
+        val shown = undoable ?: return@LaunchedEffect
+        delay(5_000)
+        HomeUndoToast.dismiss(shown.id)
+    }
+    var lastUndoable by remember { mutableStateOf<HomeUndoToast.Entry?>(null) }
+    if (undoable != null) lastUndoable = undoable
     // Keep the last toast's text while it slides away.
     var lastHidden by remember { mutableStateOf<HomeRowHideState.Entry?>(null) }
     if (hidden != null) lastHidden = hidden
@@ -511,6 +547,36 @@ internal fun HomeRowBottomPill(
                         .testTag("home_row_undo"),
                 )
             }
+        }
+        HomeUndoPill(visible = undoable != null && hidden == null && !reorder.active, entry = lastUndoable)
+    }
+}
+
+@Composable
+private fun BoxScope.HomeUndoPill(visible: Boolean, entry: HomeUndoToast.Entry?) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.96f),
+        exit = fadeOut(tween(160)) + scaleOut(tween(180), targetScale = 0.97f),
+    ) {
+        val shown = entry ?: return@AnimatedVisibility
+        BottomPill(Modifier.testTag("home_undo_toast")) {
+            Text(
+                shown.text,
+                style = redesignText(13.sp, FontWeight.Medium, RedesignColors.textSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 420.dp),
+            )
+            PillDivider()
+            Text(
+                stringResource(Res.string.home_row_undo),
+                style = redesignText(13.sp, FontWeight.SemiBold, RedesignColors.textPrimary),
+                modifier = Modifier
+                    .clickable(role = Role.Button) { HomeUndoToast.undo() }
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .testTag("home_undo"),
+            )
         }
     }
 }
