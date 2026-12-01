@@ -402,6 +402,11 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   paging covers the whole period; until then show the label alone or "–", never a
   partial number. History's header kicker and Board tiles are the reference
   (`coveredFrom` in `HistoryScreen.kt`).
+- A row's title count ("58 titles") is the whole list, not its loaded page. The Collage
+  banner showed "40 titles" for Lucasfilm (58) and Marvel (86) because folder rows
+  report `tab.items.size`. Use `rememberCatalogTotal` (`CatalogTotals.kt`, which pages
+  the list once with See all's rules) and show "40+" until it is counted.
+  `CatalogTotalsTest` covers multi-page, duplicate-page and capped lists.
 - Retry must restart the failed request. Setting an error screen back to Loading
   leaves it there when the request effect is keyed only by an unchanged ID.
   Use the retry counter in `PersonDetailScreen` as the reference.

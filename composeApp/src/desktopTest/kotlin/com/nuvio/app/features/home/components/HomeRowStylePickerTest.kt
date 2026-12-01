@@ -144,6 +144,59 @@ class HomeRowStylePickerTest {
     }
 
     @Test
+    fun collageBannerOffersTheRowsTitlesAsItsBackground() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        withFixture {
+            val titles = (1..4).map { MetaPreview(id = "tt$it", type = "movie", name = "Title $it", banner = "https://example.invalid/$it.jpg") }
+            CollageBackdropChoices.publish(key, titles)
+            var open by mutableStateOf(true)
+            setContent {
+                AppEnvironment {
+                    if (open) HomeRowStylePicker(key, onDismiss = { open = false }, anchor = Rect(100f, 40f, 250f, 120f), rowSupplies = setOf(HomeRowStyleNeed.Titles))
+                }
+            }
+            onNodeWithTag("home_collage_backdrop_strip", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithTag("home_row_style_option_collage-banner").performClick()
+            // Stays open with the strip: None (the plain banner) first and picked by default.
+            onNodeWithTag("home_collage_backdrop_strip", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithTag("home_collage_backdrop_none").assertIsSelected()
+            onNodeWithTag("home_collage_backdrop_movie:tt3").performClick()
+            runOnIdle { assertEquals("movie:tt3", HomeCatalogSettingsRepository.uiState.value.rowBackdrops[key]) }
+            onNodeWithTag("home_collage_backdrop_movie:tt3").assertIsSelected()
+            assertEquals(titles[2], collageBackdropItem(titles, "movie:tt3"))
+            // A pick no longer in the row goes back to the plain banner; None clears the pick.
+            assertEquals(null, collageBackdropItem(titles, "movie:gone"))
+            assertEquals(null, collageBackdropItem(titles, null))
+            onNodeWithTag("home_collage_backdrop_none").performClick()
+            runOnIdle { assertEquals(null, HomeCatalogSettingsRepository.uiState.value.rowBackdrops[key]) }
+        }
+    }
+
+    @Test
+    fun collageBackgroundUsesTheRowsOwnKeyWhenTheMenuKeyIsShared() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        withFixture {
+            // A service page's ⋯ opens the picker under the shared slot (ServiceCollections) with nothing
+            // published for it; the row passes its own section key and titles (the strip was missing).
+            val titles = (1..3).map { MetaPreview(id = "sv$it", type = "movie", name = "Service $it") }
+            val sectionKey = "service-row-fixture"
+            var style by mutableStateOf(HomeRowStyle.Automatic)
+            setContent {
+                AppEnvironment {
+                    HomeRowStylePicker(
+                        "ServiceCollections", onDismiss = {}, anchor = Rect(100f, 40f, 250f, 120f),
+                        rowSupplies = setOf(HomeRowStyleNeed.Titles), currentStyle = style, onStyle = { style = it },
+                        backdropKey = sectionKey, backdropChoices = titles,
+                    )
+                }
+            }
+            onNodeWithTag("home_row_style_option_collage-banner").performClick()
+            onNodeWithTag("home_collage_backdrop_strip", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithTag("home_collage_backdrop_movie:sv2").performClick()
+            runOnIdle { assertEquals("movie:sv2", HomeCatalogSettingsRepository.uiState.value.rowBackdrops[sectionKey]) }
+            HomeCatalogSettingsRepository.setRowBackdrop(sectionKey, null)
+        }
+    }
+
+    @Test
     fun opensUnderItsAnchorWithSketchesAndEscClosesWithoutSaving() = runDesktopComposeUiTest(width = 1360, height = 850) {
         withFixture {
             var open by mutableStateOf(true)

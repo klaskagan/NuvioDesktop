@@ -21,6 +21,8 @@ data class CatalogPage(
     val items: List<MetaPreview>,
     val rawItemCount: Int,
     val nextSkip: Int?,
+    /** The whole list's size when the source reports it on the page (TMDB total_results, Trakt's item-count header). */
+    val totalCount: Int? = null,
 )
 
 data class CatalogPaginationState(

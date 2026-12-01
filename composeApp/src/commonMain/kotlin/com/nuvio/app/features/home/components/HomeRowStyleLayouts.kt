@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -75,6 +77,8 @@ import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.calendar.CalendarPlatform
+import com.nuvio.app.features.catalog.rememberCatalogCountLabel
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.collection.CollectionFolder
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.HomeRowStyle
@@ -102,6 +106,24 @@ internal object HomeRowSupplies {
         if (supplies[key] != value) supplies[key] = value
     }
 }
+
+/** A Collage banner row's titles, for the picker's Background strip. */
+internal object CollageBackdropChoices {
+    private val choices = mutableStateMapOf<String, List<MetaPreview>>()
+
+    fun of(key: String): List<MetaPreview>? = choices[key]
+
+    fun publish(key: String, items: List<MetaPreview>) {
+        if (choices[key] != items) choices[key] = items
+    }
+}
+
+/** How many titles the picker's Background strip offers. */
+internal const val COLLAGE_BACKDROP_CHOICES = 12
+
+/** The banner's background title: the saved pick while it is still in the row, else none (the plain banner). */
+internal fun collageBackdropItem(entries: List<MetaPreview>, savedKey: String?): MetaPreview? =
+    savedKey?.let { key -> entries.firstOrNull { it.stableKey() == key } }
 
 /** The Row description being typed in the picker, shown live in the row before it is saved. */
 internal object RowDescriptionDrafts {
@@ -295,7 +317,7 @@ internal data class TileSpec(
 
 /** Landscape art for a title: supplied backdrop, else looked up, else null while looking. */
 @Composable
-private fun rememberTitleLandscapeArt(item: MetaPreview): String? {
+internal fun rememberTitleLandscapeArt(item: MetaPreview): String? {
     val supplied = (item.banner ?: item.landscapePoster)?.takeIf { it.isNotBlank() }
     val lookup = rememberLandscapeMediaArtwork(item.id, item.type, enabled = supplied == null && isTitleArtworkMedia(item.type))
     return supplied ?: lookup.artwork?.let { it.cleanBackdrop ?: it.backdrop } ?: item.poster.takeIf { !lookup.isLoading }
@@ -701,6 +723,7 @@ private fun InfoCard(item: MetaPreview, row: List<MetaPreview>, actions: StyledR
 
 private val BandShape = RoundedCornerShape(18.dp)
 private val BandInk = Color(0xFF080706)
+private val BandCornerPlate = Color(0xFF0A0A0B).copy(alpha = 0.55f)
 private val EditorialAccent = Color(0xFFE0B48A)
 
 @Composable
@@ -770,8 +793,31 @@ private fun <T> EditorialBandLayout(
 
 @Composable
 private fun CollageBannerLayout(header: RowHeaderSpec, section: HomeCatalogSection, entries: List<MetaPreview>) {
+    val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
+    val choices = remember(entries) { entries.take(COLLAGE_BACKDROP_CHOICES) }
+    SideEffect { CollageBackdropChoices.publish(section.key, choices) }
+    val backdropItem = collageBackdropItem(choices, settings.rowBackdrops[section.key])
+    val backdropUrl = backdropItem?.let { rememberTitleLandscapeArt(it) }
+    // A picked backdrop tints the scrim with its own colour (Marvel red, Star Wars blue); the plain
+    // banner keeps BandInk.
+    val toneTarget = rememberCollageTone(backdropUrl) ?: BandInk
+    val tone by animateColorAsState(if (backdropItem == null) BandInk else toneTarget, tween(320), label = "collage_tone")
     BandFrame(header, height = 230.dp, tag = "home_collage_banner", onClick = header.onViewAllClick) {
         Box(Modifier.fillMaxSize().background(RedesignColors.fill))
+        // "Row styles · Collage banner": the plain banner, or the backdrop of a title picked in the
+        // Row style picker under the collage. Picks crossfade.
+        Crossfade(targetState = backdropItem, animationSpec = tween(320), label = "collage_backdrop") { item ->
+            if (item != null) {
+                NuvioAsyncImage(
+                    model = rememberTitleLandscapeArt(item),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().testTag("home_collage_backdrop"),
+                    contentScale = ContentScale.Crop,
+                )
+                // Darkens the backdrop under the collage so the tilted cards stay the subject.
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to tone.copy(alpha = 0.1f), 0.5f to tone.copy(alpha = 0.35f), 1f to tone.copy(alpha = 0.6f))))
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val start = maxWidth * 0.32f
             entries.take(6).forEachIndexed { index, item ->
@@ -779,27 +825,54 @@ private fun CollageBannerLayout(header: RowHeaderSpec, section: HomeCatalogSecti
                     Modifier.offset(x = start + 150.dp * index, y = (-24).dp)
                         .size(240.dp, 300.dp)
                         .graphicsLayer { rotationZ = -12f }
+                        // Lifts the cards off a picked backdrop; the plain banner keeps its original flat cards.
+                        .then(if (backdropItem != null) Modifier.shadow(18.dp, RoundedCornerShape(14.dp)) else Modifier)
                         .clip(RoundedCornerShape(14.dp)),
                 ) {
                     NuvioAsyncImage(model = rememberTitleLandscapeArt(item), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to BandInk.copy(alpha = 0.9f), 0.45f to BandInk.copy(alpha = 0.5f), 1f to BandInk.copy(alpha = 0.15f))))
+        // The plain banner keeps its original scrim; a picked backdrop gets a lighter one so it shows through.
+        val scrim = if (backdropItem == null) {
+            Brush.horizontalGradient(0f to BandInk.copy(alpha = 0.9f), 0.45f to BandInk.copy(alpha = 0.5f), 1f to BandInk.copy(alpha = 0.15f))
+        } else {
+            Brush.horizontalGradient(0f to tone.copy(alpha = 0.88f), 0.4f to tone.copy(alpha = 0.45f), 1f to tone.copy(alpha = 0.1f))
+        }
+        Box(Modifier.fillMaxSize().background(scrim))
         Column(Modifier.align(Alignment.CenterStart).padding(start = 26.dp)) {
-            val count = maxOf(section.availableItemCount, entries.size)
+            // The list's whole size from its source (TMDB, Trakt), else "40+".
+            val count = rememberCatalogCountLabel(section, entries.size)
             Text(
-                listOf(section.addonName, stringResource(Res.string.home_row_titles_count, count.toString())).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
+                listOf(section.addonName, stringResource(Res.string.home_row_titles_count, count)).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
                 style = redesignText(11.sp, FontWeight.SemiBold, Color(0xFFC9CDD1), letterSpacing = 0.1.em),
                 maxLines = 1,
+                modifier = Modifier.testTag("home_collage_count"),
             )
-            Text(
-                header.title,
-                style = redesignText(32.sp, FontWeight.Bold, letterSpacing = (-0.02).em),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
-            )
+            // A studio or network row shows its logo (white when it is a dark wordmark) in the name's
+            // place, crossfading in once loaded. Others keep the name.
+            val logo = rememberCollageLogo(section)
+            Crossfade(targetState = logo, animationSpec = tween(320), label = "collage_logo") { shown ->
+                if (shown == null) {
+                    Text(
+                        header.title,
+                        style = redesignText(32.sp, FontWeight.Bold, letterSpacing = (-0.02).em),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+                    )
+                } else {
+                    NuvioAsyncImage(
+                        model = shown.url,
+                        contentDescription = header.title,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 18.dp).height(52.dp).widthIn(max = 260.dp)
+                            .testTag("home_collage_logo"),
+                        alignment = Alignment.CenterStart,
+                        contentScale = ContentScale.Fit,
+                        colorFilter = if (shown.whiten) ColorFilter.tint(Color.White, BlendMode.SrcIn) else null,
+                    )
+                }
+            }
             header.onViewAllClick?.let { open ->
                 RedesignPillButton(
                     label = stringResource(Res.string.home_row_open),
@@ -841,8 +914,12 @@ private fun BandFrame(
         val actions = h?.actions
         val leading = h?.leading
         if (actions != null || leading != null) {
+            // On the band's artwork the ⋯ sits on a dark plate, as the hero's corner button does (.cornr):
+            // bare, its 7 % white fill vanished over bright posters.
             Row(
-                Modifier.align(Alignment.TopEnd).padding(12.dp),
+                Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .background(BandCornerPlate, RoundedCornerShape(50))
+                    .testTag("home_band_corner_actions"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

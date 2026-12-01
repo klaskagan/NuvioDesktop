@@ -55,6 +55,8 @@ data class HomeCatalogSettingsUiState(
     val rowStyles: Map<String, HomeRowStyle> = emptyMap(),
     /** A row's own line under its name (Editorial band), by row key. */
     val rowDescriptions: Map<String, String> = emptyMap(),
+    /** The title whose artwork a Collage banner shows behind its collage ([MetaPreview.stableKey]), by row key. */
+    val rowBackdrops: Map<String, String> = emptyMap(),
     /** Hero catalogs picked for a Home tab, by [HomeTab.heroSourceId]. Empty means automatic. */
     val heroTabSources: Map<String, Set<String>> = emptyMap(),
 ) {
@@ -111,6 +113,7 @@ private data class StoredHomeCatalogSettingsPayload(
     val appliedCollectionOrder: List<String>? = null,
     val rowStyles: Map<String, String> = emptyMap(),
     val rowDescriptions: Map<String, String> = emptyMap(),
+    val rowBackdrops: Map<String, String> = emptyMap(),
     val heroTabSources: Map<String, List<String>> = emptyMap(),
 )
 
@@ -153,6 +156,7 @@ object HomeCatalogSettingsRepository {
         }
     private var rowStyles: Map<String, String> = emptyMap()
     private var rowDescriptions: Map<String, String> = emptyMap()
+    private var rowBackdrops: Map<String, String> = emptyMap()
     private var heroTabSources: Map<String, List<String>> = emptyMap()
     private var appliedCollectionOrder: List<String>? = null
     private var seasonalCollectionsEnabled = true
@@ -172,6 +176,7 @@ object HomeCatalogSettingsRepository {
     private fun resetState() {
         rowStyles = emptyMap()
         rowDescriptions = emptyMap()
+        rowBackdrops = emptyMap()
         heroTabSources = emptyMap()
         hasLoaded = false
         loadedProfileId = null
@@ -384,10 +389,20 @@ object HomeCatalogSettingsRepository {
         publish()
     }
 
+    /** The Collage banner's background title; null goes back to the row's first title. */
+    fun setRowBackdrop(key: String, itemKey: String?) {
+        ensureLoaded()
+        if (rowBackdrops[key] == itemKey) return
+        rowBackdrops = if (itemKey == null) rowBackdrops - key else rowBackdrops + (key to itemKey)
+        persist()
+        publish()
+    }
+
     fun resetToDefaults() {
         ensureLoaded()
         rowStyles = emptyMap()
         rowDescriptions = emptyMap()
+        rowBackdrops = emptyMap()
         heroTabSources = emptyMap()
         appliedCollectionOrder = null
         seasonalCollectionsEnabled = true
@@ -506,6 +521,7 @@ object HomeCatalogSettingsRepository {
             lastPersistedPayload = payload
             rowStyles = parsedPayload.rowStyles
             rowDescriptions = parsedPayload.rowDescriptions
+            rowBackdrops = parsedPayload.rowBackdrops
             heroTabSources = parsedPayload.heroTabSources
             appliedCollectionOrder = parsedPayload.appliedCollectionOrder
             seasonalCollectionsEnabled = parsedPayload.seasonalCollectionsEnabled
@@ -635,6 +651,7 @@ object HomeCatalogSettingsRepository {
             items = items,
             rowStyles = rowStyles.mapValues { HomeRowStyle.fromId(it.value) },
             rowDescriptions = rowDescriptions,
+            rowBackdrops = rowBackdrops,
             heroTabSources = heroTabSources.mapValues { it.value.toSet() },
         )
         if (_uiState.value != nextState) _uiState.value = nextState
@@ -652,6 +669,7 @@ object HomeCatalogSettingsRepository {
                 appliedCollectionOrder = appliedCollectionOrder,
                 rowStyles = rowStyles,
                 rowDescriptions = rowDescriptions,
+                rowBackdrops = rowBackdrops,
                 heroTabSources = heroTabSources,
             ),
         )

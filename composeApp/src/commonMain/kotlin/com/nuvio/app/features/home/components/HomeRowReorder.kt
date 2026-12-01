@@ -264,6 +264,9 @@ internal class RowStyleBinding(
     val onStyle: (HomeRowStyle) -> Unit,
     val supplies: Set<HomeRowStyleNeed>? = null,
     val excluded: Set<HomeRowStyleChoice> = emptySet(),
+    /** The key the row's Collage background is saved under (its section key), and its titles to pick from. */
+    val backdropKey: String? = null,
+    val backdropChoices: List<com.nuvio.app.features.home.MetaPreview>? = null,
 )
 
 /**
@@ -381,6 +384,8 @@ internal fun homeRowHeader(
                         currentStyle = styleBinding?.current,
                         onStyle = styleBinding?.onStyle,
                         excluded = styleBinding?.excluded.orEmpty(),
+                        backdropKey = styleBinding?.backdropKey,
+                        backdropChoices = styleBinding?.backdropChoices,
                     )
                 }
             }

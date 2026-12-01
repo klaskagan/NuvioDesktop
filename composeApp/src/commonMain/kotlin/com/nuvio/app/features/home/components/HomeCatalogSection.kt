@@ -79,6 +79,9 @@ fun HomeCatalogRowSection(
         val today = remember { CurrentDateProvider.todayIsoDate() }
         val supplies = remember(entries, today) { homeRowStyleSupplies(entries, today) }
         PublishRowSupplies(section.key, supplies)
+        // The Row style picker's Collage background strip, there before the row becomes a collage.
+        val backdropChoices = remember(entries) { entries.take(COLLAGE_BACKDROP_CHOICES) }
+        SideEffect { CollageBackdropChoices.publish(section.key, backdropChoices) }
     }
     val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     val description = rowDescription(section.key, settings.rowDescriptions[section.key])
