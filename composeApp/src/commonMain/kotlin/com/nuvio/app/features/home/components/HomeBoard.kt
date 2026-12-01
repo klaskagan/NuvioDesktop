@@ -152,15 +152,23 @@ internal fun homeBoardSide(items: List<ContinueWatchingItem>, hasSideColumn: Boo
 /** A film from the Library source's Save list, tagged with that list's name (null: Nuvio's own library). */
 data class HomeSavedFilm(val item: LibraryItem, val listTitle: String?)
 
+/** Movies' Up next shows the Save list's first 5 films and stops: a watchlist can hold a thousand. */
+internal const val HOME_MOVIES_UP_NEXT_FILMS = 5
+
+/** For you lists its episodes first, then this many Save-list films (Shows and Movies together). */
+internal const val HOME_FOR_YOU_UP_NEXT_FILMS = 3
+
 /**
- * Movies' Up next: the Save list's films, in the list's order, less films watched, films partway
- * through (they are the Resume tile and the row) and films not released yet (Calendar has those).
+ * Up next's films: the first [limit] of the Save list's films, in the list's order, less films
+ * watched, films partway through (they are the Resume tile and the row) and films not released yet
+ * (Calendar has those). No count or "more" row: the whole list lives in Library.
  */
 internal fun homeSavedFilms(
     saveList: LibrarySaveList,
     continueWatching: List<ContinueWatchingItem>,
     watchedKeys: Set<String>,
     todayIsoDate: String,
+    limit: Int = HOME_MOVIES_UP_NEXT_FILMS,
 ): List<HomeSavedFilm> {
     val started = continueWatching.mapTo(HashSet()) { it.parentMetaId }
     return saveList.items.asSequence()
@@ -169,6 +177,7 @@ internal fun homeSavedFilms(
         .filter { item -> watchedItemKeys(item.type, item.id).none { it in watchedKeys } }
         .filter { it.isReleasedBy(todayIsoDate) }
         .distinctBy { it.id }
+        .take(limit)
         .map { HomeSavedFilm(it, saveList.title) }
         .toList()
 }

@@ -109,6 +109,16 @@ class HomeBoardTest {
     }
 
     @Test
+    fun aThousandFilmWatchlistShowsOnlyTheFirstFive() {
+        val list = LibrarySaveList(title = "Watchlist", items = List(1000) { film("f$it") }, isLoaded = true)
+        val films = homeSavedFilms(list, emptyList(), emptySet(), "2026-12-01")
+        assertEquals(listOf("f0", "f1", "f2", "f3", "f4"), films.map { it.item.id })
+        // For you takes the first three, after its episodes; skipped films don't use up the cap.
+        val forYou = homeSavedFilms(list, listOf(partway("f0")), emptySet(), "2026-12-01", limit = HOME_FOR_YOU_UP_NEXT_FILMS)
+        assertEquals(listOf("f1", "f2", "f3"), forYou.map { it.item.id })
+    }
+
+    @Test
     fun nuviosOwnLibraryHasNoListTitle() {
         val films = homeSavedFilms(LibrarySaveList(title = null, items = listOf(film("a")), isLoaded = true), emptyList(), emptySet(), "2026-12-01")
         assertEquals(listOf(null), films.map { it.listTitle })

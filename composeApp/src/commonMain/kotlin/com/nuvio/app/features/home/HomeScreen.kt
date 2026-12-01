@@ -85,6 +85,8 @@ import com.nuvio.app.features.home.components.HomeBoardSideColumnMinWidth
 import com.nuvio.app.features.home.components.homeBoardSide
 import com.nuvio.app.features.home.components.HomeSavedFilm
 import com.nuvio.app.features.home.components.homeSavedFilms
+import com.nuvio.app.features.home.components.HOME_FOR_YOU_UP_NEXT_FILMS
+import com.nuvio.app.features.home.components.HOME_MOVIES_UP_NEXT_FILMS
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.home.components.homeContinueWatchingRowItems
 import com.nuvio.app.core.auth.AuthRepository
@@ -1228,13 +1230,20 @@ fun HomeScreen(
         )
         val boardHasSideColumn = isDesktop && showHeroSlot && maxWidth >= HomeBoardSideColumnMinWidth
         val savedFilms = remember(homeTab, boardHasSideColumn, libraryUiState, tabContinueWatchingItems, watchedUiState.watchedKeys) {
-            // Films have no next episode: on Movies, Up next is the next film from your library.
-            if (homeTab != HomeTab.Movies || !boardHasSideColumn) emptyList()
+            // Films have no next episode: Up next's films come from your library's Save list, 5 on
+            // Movies, 3 after the episodes on For you (Home design "For you · first screen").
+            val limit = when (homeTab) {
+                HomeTab.Movies -> HOME_MOVIES_UP_NEXT_FILMS
+                HomeTab.ForYou -> HOME_FOR_YOU_UP_NEXT_FILMS
+                else -> 0
+            }
+            if (limit == 0 || !boardHasSideColumn) emptyList()
             else homeSavedFilms(
                 saveList = LibraryRepository.saveList(),
                 continueWatching = tabContinueWatchingItems,
                 watchedKeys = watchedUiState.watchedKeys,
                 todayIsoDate = CurrentDateProvider.todayIsoDate(),
+                limit = limit,
             )
         }
         val boardSide = remember(tabContinueWatchingItems, boardHasSideColumn, continueWatchingPreferences.isVisible, savedFilms) {
