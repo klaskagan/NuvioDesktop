@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -46,8 +47,10 @@ object TmdbCollectionSourceResolver {
 
     suspend fun resolve(source: CollectionSource, page: Int = 1): CatalogPage = withContext(Dispatchers.Default) {
         if (source.mediaType.equals("BOTH", true)) {
-            val movie = resolve(source.copy(mediaType = "movie"), page)
+            // Both halves at once: one after the other doubled the row's wait.
+            val movieLoad = async { resolve(source.copy(mediaType = "movie"), page) }
             val series = resolve(source.copy(mediaType = "tv"), page)
+            val movie = movieLoad.await()
             return@withContext CatalogPage(items = (movie.items + series.items).distinctBy { "${it.type}:${it.id}" },
                 rawItemCount = movie.rawItemCount + series.rawItemCount,
                 nextSkip = listOfNotNull(movie.nextSkip, series.nextSkip).maxOrNull(),

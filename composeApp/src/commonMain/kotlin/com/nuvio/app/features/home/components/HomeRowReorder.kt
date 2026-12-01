@@ -375,14 +375,36 @@ internal fun homeRowHeader(
     val hideText = hideLabel ?: stringResource(Res.string.home_row_hide)
     val moreLabel = stringResource(Res.string.home_row_more, title)
     val currentStyle = rowStyle?.let { homeRowStyleLabel(it) }
+    // Held here, not in [HomeRowHeader.actions]: a band style (Collage banner, Editorial band) draws
+    // the ⋯ in the band's corner, so picking one disposed the old ⋯ and the open picker with it,
+    // before a background or description could be set (1 Dec 2026).
+    var pickerOpen by remember(key) { mutableStateOf(false) }
+    var anchor by remember(key) { mutableStateOf<Rect?>(null) }
+    // Where ⋯ was when the picker opened: the panel stays put while the row changes shape under it.
+    var pickerAnchor by remember(key) { mutableStateOf<Rect?>(null) }
+    if (pickerOpen) {
+        HomeRowStylePicker(
+            key,
+            onDismiss = { pickerOpen = false },
+            anchor = pickerAnchor,
+            title = title,
+            rowSupplies = styleBinding?.supplies,
+            currentStyle = styleBinding?.current,
+            onStyle = styleBinding?.onStyle,
+            excluded = styleBinding?.excluded.orEmpty(),
+            backdropKey = styleBinding?.backdropKey,
+            backdropChoices = styleBinding?.backdropChoices,
+        )
+    }
     return HomeRowHeader(
         actions = {
-            var pickerOpen by remember(key) { mutableStateOf(false) }
-            var anchor by remember(key) { mutableStateOf<Rect?>(null) }
             val actions = buildList {
                 if (canReorder) add(RedesignAction(reorderLabel, Icons.Rounded.SwapVert, tag = "home_row_reorder", onClick = onReorder))
                 if (currentStyle != null) {
-                    add(RedesignAction(styleLabel, Icons.AutoMirrored.Rounded.ViewList, tag = "home_row_style", trailing = currentStyle) { pickerOpen = true })
+                    add(RedesignAction(styleLabel, Icons.AutoMirrored.Rounded.ViewList, tag = "home_row_style", trailing = currentStyle) {
+                        pickerAnchor = anchor
+                        pickerOpen = true
+                    })
                 }
                 if (canHide) {
                     add(
@@ -400,22 +422,6 @@ internal fun homeRowHeader(
                     size = RowButtonSize,
                     title = title,
                 )
-                // Inside the button's box: as a sibling in the actions row the popup took a slot, and the
-                // row's 8 dp spacing pushed ⋯ left while the picker was open.
-                if (pickerOpen) {
-                    HomeRowStylePicker(
-                        key,
-                        onDismiss = { pickerOpen = false },
-                        anchor = anchor,
-                        title = title,
-                        rowSupplies = styleBinding?.supplies,
-                        currentStyle = styleBinding?.current,
-                        onStyle = styleBinding?.onStyle,
-                        excluded = styleBinding?.excluded.orEmpty(),
-                        backdropKey = styleBinding?.backdropKey,
-                        backdropChoices = styleBinding?.backdropChoices,
-                    )
-                }
             }
         },
     )

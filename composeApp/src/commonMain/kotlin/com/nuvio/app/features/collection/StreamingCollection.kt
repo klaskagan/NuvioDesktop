@@ -94,8 +94,13 @@ object StreamingCollection {
         region: String,
         addons: List<ManagedAddon>,
         filterResults: suspend (List<MetaPreview>) -> List<MetaPreview>,
+        /** The rows loaded so far, in the folder's order, each time one more is ready. */
+        onRows: (List<HomeCatalogSection>) -> Unit = {},
     ): List<HomeCatalogSection> = coroutineScope {
-        folder.resolvedSources.map { source ->
+        // Each row shows as soon as it is ready: waiting for the slowest source (its playability
+        // check) held every banner back by seconds (1 Dec 2026).
+        val ready = arrayOfNulls<HomeCatalogSection>(folder.resolvedSources.size)
+        folder.resolvedSources.mapIndexed { index, source ->
             async {
                 val catalogSource = source.addonCatalogSource()
                 val resolvedCatalog = catalogSource?.let(addons::findCollectionCatalog)
@@ -134,7 +139,10 @@ object StreamingCollection {
                     ),
                     items = items,
                     hasMore = page?.nextSkip != null,
-                )
+                ).also { row ->
+                    ready[index] = row
+                    onRows(ready.filterNotNull())
+                }
             }
         }.mapNotNull { it.await() }
     }

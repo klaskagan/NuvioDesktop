@@ -329,7 +329,7 @@ fun SearchScreen(
     // A service's own rows and the shared row order: the same ones its streaming folder shows.
     val sourceDiscoveryCollectionRows = rememberStreamingCollectionRows(
         selection = discovery.takeIf { isDesktop },
-        region = discoveryShelves.region,
+        region = discoveryShelves.rowsRegion,
         addons = addonsUiState.addons,
         active = screenActive,
     )
