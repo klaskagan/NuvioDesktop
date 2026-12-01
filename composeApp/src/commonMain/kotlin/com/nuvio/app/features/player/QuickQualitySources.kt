@@ -3,6 +3,8 @@ package com.nuvio.app.features.player
 import com.nuvio.app.features.streams.requiresDebridDownload
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamDebridCacheState
+import com.nuvio.app.features.streams.languageRank
+import com.nuvio.app.features.streams.streamRowInfo
 
 /** Resolution tiers, rather than cropped frame heights (e.g. 1280x688 is 720p). */
 internal fun standardQualityHeight(width: Int, height: Int): Int? = when {
@@ -29,19 +31,44 @@ internal fun reportedStreamQuality(stream: StreamItem): Int? {
     return dimensions?.let { standardQualityHeight(it.groupValues[1].toInt(), it.groupValues[2].toInt()) }
 }
 
-/** No IO, probing, or language/timeline gates. Keep the original source order within each tier. */
-internal fun quickQualityChoices(streams: List<StreamItem>, current: StreamItem? = null, currentHeight: Int? = null): List<PlayerQualityChoice> =
-    (streams + listOfNotNull(current?.takeIf { it.playableDirectUrl != null })).mapNotNull { stream -> (if (stream == current) currentHeight ?: reportedStreamQuality(stream) else reportedStreamQuality(stream))?.let { it to stream } }
+/** Rank the known source metadata within each tier without probing or reloading sources. */
+internal fun quickQualityChoices(
+    streams: List<StreamItem>,
+    current: StreamItem? = null,
+    currentHeight: Int? = null,
+    preferredAudioLanguages: List<String> = emptyList(),
+): List<PlayerQualityChoice> {
+    val preferredLanguages = preferredAudioLanguages.map { it.substringBefore('-') }.distinct()
+    return (streams + listOfNotNull(current?.takeIf { it.playableDirectUrl != null }))
+        .mapNotNull { stream ->
+            (if (stream == current) currentHeight ?: reportedStreamQuality(stream) else reportedStreamQuality(stream))
+                ?.let { it to stream }
+        }
         .groupBy({ it.first }, { it.second })
         .toList().sortedByDescending { it.first }
         .mapIndexed { index, (height, candidates) ->
             val stream = current?.takeIf { it.playableDirectUrl != null && (currentHeight ?: reportedStreamQuality(it)) == height }
-                ?: candidates.minBy { quickQualityAvailability(it) }
+                ?: preferredQualitySource(candidates, preferredLanguages)
             PlayerQualityChoice(index, height, stream.playableDirectUrl.orEmpty(),
                 sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream,
                 disabledReason = if (stream != current && quickQualityAvailability(stream) == 2)
                     "Requires download — choose a release in Sources" else null)
         }
+}
+
+private fun preferredQualitySource(candidates: List<StreamItem>, preferredLanguages: List<String>): StreamItem {
+    if (preferredLanguages.isEmpty() || candidates.size == 1) return candidates.minBy(::quickQualityAvailability)
+
+    return candidates.map { stream ->
+        val availability = quickQualityAvailability(stream)
+        val languageRank = if (availability == 2) Int.MAX_VALUE else streamRowInfo(stream).languageRank(preferredLanguages)
+        QualitySourceRank(stream, availability, languageRank)
+    }.minWith(compareBy<QualitySourceRank> { it.availability == 2 }
+        .thenBy { it.languageRank }
+        .thenBy { it.availability }).stream
+}
+
+private data class QualitySourceRank(val stream: StreamItem, val availability: Int, val languageRank: Int)
 
 /** Addon-provided ready/download markers do not require native debrid credentials. */
 internal fun quickQualityAvailability(stream: StreamItem): Int {

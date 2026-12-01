@@ -5,6 +5,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 import kotlin.test.Test
@@ -62,6 +63,48 @@ class NativePlayerControllerTeardownTest {
 
         assertNull(host.onPeerReady)
         assertNull(controller.pendingSourceForTest())
+    }
+
+    @Test
+    fun controlsPaintTimeoutReportsStartupErrorWithoutExpandingTheHost() {
+        val host = NativePlayerHost()
+        val nativePaints = AtomicInteger()
+        host.onNativeOpeningPainted = { nativePaints.incrementAndGet() }
+        val errorReported = CountDownLatch(1)
+        val allowCreateToFinish = CountDownLatch(1)
+        val errorMessage = AtomicReference<String?>()
+        val controller = NativePlayerController(
+            host = host,
+            nativeCreate = { _, _, _, _, _, _, _, _, _, sink ->
+                sink.onPlayerEvent("nativeOpeningTimedOut", 0.0)
+                allowCreateToFinish.await()
+                42L
+            },
+            nativeDispose = {},
+            isHostDisplayable = { true },
+            resolveHostView = { 1L },
+        )
+
+        try {
+            controller.attach(
+                sourceUrl = "https://example.invalid/video.mp4",
+                sourceHeaders = emptyMap(),
+                playWhenReady = true,
+                initialPositionMs = 0L,
+                decoderPriority = 0,
+                nvidiaRtxSuperResolutionEnabled = false,
+                onError = { message ->
+                    errorMessage.set(message)
+                    errorReported.countDown()
+                },
+            )
+            assertTrue(errorReported.await(2, TimeUnit.SECONDS))
+            assertEquals("The player controls did not finish loading.", errorMessage.get())
+            assertEquals(0, nativePaints.get())
+        } finally {
+            controller.dispose()
+            allowCreateToFinish.countDown()
+        }
     }
 
     @Test

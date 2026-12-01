@@ -630,7 +630,12 @@ fun MetaDetailsScreen(
             }
             if (boardBackdrop != null) {
                 LaunchedEffect(boardBackdrop, boardArt) { boardBackdrop.base = boardArt }
-                ShellBackdrop(boardBackdrop, showArtwork = boardShowsArtwork)
+                ShellBackdrop(
+                    controller = boardBackdrop,
+                    showArtwork = boardShowsArtwork,
+                    awaitingArtwork = boardShowsArtwork && displayedMeta == null &&
+                        (uiState.isLoading || uiState.errorMessage == null),
+                )
             }
             if (boardLayout) {
                 val boardDominantOn = detailBackgroundMode == MetaScreenBackgroundMode.DominantColor

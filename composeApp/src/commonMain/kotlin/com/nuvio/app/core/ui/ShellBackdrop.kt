@@ -59,6 +59,7 @@ import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNot
 
 /**
  * Which artwork the ambient backdrop shows. Each screen sets [base] to one stable title
@@ -125,9 +126,11 @@ private const val BackdropFocusDebounceMs = 250L
 /** How long a page may have no artwork before the backdrop falls back to the mesh. */
 internal const val BackdropClearDebounceMs = 1500L
 
-/** The artwork the most recent [ShellBackdrop] showed, so the next page can open on it. */
+/** The rendered artwork, kept independently of the blur cache so another page can open on it. */
 internal object LastShownBackdrop {
-    var url: String? = null
+    data class Artwork(val url: String, val bitmap: ImageBitmap)
+
+    var artwork: Artwork? = null
 }
 
 private val artworkScrim = Brush.verticalGradient(
@@ -162,33 +165,31 @@ fun ShellBackdrop(
     controller: BackdropFocusController,
     modifier: Modifier = Modifier,
     showArtwork: Boolean = true,
+    awaitingArtwork: Boolean = false,
 ) {
     val amoled = MaterialTheme.colorScheme.background == Color.Black
-    // A page opening before its own artwork is known (Details while its meta loads) starts on the
-    // artwork already on screen, then crossfades once its own is ready. A page that never gets one
-    // falls back to the mesh after [BackdropClearDebounceMs].
-    var settledUrl by remember { mutableStateOf(controller.target ?: LastShownBackdrop.url.takeIf { showArtwork }) }
-    LaunchedEffect(controller) {
+    val previousArtwork = remember { LastShownBackdrop.artwork.takeIf { showArtwork } }
+    var settledUrl by remember { mutableStateOf(controller.target ?: previousArtwork?.url) }
+    LaunchedEffect(controller, awaitingArtwork) {
         snapshotFlow { controller.target }
-            // A page has no lead title for a moment while it reloads (Search switching to a service
-            // filter and back). Keep the shown artwork through that gap, so the backdrop goes art→art
-            // instead of dipping to the mesh and back. Only a lasting null clears it.
+            // Keep the previous artwork even if Details metadata exceeds the ordinary clear delay.
+            .filterNot { it == null && awaitingArtwork }
             .debounce { if (it == null) BackdropClearDebounceMs else BackdropFocusDebounceMs }
             .distinctUntilChanged()
             .collect { settledUrl = it }
     }
 
     val loaded = rememberArtworkBackdrop(settledUrl.takeIf { showArtwork })
-    // Hold the previous artwork while the next one loads, so focus changes crossfade art→art. A page
-    // opening on artwork already blurred and cached starts on it rather than fading in from black
-    // (entering the party page, or coming back to Details, flashed black first).
-    var shown by remember { mutableStateOf(loaded) }
+    // Prefer a ready destination image. Otherwise begin on the rendered source artwork and
+    // retain it until the destination image is ready, including when its URL is known on entry.
+    var shown by remember { mutableStateOf(loaded ?: previousArtwork?.bitmap) }
     LaunchedEffect(settledUrl, loaded, showArtwork) {
-        if (settledUrl == null || !showArtwork) {
+        val url = settledUrl
+        if (url == null || !showArtwork) {
             shown = null
         } else if (loaded != null) {
             shown = loaded
-            LastShownBackdrop.url = settledUrl
+            LastShownBackdrop.artwork = LastShownBackdrop.Artwork(url, loaded)
         }
     }
 

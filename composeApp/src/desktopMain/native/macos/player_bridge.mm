@@ -47,6 +47,7 @@
 #endif
 
 static constexpr double kMaxVolumePercent = 200.0;
+static constexpr double kControlsFirstPaintTimeoutSeconds = 12.0;
 
 @class PlayerMetalView;
 @class MpvWebPlayer;
@@ -136,6 +137,7 @@ static constexpr double kMaxVolumePercent = 200.0;
 - (void)shutdown;
 - (void)setStaging:(BOOL)staging;
 - (void)revealAfterFirstPaintAnimated:(BOOL)animated;
+- (void)failIfControlsHaveNotPainted;
 - (void)adoptEmbeddedContainer:(NSView *)container;
 - (void)updateEmbeddedBounds:(const double *)bounds visible:(BOOL)visible;
 - (NSRect)embeddedFrame;
@@ -1236,9 +1238,11 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     if (!staging) {
         _awaitingFirstPaint = YES;
         __weak MpvWebPlayer *weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [weakSelf revealAfterFirstPaintAnimated:YES];
-        });
+        dispatch_after(
+            dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kControlsFirstPaintTimeoutSeconds * NSEC_PER_SEC)),
+            dispatch_get_main_queue(), ^{
+                [weakSelf failIfControlsHaveNotPainted];
+            });
     }
     [_hostView setPostsFrameChangedNotifications:YES];
     [_hostView setPostsBoundsChangedNotifications:YES];
@@ -2225,6 +2229,19 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
             _pendingControlsJson = nil;
         }
     }];
+}
+
+- (void)failIfControlsHaveNotPainted {
+    if (!_awaitingFirstPaint) return;
+    _awaitingFirstPaint = NO;
+    // Keep the host small so Compose can show its playback error. A late firstPaint must not
+    // expand the native surface over that error or expose an unpainted controls page.
+    if (_mpv) {
+        int pause = 1;
+        mpv_set_property_async(_mpv, 0, "pause", MPV_FORMAT_FLAG, &pause);
+        _cachedPaused.store(true);
+    }
+    [self sendPlayerEvent:@"nativeOpeningTimedOut" value:0];
 }
 
 - (void)revealAfterFirstPaintAnimated:(BOOL)animated {

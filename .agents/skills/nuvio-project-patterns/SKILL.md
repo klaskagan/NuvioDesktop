@@ -121,6 +121,10 @@ match the design".
 - **Ambient backdrops** (`ShellBackdrop`): create the page's `BackdropFocusController(artwork)` with
   the artwork it already knows. Without it the page opened on black and faded in (party page,
   returning to Details), even with the blurred image cached.
+  When the destination artwork is uncached, retain the previous rendered bitmap until the
+  destination's blur is ready. Cinematic Details also retains that bitmap while metadata is
+  pending, since a slow load can outlast the normal mesh fallback timer. Regression:
+  `ShellBackdropUiTest.cinematicBackdropKeepsRenderedArtworkAcrossSlowMetadataAndUncachedEntry`.
   A redesigned surface still honours the feature's own settings: the Details board ignored
   Settings → Details page → Background Mode from the board redesign until 29 Nov 2026. On the
   board Cinematic = blurred artwork, Dominant Color = the artwork's main colour, Normal = the
@@ -147,6 +151,15 @@ match the design".
 - **Library button state** reads `LibraryRepository.isSavedByDefault`: in the list its toggle
   adds to (Trakt's watchlist), not in any list. Status trackers (WeTrakr, Simkl) count any status,
   because their toggle clears every status.
+  For Trakt, an automatic refresh request can return while an existing refresh is still
+  publishing snapshots. Keep the membership write and its rollback under the repository's
+  refresh mutex so a pre-write snapshot cannot restore a removed title. To check this,
+  hold a mocked watchlist GET with a saved title, request removal, release the GET and
+  assert that the removal posts after the refresh and the title stays absent.
+- **Cast & crew data:** slow TMDB episode requests used to erase completed cast and network data
+  when the shared enrichment deadline expired. Keep completed results from each branch and use
+  addon data for the rest. Regression: `TmdbMetadataServiceTest.episode timeout keeps credits and
+  show details`.
 - **Board-only tab inputs:** anything only the board has (gallery images, the reviews
   source) is added in `boardContentArgs` in `MetaDetailsScreen.kt`. Tab visibility and
   tab content both read those args (`detailBoardItems` takes no separate `hasContent`).
@@ -255,6 +268,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `streamRowInfo` fields (`headline`, `details`, `releaseName`, `languages`) added to
   `PlayerControlSourceItem`, grouped by `quality`. Keep the existing keys (S subtitles, T/A audio, C sources,
   E episodes) unless the user changes them.
+- **Quality release selection:** keep the current release for its own resolution. Rank other
+  playable releases by the configured audio priority using Sources row language tags, then by
+  cache availability and provider order. A tagged download-only release cannot win over a
+  playable one. The regression in `PlayerRuntimeQualityTest` uses Russian, English and Polish
+  releases in one tier and checks that English wins until a playable Russian release is present.
 - **Edges and panels (29 Nov 2026):** the top row and the bar share one edge inset, `--hp` (40 from
   1024 wide). Side panels (`.side-panel`, `.subtitle-style-panel`) sit between the top buttons and
   the seek track (`--side-panel-top`, `--side-panel-bottom`) and never cover a control; `side-open`
@@ -301,6 +319,10 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   re-suppress the Compose opening when a source arrives, or hide the opening on `isLoading` alone.
   The page fades in over 0.25 s, and `nativeOpeningPainted` (Compose then grows the black host
   canvas to full size) is sent only when that fade completes (`revealAfterFirstPaintAnimated`).
+  The macOS first-paint deadline routes to the Compose playback error while the host stays small.
+  A timer that revealed the surface without WebKit's acknowledgement could show black before the
+  page painted. Late `firstPaint` after the deadline must leave the surface hidden. Regression:
+  `NativePlayerControllerTeardownTest.controlsPaintTimeoutReportsStartupErrorWithoutExpandingTheHost`.
   Sent at its start, the black host showed through the half-transparent page as a ~100 ms dark dip
   at the handoff (28 Nov 2026). The Compose opening reveals itself once its backdrop loads, so the
   backdrop uses `openingArtworkRequest` (no crossfade, `OpeningArtworkRequestTest`): the app's
@@ -334,6 +356,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   page covers it (open, see known bugs). The logo fill only moves forward
   across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
   rest with P2P progress or mpv's buffer percent; full once mpv is ready.
+- **Torrent startup:** metadata or route preparation can remain suspended when no peers are
+  reachable. Keep the startup deadline around the engine call so cancellation releases the
+  pending start. Carry the automatic-selection flag into the player so the configured fallback
+  can skip the failed hash across add-ons and keep the pending resume point. Verify timeout,
+  cancellation, successful startup and replacement with `PlayerP2pStartupTest`.
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
   because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and

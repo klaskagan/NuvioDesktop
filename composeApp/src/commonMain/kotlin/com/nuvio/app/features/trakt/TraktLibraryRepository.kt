@@ -222,33 +222,47 @@ object TraktLibraryRepository {
         if (TraktAuthRepository.isAuthenticated.value) {
             ensureFresh()
         }
-        val itemMembership = _uiState.value.membershipByContent[contentKey(item.id, item.type)].orEmpty()
-        val map = _uiState.value.listTabs.filter { it.isWritable }.associate { tab ->
+        return TraktMembershipSnapshot(listMembership = _uiState.value.writableMembership(item))
+    }
+
+    private fun TraktLibraryUiState.writableMembership(item: LibraryItem): Map<String, Boolean> {
+        val itemMembership = membershipByContent[contentKey(item.id, item.type)].orEmpty()
+        return listTabs.filter { it.isWritable }.associate { tab ->
             tab.key to itemMembership.contains(tab.key)
         }
-        return TraktMembershipSnapshot(listMembership = map)
     }
 
     suspend fun applyMembershipChanges(item: LibraryItem, changes: TraktMembershipChanges) {
         ensureLoaded()
         val headers = TraktAuthRepository.authorizedHeaders() ?: return
+        val account = TraktAuthRepository.historyAccount.value
         ensureFresh()
+        // Automatic refresh callers can return while a refresh is still publishing snapshots.
+        // Wait for that refresh before applying the write so it cannot restore pre-write membership.
+        refreshMutex.withLock {
+            if (account != TraktAuthRepository.historyAccount.value) return
+            applyMembershipChangesLocked(headers, item, changes)
+        }
+    }
 
-        val current = getMembershipSnapshot(item).listMembership
-        val writableKeys = _uiState.value.listTabs.filter { it.isWritable }.map { it.key }.toSet()
-        val desired = changes.desiredMembership.filterKeys { it in writableKeys }
-        val keys = (current.keys + desired.keys).distinct()
+    private suspend fun applyMembershipChangesLocked(
+        headers: Map<String, String>,
+        item: LibraryItem,
+        changes: TraktMembershipChanges,
+    ) {
         val previousState = _uiState.value
+        val current = previousState.writableMembership(item)
+        val desired = changes.desiredMembership.filterKeys(current::containsKey)
 
-        _uiState.value = applyOptimisticMembershipChanges(
+        val optimisticState = applyOptimisticMembershipChanges(
             state = previousState,
             item = item,
             desiredMembership = desired,
         )
+        _uiState.value = optimisticState
 
         try {
-            for (key in keys) {
-                val before = current[key] == true
+            for ((key, before) in current) {
                 val after = desired[key] == true
                 if (before == after) continue
 
@@ -269,7 +283,8 @@ object TraktLibraryRepository {
                 }
             }
         } catch (error: Throwable) {
-            _uiState.value = previousState
+            // A profile switch can replace the optimistic state while the request is in flight.
+            _uiState.compareAndSet(optimisticState, previousState)
             throw error
         }
     }

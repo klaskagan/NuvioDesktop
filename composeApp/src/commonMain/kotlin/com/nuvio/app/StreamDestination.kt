@@ -191,6 +191,7 @@ internal fun StreamDestination(
         resolvedResumePositionMs: Long?,
         resolvedResumeProgressFraction: Float?,
         replaceStreamRoute: Boolean,
+        isAutoPlay: Boolean,
     ) {
         val infoHash = stream.p2pInfoHash ?: return
         val sentinelUrl = p2pSentinelUrl(infoHash, stream.p2pFileIdx)
@@ -256,6 +257,7 @@ internal fun StreamDestination(
             contentLanguage = resolveLaunchContentLanguage(),
             sourceFilename = stream.behaviorHints.filename,
             stream = stream,
+            sourceAutoSelected = isAutoPlay,
         )
 
         autoPlayNavigationStarted = replaceStreamRoute
@@ -302,6 +304,7 @@ internal fun StreamDestination(
             resolvedResumePositionMs = resolvedResumePositionMs,
             resolvedResumeProgressFraction = resolvedResumeProgressFraction,
             replaceStreamRoute = replaceStreamRoute,
+            isAutoPlay = isAutoPlay,
         )
     }
 
@@ -959,6 +962,7 @@ internal fun StreamDestination(
                         resolvedResumePositionMs = pending.resumePositionMs,
                         resolvedResumeProgressFraction = pending.resumeProgressFraction,
                         replaceStreamRoute = pending.replaceStreamRoute,
+                        isAutoPlay = pending.isAutoPlay,
                     )
                 },
                 onDismiss = {
