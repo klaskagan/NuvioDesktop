@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A page rebuilt on Back restores its list by index, but conditional items above (Continue
  * watching, the hero slot, a seasonal row) can be missing for the first frames and appear a moment
  * later. The index then points one row too far. This also saves the first visible item's key and
- * re-applies the saved index until that key is on top again, the user scrolls, or [settleMillis]
+ * re-applies the saved index and offset until that key is on top at that offset again, the user scrolls, or [settleMillis]
  * passes.
  */
 @Composable
@@ -29,7 +29,7 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
         if (savedKey != null) {
             val index = anchorIndex
             val offset = anchorOffset
-            var appliedForCount = -1
+            var appliedFor: Pair<Int, Int>? = null // item count, visible content size
             var applying = false
             withTimeoutOrNull(settleMillis) {
                 snapshotFlow { listState.isScrollInProgress to listState.layoutInfo }.first { (scrolling, info) ->
@@ -37,12 +37,15 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
                     when {
                         scrolling && !applying -> true // the user took over
                         first == null -> false
-                        first.key.toString() == savedKey -> true
+                        first.key.toString() == savedKey && listState.firstVisibleItemScrollOffset == offset -> true
                         else -> {
-                            // Re-apply once per item count: a late item above changes the count.
+                            // Re-apply once per item count and anchor size: a late item above changes the
+                            // count, and an item that fills in later (Details' tab content) is first
+                            // too short to hold the saved offset, so the offset was clamped.
                             // scrollToItem, not requestScrollToItem: nothing else triggers a remeasure.
-                            if (info.totalItemsCount != appliedForCount) {
-                                appliedForCount = info.totalItemsCount
+                            val state = info.totalItemsCount to info.visibleItemsInfo.sumOf { it.size }
+                            if (state != appliedFor) {
+                                appliedFor = state
                                 applying = true
                                 // Layout info arrives during measure; scroll on the next frame instead.
                                 try {
