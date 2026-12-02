@@ -3394,19 +3394,20 @@ const renderOpeningOverlay = suppress => {
   const resumeText = resumeMs > 0
     ? String(moments().resumeTemplate || "Resuming from {time}").replace("{time}", formatTime(resumeMs))
     : "";
-  openingResume.textContent = resumeText;
-  openingResume.hidden = !resumeText;
+  // The old text stays while the pill fades out, so it does not collapse empty first.
+  if (resumeText) openingResume.textContent = resumeText;
+  openingResume.classList.toggle("concealed", !resumeText);
   const offerSources = Boolean(sourceStatus && state.showSources);
   openingChooseSourceLabel.textContent = moments().chooseSourceLabel || "Choose source";
-  openingChooseSource.hidden = !offerSources;
+  openingChooseSource.classList.toggle("concealed", !offerSources);
   openingChooseSource.tabIndex = showOpening && offerSources ? 0 : -1;
-  openingExtras.hidden = !(resumeText || offerSources);
+  openingExtras.classList.toggle("concealed", !(resumeText || offerSources));
   openingOverlay.classList.toggle("switching-source", Boolean(sourceStatus));
   // Choose source opens the Sources panel over the opening (and over the error card).
   root.classList.toggle("sources-over-moment", activeModal === "sources" && (showOpening || Boolean(playbackErrorText())));
-  openingMessage.textContent = statusText;
-  openingStatus.hidden = !(statusText || showHorizontalProgress);
-  openingProgressTrack.hidden = !showHorizontalProgress;
+  if (statusText) openingMessage.textContent = statusText;
+  openingStatus.classList.toggle("concealed", !(statusText || showHorizontalProgress));
+  openingProgressTrack.classList.toggle("concealed", !showHorizontalProgress);
   openingProgressBar.style.width = `${(progress || 0) * 100}%`;
 
   maybeReportFirstPaint(showOpening, artworkUrl, logoUrl);
