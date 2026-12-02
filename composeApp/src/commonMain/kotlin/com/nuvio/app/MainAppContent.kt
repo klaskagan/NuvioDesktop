@@ -838,7 +838,7 @@ internal fun MainAppContent(
                     is AppDeepLink.Meta -> {
                         activateTab(AppScreenTab.Home)
                         val routeTitle = runCatching {
-                            MetaDetailsRepository.fetch(deepLink.type, deepLink.id)?.name
+                            MetaDetailsRepository.fetch(deepLink.type, deepLink.id, userInitiated = true)?.name
                         }.getOrNull().orEmpty().ifBlank { detailsFallbackTitle }
                         navController.navigate(
                             DetailRoute(

@@ -484,4 +484,46 @@ class TmdbMetadataServiceTest {
         assertEquals("Chibi Maruko-chan", titles[57775])
         assertEquals("One Piece", titles[37854])
     }
+
+    @Test
+    fun `season enrichment order puts first and latest seasons ahead of the rest`() {
+        assertEquals(listOf(1, 54, 53, 52, 2), orderSeasonsForEnrichment(listOf(1, 2, 52, 53, 54)))
+        assertEquals(listOf(0, 1), orderSeasonsForEnrichment(listOf(1, 0)))
+        assertEquals(listOf(1, 3, 2), orderSeasonsForEnrichment(listOf(3, 1, 2, 1)))
+        assertEquals(listOf(1, 4, 3, 2, 0), orderSeasonsForEnrichment(listOf(0, 1, 2, 3, 4)))
+    }
+
+    @Test
+    fun `late episode enrichment merges into a meta without touching other fields`() {
+        val meta = MetaDetails(
+            id = "tt1",
+            type = "series",
+            name = "Soap",
+            videos = listOf(
+                MetaVideo(id = "tt1:1:1", title = "Episode 1", season = 1, episode = 1),
+                MetaVideo(id = "tt1:2:1", title = "Episode 1", season = 2, episode = 1),
+            ),
+        )
+        val episodes = mapOf(
+            (2 to 1) to TmdbEpisodeEnrichment(
+                title = "Real title",
+                overview = "Overview",
+                thumbnail = "still",
+                airDate = null,
+                runtimeMinutes = 44,
+            ),
+        )
+
+        val result = TmdbMetadataService.applyEnrichment(
+            meta = meta,
+            enrichment = null,
+            episodeMap = episodes,
+            settings = TmdbSettings(enabled = true),
+        )
+
+        assertEquals("Episode 1", result.videos[0].title)
+        assertEquals("Real title", result.videos[1].title)
+        assertEquals("still", result.videos[1].thumbnail)
+        assertEquals("Soap", result.name)
+    }
 }
