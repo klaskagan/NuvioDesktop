@@ -19,9 +19,18 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.click
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.app.AppKeyboardShortcuts
 import com.nuvio.app.AppScreenTab
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.settings.SettingsPage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import org.junit.After
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -51,19 +60,48 @@ class CommandPaletteTest {
         AppKeyboardShortcuts.claimModalKeys(null)
     }
 
+    // Fake title search: every query it was asked, and what it answers after [titleDelayMs].
+    private val titleQueries = mutableListOf<Pair<String, PaletteScope>>()
+    private var titleDelayMs = 0L
+    private var titleAnswer: (String) -> List<MetaPreview> = { emptyList() }
+    private val copied = mutableListOf<String>()
+
+    private fun title(name: String, year: String = "2008") = MetaPreview(id = "tt-$name", type = "movie", name = name, releaseInfo = year)
+
     private fun SkikoComposeUiTest.showPalette() {
         setContent {
-            CommandPalette(
-                state = state,
-                surface = Color(0xFF1C1E22),
-                goTo = goTo,
-                settingsItems = { query -> settings.filter { paletteMatchScore(it.label, query) != null } },
-                onRun = { ran += it },
-                onSearchEverything = { q, scope -> handedOff += q to scope },
-            )
+            val clipboard = object : ClipboardManager {
+                override fun getText(): AnnotatedString? = null
+                override fun setText(annotatedString: AnnotatedString) { copied += annotatedString.text }
+            }
+            CompositionLocalProvider(LocalClipboardManager provides clipboard) {
+                CommandPalette(
+                    state = state,
+                    surface = Color(0xFF1C1E22),
+                    goTo = goTo,
+                    settingsItems = { query -> settings.filter { paletteMatchScore(it.label, query) != null } },
+                    onRun = { ran += it },
+                    onSearchEverything = { q, scope -> handedOff += q to scope },
+                    titleSearch = { q, scope ->
+                        flow {
+                            titleQueries += q to scope
+                            delay(titleDelayMs)
+                            emit(PaletteTitles(titleAnswer(q), finished = true))
+                        }
+                    },
+                )
+            }
         }
         runOnIdle { state.open() }
         settle()
+    }
+
+    /** Types [text] one key at a time on a held clock, [gapMs] apart. */
+    private fun SkikoComposeUiTest.typeSlowly(text: String, gapMs: Long) {
+        text.forEach { c ->
+            onNodeWithTag("command_palette_field").performTextInput(c.toString())
+            mainClock.advanceTimeBy(gapMs)
+        }
     }
 
     private fun SkikoComposeUiTest.settle() {
@@ -179,6 +217,100 @@ class CommandPaletteTest {
         key(Key.Enter)
         assertTrue(ran.isEmpty())
         assertTrue(state.isOpen)
+    }
+
+    @Test fun titlesWaitForTheLastKeyAndOnlyTheLatestQueryAnswers() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        titleDelayMs = 400
+        titleAnswer = { q -> listOf(title(if (q == "dar") "Stale Dar Result" else "The Dark Knight")) }
+        showPalette()
+        mainClock.autoAdvance = false
+        typeSlowly("dar", gapMs = 100)
+        // 100 ms after the last key: still inside the 150 ms wait, nothing asked yet.
+        assertTrue(titleQueries.isEmpty())
+        mainClock.advanceTimeBy(100)
+        assertEquals(listOf("dar" to PaletteScope.All), titleQueries)
+        // A key while "dar" is still answering cancels it: its answer never shows.
+        typeSlowly("k", gapMs = 0)
+        mainClock.advanceTimeBy(2_000)
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertEquals(listOf("dar" to PaletteScope.All, "dark" to PaletteScope.All), titleQueries)
+        onNodeWithText("Stale Dar Result").assertDoesNotExist()
+        onNodeWithTag("command_palette_row_title:movie:tt-The Dark Knight").assertIsSelected()
+        onNodeWithText("2008 · Film").assertExists()
+    }
+
+    @Test fun placeholdersShowOnlyWhenTitlesTakeLongerThan200ms() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        titleDelayMs = 1_000
+        titleAnswer = { listOf(title("Liberal Arts", "2012")) }
+        showPalette()
+        mainClock.autoAdvance = false
+        typeSlowly("lib", gapMs = 0)
+        mainClock.advanceTimeBy(160)
+        // Library (a local place) shows on the first key, the titles are not due yet.
+        onNodeWithTag("command_palette_row_goto:library").assertExists()
+        onAllNodesWithTag("command_palette_title_placeholder").assertCountEquals(0)
+        mainClock.advanceTimeBy(80)
+        onAllNodesWithTag("command_palette_title_placeholder").assertCountEquals(PaletteTitlePlaceholders)
+        onNodeWithTag("command_palette_titles_spinner").assertExists()
+        mainClock.advanceTimeBy(1_500)
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onAllNodesWithTag("command_palette_title_placeholder").assertCountEquals(0)
+        onNodeWithText("Liberal Arts").assertExists()
+    }
+
+    @Test fun aHighlightTheUserMovedStaysPutWhenTitlesArrive() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        titleDelayMs = 1_000
+        titleAnswer = { listOf(title("Liberal Arts"), title("Libertine")) }
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput("lib")
+        mainClock.advanceTimeBy(50)
+        key(Key.DirectionDown) // from Library to Search everything
+        onNodeWithTag("command_palette_search_everything").assertIsSelected()
+        mainClock.advanceTimeBy(2_000)
+        waitForIdle()
+        onNodeWithText("Libertine").assertExists()
+        onNodeWithTag("command_palette_search_everything").assertIsSelected()
+    }
+
+    @Test fun enterOpensATitleAndCommandCCopiesIt() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        titleAnswer = { (1..8).map { title("Dark $it") } }
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput("dark")
+        settle()
+        // Five titles under the Top hit, and Search everything says how many more Search has.
+        onNodeWithText("2 more titles in Search").assertExists()
+        onNodeWithText("Copy title").assertExists()
+        onNodeWithTag("command_palette_field").performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.C) } }
+        mainClock.advanceTimeBy(300)
+        assertEquals(listOf("Dark 1 (2008)"), copied)
+        onNodeWithText("Copied").assertExists()
+        assertTrue(state.isOpen)
+        key(Key.Enter)
+        assertEquals(listOf<PaletteTarget>(PaletteTarget.Title(title("Dark 1"))), ran)
+    }
+
+    @Test fun theMoviesScopeAsksForMoviesAndHandsItToSearch() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        titleAnswer = { listOf(title("The Dark Knight")) }
+        showPalette()
+        key(Key.DirectionRight)
+        onNodeWithTag("command_palette_field").performTextInput("the")
+        settle()
+        assertEquals(listOf("the" to PaletteScope.Movies), titleQueries)
+        onNodeWithText("Movies").assertExists()
+        onNodeWithText("Search movies for “the”").assertExists()
+        key(Key.Tab)
+        assertEquals(listOf("the" to PaletteScope.Movies), handedOff)
+    }
+
+    @Test fun theSettingsScopeNeverSearchesTitles() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        showPalette()
+        key(Key.DirectionLeft)
+        onNodeWithTag("command_palette_field").performTextInput("sub")
+        settle()
+        assertTrue(titleQueries.isEmpty())
+        onNodeWithTag("command_palette_row_rail:Subtitles").assertExists()
     }
 
     @Test fun clickingARowRunsIt() = runDesktopComposeUiTest(width = 1360, height = 850) {

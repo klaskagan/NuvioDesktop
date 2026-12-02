@@ -1,6 +1,8 @@
 package com.nuvio.app.features.palette
 
 import com.nuvio.app.AppScreenTab
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.search.SearchTitleType
 import com.nuvio.app.features.settings.SettingsPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,6 +64,46 @@ class CommandPaletteModelsTest {
         val onPage = setting("Font").copy(key = "setting:font", subtitle = "Watch › Subtitles")
         val sections = buildPaletteSections("subtit", PaletteScope.All, emptyList(), listOf(other, onPage))
         assertEquals(listOf("Font", "Playback"), sections.rows.map { it.label })
+    }
+
+    private fun title(name: String, type: String = "movie", year: String? = null, rating: String? = null) =
+        MetaPreview(id = "tt-$name", type = type, name = name, releaseInfo = year, imdbRating = rating)
+
+    @Test fun titleRowsShowYearTypeAndScoreAndCopyAsTitleAndYear() {
+        val bear = title("The Bear", type = "series", year = "2022", rating = "8.5")
+        assertEquals("2022 · Series · ★ 8.5", bear.toPaletteItem("Film", "Series").subtitle)
+        assertEquals("1972 · Film", title("The Godfather", year = "1972").toPaletteItem("Film", "Series").subtitle)
+        assertEquals("The Bear (2022)", bear.paletteCopyText())
+        assertEquals("Untitled", title("Untitled").paletteCopyText())
+    }
+
+    @Test fun fiveTitlesShowUnderATitleThatLeadsAsTopHit() {
+        val titles = listOf("The Bear", "The Dark Knight", "The Godfather", "The Pitt", "The Terminal", "The Matrix", "The Thing")
+            .map { title(it).toPaletteItem("Film", "Series") }
+        val sections = buildPaletteSections("the", PaletteScope.All, emptyList(), emptyList(), titles)
+        assertEquals(listOf(PaletteGroup.TopHit, PaletteGroup.Titles), sections.map { it.group })
+        assertEquals("The Bear", sections[0].items.single().label)
+        assertEquals(listOf("The Dark Knight", "The Godfather", "The Pitt", "The Terminal", "The Matrix"), sections[1].items.map { it.label })
+        // Scoped to Movies: the heading is the scope, and nothing leads as Top hit.
+        assertEquals(listOf(PaletteGroup.Titles), buildPaletteSections("the", PaletteScope.Movies, emptyList(), emptyList(), titles).map { it.group })
+    }
+
+    @Test fun loadingTitlesHoldAPlaceholderGroupInTheirPlace() {
+        val sections = buildPaletteSections("lib", PaletteScope.All, listOf(place("Library")), emptyList(), titlesLoading = true)
+        assertEquals(listOf(PaletteGroup.TopHit, PaletteGroup.Titles), sections.map { it.group })
+        assertTrue(sections[1].loading)
+        assertTrue(sections[1].items.isEmpty())
+        // Settings never searches titles, so it never waits for them.
+        assertTrue(buildPaletteSections("lib", PaletteScope.Settings, emptyList(), emptyList(), titlesLoading = true).isEmpty())
+    }
+
+    @Test fun titleTypesSplitLikeSearchTabs() {
+        assertEquals(SearchTitleType.Movies, PaletteScope.Movies.titleType)
+        assertNull(PaletteScope.All.titleType)
+        assertTrue(SearchTitleType.Movies.matches("movie"))
+        assertTrue(SearchTitleType.Shows.matches("series"))
+        assertTrue(SearchTitleType.Shows.matches("tv"))
+        assertTrue(!SearchTitleType.Shows.matches("Movie"))
     }
 
     @Test fun scopesWrapBothWays() {

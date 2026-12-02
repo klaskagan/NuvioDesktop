@@ -3,6 +3,9 @@ package com.nuvio.app.features.palette
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.features.home.HomeTab
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.search.SearchTitleType
+import com.nuvio.app.features.search.releaseYear
 import com.nuvio.app.features.settings.SettingsPage
 import com.nuvio.app.features.settings.SettingsSearchTarget
 
@@ -18,6 +21,17 @@ internal enum class PaletteScope {
 
     fun next(): PaletteScope = entries[(ordinal + 1) % entries.size]
     fun previous(): PaletteScope = entries[(ordinal - 1 + entries.size) % entries.size]
+
+    /** The title type a search in this scope asks for (null: both). */
+    val titleType: SearchTitleType?
+        get() = when (this) {
+            Movies -> SearchTitleType.Movies
+            Shows -> SearchTitleType.Shows
+            else -> null
+        }
+
+    /** Settings never searches titles, so it sends no network request. */
+    val searchesTitles: Boolean get() = this != Settings
 }
 
 /** Result groups, in the order they show (design "Typing · mixed results"). */
@@ -32,6 +46,8 @@ internal sealed interface PaletteTarget {
     data class SettingsRailPage(val page: SettingsPage) : PaletteTarget
     /** A row of the setting registry: opens the page that holds it. */
     data class Setting(val target: SettingsSearchTarget) : PaletteTarget
+    /** A title from Search: opens its Details. */
+    data class Title(val meta: MetaPreview) : PaletteTarget
 }
 
 internal data class PaletteItem(
@@ -43,9 +59,46 @@ internal data class PaletteItem(
     val icon: ImageVector? = null,
     /** Other words that find the item (lowercase), searched only after the label. */
     val keywords: String = "",
+    /** A title's poster, shown instead of [icon]. */
+    val poster: String? = null,
 )
 
-internal data class PaletteSection(val group: PaletteGroup, val items: List<PaletteItem>)
+/** [loading]: the Titles group while its search runs, drawn as placeholder rows (design "Loading titles"). */
+internal data class PaletteSection(val group: PaletteGroup, val items: List<PaletteItem>, val loading: Boolean = false)
+
+/** Titles listed under the Top hit, and the placeholder rows that stand in for them while they load. */
+internal const val PaletteTitlesLimit = 5
+internal const val PaletteTitlePlaceholders = 3
+
+/** One answer of the palette's title search: Search's ranked results, and whether more are coming. */
+internal data class PaletteTitles(val results: List<MetaPreview>, val finished: Boolean)
+
+/** Titles wait this long after the last key before searching (design "Loading titles"). */
+internal const val PaletteTitleDebounceMs = 150L
+
+/** Placeholder rows show only when the answer takes longer than this after the last key. */
+internal const val PaletteTitlePlaceholderDelayMs = 200L
+
+/** "The Bear (2022)": what ⌘C copies from a highlighted title. */
+internal fun MetaPreview.paletteCopyText(): String = releaseYear()?.let { "$name ($it)" } ?: name
+
+/** A title row: poster, then "2022 · Series · ★ 8.5" (design "Typing · titles"). */
+internal fun MetaPreview.toPaletteItem(filmLabel: String, seriesLabel: String): PaletteItem {
+    val rating = (imdbRating?.toDoubleOrNull() ?: sortRating)?.takeIf { it > 0.0 }
+    val subtitle = listOfNotNull(
+        releaseYear()?.toString(),
+        if (SearchTitleType.Movies.matches(type)) filmLabel else seriesLabel,
+        rating?.let { "★ " + (kotlin.math.round(it * 10) / 10).toString() },
+    ).joinToString(" · ")
+    return PaletteItem(
+        key = "title:$type:$id",
+        label = name,
+        group = PaletteGroup.Titles,
+        target = PaletteTarget.Title(this),
+        subtitle = subtitle,
+        poster = poster,
+    )
+}
 
 internal const val PaletteGoToLimit = 4
 internal const val PaletteSettingsLimit = 6
@@ -88,6 +141,7 @@ internal fun buildPaletteSections(
     goTo: List<PaletteItem>,
     settingsMatches: List<PaletteItem>,
     titles: List<PaletteItem> = emptyList(),
+    titlesLoading: Boolean = false,
 ): List<PaletteSection> {
     if (query.isBlank()) return emptyList()
     fun ranked(items: List<PaletteItem>, limit: Int, keepUnmatched: Boolean = false) = items
@@ -103,11 +157,12 @@ internal fun buildPaletteSections(
         }
         .sortedWith(compareByDescending<Triple<PaletteItem, Int, Int>> { it.second }.thenBy { it.third })
         .take(limit)
-    val showTitles = scope != PaletteScope.Settings
+    val showTitles = scope.searchesTitles
     val showLocal = scope == PaletteScope.All
     val showSettings = scope == PaletteScope.All || scope == PaletteScope.Settings
-    // Titles keep Search's own order; only their Top hit claim uses the name score.
-    val titleRows = if (showTitles) titles.take(5).mapIndexed { index, item ->
+    // Titles keep Search's own order; only their Top hit claim uses the name score. One more than
+    // the group lists, so five still show under a title that leads as Top hit.
+    val titleRows = if (showTitles) titles.take(PaletteTitlesLimit + 1).mapIndexed { index, item ->
         Triple(item, paletteMatchScore(item.label, query, item.keywords) ?: 0, index)
     } else emptyList()
     val goToRows = if (showLocal) ranked(goTo, PaletteGoToLimit) else emptyList()
@@ -122,9 +177,14 @@ internal fun buildPaletteSections(
         ?.takeIf { scope == PaletteScope.All || scope == PaletteScope.Settings }
     fun group(group: PaletteGroup, rows: List<Triple<PaletteItem, Int, Int>>) =
         rows.map { it.first }.filter { it != topHit }.takeIf { it.isNotEmpty() }?.let { PaletteSection(group, it) }
+    val titlesSection = if (showTitles && titlesLoading && titleRows.isEmpty()) {
+        PaletteSection(PaletteGroup.Titles, emptyList(), loading = true)
+    } else {
+        group(PaletteGroup.Titles, titleRows)?.let { it.copy(items = it.items.take(PaletteTitlesLimit)) }
+    }
     return listOfNotNull(
         topHit?.let { PaletteSection(PaletteGroup.TopHit, listOf(it)) },
-        group(PaletteGroup.Titles, titleRows),
+        titlesSection,
         group(PaletteGroup.GoTo, goToRows),
         group(PaletteGroup.Settings, settingRows),
     )

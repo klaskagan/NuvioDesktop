@@ -3607,4 +3607,10 @@
     <string name="palette_hint_scope">Scope</string>
     <string name="palette_hint_search_everything">Search everything</string>
     <string name="palette_hint_anywhere">anywhere</string>
+    <string name="palette_type_film">Film</string>
+    <string name="palette_type_series">Series</string>
+    <string name="palette_more_titles">%1$d more titles in Search</string>
+    <string name="palette_more_title_one">1 more title in Search</string>
+    <string name="palette_hint_copy_title">Copy title</string>
+    <string name="palette_hint_copied">Copied</string>
 </resources>

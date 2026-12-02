@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,8 +52,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -79,6 +83,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.AppKeyboardShortcuts
 import com.nuvio.app.OverlayEscapeHandler
+import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.containedScroll
 import com.nuvio.app.core.ui.redesignText
@@ -87,9 +92,16 @@ import com.nuvio.app.features.settings.desktop.settingsSearchMarked
 import com.nuvio.app.features.settings.desktop.settingsSearchTerms
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+
+/** The Search everything row's place in the keyboard order: always the last stop. */
+private const val SearchEverythingKey = "search-everything"
 
 /** How the palette was closed: only a click outside lets ⌘K bring the query back (within 10 s). */
 internal enum class PaletteDismissal { Escape, Picked, Toggle, ClickOutside }
@@ -142,6 +154,8 @@ internal fun CommandPalette(
     onRun: (PaletteTarget) -> Unit,
     onSearchEverything: (query: String, scope: PaletteScope) -> Unit,
     modifier: Modifier = Modifier,
+    /** Search's titles for a query in a scope. Collected after the debounce, cancelled by the next key. */
+    titleSearch: (query: String, scope: PaletteScope) -> Flow<PaletteTitles> = { _, _ -> emptyFlow() },
 ) {
     val visibility = state.visibility
     if (!visibility.currentState && !visibility.targetState) return
@@ -151,30 +165,85 @@ internal fun CommandPalette(
         mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length)))
     }
     var scope by remember(state.openCount) { mutableStateOf(PaletteScope.All) }
-    // −1: nothing highlighted (the empty field starts so, which keeps ← → for scopes).
-    var highlighted by remember(state.openCount) { mutableIntStateOf(if (state.initialQuery.isBlank()) -1 else 0) }
+    // The row the user moved to, by key, so titles arriving above it never move the highlight to
+    // another row. Null: the first row (nothing in an empty field, which keeps ← → for scopes).
+    var pinnedKey by remember(state.openCount) { mutableStateOf<String?>(null) }
     // A pointer that happens to rest over a row when the panel opens doesn't highlight it: hover
     // counts only once the pointer moves (it hid the ← → Scope hint on open).
     var pointerMoved by remember(state.openCount) { mutableStateOf(false) }
     val query = field.text
+    val trimmed = query.trim()
     val terms = remember(query) { settingsSearchTerms(query) }
 
+    // Titles: the latest answer and the query it answers. A new key restarts the effect, which
+    // cancels the older search, so an older answer can never replace a newer query.
+    var titles by remember(state.openCount) { mutableStateOf<Pair<Pair<String, PaletteScope>, PaletteTitles>?>(null) }
+    var placeholdersDue by remember(state.openCount) { mutableStateOf(false) }
+    val currentTitleSearch by rememberUpdatedState(titleSearch)
+    LaunchedEffect(state.openCount, trimmed, scope) {
+        placeholdersDue = false
+        if (trimmed.isEmpty() || !scope.searchesTitles) {
+            titles = null
+            return@LaunchedEffect
+        }
+        if (titles?.first == (trimmed to scope)) return@LaunchedEffect
+        val due = launch { delay(PaletteTitlePlaceholderDelayMs); placeholdersDue = true }
+        delay(PaletteTitleDebounceMs)
+        currentTitleSearch(trimmed, scope).collect { answer ->
+            titles = (trimmed to scope) to answer
+            if (answer.finished) due.cancel()
+        }
+        // A search that ended without answering found nothing.
+        if (titles?.first != (trimmed to scope)) titles = (trimmed to scope) to PaletteTitles(emptyList(), finished = true)
+        due.cancel()
+    }
+    val filmLabel = stringResource(Res.string.palette_type_film)
+    val seriesLabel = stringResource(Res.string.palette_type_series)
+    val currentTitles = titles?.takeIf { it.first == (trimmed to scope) }?.second
+    // Until placeholders are due, the previous query's titles stay, so a quick answer never flashes.
+    val shownTitles = when {
+        trimmed.isEmpty() || !scope.searchesTitles -> null
+        currentTitles != null -> currentTitles
+        !placeholdersDue -> titles?.takeIf { it.first.second == scope }?.second
+        else -> null
+    }
+    val titleItems = remember(shownTitles, filmLabel, seriesLabel) {
+        shownTitles?.results.orEmpty().map { it.toPaletteItem(filmLabel, seriesLabel) }
+    }
+    val titlesPending = scope.searchesTitles && trimmed.isNotEmpty() &&
+        (currentTitles == null || (!currentTitles.finished && currentTitles.results.isEmpty()))
+
     val settingRows = settingsItems(query)
-    val sections = remember(query, scope, goTo, settingRows) {
+    val sections = remember(query, scope, goTo, settingRows, titleItems, titlesPending, placeholdersDue) {
         if (query.isBlank()) {
             if (scope == PaletteScope.All) listOf(PaletteSection(PaletteGroup.GoTo, goTo.filter { it.target !is PaletteTarget.Folder })) else emptyList()
         } else {
-            buildPaletteSections(query, scope, goTo, settingRows)
+            val local = buildPaletteSections(query, scope, goTo, settingRows, titleItems)
+            // Placeholders wait 200 ms, unless nothing else would show (no empty panel, no
+            // "No matches" before the titles have answered).
+            if (titlesPending && (placeholdersDue || local.isEmpty())) {
+                buildPaletteSections(query, scope, goTo, settingRows, titleItems, titlesLoading = true)
+            } else local
         }
     }
     val rows = sections.rows
-    val showsSearchEverything = query.isNotBlank() && scope != PaletteScope.Settings && rows.isNotEmpty()
+    val showsSearchEverything = query.isNotBlank() && scope.searchesTitles && sections.isNotEmpty()
     // The Search everything row is the last keyboard stop (index rows.size).
-    val stops = rows.size + if (showsSearchEverything) 1 else 0
-    LaunchedEffect(query, scope) {
-        highlighted = if (query.isNotBlank() && stops > 0) 0 else -1
-    }
-    if (highlighted >= stops) highlighted = stops - 1
+    val stopKeys = rows.map { it.key } + if (showsSearchEverything) listOf(SearchEverythingKey) else emptyList()
+    val stops = stopKeys.size
+    LaunchedEffect(query, scope) { pinnedKey = null }
+    val highlighted = pinnedKey?.let { key -> stopKeys.indexOf(key).takeIf { it >= 0 } }
+        ?: if (query.isNotBlank() && stops > 0) 0 else -1
+    val highlight: (Int) -> Unit = { index -> pinnedKey = stopKeys.getOrNull(index) }
+    val shownTitleCount = sections.filter { it.group == PaletteGroup.Titles || it.group == PaletteGroup.TopHit }
+        .sumOf { section -> section.items.count { it.target is PaletteTarget.Title } }
+    val moreTitles = (currentTitles?.results?.size ?: 0) - shownTitleCount
+
+    val clipboard = LocalClipboardManager.current
+    var copiedAt by remember(state.openCount) { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    val highlightedTitle = (rows.getOrNull(highlighted)?.target as? PaletteTarget.Title)?.meta
+    LaunchedEffect(copiedAt) { if (copiedAt != null) { delay(1_200); copiedAt = null } }
+    LaunchedEffect(highlightedTitle) { copiedAt = null }
 
     val close: (PaletteDismissal) -> Unit = { how -> state.close(how, field.text) }
     val run: (Int) -> Unit = run@{ index ->
@@ -190,8 +259,16 @@ internal fun CommandPalette(
     val handleKey: (Key, Boolean) -> Boolean = handle@{ key, command ->
         if (!state.isOpen) return@handle false
         when (key) {
-            Key.DirectionDown -> { if (stops > 0) highlighted = (highlighted + 1).mod(stops); true }
-            Key.DirectionUp -> { if (stops > 0) highlighted = if (highlighted <= 0) stops - 1 else highlighted - 1; true }
+            Key.DirectionDown -> { if (stops > 0) highlight((highlighted + 1).mod(stops)); true }
+            Key.DirectionUp -> { if (stops > 0) highlight(if (highlighted <= 0) stops - 1 else highlighted - 1); true }
+            // ⌘C on a highlighted title copies "Title (Year)", unless query text is selected.
+            Key.C -> {
+                val title = highlightedTitle
+                if (!command || title == null || !field.selection.collapsed) return@handle false
+                clipboard.setText(AnnotatedString(title.paletteCopyText()))
+                copiedAt = TimeSource.Monotonic.markNow()
+                true
+            }
             Key.DirectionRight, Key.DirectionLeft -> {
                 // Scopes switch only in an empty field with nothing highlighted (owner, 1 Dec 2026).
                 if (query.isNotEmpty() || highlighted >= 0 || command) return@handle false
@@ -272,12 +349,18 @@ internal fun CommandPalette(
                     highlighted = highlighted,
                     query = query,
                     showsSearchEverything = showsSearchEverything,
+                    moreTitles = moreTitles,
                     maxHeight = windowHeight * 0.6f,
                     hoverEnabled = pointerMoved,
-                    onHover = { highlighted = it },
+                    onHover = highlight,
                     onRun = run,
                 )
-                PaletteFooter(showScopeHint = query.isEmpty() && highlighted < 0, canSearchEverything = scope != PaletteScope.Settings)
+                PaletteFooter(
+                    showScopeHint = query.isEmpty() && highlighted < 0,
+                    canSearchEverything = scope.searchesTitles,
+                    showCopyHint = highlightedTitle != null,
+                    copied = copiedAt != null,
+                )
             }
         }
     }
@@ -359,6 +442,7 @@ private fun PaletteResults(
     highlighted: Int,
     query: String,
     showsSearchEverything: Boolean,
+    moreTitles: Int,
     maxHeight: androidx.compose.ui.unit.Dp,
     hoverEnabled: Boolean,
     onHover: (Int) -> Unit,
@@ -374,7 +458,7 @@ private fun PaletteResults(
         for (section in sections) {
             position++ // label
             if (highlighted < seen + section.items.size) { position += highlighted - seen; break }
-            position += section.items.size
+            position += if (section.loading) PaletteTitlePlaceholders else section.items.size
             seen += section.items.size
         }
         val visible = listState.layoutInfo.visibleItemsInfo
@@ -412,7 +496,11 @@ private fun PaletteResults(
         },
         query.trim(),
     )
-    val everythingSub = stringResource(Res.string.palette_search_everything_sub)
+    val everythingSub = when {
+        moreTitles == 1 -> stringResource(Res.string.palette_more_title_one)
+        moreTitles > 1 -> stringResource(Res.string.palette_more_titles, moreTitles)
+        else -> stringResource(Res.string.palette_search_everything_sub)
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).containedScroll().testTag("command_palette_results"),
@@ -421,11 +509,32 @@ private fun PaletteResults(
         var index = 0
         sections.forEach { section ->
             item(key = "label:${section.group}", contentType = "label") {
-                Text(
-                    groupLabels.getValue(section.group),
-                    style = redesignText(12.5.sp, FontWeight.SemiBold, RedesignColors.textMuted),
-                    modifier = Modifier.animateItem().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
-                )
+                Row(
+                    Modifier.animateItem().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        groupLabels.getValue(section.group),
+                        style = redesignText(12.5.sp, FontWeight.SemiBold, RedesignColors.textMuted),
+                    )
+                    AnimatedVisibility(section.loading, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(13.dp).testTag("command_palette_titles_spinner"),
+                            color = Color(0xFFF5F6F7),
+                            trackColor = Color.White.copy(alpha = 0.18f),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                }
+            }
+            if (section.loading) {
+                // Design "Loading titles": three placeholder rows shaped like title rows.
+                listOf(0.42f to 0.26f, 0.34f to 0.30f, 0.48f to 0.22f).forEachIndexed { i, (first, second) ->
+                    item(key = "placeholder:$i", contentType = "placeholder") {
+                        PaletteRowPlaceholder(first, second, Modifier.animateItem().testTag("command_palette_title_placeholder"))
+                    }
+                }
             }
             section.items.forEach { item ->
                 val rowIndex = index++
@@ -434,6 +543,8 @@ private fun PaletteResults(
                         label = settingsSearchMarked(item.label, terms),
                         subtitle = item.subtitle,
                         icon = item.icon,
+                        poster = item.poster,
+                        isTitle = item.target is PaletteTarget.Title,
                         selected = rowIndex == highlighted,
                         tag = "command_palette_row_${item.key}",
                         hoverEnabled = hoverEnabled,
@@ -474,6 +585,8 @@ private fun PaletteRow(
     onHover: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    poster: String? = null,
+    isTitle: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -490,7 +603,19 @@ private fun PaletteRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
+        if (isTitle) {
+            // A title's poster, 30 × 45 with 5 dp corners (design `.po`); the tint stands in until it loads.
+            Box(Modifier.size(30.dp, 45.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.07f))) {
+                if (!poster.isNullOrBlank()) {
+                    NuvioAsyncImage(
+                        model = poster,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        } else Box(
             Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.07f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -519,8 +644,25 @@ private fun PaletteRow(
     }
 }
 
+/** A title row while titles load: poster tile and two bars (design "Loading titles"). */
 @Composable
-private fun PaletteFooter(showScopeHint: Boolean, canSearchEverything: Boolean) {
+private fun PaletteRowPlaceholder(firstWidth: Float, secondWidth: Float, modifier: Modifier = Modifier) {
+    val bar = Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.06f)))
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(30.dp, 45.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.07f)))
+        Column(Modifier.weight(1f)) {
+            Box(Modifier.fillMaxWidth(firstWidth).height(12.dp).clip(RoundedCornerShape(6.dp)).background(bar))
+            Box(Modifier.padding(top = 8.dp).fillMaxWidth(secondWidth).height(9.dp).clip(RoundedCornerShape(6.dp)).background(bar))
+        }
+    }
+}
+
+@Composable
+private fun PaletteFooter(showScopeHint: Boolean, canSearchEverything: Boolean, showCopyHint: Boolean, copied: Boolean) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(RedesignColors.hairline))
     Row(
         Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 18.dp).testTag("command_palette_footer"),
@@ -531,6 +673,20 @@ private fun PaletteFooter(showScopeHint: Boolean, canSearchEverything: Boolean) 
         FooterHint(listOf("↵"), stringResource(Res.string.palette_hint_open))
         AnimatedVisibility(showScopeHint, enter = fadeIn(tween(140)), exit = fadeOut(tween(140))) {
             FooterHint(listOf("←", "→"), stringResource(Res.string.palette_hint_scope))
+        }
+        // Only while a title is highlighted, and it reads Copied for a moment after ⌘C.
+        AnimatedVisibility(showCopyHint, enter = fadeIn(tween(140)), exit = fadeOut(tween(140))) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { KeyCap("⌘"); KeyCap("C") }
+                androidx.compose.animation.Crossfade(copied, animationSpec = tween(140), label = "palette_copy_hint") { done ->
+                    Text(
+                        stringResource(if (done) Res.string.palette_hint_copied else Res.string.palette_hint_copy_title),
+                        style = redesignText(12.sp, FontWeight.Normal, if (done) RedesignColors.textSecondary else RedesignColors.textMuted),
+                        maxLines = 1,
+                        modifier = Modifier.testTag("command_palette_copy_hint"),
+                    )
+                }
+            }
         }
         if (canSearchEverything) FooterHint(listOf("⇥"), stringResource(Res.string.palette_hint_search_everything))
         Spacer(Modifier.weight(1f))

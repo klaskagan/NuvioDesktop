@@ -19,6 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.search.SearchRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.StreamingCollection
 import com.nuvio.app.features.home.HomeTab
@@ -116,7 +122,22 @@ internal fun CommandPaletteHost(
         onRun = onRun,
         onSearchEverything = onSearchEverything,
         modifier = modifier,
+        titleSearch = { query, scope -> paletteTitleSearch(query, scope) },
     )
+}
+
+/**
+ * Full Search's own search (SearchRepository.searchTitles), restarted when the addons change so a
+ * palette opened while manifests load still gets its titles. Movies and Shows ask only that type.
+ */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private fun paletteTitleSearch(query: String, scope: PaletteScope): Flow<PaletteTitles> {
+    AddonRepository.initialize()
+    return AddonRepository.uiState
+        .map { it.addons }
+        .distinctUntilChanged()
+        .flatMapLatest { addons -> SearchRepository.searchTitles(query, addons, scope.titleType) }
+        .map { state -> PaletteTitles(state.results, finished = !state.isLoading) }
 }
 
 @Composable

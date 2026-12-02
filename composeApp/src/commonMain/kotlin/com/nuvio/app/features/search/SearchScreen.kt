@@ -157,10 +157,15 @@ fun SearchScreen(
     }
 
     var handedOffQuery by remember { mutableStateOf<String?>(null) }
+    // The palette's Movies or Shows scope: the tab to open once the handed-off query is in.
+    var handedOffScope by remember { mutableStateOf<Pair<String, SearchTitleType>?>(null) }
     ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
         if (screenActive && searchFocusRequestCount > 0) {
             // Settings' ⌘F again hands its query over.
-            AppKeyboardShortcuts.consumePendingSearchQuery()?.let { handedOffQuery = it }
+            AppKeyboardShortcuts.consumePendingSearchQuery()?.let { handed ->
+                handedOffQuery = handed
+                handedOffScope = AppKeyboardShortcuts.consumePendingSearchScope()?.let { handed.trim() to it }
+            }
             focusRequester.requestFocus()
         }
     }
@@ -423,6 +428,13 @@ fun SearchScreen(
     // Desktop redesign: scope tabs and sort reset whenever the query changes.
     // Reset to All whenever the query or the selected tag changes.
     var scope by rememberSaveable(query.trim(), discovery) { mutableStateOf(SearchScope.All) }
+    // Runs after the query change has reset the scope, so the handed-off tab sticks.
+    LaunchedEffect(query.trim(), handedOffScope) {
+        val (handedQuery, type) = handedOffScope ?: return@LaunchedEffect
+        if (handedQuery != query.trim()) return@LaunchedEffect
+        scope = if (type == SearchTitleType.Movies) SearchScope.Movies else SearchScope.Shows
+        handedOffScope = null
+    }
     var sort by rememberSaveable(query.trim()) { mutableStateOf(SearchSort.Relevance) }
     // A provider tag's rows carry Home's ⋯ (Reorder row, Row style, Hide), as on the service page.
     val tagRowControls = rememberTagRowControls(listState, tagRowLayout, resetKey = Triple(scope, discovery, shelfView))

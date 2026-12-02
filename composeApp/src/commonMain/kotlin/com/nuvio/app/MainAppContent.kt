@@ -2945,11 +2945,14 @@ internal fun MainAppContent(
                                 com.nuvio.app.features.settings.SettingsSearchTarget.CheckForUpdates ->
                                     appUpdaterController.checkForUpdates(force = true, showNoUpdateFeedback = true)
                             }
+                            // Details, the way a Search result opens (server library items open their collection).
+                            is com.nuvio.app.features.palette.PaletteTarget.Title -> navController.openPreview(target.meta)
                         }
                     },
-                    onSearchEverything = { query, _ ->
+                    onSearchEverything = { query, scope ->
                         if (navController.currentRoute !is TabsRoute) selectDetailNavigationTab(AppScreenTab.Search)
-                        AppKeyboardShortcuts.requestSearchFocus(query)
+                        // Search opens on the palette's Movies or Shows tab.
+                        AppKeyboardShortcuts.requestSearchFocus(query, scope.titleType)
                     },
                     modifier = Modifier.zIndex(18f),
                 )

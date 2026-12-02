@@ -11,6 +11,16 @@ enum class SearchEmptyStateReason {
     RequestFailed,
 }
 
+/**
+ * Narrows a search to one kind of title before it is sent. Shows is everything that isn't a movie,
+ * the same split as Search's Movies and Shows tabs.
+ */
+enum class SearchTitleType {
+    Movies, Shows;
+
+    fun matches(type: String): Boolean = type.equals("movie", ignoreCase = true) == (this == Movies)
+}
+
 data class SearchPerson(
     val tmdbId: Int,
     val name: String,

@@ -84,13 +84,20 @@ object AppKeyboardShortcuts {
     // Text to put in top-bar Search when it next takes focus (Settings hands its query over).
     private var pendingSearchQuery: String? = null
 
-    /** ⌘K, or ⌘F where no screen claims find: open Search and focus its field, typing [query] if given. */
-    fun requestSearchFocus(query: String? = null) {
+    // The tab Search opens on with that text (the palette's Movies or Shows scope).
+    private var pendingSearchScope: com.nuvio.app.features.search.SearchTitleType? = null
+
+    /** ⌘F where no screen claims find: open Search and focus its field, typing [query] if given, on [scope]'s tab. */
+    fun requestSearchFocus(query: String? = null, scope: com.nuvio.app.features.search.SearchTitleType? = null) {
         pendingSearchQuery = query?.takeIf { it.isNotBlank() }
+        pendingSearchScope = scope.takeIf { pendingSearchQuery != null }
         focusSearch.tryEmit(Unit)
     }
 
     internal fun consumePendingSearchQuery(): String? = pendingSearchQuery.also { pendingSearchQuery = null }
+
+    internal fun consumePendingSearchScope(): com.nuvio.app.features.search.SearchTitleType? =
+        pendingSearchScope.also { pendingSearchScope = null }
 
     // ⌘F finds in the current screen: the innermost claim (Settings' own search) takes it before
     // top-bar Search does.

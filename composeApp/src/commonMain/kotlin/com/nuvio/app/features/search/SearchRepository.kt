@@ -41,7 +41,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.joinAll
@@ -118,11 +121,68 @@ object SearchRepository {
         addons: List<ManagedAddon>,
         forceRefresh: Boolean = false,
     ) {
-        val normalizedQuery = query.trim()
-        if (normalizedQuery.isBlank()) {
-            clear()
-            return
+        val prepared = when (val preparation = prepareSearch(query, addons, forceRefresh, type = null)) {
+            null -> {
+                clear()
+                return
+            }
+            is SearchPreparation.Settled -> {
+                activeJob?.cancel()
+                searchGeneration.next()
+                lastRequestKey = null
+                _uiState.value = preparation.state
+                return
+            }
+            is SearchPreparation.Ready -> preparation.search
         }
+        if (canReuseRequestState(forceRefresh, prepared.requestKey, lastRequestKey)) return
+        lastRequestKey = prepared.requestKey
+
+        activeJob?.cancel()
+        val generation = searchGeneration.next()
+        _uiState.value = SearchUiState(isLoading = true)
+
+        activeJob = scope.launch {
+            runSearch(prepared) { state ->
+                if (searchGeneration.isCurrent(generation)) _uiState.value = state
+            }
+        }
+    }
+
+    /**
+     * The same search as [search] (every addon and server library, people, the top person's films,
+     * franchises, merge, ranking and the playability filter) as its own flow, for the ⌘K palette.
+     * It never touches [uiState], so full Search keeps its results. Cancelling the collector cancels
+     * every request. [type] limits the addon and server requests to that type before anything is
+     * fetched, and the results to it. Emits an early state when a slow provider holds the rest back,
+     * then the final one, and completes.
+     */
+    fun searchTitles(
+        query: String,
+        addons: List<ManagedAddon>,
+        type: SearchTitleType? = null,
+    ): Flow<SearchUiState> = channelFlow {
+        val prepared = when (val preparation = prepareSearch(query, addons, forceRefresh = false, type = type)) {
+            null -> return@channelFlow
+            is SearchPreparation.Settled -> {
+                send(preparation.state)
+                return@channelFlow
+            }
+            is SearchPreparation.Ready -> preparation.search
+        }
+        runSearch(prepared) { state ->
+            trySend(if (type == null) state else state.copy(results = state.results.filter { type.matches(it.type) }))
+        }
+    }
+
+    private fun prepareSearch(
+        query: String,
+        addons: List<ManagedAddon>,
+        forceRefresh: Boolean,
+        type: SearchTitleType?,
+    ): SearchPreparation? {
+        val normalizedQuery = query.trim()
+        if (normalizedQuery.isBlank()) return null
 
         ensurePreferencesLoaded()
         val hideUnplayable = _hideUnplayable.value
@@ -131,35 +191,33 @@ object SearchRepository {
         val addonManifestErrorMessage = enabledAddons.firstEnabledManifestError()
         val activeAddons = enabledAddons.filter { it.manifest != null }
         val serverSearches = ServerCatalog.searchTargets()
+            .filter { ref -> type == null || type.matches(ref.kind.contentType) }
         if (activeAddons.isEmpty() && serverSearches.isEmpty()) {
-            activeJob?.cancel()
-            searchGeneration.next()
-            lastRequestKey = null
-            _uiState.value = SearchUiState(
-                isLoading = hasPendingAddonManifests,
-                emptyStateReason = when {
-                    hasPendingAddonManifests -> null
-                    addonManifestErrorMessage != null -> SearchEmptyStateReason.RequestFailed
-                    else -> SearchEmptyStateReason.NoActiveAddons
-                },
-                errorMessage = addonManifestErrorMessage,
+            return SearchPreparation.Settled(
+                SearchUiState(
+                    isLoading = hasPendingAddonManifests,
+                    emptyStateReason = when {
+                        hasPendingAddonManifests -> null
+                        addonManifestErrorMessage != null -> SearchEmptyStateReason.RequestFailed
+                        else -> SearchEmptyStateReason.NoActiveAddons
+                    },
+                    errorMessage = addonManifestErrorMessage,
+                ),
             )
-            return
         }
 
         val requests = buildSearchRequests(
             addons = activeAddons,
             query = normalizedQuery,
+            type = type,
         )
         if (requests.isEmpty() && serverSearches.isEmpty()) {
-            activeJob?.cancel()
-            searchGeneration.next()
-            lastRequestKey = null
-            _uiState.value = SearchUiState(
-                isLoading = hasPendingAddonManifests,
-                emptyStateReason = if (hasPendingAddonManifests) null else SearchEmptyStateReason.NoSearchCatalogs,
+            return SearchPreparation.Settled(
+                SearchUiState(
+                    isLoading = hasPendingAddonManifests,
+                    emptyStateReason = if (hasPendingAddonManifests) null else SearchEmptyStateReason.NoSearchCatalogs,
+                ),
             )
-            return
         }
 
         val requestKey = buildString {
@@ -192,209 +250,219 @@ object SearchRepository {
                         }
                     }
                 }
-        if (canReuseRequestState(forceRefresh, requestKey, lastRequestKey)) return
-        lastRequestKey = requestKey
+        return SearchPreparation.Ready(
+            PreparedSearch(
+                query = normalizedQuery,
+                type = type,
+                requestKey = requestKey,
+                loaders = loaders,
+                hideUnplayable = hideUnplayable,
+                hasPendingAddonManifests = hasPendingAddonManifests,
+            ),
+        )
+    }
 
-        activeJob?.cancel()
-        val generation = searchGeneration.next()
-        _uiState.value = SearchUiState(isLoading = true)
-
-        fun publish(state: SearchUiState) {
-            if (searchGeneration.isCurrent(generation)) _uiState.value = state
+    /** Runs a prepared search to the end, handing each state to [publish] (an early one, then the final one). */
+    private suspend fun runSearch(
+        prepared: PreparedSearch,
+        publish: (SearchUiState) -> Unit,
+    ): Unit = coroutineScope {
+        val normalizedQuery = prepared.query
+        val loaders = prepared.loaders
+        val hideUnplayable = prepared.hideUnplayable
+        val hasPendingAddonManifests = prepared.hasPendingAddonManifests
+        val timings = SearchTimings(normalizedQuery)
+        val availability = PlaybackAvailability.current()
+        val canPlay = { type: String, id: String -> availability.canPlay(type = type, videoId = id, parentMetaId = id) }
+        // Start the TMDB→IMDb lookups the playability check will need as soon as items arrive,
+        // so the final check mostly reads TmdbService's cache instead of waiting on the network.
+        val warmLookups = mutableListOf<Job>()
+        fun warmPlayability(items: List<MetaPreview>) {
+            if (!hideUnplayable) return
+            items.forEach { item ->
+                val tmdbId = searchResultTmdbLookupId(item, canPlay) ?: return@forEach
+                warmLookups += launch { lookupImdbForPlayability(tmdbId, item.type) }
+            }
         }
+        val resultChannel = Channel<IndexedSearchResult>(Channel.UNLIMITED)
+        val jobs = loaders.mapIndexed { index, load ->
+            launch {
+                runCatching { load() }
+                    .fold(
+                        onSuccess = { section ->
+                            resultChannel.trySend(
+                                IndexedSearchResult(
+                                    index = index,
+                                    section = section,
+                                ),
+                            )
+                        },
+                        onFailure = { error ->
+                            if (error is CancellationException) throw error
+                            resultChannel.trySend(
+                                IndexedSearchResult(
+                                    index = index,
+                                    error = error,
+                                ),
+                            )
+                        },
+                    )
+            }
+        }
+        val peopleJob = launch {
+            val people = try {
+                filterSearchPeople(TmdbMetadataService.searchPeople(normalizedQuery), normalizedQuery)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.w(error) { "People search failed" }
+                emptyList()
+            }
+            timings.mark("people")
+            resultChannel.trySend(IndexedSearchResult(index = PEOPLE_RESULT_INDEX, people = people))
+            // The top matching person's titles join the Movies & TV grid. Shares the person page's cache.
+            val featured = people.firstOrNull() ?: return@launch
+            val detail = try {
+                TmdbMetadataService.fetchPersonDetail(featured.tmdbId, preferCrewCredits = featured.isDirector)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.w(error) { "Filmography for search person failed" }
+                null
+            }
+            val filmography = detail?.let { filterSearchFilmography(it, isDirector = featured.isDirector) }.orEmpty()
+            timings.mark("filmography")
+            // Sent even without credits: the person's bio feeds the single-person profile card.
+            if (detail != null) {
+                resultChannel.trySend(IndexedSearchResult(index = FILMOGRAPHY_RESULT_INDEX, filmography = filmography, person = detail))
+            }
+        }
+        val franchiseJob = launch {
+            // Franchise films are movies: a Shows-only search never asks for them.
+            if (prepared.type == SearchTitleType.Shows) return@launch
+            val franchise = try {
+                searchFranchiseFilms(normalizedQuery)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.w(error) { "Franchise search failed" }
+                emptyList()
+            }
+            timings.mark("franchise")
+            if (franchise.isNotEmpty()) {
+                resultChannel.trySend(IndexedSearchResult(index = FRANCHISE_RESULT_INDEX, filmography = franchise))
+            }
+        }
+        val closeChannelJob = launch {
+            (jobs + peopleJob + franchiseJob).joinAll()
+            resultChannel.close()
+        }
+        // A slow addon must not hold every result back: after this, show what is ready and
+        // append late providers' new titles at the end.
+        val firstPublishJob = launch {
+            delay(SEARCH_FIRST_PUBLISH_MS)
+            resultChannel.trySend(IndexedSearchResult(index = FIRST_PUBLISH_RESULT_INDEX))
+        }
+        var shownResults: List<MetaPreview>? = null
+        val results = arrayOfNulls<IndexedSearchResult>(loaders.size)
+        var people = emptyList<SearchPerson>()
+        var filmography = emptyList<MetaPreview>()
+        var featuredPerson: com.nuvio.app.features.details.PersonDetail? = null
+        var franchise = emptyList<MetaPreview>()
 
-        activeJob = scope.launch {
-            val timings = SearchTimings(normalizedQuery)
-            val availability = PlaybackAvailability.current()
-            val canPlay = { type: String, id: String -> availability.canPlay(type = type, videoId = id, parentMetaId = id) }
-            // Start the TMDB→IMDb lookups the playability check will need as soon as items arrive,
-            // so the final check mostly reads TmdbService's cache instead of waiting on the network.
-            val warmLookups = mutableListOf<Job>()
-            fun warmPlayability(items: List<MetaPreview>) {
-                if (!hideUnplayable) return
-                items.forEach { item ->
-                    val tmdbId = searchResultTmdbLookupId(item, canPlay) ?: return@forEach
-                    warmLookups += launch { lookupImdbForPlayability(tmdbId, item.type) }
-                }
-            }
-            val resultChannel = Channel<IndexedSearchResult>(Channel.UNLIMITED)
-            val jobs = loaders.mapIndexed { index, load ->
-                launch {
-                    runCatching { load() }
-                        .fold(
-                            onSuccess = { section ->
-                                resultChannel.trySend(
-                                    IndexedSearchResult(
-                                        index = index,
-                                        section = section,
-                                    ),
-                                )
-                            },
-                            onFailure = { error ->
-                                if (error is CancellationException) throw error
-                                resultChannel.trySend(
-                                    IndexedSearchResult(
-                                        index = index,
-                                        error = error,
-                                    ),
-                                )
-                            },
-                        )
-                }
-            }
-            val peopleJob = launch {
-                val people = try {
-                    filterSearchPeople(TmdbMetadataService.searchPeople(normalizedQuery), normalizedQuery)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    log.w(error) { "People search failed" }
-                    emptyList()
-                }
-                timings.mark("people")
-                resultChannel.trySend(IndexedSearchResult(index = PEOPLE_RESULT_INDEX, people = people))
-                // The top matching person's titles join the Movies & TV grid. Shares the person page's cache.
-                val featured = people.firstOrNull() ?: return@launch
-                val detail = try {
-                    TmdbMetadataService.fetchPersonDetail(featured.tmdbId, preferCrewCredits = featured.isDirector)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    log.w(error) { "Filmography for search person failed" }
-                    null
-                }
-                val filmography = detail?.let { filterSearchFilmography(it, isDirector = featured.isDirector) }.orEmpty()
-                timings.mark("filmography")
-                // Sent even without credits: the person's bio feeds the single-person profile card.
-                if (detail != null) {
-                    resultChannel.trySend(IndexedSearchResult(index = FILMOGRAPHY_RESULT_INDEX, filmography = filmography, person = detail))
-                }
-            }
-            val franchiseJob = launch {
-                val franchise = try {
-                    searchFranchiseFilms(normalizedQuery)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    log.w(error) { "Franchise search failed" }
-                    emptyList()
-                }
-                timings.mark("franchise")
-                if (franchise.isNotEmpty()) {
-                    resultChannel.trySend(IndexedSearchResult(index = FRANCHISE_RESULT_INDEX, filmography = franchise))
-                }
-            }
-            val closeChannelJob = launch {
-                (jobs + peopleJob + franchiseJob).joinAll()
-                resultChannel.close()
-            }
-            // A slow addon must not hold every result back: after this, show what is ready and
-            // append late providers' new titles at the end.
-            val firstPublishJob = launch {
-                delay(SEARCH_FIRST_PUBLISH_MS)
-                resultChannel.trySend(IndexedSearchResult(index = FIRST_PUBLISH_RESULT_INDEX))
-            }
-            var shownResults: List<MetaPreview>? = null
-            val results = arrayOfNulls<IndexedSearchResult>(loaders.size)
-            var people = emptyList<SearchPerson>()
-            var filmography = emptyList<MetaPreview>()
-            var featuredPerson: com.nuvio.app.features.details.PersonDetail? = null
-            var franchise = emptyList<MetaPreview>()
-
-            suspend fun resolve(isFinished: Boolean): SearchUiState {
-                val completedResults = results.filterNotNull()
-                val sections = results.orderedSections()
-                val exact = sections.flatMap { it.items }
-                    .filter { searchRelevanceTier(it.name, normalizedQuery) == SearchRelevanceTier.Exact }
-                    .distinctBy { it.type to it.id }
-                val metadata = if (exact.size > 1 && exact.any { it.popularity == null }) {
-                    kotlinx.coroutines.withTimeoutOrNull(750) {
-                        exact.map { it.type == "series" }.distinct().flatMap { television ->
-                            try {
-                                TmdbMetadataService.searchDiscoveryPage(television, 1, emptyMap(), normalizedQuery).items
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                emptyList()
-                            }
+        suspend fun resolve(isFinished: Boolean): SearchUiState {
+            val completedResults = results.filterNotNull()
+            val sections = results.orderedSections()
+            val exact = sections.flatMap { it.items }
+                .filter { searchRelevanceTier(it.name, normalizedQuery) == SearchRelevanceTier.Exact }
+                .distinctBy { it.type to it.id }
+            val metadata = if (exact.size > 1 && exact.any { it.popularity == null }) {
+                kotlinx.coroutines.withTimeoutOrNull(750) {
+                    exact.map { it.type == "series" }.distinct().flatMap { television ->
+                        try {
+                            TmdbMetadataService.searchDiscoveryPage(television, 1, emptyMap(), normalizedQuery).items
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            emptyList()
                         }
-                    }.orEmpty()
-                } else emptyList()
-                return resolveSearchUiState(
-                    query = normalizedQuery,
-                    sections = sections.map { section ->
-                        section.copy(items = section.items.map { item ->
-                            if (item.popularity != null ||
-                                searchRelevanceTier(item.name, normalizedQuery) != SearchRelevanceTier.Exact
-                            ) item else {
-                                val keys = searchDedupKeys(item)
-                                val matches = metadata.filter { candidate ->
-                                    searchDedupKeys(candidate).any(keys::contains)
-                                }
-                                val match = matches.singleOrNull { candidate ->
-                                    item.id == candidate.id || candidate.id in item.alternateIds
-                                } ?: matches.singleOrNull()
-                                item.copy(popularity = match?.popularity, voteCount = item.voteCount ?: match?.voteCount)
-                            }
-                        })
-                    },
-                    people = people,
-                    filmography = filmography,
-                    franchise = franchise,
-                    completedProviders = completedResults.size,
-                    failedProviders = countFailedSearchProviders(completedResults.map { it.error }),
-                    firstFailure = completedResults.firstNotNullOfOrNull { result ->
-                        result.error?.let { it.serverMessage() ?: it.message }
-                    },
-                    isFinished = isFinished,
-                    hasPendingAddonManifests = hasPendingAddonManifests,
-                ).copy(featuredPerson = featuredPerson?.takeIf { it.tmdbId == people.firstOrNull()?.tmdbId })
-            }
-
-            try {
-                for (result in resultChannel) {
-                    if (result.index == PEOPLE_RESULT_INDEX) {
-                        people = result.people.orEmpty()
-                    } else if (result.index == FILMOGRAPHY_RESULT_INDEX) {
-                        filmography = result.filmography.orEmpty()
-                        featuredPerson = result.person
-                        warmPlayability(filmography)
-                    } else if (result.index == FRANCHISE_RESULT_INDEX) {
-                        franchise = result.filmography.orEmpty()
-                        warmPlayability(franchise)
-                    } else if (result.index == FIRST_PUBLISH_RESULT_INDEX) {
-                        val partial = resolve(isFinished = false)
-                            .let { if (hideUnplayable) it.withPlayableResultsOnly(canPlay) else it }
-                        if (partial.hasContent) {
-                            publish(partial)
-                            shownResults = partial.results
-                            timings.mark("firstShown")
-                        }
-                    } else {
-                        results[result.index] = result
-                        result.section?.let { warmPlayability(it.items) }
-                        if (results.all { it != null }) timings.mark("addons")
                     }
-                }
-            } finally {
-                closeChannelJob.cancel()
-                firstPublishJob.cancel()
-                resultChannel.close()
-            }
-
-            // Published once everything finished; if an early grid is already on screen, its cards
-            // keep their order and only new titles are appended, so nothing moves under the user.
-            val finished = resolve(isFinished = true)
-            timings.mark("merged")
-            val filtered = if (hideUnplayable) finished.withPlayableResultsOnly(canPlay) else finished
-            val published = shownResults?.let { shown ->
-                filtered.copy(results = if (franchise.isEmpty()) publishLateSearchResults(normalizedQuery, shown, filtered.results)
-                    else appendNewSearchResults(shown, filtered.results), emptyStateReason = null)
-            } ?: filtered
-            timings.mark("playability")
-            publish(published)
-            log.i { timings.summary(lookups = warmLookups.size, shown = published.results.size, hidden = finished.results.size - published.results.size) }
+                }.orEmpty()
+            } else emptyList()
+            return resolveSearchUiState(
+                query = normalizedQuery,
+                sections = sections.map { section ->
+                    section.copy(items = section.items.map { item ->
+                        if (item.popularity != null ||
+                            searchRelevanceTier(item.name, normalizedQuery) != SearchRelevanceTier.Exact
+                        ) item else {
+                            val keys = searchDedupKeys(item)
+                            val matches = metadata.filter { candidate ->
+                                searchDedupKeys(candidate).any(keys::contains)
+                            }
+                            val match = matches.singleOrNull { candidate ->
+                                item.id == candidate.id || candidate.id in item.alternateIds
+                            } ?: matches.singleOrNull()
+                            item.copy(popularity = match?.popularity, voteCount = item.voteCount ?: match?.voteCount)
+                        }
+                    })
+                },
+                people = people,
+                filmography = filmography,
+                franchise = franchise,
+                completedProviders = completedResults.size,
+                failedProviders = countFailedSearchProviders(completedResults.map { it.error }),
+                firstFailure = completedResults.firstNotNullOfOrNull { result ->
+                    result.error?.let { it.serverMessage() ?: it.message }
+                },
+                isFinished = isFinished,
+                hasPendingAddonManifests = hasPendingAddonManifests,
+            ).copy(featuredPerson = featuredPerson?.takeIf { it.tmdbId == people.firstOrNull()?.tmdbId })
         }
+
+        try {
+            for (result in resultChannel) {
+                if (result.index == PEOPLE_RESULT_INDEX) {
+                    people = result.people.orEmpty()
+                } else if (result.index == FILMOGRAPHY_RESULT_INDEX) {
+                    filmography = result.filmography.orEmpty()
+                    featuredPerson = result.person
+                    warmPlayability(filmography)
+                } else if (result.index == FRANCHISE_RESULT_INDEX) {
+                    franchise = result.filmography.orEmpty()
+                    warmPlayability(franchise)
+                } else if (result.index == FIRST_PUBLISH_RESULT_INDEX) {
+                    val partial = resolve(isFinished = false)
+                        .let { if (hideUnplayable) it.withPlayableResultsOnly(canPlay) else it }
+                    if (partial.hasContent) {
+                        publish(partial)
+                        shownResults = partial.results
+                        timings.mark("firstShown")
+                    }
+                } else {
+                    results[result.index] = result
+                    result.section?.let { warmPlayability(it.items) }
+                    if (results.all { it != null }) timings.mark("addons")
+                }
+            }
+        } finally {
+            closeChannelJob.cancel()
+            firstPublishJob.cancel()
+            resultChannel.close()
+        }
+
+        // Published once everything finished; if an early grid is already on screen, its cards
+        // keep their order and only new titles are appended, so nothing moves under the user.
+        val finished = resolve(isFinished = true)
+        timings.mark("merged")
+        val filtered = if (hideUnplayable) finished.withPlayableResultsOnly(canPlay) else finished
+        val published = shownResults?.let { shown ->
+            filtered.copy(results = if (franchise.isEmpty()) publishLateSearchResults(normalizedQuery, shown, filtered.results)
+                else appendNewSearchResults(shown, filtered.results), emptyStateReason = null)
+        } ?: filtered
+        timings.mark("playability")
+        publish(published)
+        log.i { timings.summary(lookups = warmLookups.size, shown = published.results.size, hidden = finished.results.size - published.results.size) }
     }
 
     /** Films of the TMDB collection the query names exactly ("james bond" → James Bond Collection). */
@@ -676,6 +744,7 @@ object SearchRepository {
     private fun buildSearchRequests(
         addons: List<ManagedAddon>,
         query: String,
+        type: SearchTitleType? = null,
     ): List<SearchCatalogRequest> =
         addons.mapNotNull { addon ->
             val manifest = addon.manifest ?: return@mapNotNull null
@@ -683,6 +752,8 @@ object SearchRepository {
         }.flatMap { (addon, manifest) ->
             manifest.catalogs
                 .filter { catalog -> catalog.supportsSearch() }
+                // A Movies or Shows search never asks the other type's catalogs.
+                .filter { catalog -> type == null || type.matches(catalog.type) }
                 .map { catalog ->
                     SearchCatalogRequest(
                         addon = addon,
@@ -945,6 +1016,21 @@ private fun CatalogPage.withUnreleasedFilter(): CatalogPage {
     if (!HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return this
     val filteredItems = items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
     return if (filteredItems.size == items.size) this else copy(items = filteredItems)
+}
+
+private class PreparedSearch(
+    val query: String,
+    val type: SearchTitleType?,
+    val requestKey: String,
+    val loaders: List<suspend () -> HomeCatalogSection>,
+    val hideUnplayable: Boolean,
+    val hasPendingAddonManifests: Boolean,
+)
+
+private sealed interface SearchPreparation {
+    /** Nothing to fetch: no addons, no search catalogs, or manifests still loading. */
+    class Settled(val state: SearchUiState) : SearchPreparation
+    class Ready(val search: PreparedSearch) : SearchPreparation
 }
 
 private data class SearchCatalogRequest(
