@@ -1,5 +1,6 @@
 package com.nuvio.app.features.go3
 
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -30,14 +31,17 @@ internal class Go3VodCatalog(
     private val api: Go3Api = Go3Api(),
     private val accountProducts: suspend () -> Set<Long>,
     private val nowMs: () -> Long = System::currentTimeMillis,
+    /** Go3's text language ("LT", "EN" or "RU"), read on every request so a change in Settings applies. */
+    private val language: () -> String = ::appGo3Language,
 ) {
     private val titlesLock = Mutex()
     private val productsLock = Mutex()
-    private var titles: Pair<Long, List<Go3Title>>? = null
+    private var titles: CachedTitles? = null
     private var products: Pair<Long, Set<Long>>? = null
     private val seasons = mutableMapOf<Long, Map<Int, Long>>()
     private val episodes = mutableMapOf<Long, Map<Int, Episode>>()
 
+    private data class CachedTitles(val at: Long, val language: String, val titles: List<Go3Title>)
     private data class Episode(val id: Long, val slug: String, val free: Boolean)
     private data class Film(val audio: List<String>, val subtitles: List<String>, val quality: String?)
 
@@ -89,32 +93,33 @@ internal class Go3VodCatalog(
     }
 
     suspend fun titles(): List<Go3Title> = titlesLock.withLock {
-        titles?.takeIf { nowMs() - it.first < TITLES_TTL_MS }?.second?.let { return it }
+        val wanted = language()
+        titles?.takeIf { it.language == wanted && nowMs() - it.at < TITLES_TTL_MS }?.titles?.let { return it }
         val loaded = try {
-            loadTitles()
+            loadTitles(wanted)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            // A failed refresh keeps the list it already has rather than hiding Go3.
-            titles?.second ?: throw error
+            // A failed refresh keeps the list it already has, even in another language, rather than hiding Go3.
+            titles?.titles ?: throw error
         }
-        titles = nowMs() to loaded
+        titles = CachedTitles(nowMs(), wanted, loaded)
         loaded
     }
 
-    private suspend fun loadTitles(): List<Go3Title> = coroutineScope {
-        val first = page(0)
+    private suspend fun loadTitles(language: String): List<Go3Title> = coroutineScope {
+        val first = page(0, language)
         val total = ((first["meta"] as? JsonObject)?.long("totalCount") ?: 0L).toInt().coerceAtMost(MAX_TITLES)
         val gate = Semaphore(4)
         val rest = (PAGE_SIZE until total step PAGE_SIZE).map { offset ->
-            async { gate.withPermit { page(offset) } }
+            async { gate.withPermit { page(offset, language) } }
         }.awaitAll()
         (listOf(first) + rest).flatMap { page -> (page["items"] as? JsonArray).orEmpty() }
             .mapNotNull { (it as? JsonObject)?.toTitle() }
             .distinctBy { it.id }
     }
 
-    private suspend fun page(offset: Int): JsonObject =
-        api.get("products/vods", UNAVAILABLE, maxBytes = 4_000_000L) {
+    private suspend fun page(offset: Int, language: String): JsonObject =
+        api.get("products/vods", UNAVAILABLE, maxBytes = 4_000_000L, language = language) {
             addQueryParameter("type[]", "VOD")
             addQueryParameter("type[]", "SERIAL")
             addQueryParameter("firstResult", offset.toString())
@@ -141,7 +146,7 @@ internal class Go3VodCatalog(
     }
 
     private suspend fun film(id: Long): Film? = try {
-        val item = api.get("products/vods/$id", UNAVAILABLE) as? JsonObject
+        val item = api.get("products/vods/$id", UNAVAILABLE, language = language()) as? JsonObject
         item?.let {
             Film(
                 audio = it.languages("audioLanguages"),
@@ -177,6 +182,12 @@ internal class Go3VodCatalog(
     }
 
     companion object {
+        /** Nuvio's language as Go3 understands it; the device language is the JVM's start-up one. */
+        fun appGo3Language(): String {
+            ThemeSettingsRepository.ensureLoaded()
+            return Go3Language.of(ThemeSettingsRepository.selectedAppLanguage.value, System.getProperty("user.language"))
+        }
+
         const val UNAVAILABLE = "Go3 catalogue unavailable. Retry."
         private const val PAGE_SIZE = 500
         private const val MAX_TITLES = 20_000

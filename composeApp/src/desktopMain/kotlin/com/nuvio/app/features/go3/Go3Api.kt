@@ -27,11 +27,12 @@ internal class Go3Api(
         path: String,
         failure: String,
         maxBytes: Long = 2_000_000L,
+        language: String = "LT",
         parameters: HttpUrl.Builder.() -> Unit = {},
     ): JsonElement {
         val url = requireNotNull(base.resolve(path)).newBuilder()
             .addQueryParameter("platform", "ANDROID_TV")
-            .addQueryParameter("lang", "LT")
+            .addQueryParameter("lang", language)
             .addQueryParameter("tenant", "OM_LT")
             .apply(parameters)
             .build()

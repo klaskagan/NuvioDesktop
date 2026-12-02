@@ -336,6 +336,12 @@ node --test scripts/go3-live-probe/events.test.cjs
   helper stops the video, hides the window and gives focus back (`leavesPlayer` in
   `events.cjs`). Sign-in and account pages and windows opened by Sign in are excluded.
 
+- Films and series text (titles, genres) follows Nuvio's language: `Go3Language` maps
+  Russian → RU, Lithuanian (via Device language on a Lithuanian Mac) → LT, everything
+  else → EN, and the title list reloads when it changes. Go3 Lithuania only: Latvia
+  (go3.lv, OM_LV) and Estonia (go3.ee, OM_EE) are an Idea row in Nuvio Work. The sport
+  catalogue stays Lithuanian, since Lineups and match parsing read its Lithuanian titles.
+
 ### FairPlay in WebKit: tested, not usable (2026-12-02)
 
 The signed-in playlist offers WIDEVINE, PLAYREADY and FAIRPLAY (an HLS source

@@ -41,7 +41,7 @@ class Go3VodCatalogTest {
 
     @Test
     fun anOwnedFilmOpensOnItsGo3WatchPageWithItsLanguages() = runBlocking {
-        val catalog = Go3VodCatalog(api(), accountProducts = { setOf(1021233L) })
+        val catalog = Go3VodCatalog(api(), accountProducts = { setOf(1021233L) }, language = { "LT" })
         val stream = catalog.find(film("Halloween", 2007)).single()
         assertEquals("https://go3.lt/watch/helovinas,vod-1021233", stream.externalUrl)
         assertTrue(stream.shouldOpenExternally)
@@ -56,13 +56,13 @@ class Go3VodCatalogTest {
 
     @Test
     fun aTitleOutsideThePlanIsNotOffered() = runBlocking {
-        val catalog = Go3VodCatalog(api(), accountProducts = { setOf(1021233L) })
+        val catalog = Go3VodCatalog(api(), accountProducts = { setOf(1021233L) }, language = { "LT" })
         assertEquals(emptyList(), catalog.find(film("Faking It", 2023)))
     }
 
     @Test
     fun anEpisodeOpensOnItsOwnWatchPageWhenOwned() = runBlocking {
-        val catalog = Go3VodCatalog(api(), accountProducts = { setOf(7373394L) })
+        val catalog = Go3VodCatalog(api(), accountProducts = { setOf(7373394L) }, language = { "LT" })
         val request = Go3TitleRequest(true, "The Lazarus Project", 2022, null, season = 1, episode = 1)
         assertEquals("https://go3.lt/watch/serija-1,episode-7373394", catalog.find(request).single().externalUrl)
         assertEquals(emptyList(), catalog.find(request.copy(episode = 2)))
@@ -71,7 +71,7 @@ class Go3VodCatalogTest {
 
     @Test
     fun withoutTheAccountTheSourceIsOfferedWithASignInNote() = runBlocking {
-        val catalog = Go3VodCatalog(api(), accountProducts = { error("signed out") })
+        val catalog = Go3VodCatalog(api(), accountProducts = { error("signed out") }, language = { "LT" })
         val stream = catalog.find(film("Faking It", 2023)).single()
         assertTrue(stream.description!!.contains("Sign in to Go3"))
     }
@@ -79,7 +79,7 @@ class Go3VodCatalogTest {
     @Test
     fun theAccountIsAskedOnceAndTheTitleListLoadsOnce() = runBlocking {
         var asked = 0
-        val catalog = Go3VodCatalog(api(), accountProducts = { asked++; setOf(1021233L) })
+        val catalog = Go3VodCatalog(api(), accountProducts = { asked++; setOf(1021233L) }, language = { "LT" })
         catalog.find(film("Halloween", 2007))
         catalog.find(film("Halloween", 2007))
         assertEquals(1, asked)
@@ -105,5 +105,17 @@ class Go3VodCatalogTest {
             Go3Streams.finder = null
         }
         assertNull(Go3Streams.source("movie", "tt0373883", null, null))
+    }
+
+    @Test
+    fun titlesAreAskedInNuviosLanguageAndReloadWhenItChanges() = runBlocking {
+        var language = "EN"
+        val catalog = Go3VodCatalog(api(), accountProducts = { setOf(1021233L) }, language = { language })
+        catalog.titles()
+        catalog.titles()
+        language = "RU"
+        catalog.titles()
+        val asked = synchronized(requests) { requests.filter { it.url.encodedPath == "/api/products/vods" }.map { it.url.queryParameter("lang") } }
+        assertEquals(listOf("EN", "RU"), asked)
     }
 }
