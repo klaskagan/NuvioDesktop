@@ -13,6 +13,17 @@ data class PersistedPlayerTrackPreference(
     val audioName: String? = null,
     val audioTrackId: String? = null,
     val subtitleIsForced: Boolean? = null,
+    /** Second subtitle (Two subtitles): INTERNAL, ADDON, or null when off. */
+    val secondarySubtitleType: String? = null,
+    val secondarySubtitleLanguage: String? = null,
+    val secondarySubtitleName: String? = null,
+    val secondarySubtitleTrackId: String? = null,
+    val secondarySubtitleIsForced: Boolean? = null,
+    val secondaryAddonSubtitleId: String? = null,
+    val secondaryAddonSubtitleUrl: String? = null,
+    /** The episode the addon file belongs to; another episode needs another file. */
+    val secondaryAddonSubtitleItemId: String? = null,
+    val secondaryAddonSubtitleAddonName: String? = null,
 )
 
 object PersistedSubtitleSelectionType {

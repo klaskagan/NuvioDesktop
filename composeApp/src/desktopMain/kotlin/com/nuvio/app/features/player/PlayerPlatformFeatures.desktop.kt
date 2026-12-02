@@ -5,4 +5,5 @@ internal actual object PlayerPlatformFeatures {
     actual val seekPreview: Boolean = true
     actual val movieRecommendations: Boolean = true
     actual val quickQuality: Boolean = true
+    actual val secondSubtitle: Boolean = true
 }

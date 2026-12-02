@@ -137,6 +137,7 @@
   </svg>
 
   <div class="player" id="playerRoot" tabindex="-1">
+    <div class="second-subtitle" id="secondSubtitle" aria-hidden="true"><span id="secondSubtitleText"></span></div>
     <div class="video-dim" id="videoDim" aria-hidden="true"></div>
     <div class="top-gradient"></div>
     <div class="bottom-gradient"></div>
@@ -419,6 +420,13 @@
             <section class="tracks-column tracks-subtitles">
               <div class="tracks-head"><svg aria-hidden="true"><use href="#icon-subs"></use></svg><span id="subtitlePanelTitle">Subtitles</span><small id="subtitleTrackCount"></small></div>
               <div class="tracks-list" id="subtitleTrackList" role="listbox" aria-labelledby="subtitlePanelTitle"></div>
+              <div class="tracks-second" id="secondSubtitleRowWrap" hidden>
+                <button class="tracks-row compact tracks-second-row" id="secondSubtitleRow" type="button" aria-haspopup="listbox">
+                  <span class="tracks-row-title" id="secondSubtitleRowLabel">Second subtitle</span>
+                  <span class="tracks-second-value" id="secondSubtitleRowValue">Off</span>
+                  <svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+                </button>
+              </div>
             </section>
           </div>
           <div class="settings-separator" role="separator"></div>

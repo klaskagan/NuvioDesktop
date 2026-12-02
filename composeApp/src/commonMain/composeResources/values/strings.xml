@@ -514,6 +514,8 @@
     <string name="compose_player_reset">Reset</string>
     <string name="compose_player_reset_defaults">Reset Defaults</string>
     <string name="compose_player_picture">Picture</string>
+    <string name="compose_player_second_subtitle">Second subtitle</string>
+    <string name="compose_player_second_subtitle_main">Main subtitle</string>
     <string name="compose_player_resize_fill">Fill</string>
     <string name="compose_player_resize_fit">Fit</string>
     <string name="compose_player_resize_stretch">Stretch</string>

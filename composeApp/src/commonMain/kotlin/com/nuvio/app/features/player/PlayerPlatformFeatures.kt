@@ -17,4 +17,7 @@ internal expect object PlayerPlatformFeatures {
 
     /** Quick quality picker that reloads a cached alternative source (controlled reload). */
     val quickQuality: Boolean
+
+    /** A second subtitle track shown above the main one (Two subtitles). */
+    val secondSubtitle: Boolean
 }

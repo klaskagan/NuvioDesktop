@@ -160,6 +160,12 @@ const subtitlePanelTitle = document.getElementById("subtitlePanelTitle");
 const subtitleStyleRailTitle = document.getElementById("subtitleStyleRailTitle");
 const audioTrackCount = document.getElementById("audioTrackCount");
 const subtitleTrackCount = document.getElementById("subtitleTrackCount");
+const secondSubtitleRowWrap = document.getElementById("secondSubtitleRowWrap");
+const secondSubtitleRow = document.getElementById("secondSubtitleRow");
+const secondSubtitleRowLabel = document.getElementById("secondSubtitleRowLabel");
+const secondSubtitleRowValue = document.getElementById("secondSubtitleRowValue");
+const secondSubtitleLine = document.getElementById("secondSubtitle");
+const secondSubtitleText = document.getElementById("secondSubtitleText");
 const tracksSync = document.getElementById("tracksSync");
 const subtitleStyleOpen = document.getElementById("subtitleStyleOpen");
 const subtitleStyleOpenLabel = document.getElementById("subtitleStyleOpenLabel");
@@ -422,6 +428,7 @@ let state = {
   bufferedPositionMs: 0,
   audioTracks: [],
   subtitleTracks: [],
+  secondSubtitle: { supported: false, label: "Second subtitle", mainLabel: "Main subtitle", optionId: "" },
   sourceIsLoading: false,
   sourceFilters: [],
   sourceItems: [],
@@ -1237,6 +1244,7 @@ const setModalVisibility = (modal, visible, animated = true) => {
 const closePlayerModal = (notifyDismiss = false, animated = true) => {
   const closingModal = activeModal;
   activeModal = "";
+  if (closingModal === "subtitles") secondPickerOpen = false;
   if (closingModal === "tvHandoff") send("dismissTvHandoff", 0);
   if (fontPickerOpen) setFontPickerOpen(false);
   modalElements.forEach(modal => {
@@ -1278,6 +1286,10 @@ const openPlayerModal = requestedModal => {
         status: "",
       };
     }
+  }
+  if (modal === "subtitles" && !reopeningTracks) {
+    secondPickerOpen = false;
+    pendingSecondOptionId = null;
   }
   if (modal === "subtitles" && activeModal !== "subtitles") {
     setTracksView("tracks", false);
@@ -1572,6 +1584,131 @@ const selectSubtitleOption = (option, row) => {
   else send("selectAddonSubtitle", option.index);
 };
 
+// Two subtitles: the Second subtitle row under the list swaps the column to the same grouped list.
+let secondPickerOpen = false;
+// The option picked in the second picker, shown until Kotlin confirms it (null = follow the state).
+let pendingSecondOptionId = null;
+
+const secondSubtitleState = () => state.secondSubtitle || {};
+const secondOptionId = () => (pendingSecondOptionId !== null ? pendingSecondOptionId : String(secondSubtitleState().optionId || ""));
+
+const swapSubtitleColumn = () => {
+  subtitleTrackList.classList.remove("tracks-swap");
+  void subtitleTrackList.offsetWidth;
+  subtitleTrackList.classList.add("tracks-swap");
+};
+
+const setSecondPickerOpen = (open, focus = true) => {
+  const next = Boolean(open) && Boolean(secondSubtitleState().supported);
+  if (next === secondPickerOpen) return;
+  secondPickerOpen = next;
+  subtitleTrackList.scrollTop = 0;
+  renderSubtitleSelectionRails();
+  swapSubtitleColumn();
+  if (!focus) return;
+  if (secondPickerOpen) {
+    const target = subtitleTrackList.querySelector(".tracks-row.selected:not([disabled])") ||
+      subtitleTrackList.querySelector(".tracks-row:not(.tracks-back)");
+    if (target) {
+      target.focus({ preventScroll: true });
+      keepRowVisible(target, subtitleTrackList);
+    }
+  } else {
+    secondSubtitleRow.focus({ preventScroll: true });
+  }
+};
+
+const selectSecondSubtitleOption = option => {
+  pendingSecondOptionId = option ? option.id : "";
+  showHiddenSubtitles();
+  if (!option) send("secondSubtitleOff", 0);
+  else if (option.kind === "builtIn") send("selectSecondBuiltInSubtitle", option.index);
+  else send("selectSecondAddonSubtitle", option.index);
+  renderSecondSubtitleLine();
+  setSecondPickerOpen(false);
+};
+
+const renderSecondSubtitleRow = () => {
+  const second = secondSubtitleState();
+  const visible = Boolean(second.supported) && !secondPickerOpen;
+  secondSubtitleRowWrap.hidden = !second.supported;
+  secondSubtitleRowWrap.classList.toggle("collapsed", !visible);
+  secondSubtitleRow.tabIndex = visible ? 0 : -1;
+  secondSubtitleRowLabel.textContent = second.label || "Second subtitle";
+  const id = secondOptionId();
+  const option = id ? subtitleSelectionOptions().find(item => item.id === id) : null;
+  const languageLabel = option ? (subtitleLanguages().find(item => item.key === option.languageKey) || {}).label : "";
+  secondSubtitleRowValue.textContent = option ? (option.title || languageLabel || displayLanguageName(option.languageKey)) : (state.offLabel || "Off");
+};
+
+// The second picker: Back, Off, then the same language groups. The main track is shown but cannot be picked.
+const renderSecondSubtitlePicker = options => {
+  const second = secondSubtitleState();
+  const selectedId = secondOptionId();
+  const mainOption = selectedSubtitleOption(options);
+  const mainId = activeSubtitleLanguageKey === "__off__" ? "" : (pendingSubtitleOptionId || (mainOption ? mainOption.id : ""));
+  const offSelected = !options.some(option => option.id === selectedId);
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "tracks-row compact tracks-back";
+  back.innerHTML = '<svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg>';
+  const backLabel = document.createElement("span");
+  backLabel.className = "tracks-row-title";
+  backLabel.textContent = second.label || "Second subtitle";
+  back.appendChild(backLabel);
+  back.addEventListener("click", event => {
+    event.stopPropagation();
+    setSecondPickerOpen(false);
+  });
+  subtitleTrackList.appendChild(back);
+  subtitleTrackList.appendChild(buildTracksRow({
+    title: state.offLabel || "Off",
+    selected: offSelected,
+    extraClass: "compact",
+    onSelect: () => selectSecondSubtitleOption(null),
+  }));
+  const addonChip = state.addonTagLabel || "Addon";
+  const kindOrder = option => (option.kind === "builtIn" ? 0 : 1);
+  subtitleLanguages().filter(language => language.key !== "__off__").forEach(language => {
+    const group = options
+      .filter(option => option.languageKey === language.key)
+      .sort((left, right) => kindOrder(left) - kindOrder(right));
+    if (!group.length) return;
+    const header = document.createElement("div");
+    header.className = "tracks-eyebrow";
+    header.textContent = language.label || displayLanguageName(language.key);
+    subtitleTrackList.appendChild(header);
+    group.forEach(option => {
+      const isMain = option.id === mainId;
+      const metadataRepeats = option.metadata && option.sourceLabel &&
+        option.metadata.toLowerCase().includes(option.sourceLabel.toLowerCase());
+      const detailParts = isMain
+        ? [second.mainLabel || "Main subtitle"]
+        : option.kind === "builtIn"
+          ? [option.metadata]
+          : [option.sourceLabel, metadataRepeats ? "" : option.metadata];
+      const row = buildTracksRow({
+        title: option.title || language.label,
+        chip: option.kind === "builtIn" ? (option.sourceLabel || "Built-in") : addonChip,
+        detail: detailParts.filter(Boolean).join(" · "),
+        selected: !offSelected && option.id === selectedId,
+        onSelect: () => selectSecondSubtitleOption(option),
+      });
+      if (isMain) {
+        row.disabled = true;
+        row.classList.add("is-main");
+      }
+      subtitleTrackList.appendChild(row);
+    });
+  });
+  const hasAddon = options.some(option => option.kind === "addon");
+  if (state.isLoadingAddonSubtitles) {
+    appendTracksNote(subtitleTrackList, state.loadingSubtitlesLabel || "Loading subtitles…");
+  } else if (!hasAddon) {
+    appendTracksNote(subtitleTrackList, state.fetchSubtitlesLabel || "Find addon subtitles", () => send("fetchAddonSubtitles", 0));
+  }
+};
+
 // Subtitles column: Off, then one group per language (eyebrow header), built-in tracks before addon ones.
 const renderSubtitleSelectionRails = () => {
   const focusedIndex = Array.from(subtitleTrackList.querySelectorAll(".tracks-row")).indexOf(document.activeElement);
@@ -1583,6 +1720,14 @@ const renderSubtitleSelectionRails = () => {
   const offSelected = !options.some(option => option.id === selectedId) || activeSubtitleLanguageKey === "__off__";
   subtitleTrackList.textContent = "";
   subtitleTrackCount.textContent = options.length > 1 ? `${options.length} tracks` : "";
+  renderSecondSubtitleRow();
+  if (secondPickerOpen) {
+    renderSecondSubtitlePicker(options);
+    subtitleTrackList.scrollTop = scrollTop;
+    const pickerRows = subtitleTrackList.querySelectorAll(".tracks-row");
+    if (focusedIndex >= 0 && pickerRows[focusedIndex]) pickerRows[focusedIndex].focus();
+    return;
+  }
   subtitleTrackList.appendChild(buildTracksRow({
     title: state.offLabel || "Off",
     selected: offSelected,
@@ -4365,6 +4510,11 @@ const bindRepeatingStep = (button, step) => {
 };
 bindRepeatingStep(subtitleDelayMinus, () => send("subtitleDelayDelta", -100));
 bindRepeatingStep(subtitleDelayPlus, () => send("subtitleDelayDelta", 100));
+secondSubtitleRow.addEventListener("click", event => {
+  event.stopPropagation();
+  setSecondPickerOpen(true);
+});
+
 subtitleStyleOpen.addEventListener("click", event => {
   event.stopPropagation();
   setTracksView("style");
@@ -4730,7 +4880,47 @@ function showHiddenSubtitles() {
   if (!subtitlesHidden) return;
   subtitlesHidden = false;
   send("subtitleVisibility", 1);
+  renderSecondSubtitleLine();
 }
+
+// The second subtitle's text, pushed by Kotlin while one is on (window.playerSecondSubtitle).
+let secondSubtitleCue = { text: "", mainLines: 0 };
+
+// Draws the second subtitle above the main one, from the same mpv mapping as the style sample:
+// 0.77 of the main size, in a quieter colour, rising with the main subtitle's line count.
+function renderSecondSubtitleLine() {
+  const second = state.secondSubtitle || {};
+  const text = String(secondSubtitleCue.text || "");
+  const on = Boolean(second.supported) && Boolean(secondOptionId()) && !subtitlesHidden && !state.isInPip;
+  const visible = on && text.length > 0;
+  secondSubtitleLine.classList.toggle("visible", visible);
+  if (!visible) return;
+  if (secondSubtitleText.textContent !== text) secondSubtitleText.textContent = text;
+  const style = state.subtitleStyle || {};
+  const scale = Math.max(1, window.innerHeight) / 720;
+  const mainPx = Math.max(18, Math.min(96, (Number(style.fontSizeSp) || 18) * 3)) * scale;
+  const subPos = Math.max(0, Math.min(150, 100 - (Number(style.bottomOffset) || 0) / 2));
+  const mainOn = normalizeTracks(state.subtitleTracks).some(track => track.selected) || Boolean(state.useCustomSubtitles);
+  // A fixed spot with room for a two-line main subtitle, so the second line never moves between
+  // cues. Only a rarer three-line main cue lifts it.
+  const mainLines = mainOn ? Math.max(2, Number(secondSubtitleCue.mainLines) || 0) : 0;
+  const rise = mainLines * mainPx * 1.22 + (mainLines ? mainPx * 0.28 : 0);
+  secondSubtitleLine.style.setProperty("--second-size", `${(mainPx * 0.77).toFixed(1)}px`);
+  secondSubtitleLine.style.setProperty("--second-bottom", `calc(${(100 - Math.min(100, subPos)).toFixed(1)}% + ${(22 * scale + rise).toFixed(1)}px)`);
+  secondSubtitleLine.style.setProperty("--second-scale", scale.toFixed(3));
+}
+
+window.playerSecondSubtitle = cue => {
+  const next = {
+    text: String((cue && cue.text) || ""),
+    mainLines: Math.max(0, Number(cue && cue.mainLines) || 0),
+  };
+  if (next.text === secondSubtitleCue.text && next.mainLines === secondSubtitleCue.mainLines) return;
+  secondSubtitleCue = next;
+  renderSecondSubtitleLine();
+};
+
+window.addEventListener("resize", () => renderSecondSubtitleLine());
 
 volumeButton.addEventListener("click", () => {
   noteChromeActivity();
@@ -4892,6 +5082,10 @@ window.playerControls = nextState => {
   ) {
     resetSubtitleSelectionState();
   }
+  const second = state.secondSubtitle || {};
+  if (pendingSecondOptionId !== null && String(second.optionId || "") === pendingSecondOptionId) pendingSecondOptionId = null;
+  if (!second.supported) secondPickerOpen = false;
+  renderSecondSubtitleLine();
   const preventModalAutoScrolling = activeModal === "sources" || activeModal === "episodes";
   render(preventModalAutoScrolling);
   if (pendingSettingToastCommand === "resize" && (state.resizeModeLabel || "") !== previousResizeLabel) {
@@ -5294,6 +5488,10 @@ document.addEventListener("keydown", event => {
       setTracksView("tracks");
       return;
     }
+    if (activeModal === "subtitles" && secondPickerOpen) {
+      setSecondPickerOpen(false);
+      return;
+    }
     if (activeModal === "subtitles" && autoSyncOpen) {
       setAutoSyncOpen(false);
       autoSyncCapture.focus({ preventScroll: true });
@@ -5410,20 +5608,27 @@ document.addEventListener("keydown", event => {
   // Audio & subtitles: Up/Down move within a column, Left/Right jump between Audio and Subtitles.
   if (activeModal === "subtitles" && tracksView === "tracks" && !fontPickerOpen && event.code.startsWith("Arrow")) {
     const focused = document.activeElement;
-    const list = focused && focused.closest ? focused.closest(".tracks-list") : null;
+    const column = focused && focused.closest ? focused.closest(".tracks-column") : null;
+    const list = column ? column.querySelector(".tracks-list") : null;
     if (list) {
-      const rows = Array.from(list.querySelectorAll(".tracks-row, .tracks-note.action"));
+      // The Subtitles column also holds the pinned Second subtitle row under its list.
+      const rows = Array.from(column.querySelectorAll(".tracks-row:not([disabled]), .tracks-note.action"))
+        .filter(row => row.tabIndex >= 0);
       const index = rows.indexOf(focused);
       if (event.code === "ArrowUp" || event.code === "ArrowDown") {
         event.preventDefault();
         const next = rows[Math.max(0, Math.min(rows.length - 1, index + (event.code === "ArrowDown" ? 1 : -1)))];
         if (next) {
           next.focus({ preventScroll: true });
-          keepRowVisible(next, list);
+          if (list.contains(next)) keepRowVisible(next, list);
         }
         return;
       }
       event.preventDefault();
+      if (secondPickerOpen && list === subtitleTrackList && event.code === "ArrowLeft" && focused === subtitleTrackList.querySelector(".tracks-back")) {
+        setSecondPickerOpen(false);
+        return;
+      }
       focusTracksColumn(list === audioTrackList ? "subtitles" : "audio");
       return;
     }
@@ -5572,6 +5777,7 @@ document.addEventListener("keydown", event => {
     } else {
       subtitlesHidden = true;
       send("subtitleVisibility", 0);
+      renderSecondSubtitleLine();
     }
     return;
   }

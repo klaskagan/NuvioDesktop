@@ -35,6 +35,7 @@ import com.nuvio.app.features.player.SubtitleFontResolver
 import com.nuvio.app.features.player.SubtitleOutlineColorSwatches
 import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.SubtitleTrack
+import com.nuvio.app.features.player.SecondarySubtitleSource
 import com.nuvio.app.features.player.inferForcedSubtitleTrack
 import com.nuvio.app.features.player.toStorageHexString
 import kotlinx.coroutines.ensureActive
@@ -45,6 +46,10 @@ import java.awt.Component
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
@@ -91,7 +96,18 @@ internal class NativePlayerController(
 
         @Volatile
         var rememberedResizeMode: PlayerResizeMode = PlayerResizeMode.Fit
+
+        const val SECONDARY_SUBTITLE_POLL_MS = 40L
+        const val SECONDARY_SUBTITLE_RECONCILE_MS = 500L
+        const val SECONDARY_SUBTITLE_ADD_RETRY_MS = 5_000L
+
+        /** One thread reads the second subtitle's text for every player while one is on. */
+        val secondarySubtitlePoller: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
+            Thread(task, "nuvio-second-subtitle").apply { isDaemon = true }
+        }
     }
+
+    private val secondaryLock = Any()
 
     private data class ReleaseCallback(
         val onReleased: () -> Unit,
@@ -1028,6 +1044,7 @@ internal class NativePlayerController(
 
     fun dispose() {
         disposeSeekPreviewThumbnailer()
+        setSecondarySubtitle(null)
         host.resetCursorVisibility()
         val accepted = synchronized(lifecycleLock) {
             if (releaseRequested) {
@@ -1051,6 +1068,11 @@ internal class NativePlayerController(
 
     private fun invalidateForRelease() {
         disposeSeekPreviewThumbnailer()
+        synchronized(secondaryLock) {
+            secondarySource = null
+            secondaryPoll?.cancel(false)
+            secondaryPoll = null
+        }
         com.nuvio.app.features.handoff.stopObservingTvHandoffPlayback(this)
         cancelPendingAttachment()
         host.onCursorActivity = null
@@ -1525,14 +1547,26 @@ internal class NativePlayerController(
         return mpvMediaInfo { name -> NativePlayerBridge.stringProperty(current, name).takeIf { it.isNotBlank() } }
     }
 
-    override fun getSubtitleTracks(): List<SubtitleTrack> =
-        decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }.map { track ->
+    override fun getSubtitleTracks(): List<SubtitleTrack> {
+        // The second subtitle's own addon file is not a track to pick, also in the moment between
+        // its sub-add and the reconcile pass that records its id.
+        val secondaryUrl = (secondarySource as? SecondarySubtitleSource.External)?.url
+        val hiddenIds = buildSet {
+            secondaryExternalTrackId.takeIf { it >= 0 }?.let(::add)
+            if (secondaryUrl != null) {
+                readQualityTracks(::qualityGet).forEach { if (it.type == "sub" && it.externalUrl == secondaryUrl) add(it.id) }
+            }
+        }
+        return decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }.mapNotNull { track ->
+            val trackId = track.id.toIntOrNull()
+            // mpv also marks the second track "selected", which would read as the main subtitle.
+            if (trackId != null && trackId in hiddenIds) return@mapNotNull null
             SubtitleTrack(
                 index = track.index,
                 id = track.id,
                 label = track.label,
                 language = track.language.takeUnless(String::isBlank),
-                isSelected = track.selected,
+                isSelected = track.selected && (trackId == null || trackId != secondaryTrackId),
                 isExternal = track.external,
                 isForced = track.forced || inferForcedSubtitleTrack(
                     label = track.label,
@@ -1541,6 +1575,7 @@ internal class NativePlayerController(
                 ),
             )
         }
+    }
 
     override fun applyAudioLanguagePreferences(languages: List<String>) {
         handle.takeIf { it != 0L }?.let { NativePlayerBridge.setAudioLanguages(it, languages.joinToString(",")) }
@@ -1603,6 +1638,126 @@ internal class NativePlayerController(
         log.d { "clearExternalSubtitleAndSelect trackIndex=$trackIndex trackId=$trackId handle=$current" }
         NativePlayerBridge.clearExternalSubtitlesAndSelect(current, trackId)
         applyPendingSubtitleSettings()
+    }
+
+    // Two subtitles: mpv decodes the second track (secondary-sid) with its own drawing hidden, and
+    // the controls draw its text above the main subtitle, smaller and in a quieter colour.
+    @Volatile
+    private var secondarySource: SecondarySubtitleSource? = null
+
+    /** mpv id of the track shown as the second subtitle, or -1. */
+    @Volatile
+    private var secondaryTrackId = -1
+
+    /** mpv id of the addon file loaded only for the second subtitle, or -1. */
+    @Volatile
+    private var secondaryExternalTrackId = -1
+    private var secondaryPoll: ScheduledFuture<*>? = null
+    private var secondaryReconciledAt = 0L
+    private var secondaryAddRequestedAt = 0L
+    private var secondaryHiddenOnHandle = 0L
+
+    @Volatile
+    private var lastSecondaryScript: String? = null
+
+    override fun setSecondarySubtitle(source: SecondarySubtitleSource?) {
+        log.d { "setSecondarySubtitle ${source?.let { it::class.simpleName }} handle=$handle" }
+        synchronized(secondaryLock) {
+            secondarySource = source
+            secondaryReconciledAt = 0L
+            secondaryAddRequestedAt = 0L
+            if (source == null) {
+                secondaryPoll?.cancel(false)
+                secondaryPoll = null
+            } else if (secondaryPoll == null) {
+                secondaryPoll = secondarySubtitlePoller.scheduleWithFixedDelay(
+                    { runCatching { pollSecondarySubtitle() }.onFailure { log.w { "second subtitle poll failed: ${it.message}" } } },
+                    0L,
+                    SECONDARY_SUBTITLE_POLL_MS,
+                    TimeUnit.MILLISECONDS,
+                )
+            }
+        }
+        if (source == null) {
+            if (secondaryTrackId >= 0) qualitySet("secondary-sid", "no")
+            removeSecondaryExternalTrack()
+            secondaryTrackId = -1
+            publishSecondarySubtitle(handle, "", "")
+        }
+    }
+
+    private fun removeSecondaryExternalTrack() {
+        val id = secondaryExternalTrackId.takeIf { it >= 0 } ?: return
+        secondaryExternalTrackId = -1
+        qualityCommand("sub-remove", id.toString())
+    }
+
+    private fun pollSecondarySubtitle() {
+        val current = handle
+        if (current == 0L || releaseRequested) return
+        val now = System.currentTimeMillis()
+        synchronized(secondaryLock) {
+            val source = secondarySource ?: return
+            if (now - secondaryReconciledAt >= SECONDARY_SUBTITLE_RECONCILE_MS) {
+                secondaryReconciledAt = now
+                reconcileSecondarySubtitle(current, source, now)
+            }
+        }
+        val text = if (secondaryTrackId >= 0) qualityGet("secondary-sub-text") else ""
+        publishSecondarySubtitle(current, text, qualityGet("sub-text"))
+    }
+
+    /**
+     * Keeps mpv's secondary-sid on the wanted track. Runs every half second because a main
+     * subtitle change (sub-remove of every addon file), a quality switch or a new file can drop it.
+     */
+    private fun reconcileSecondarySubtitle(current: Long, source: SecondarySubtitleSource, now: Long) {
+        if (secondaryHiddenOnHandle != current && qualitySet("secondary-sub-visibility", "no")) {
+            secondaryHiddenOnHandle = current
+        }
+        val tracks = readQualityTracks(::qualityGet).filter { it.type == "sub" }
+        val wantedId = when (source) {
+            is SecondarySubtitleSource.BuiltIn -> {
+                if (secondaryExternalTrackId >= 0) removeSecondaryExternalTrack()
+                resolveTrackId(source.trackIndex, decodeTracks { NativePlayerBridge.subtitleTracksJson(it) })
+            }
+            is SecondarySubtitleSource.External -> {
+                val loaded = tracks.lastOrNull { it.externalUrl == source.url }
+                if (loaded == null) {
+                    secondaryExternalTrackId = -1
+                    // sub-add without "select" leaves the main subtitle alone; the next pass finds it.
+                    if (now - secondaryAddRequestedAt >= SECONDARY_SUBTITLE_ADD_RETRY_MS) {
+                        secondaryAddRequestedAt = now
+                        qualityCommand("sub-add", source.url, "auto")
+                    }
+                    null
+                } else {
+                    secondaryExternalTrackId = loaded.id
+                    loaded.id
+                }
+            }
+        }
+        // mpv refuses the main track as the second one; show nothing until they differ.
+        val mainId = qualityGet("sid").toIntOrNull()
+        val target = wantedId?.takeIf { it != mainId }
+        if (target == null) {
+            if (secondaryTrackId >= 0 || qualityGet("secondary-sid").toIntOrNull() != null) qualitySet("secondary-sid", "no")
+            secondaryTrackId = -1
+            return
+        }
+        if (qualityGet("secondary-sid").toIntOrNull() != target) qualitySet("secondary-sid", target.toString())
+        secondaryTrackId = target
+    }
+
+    private fun publishSecondarySubtitle(current: Long, text: String, mainText: String) {
+        if (current == 0L) return
+        val mainLines = if (mainText.isBlank()) 0 else mainText.trim().lines().size
+        val script = desktopSecondarySubtitleScript(text, mainLines)
+        if (script == lastSecondaryScript) return
+        lastSecondaryScript = script
+        SwingUtilities.invokeLater {
+            if (handle == current && !releaseRequested) NativePlayerBridge.evaluateControlsScript(current, script)
+        }
     }
 
     override fun setSubtitleVisible(visible: Boolean) {
@@ -1899,6 +2054,14 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         appendJsonField("bufferingPercentTemplate", moments.bufferingPercentTemplate); append(',')
         appendJsonField("rating", moments.rating)
         append('}')
+        moments.secondSubtitle.let { second ->
+            append(",\"secondSubtitle\":{")
+            appendJsonField("supported", second.supported); append(',')
+            appendJsonField("label", second.label); append(',')
+            appendJsonField("mainLabel", second.mainLabel); append(',')
+            appendJsonField("optionId", second.optionId)
+            append('}')
+        }
         append(',')
         appendJsonField("playbackSpeedLabel", playbackSpeedLabel)
         append(',')
@@ -2697,4 +2860,22 @@ internal fun desktopBufferingScript(percent: Int?, bytesPerSecond: Long?): Strin
     // Rounded to 10 kB/s so the script only changes when the label could.
     val speed = bytesPerSecond?.takeIf { it > 0 }?.let { (it / 10_000L) * 10_000L } ?: 0L
     return "window.playerBuffering&&window.playerBuffering({percent:$p,bytesPerSecond:$speed})"
+}
+
+/** Hands the controls the second subtitle's text and how many lines the main subtitle has. */
+internal fun desktopSecondarySubtitleScript(text: String, mainLines: Int): String {
+    val escaped = buildString {
+        text.trim().forEach { char ->
+            when (char) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> Unit
+                '\u2028', '\u2029' -> append(' ')
+                '<' -> append("\\u003c")
+                else -> if (char < ' ') append(' ') else append(char)
+            }
+        }
+    }
+    return "window.playerSecondSubtitle&&window.playerSecondSubtitle({text:\"$escaped\",mainLines:$mainLines})"
 }

@@ -407,6 +407,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             tryNextSourceIndex = tryNextSource?.first ?: -1,
             bufferingPercentTemplate = stringResource(Res.string.compose_player_buffering_percent, "{percent}"),
             rating = playerMeta?.ageRating?.trim().orEmpty(),
+            secondSubtitle = PlayerControlSecondSubtitle(
+                supported = PlayerPlatformFeatures.secondSubtitle,
+                label = stringResource(Res.string.compose_player_second_subtitle),
+                mainLabel = stringResource(Res.string.compose_player_second_subtitle_main),
+                optionId = secondarySubtitleOptionId(),
+            ),
         ),
         playbackSpeedLabel = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
         holdToSpeedEnabled = playerSettingsUiState.holdToSpeedEnabled && !partyControls.synced,
@@ -751,7 +757,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     }
                 },
                 onControllerReady = { controller ->
-                    if (playerController !== controller) clearRewindSubtitles()
+                    if (playerController !== controller) {
+                        clearRewindSubtitles()
+                        // A new engine shows no second subtitle until it is told again.
+                        appliedSecondarySubtitleSource = null
+                    }
                     playerController = controller.takeIf { sourceAvailable }
                     playerLifecycleController = controller
                     playerControllerSourceUrl = surfaceSource?.sourceUrl
@@ -1345,7 +1355,11 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             } else {
                 playerController?.selectSubtitleTrack(index)
             }
+            onMainSubtitleChanged()
         }
+        "selectSecondBuiltInSubtitle" -> selectSecondaryBuiltInSubtitle(value.toInt())
+        "selectSecondAddonSubtitle" -> selectSecondaryAddonSubtitle(value.toInt())
+        "secondSubtitleOff" -> setSecondarySubtitleChoice(null)
         "selectAudioTrack" -> {
             // The controls webview sends the track id (trackIdValue); map it back
             // to the logical index that selectAudioTrack() expects (falling back to
@@ -1375,6 +1389,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             preferredSubtitleSelectionApplied = true
             persistAddonSubtitlePreference(addon)
             attachSelectedAddonSubtitleWithAutoSync(addon.url)
+            onMainSubtitleChanged()
         }
         "subtitleVisibility" -> {
             desktopSubtitlesVisible = value != 0.0

@@ -41,7 +41,9 @@ private fun readQualityTrackFields(get: (String) -> String): List<PlayerQualityT
         PlayerQualityTrack(
             field("id").toIntOrNull() ?: return@mapNotNull null, type,
             field("lang").takeIf { it.isNotBlank() && it != "und" }, title, role,
-            field("codec").takeIf(String::isNotBlank), field("selected") == "yes",
+            field("codec").takeIf(String::isNotBlank),
+            // A second subtitle (secondary-sid, main-selection 1) is not the track a switch keeps.
+            field("selected") == "yes" && field("main-selection") != "1",
             field("external-filename").takeIf { field("external") == "yes" && it.isNotBlank() },
         )
     }

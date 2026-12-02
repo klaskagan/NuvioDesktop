@@ -76,6 +76,37 @@ class NativePlayerControlsJsonTest {
     }
 
     @Test
+    fun `second subtitle state reaches the controls`() {
+        val payload = Json.parseToJsonElement(
+            PlayerControlsState(
+                moments = com.nuvio.app.features.player.PlayerControlMoments(
+                    secondSubtitle = com.nuvio.app.features.player.PlayerControlSecondSubtitle(
+                        supported = true,
+                        label = "Second subtitle",
+                        mainLabel = "Main subtitle",
+                        optionId = "internal:2:3",
+                    ),
+                ),
+            ).toControlsJson(false) {},
+        ).jsonObject.getValue("secondSubtitle").jsonObject
+        assertEquals(true, payload.getValue("supported").jsonPrimitive.boolean)
+        assertEquals("internal:2:3", payload.getValue("optionId").jsonPrimitive.content)
+        assertEquals("Main subtitle", payload.getValue("mainLabel").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `second subtitle script keeps line breaks and escapes quotes and markup`() {
+        assertEquals(
+            "window.playerSecondSubtitle&&window.playerSecondSubtitle({text:\"Он сказал \\\"нет\\\"\\n\\u003c/script>\",mainLines:2})",
+            desktopSecondarySubtitleScript(" Он сказал \"нет\"\r\n</script> ", 2),
+        )
+        assertEquals(
+            "window.playerSecondSubtitle&&window.playerSecondSubtitle({text:\"\",mainLines:0})",
+            desktopSecondarySubtitleScript("", 0),
+        )
+    }
+
+    @Test
     fun `movie recommendation payload escapes title and session identities`() {
         val item = com.nuvio.app.features.player.PlayerControlMovieRecommendation("session:movie:tt1", "A \"movie\"\nTitle", "https://example.com/a.jpg")
         val controls = PlayerControlsState(movieRecommendationItems = listOf(item), movieRecommendationSessionKey = "session", movieRecommendationStage = 2, movieRecommendationDismissed = true)

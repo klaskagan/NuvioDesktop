@@ -7,4 +7,5 @@ internal actual object PlayerPlatformFeatures {
     actual val movieRecommendations: Boolean = false
     // The Android engines do not implement qualityCheckpoint/restoreQuickQuality.
     actual val quickQuality: Boolean = false
+    actual val secondSubtitle: Boolean = false
 }
