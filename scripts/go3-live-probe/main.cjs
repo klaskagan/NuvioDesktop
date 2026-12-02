@@ -15,7 +15,7 @@ let drmReady;
 let catalogueQueue=Promise.resolve();
 let readyResolve; const runtimeReady=new Promise(r=>readyResolve=r);
 const {collectEvents}=require('./event-catalog.cjs');
-const {browserWatchUrl}=require('./events.cjs');
+const {browserWatchUrl,showsLineups,leavesPlayer}=require('./events.cjs');
 const {dismissFalseAutoplayNotice,activateOfficialWatch}=require('./player-page.cjs');
 const {installLineups,lookup,safeError}=require('./lineups.cjs');
 let footballKey='';
@@ -31,7 +31,64 @@ async function discover() {
   } catch { emit({kind:'status',message:'Discovery failed; refresh to retry. No supplied event URL was inserted into results.'}); }
   finally {busy=false;}
 }
-function present(win) {if(win.isMinimized())win.restore();win.show();win.focus();}
+// While the Go3 window is on screen the helper is a normal app, so it has a Dock icon and is in
+// the Cmd-Tab switcher. Hidden (catalogue, sign-in checks) it stays a background accessory.
+const dockIcon=path.join(__dirname,'dock-icon.png');
+function showInDock() {
+  if(process.platform!=='darwin' || app.dock.isVisible())return;
+  app.setActivationPolicy('regular');
+  app.dock.show().then(()=>{if(fs.existsSync(dockIcon))app.dock.setIcon(dockIcon);}).catch(()=>{});
+}
+function hideFromDockWhenNoPlayer() {
+  if(process.platform!=='darwin')return;
+  if(BrowserWindow.getAllWindows().some(w=>!w.isDestroyed() && w.go3Role==='player' && w.isVisible()))return;
+  app.dock.hide();app.setActivationPolicy('accessory');
+}
+function returnToNuvio(win) {
+  win.go3FromNuvio=false;
+  emit({kind:'status',message:'Back to Nuvio.'});
+  const finish=()=>{if(win.isDestroyed())return;win.webContents.loadURL('about:blank').catch(()=>{});win.hide();if(process.platform==='darwin')app.hide();};
+  if(win.isFullScreen()){win.once('leave-full-screen',()=>setTimeout(finish,50));win.setFullScreen(false);} else finish();
+}
+function present(win) {showInDock();if(win.isMinimized())win.restore();win.show();win.focus();}
+// The IDs of every product the signed-in account can play, as Go3's own page loads them.
+// Only the numeric IDs leave this process; tokens, cookies and other account fields never do.
+let productsBusy=null;
+function accountProducts() {
+  if(productsBusy) return productsBusy;
+  productsBusy=(async()=>{
+    const win=new BrowserWindow({show:false,width:1200,height:800,webPreferences:{partition:sessionRoot?'persist:nuvio-go3-live-test':'nuvio-go3-live',sandbox:true,contextIsolation:true,nodeIntegration:false,autoplayPolicy:'document-user-activation-required'}});
+    win.webContents.setAudioMuted(true);
+    win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    try {
+      await win.loadURL('about:blank');
+      const dbg=win.webContents.debugger;dbg.attach('1.3');await dbg.sendCommand('Network.enable');
+      const ids=new Promise((resolve,reject)=>{
+        const pending=new Set();
+        const timer=setTimeout(()=>reject(new Error('signin')),30000);
+        const done=(error,value)=>{clearTimeout(timer);error?reject(error):resolve(value);};
+        dbg.on('message',async(_event,method,params)=>{
+          try {
+            if(method==='Network.responseReceived') {
+              const u=new URL(params.response.url);
+              if(u.origin!=='https://go3.lt' || u.pathname!=='/api/subscribers/products/available/till')return;
+              if(params.response.status!==200) done(new Error('signin')); else pending.add(params.requestId);
+            } else if(method==='Network.loadingFinished' && pending.has(params.requestId)) {
+              pending.delete(params.requestId);
+              const body=await dbg.sendCommand('Network.getResponseBody',{requestId:params.requestId});
+              const rows=JSON.parse(body.body);
+              if(!Array.isArray(rows)) {done(new Error('unavailable'));return;}
+              done(null,rows.map(row=>row && row.id).filter(Number.isSafeInteger));
+            }
+          } catch { done(new Error('unavailable')); }
+        });
+      });
+      win.loadURL('https://go3.lt/').catch(()=>{});
+      return await ids;
+    } finally { if(!win.isDestroyed()) win.destroy(); productsBusy=null; }
+  })();
+  return productsBusy;
+}
 function createWindow(show, role="player") {
   const bounds=role==='player'?screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea:{width:1500,height:950};
   const win=new BrowserWindow({show:false,...bounds,backgroundColor:'#000000',title:process.env.NUVIO_GO3_SERVICE?'Nuvio — Go3':'Nuvio — Go3 live test',webPreferences:{partition:sessionRoot?'persist:nuvio-go3-live-test':'nuvio-go3-live',sandbox:true,contextIsolation:true,nodeIntegration:false,zoomFactor:role==="catalog"?0.5:1,autoplayPolicy:role==="player"?"no-user-gesture-required":"document-user-activation-required"}});
@@ -74,11 +131,22 @@ function createWindow(show, role="player") {
   if(role==='player') win.webContents.on('did-finish-load',()=>{
     if(new URL(win.webContents.getURL()).origin!=='https://go3.lt')return;
     const programmeTitle=JSON.stringify(win.go3ProgrammeTitle ?? null);
-    win.webContents.executeJavaScript(`(${installLineups.toString()})(document,${programmeTitle})`).catch(()=>{});
+    if(showsLineups(win.webContents.getURL())) win.webContents.executeJavaScript(`(${installLineups.toString()})(document,${programmeTitle})`).catch(()=>{});
     const deadline=win.go3WatchDeadline||0;
     win.webContents.executeJavaScript(`(()=>{let activated=false;const check=()=>{if(!activated && Date.now()<${deadline})activated=Array.from(document.querySelectorAll('video')).some(v=>!v.paused && v.readyState>=2)||(${activateOfficialWatch.toString()})(document);(${dismissFalseAutoplayNotice.toString()})(document);};const observer=new MutationObserver(check);observer.observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('playing',check,true);document.addEventListener('timeupdate',check,true);const timer=setInterval(()=>{check();if(Date.now()>${deadline})clearInterval(timer);},250);check();})()`).catch(()=>{});
   });
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.go3Role=role;
+  if(role==='player') {
+    // Go3's own Back leaves the player for its film page. When Nuvio opened this window, Back
+    // means "back to Nuvio": stop the video, hide the window and let Nuvio take focus again.
+    let shown=win.webContents.getURL();
+    const followed=(_e,url)=>{
+      const from=shown;shown=url;
+      if(win.go3FromNuvio && leavesPlayer(from,url)) returnToNuvio(win);
+    };
+    win.webContents.on('did-navigate',followed);
+    win.webContents.on('did-navigate-in-page',(e,url,isMainFrame)=>{if(isMainFrame)followed(e,url);});win.on('closed',()=>setImmediate(hideFromDockWhenNoPlayer));win.on('hide',()=>setImmediate(hideFromDockWhenNoPlayer));}
   return win;
 }
 app.whenReady().then(async()=>{
@@ -105,10 +173,12 @@ app.whenReady().then(async()=>{
     setInterval(async()=>{
       if(!player || player.isDestroyed()) return;
       try {
-        const rows=await player.webContents.executeJavaScript(`Array.from(document.querySelectorAll('video')).map(v=>({time:Math.floor(v.currentTime||0),width:v.videoWidth,height:v.videoHeight,ready:v.readyState,error:v.error?.code||0,paused:v.paused,keys:!!v.mediaKeys}))`);
+        const rows=await player.webContents.executeJavaScript(`Array.from(document.querySelectorAll('video')).map(v=>{const r=v.getBoundingClientRect();const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);const name=e=>e?e.tagName.toLowerCase()+(typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\\s+/).slice(0,2).join('.'):''):'none';return {time:Math.floor(v.currentTime||0),width:v.videoWidth,height:v.videoHeight,ready:v.readyState,error:v.error?.code||0,paused:v.paused,keys:!!v.mediaKeys,shownWidth:Math.round(r.width),covering:top===v?'video':name(top)+' < '+name(top&&top.parentElement)};})`);
         for(const r of rows) {
           if(!['time','width','height','ready','error'].every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<=1000000)) continue;
-          emit({kind:'video',time:r.time,width:r.width,height:r.height,ready:r.ready,error:r.error,paused:r.paused===true,keys:r.keys===true});
+          // Which page element sits over the picture: tag and class names only, for a black-screen diagnosis.
+          const covering=typeof r.covering==='string'?r.covering.replace(/[^a-z0-9_.<# -]/gi,'').slice(0,120):'';
+          emit({kind:'video',time:r.time,width:r.width,height:r.height,ready:r.ready,error:r.error,paused:r.paused===true,keys:r.keys===true,shownWidth:Number.isInteger(r.shownWidth)?r.shownWidth:null,covering});
         }
       }catch{}
     },5000).unref();
@@ -123,7 +193,14 @@ readline.createInterface({input:process.stdin}).on('line',async line=>{
       catch {emit({kind:'events',request:command.request,error:'Go3 listings unavailable. Retry or sign in through Go3 settings.'});}
       return;
     }
-    if(command.action==='signin') {if(!player || player.isDestroyed())player=createWindow(false);player.go3WatchDeadline=0;player.go3ProgrammeTitle=null;present(player);await player.loadURL('https://go3.lt/');return;}
+    if(command.action==='entitlements') {
+      // Written straight to stdout: the evidence log must not keep the account's product list.
+      const reply=ids=>process.stdout.write(JSON.stringify({kind:'entitlements',request:command.request,...ids})+'\n');
+      try { reply({ids:await accountProducts()}); }
+      catch(error) { reply({error:error && error.message==='signin'?'signin':'unavailable'}); }
+      return;
+    }
+    if(command.action==='signin') {if(!player || player.isDestroyed())player=createWindow(false);player.go3WatchDeadline=0;player.go3FromNuvio=false;player.go3ProgrammeTitle=null;present(player);await player.loadURL('https://go3.lt/');return;}
     if(command.action==='signout') {const s=session.fromPartition(sessionRoot?'persist:nuvio-go3-live-test':'nuvio-go3-live');await s.clearStorageData();await s.clearAuthCache();if(player && !player.isDestroyed()){player.go3ProgrammeTitle=null;player.go3WatchDeadline=0;await player.loadURL('https://go3.lt/');}emit({kind:'status',message:'Local Go3 session cleared.'});return;}
     if(command.action==='watch') {
       footballKey=typeof command.footballKey==='string'?command.footballKey:'';
@@ -133,7 +210,7 @@ readline.createInterface({input:process.stdin}).on('line',async line=>{
       if(!player || player.isDestroyed()) player=createWindow(false);
       player.setFullScreen(command.fullscreen===true);
       player.go3ProgrammeTitle=typeof command.programmeTitle==='string' ? command.programmeTitle.trim().slice(0,250) : null;
-      player.go3WatchDeadline=Date.now()+20000;
+      player.go3WatchDeadline=Date.now()+20000;player.go3FromNuvio=true;
       await player.loadURL(u.href);present(player);
       emit({kind:"watch",programme:u.pathname.match(/programme-(\d+)/)?.[1]||null});
     } else if(command.action==='refresh') await discover();

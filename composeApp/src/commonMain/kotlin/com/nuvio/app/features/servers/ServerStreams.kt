@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers
 
+import com.nuvio.app.features.go3.Go3Streams
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
@@ -43,12 +44,25 @@ internal object ServerStreams {
 
     fun isServerSourceId(addonId: String?): Boolean = addonId?.startsWith(GROUP_PREFIX) == true
 
+    /** The media servers' sources for an item, then Go3's when the desktop offers it. */
     fun sources(
         type: String,
         videoId: String,
         season: Int?,
         episode: Int?,
         forceRefresh: Boolean = false,
+    ): List<ServerStreamSource> {
+        val servers = serverSources(type, videoId, season, episode, forceRefresh)
+        if (isNativeRequest(videoId)) return servers
+        return servers + listOfNotNull(Go3Streams.source(type, videoId, season, episode))
+    }
+
+    private fun serverSources(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        forceRefresh: Boolean,
     ): List<ServerStreamSource> {
         ServerItemRef.parse(videoId)?.let { ref ->
             val connection = ServerRepository.connection(ref.connectionId) ?: return emptyList()

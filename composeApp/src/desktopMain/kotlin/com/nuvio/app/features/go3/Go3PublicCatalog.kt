@@ -1,28 +1,20 @@
 package com.nuvio.app.features.go3
 
 import com.nuvio.app.Go3Playback
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Same public programme feed as NuvioTV. This client never uses the Go3 browser session. */
 internal class Go3PublicCatalog(
@@ -71,36 +63,10 @@ internal class Go3PublicCatalog(
         return programme?.takeIf { it.id == id } ?: throw unavailable()
     }
 
-    private suspend fun read(path: String, parameters: HttpUrl.Builder.() -> Unit = {}): JsonObject {
-        val url = requireNotNull(base.resolve(path)).newBuilder()
-            .addQueryParameter("platform", "ANDROID_TV")
-            .addQueryParameter("lang", "LT")
-            .addQueryParameter("tenant", "OM_LT")
-            .apply(parameters)
-            .build()
-        val request = Request.Builder().url(url).header("Accept", "application/json").build()
-        return suspendCancellableCoroutine { continuation ->
-            val call = client.newCall(request)
-            continuation.invokeOnCancellation { call.cancel() }
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    continuation.resumeWithException(unavailable())
-                }
+    private val api = Go3Api(client, base)
 
-                override fun onResponse(call: Call, response: Response) {
-                    val result = runCatching {
-                        response.use {
-                            if (!it.isSuccessful) throw unavailable()
-                            val source = it.body?.source() ?: throw unavailable()
-                            if (source.request(2_000_001L)) throw unavailable()
-                            Json.parseToJsonElement(source.readUtf8()) as? JsonObject ?: throw unavailable()
-                        }
-                    }
-                    result.fold(continuation::resume) { continuation.resumeWithException(unavailable()) }
-                }
-            })
-        }
-    }
+    private suspend fun read(path: String, parameters: HttpUrl.Builder.() -> Unit = {}): JsonObject =
+        api.get(path, failure = UNAVAILABLE, parameters = parameters) as? JsonObject ?: throw unavailable()
 
     private fun merge(events: MutableMap<String, Go3Event>, rows: JsonArray, at: Instant) {
         for (row in rows.filterIsInstance<JsonObject>()) {
@@ -114,7 +80,8 @@ internal class Go3PublicCatalog(
         val programmeId = Regex(",programme-([0-9]+)(?:/|$)")
         val artParameters = setOf("dsth", "dstw", "srcmode", "quality", "type", "srcx", "srcy", "srcw", "srch")
 
-        fun unavailable() = IOException("Go3 listings unavailable. Retry.")
+        const val UNAVAILABLE = "Go3 listings unavailable. Retry."
+        fun unavailable() = IOException(UNAVAILABLE)
         fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
 
         fun decodeProgramme(item: JsonObject, at: Instant): Go3Event? {
