@@ -143,10 +143,13 @@ own review app, then from the main checkout run `git worktree remove <path>` and
 a worktree or branch another session is still using, or one with unmerged or
 uncommitted work.
 
-Archive the session too once its work is merged (`archive_session`, or the
-sidebar). A session that published or read a design artifact stays subscribed to
-its comments until archived, so a finished one is woken by every new comment and
-acts on stale context. Never archive a session that is still working.
+A session that published or read a design artifact is woken by every new comment
+on it and acts on stale context. Once its work is merged, the session calls the
+artifacts `unwatch` tool for each artifact it published or watched, then is
+archived: `archive_session` or the sidebar in the desktop app, or in the
+terminal's session list (`claude agents`) select the row and press Ctrl+X twice
+(`claude rm <id>` from a shell). The transcript stays resumable with
+`claude --resume`. Never archive or remove a session that is still working.
 
 Keep shared UI/state in commonMain and platform integrations in their existing
 platform source sets. Follow the touched feature's localization and state patterns.
