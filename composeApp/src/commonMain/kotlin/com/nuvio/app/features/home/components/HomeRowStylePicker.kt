@@ -88,6 +88,7 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.layout.ContentScale
 import nuvio.composeapp.generated.resources.*
@@ -107,6 +108,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.ImeAction
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 
 @Composable
 internal fun homeRowStyleLabel(style: HomeRowStyle): String =
@@ -406,9 +408,11 @@ private fun CollageBackdropStrip(items: List<MetaPreview>, selectedKey: String?,
             style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 0.1.em),
             modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
         )
+        val stripState = rememberLazyListState()
         LazyRow(
+            state = stripState,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth().testTag("home_collage_backdrop_strip"),
+            modifier = Modifier.fillMaxWidth().excludeFromHistoryGestures(stripState).testTag("home_collage_backdrop_strip"),
         ) {
             item(key = "none") { BackdropThumb(null, selected = selectedKey == null, onClick = { onPick(null) }) }
             items(items, key = { it.stableKey() }) { item ->

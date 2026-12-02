@@ -98,6 +98,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.math.max
 import kotlin.math.min
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 
 @Composable
 fun ProfileSwitcherTab(
@@ -855,8 +856,9 @@ fun NativeProfileSwitcherPopup(
                             .padding(tokens.spacing.sheetPadding),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val bubblesScroll = rememberScrollState()
                             Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                modifier = Modifier.excludeFromHistoryGestures(bubblesScroll).horizontalScroll(bubblesScroll),
                                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.cardPadding),
                                 verticalAlignment = Alignment.Top,
                             ) {

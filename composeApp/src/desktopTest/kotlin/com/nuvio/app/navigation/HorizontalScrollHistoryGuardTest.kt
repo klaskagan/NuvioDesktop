@@ -24,10 +24,6 @@ class HorizontalScrollHistoryGuardTest {
         "features/player/PlayerEpisodesPanel.kt" to "the player route turns history gestures off",
         "features/player/PlayerMovieRecommendationShelf.kt" to "the player route turns history gestures off",
         "features/player/SubtitleAppearanceControls.kt" to "the player route turns history gestures off",
-        "features/profiles/ProfileSelectionScreen.kt" to "not reviewed yet: profile picker",
-        "features/profiles/ProfileSwitcherTab.kt" to "not reviewed yet: profile switcher",
-        "features/settings/PlaybackStreamDialogs.kt" to "not reviewed yet: settings dialog",
-        "features/streams/StreamsSheetLayout.kt" to "not reviewed yet: phone sheet layout",
     )
 
     @Test
