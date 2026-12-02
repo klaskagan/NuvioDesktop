@@ -4,6 +4,7 @@ import androidx.compose.ui.test.*
 import com.nuvio.app.AppEnvironment
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
+import com.nuvio.app.features.streams.StreamsRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -96,6 +97,17 @@ class DetailBoardEpisodesUiTest {
                 onNodeWithTag("stream_quick_pick_all").performClick()
                 waitForIdle()
                 assertEquals(listOf("board-episodes-fixture:1:2"), chosen)
+                // The panel fades out holding episode 2's request. It once re-fetched the primary
+                // episode (S1 E1) into the shared results, so "All sources" listed E1's files.
+                mainClock.advanceTimeBy(1_000)
+                waitForIdle()
+                val tokenOf = { videoId: String, episode: Int ->
+                    StreamsRepository.requestToken("series", videoId, 1, episode, manualSelection = true)
+                }
+                assertTrue(
+                    StreamsRepository.uiState.value.requestToken != tokenOf("board-episodes-fixture:1:1", 1),
+                    "the fade-out must not load the primary episode",
+                )
             }
         } finally {
             MetaScreenSettingsRepository.setEpisodeCardStyle(previousStyle)

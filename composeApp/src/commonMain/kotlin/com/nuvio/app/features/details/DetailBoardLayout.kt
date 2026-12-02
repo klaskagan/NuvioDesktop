@@ -703,6 +703,12 @@ internal fun BoxScope.DetailQuickPickOverlay(
     modifier: Modifier = Modifier,
 ) {
     val currentDismiss by rememberUpdatedState(onDismiss)
+    // The panel fades out after a pick, by which time the caller has already cleared its episode
+    // and passes the film's/primary request. The panel loads whatever request it holds, so the
+    // fade-out re-fetched the wrong episode into the shared Sources results ("All sources" for
+    // episode 9 listed episode 1). Keep the request it was opened with until it is closed.
+    var shownRequest by remember { mutableStateOf(request) }
+    if (open) shownRequest = request
     if (open) {
         // Esc is caught at the window before any back handler, so an open panel claims it.
         DisposableEffect(Unit) {
@@ -736,7 +742,7 @@ internal fun BoxScope.DetailQuickPickOverlay(
         ) {
             // The design's arrow, pointing at the button that opened it (Play, Sources, an episode).
             StreamQuickPickPanel(
-                request = request,
+                request = shownRequest,
                 onPick = onPick,
                 onAllSources = onAllSources,
                 onDismiss = onDismiss,
