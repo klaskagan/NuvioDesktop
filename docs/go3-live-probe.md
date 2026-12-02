@@ -269,3 +269,85 @@ completed account login or protected playback. MainKt was also launched for revi
 The user confirmed Go3 works after installing the corrected release app. The
 installed bundle was verified against the build; the prior app was retained as
 a local rollback backup. Browser profiles and runtime remain outside Git.
+
+## Films and series in the Sources sheet (2026-12-02)
+
+Go3 films and series appear as a "Go3" group in the Sources sheet and in the
+player's source list, beside the media servers (`Go3Streams`, appended by
+`ServerStreams.sources`). Picking the row opens the title in the Go3 window
+through the existing `openExternalStreamUrl` path. Autoplay never starts it,
+because external sources are not auto-playable.
+
+- **Catalogue:** `Go3VodCatalog` reads the public `products/vods` list
+  (`type[]=VOD&type[]=SERIAL`, 500 per page, about 5,000 titles), cached for 12
+  hours. Seasons and episodes come from `products/vods/serials/{id}/seasons` and
+  `.../seasons/{sid}/episodes`. Film details (`products/vods/{id}`) add audio,
+  subtitles and HD/4K. No account data is sent with any of these calls.
+- **Matching:** `Go3TitleMatcher` compares Nuvio's name with Go3's original and
+  local titles (case, accents, punctuation, "&", a leading "The" and a trailing
+  "(2024)" ignored). A film's year must agree within one year, because remakes
+  share names. A series gets two years, or none when it is the only match.
+  Runtime breaks a tie. Go3 gives no IMDb or TMDB IDs.
+- **Plan:** the helper's `entitlements` command opens go3.lt in a hidden, muted
+  window of the signed-in session and reads `subscribers/products/available/till`
+  through the debugger. That list holds the IDs of every product the account can
+  play: bundles, films, series, seasons and episodes. Only the numeric IDs reach
+  Nuvio, over stdout (never the evidence log). They are cached in memory for six
+  hours and forgotten on sign-in or sign-out. A title or episode whose ID is not
+  in the list is not offered. Titles Go3 marks `payable: false` are free.
+  When the list can't be read (signed out), the row is offered with a note to
+  sign in.
+- **Watch links:** `/watch/<slug>,vod-<id>` for a film and
+  `/watch/<slug>,episode-<id>` for an episode. Both `Go3Playback.isWatchUrl` and
+  the helper's `officialPage` accept them.
+- **Availability:** the group is installed only on macOS when the Go3 runtime
+  is found. From a worktree the runtime and approved session are not found by
+  their relative paths: set `NUVIO_GO3_ELECTRON` and `NUVIO_GO3_SESSION_DIR`.
+
+Spike evidence (2026-12-02, the user's signed-in session): 127,561 owned IDs,
+read in about 5 seconds. A Filmai film and series, a season and an episode were
+in the list. HBO Max titles and the HBO Max bundle were not, and their pages
+showed no Watch button.
+
+Checks:
+
+```sh
+node --test scripts/go3-live-probe/events.test.cjs
+./gradlew -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest --tests 'com.nuvio.app.features.go3.*' --tests 'com.nuvio.app.Go3IntegrationTest'
+```
+
+### Lineups and playback checks (2026-12-02)
+
+- The Lineups button is injected only on sport pages (a live channel or programme,
+  `showsLineups` in `events.cjs`), never on `vod-` films or `episode-` pages.
+- Each video sample in the evidence log names the page element over the video's
+  centre (`covering`, tag and class names only). Go3's normal controls layer is
+  `div.c-player__overlay`. Use it when a title plays but the window shows black.
+- Go3 allows one browser session per account at a time in practice: signing in
+  anywhere else (a second test browser) signs the Go3 window out, and its
+  requests then fail with 403. Never run two Go3 sessions during a check.
+
+- While the Go3 window is on screen the helper is a regular macOS app with a Dock
+  icon (`dock-icon.png`, the Nuvio icon with a Go3 badge) and is in the Cmd-Tab
+  switcher. When the window closes or hides it goes back to a background
+  accessory. Hidden catalogue and sign-in check windows never show it.
+
+- Back in Go3's player, in a window Nuvio opened with Watch, returns to Nuvio: the
+  helper stops the video, hides the window and gives focus back (`leavesPlayer` in
+  `events.cjs`). Sign-in and account pages and windows opened by Sign in are excluded.
+
+### FairPlay in WebKit: tested, not usable (2026-12-02)
+
+The signed-in playlist offers WIDEVINE, PLAYREADY and FAIRPLAY (an HLS source
+with a certificate on static3.go3.tv). A WKWebView in an ordinary macOS app is
+granted `com.apple.fps` by WebKit. But Go3's web player, run in that WKWebView
+with a Safari user agent, only probes Widevine-style configurations (`cenc`,
+`HW_SECURE_ALL`/`SW_SECURE_CRYPTO`). When the FairPlay HLS stream raises
+`webkitneedkey`, it never creates a key session, fetches the certificate or
+requests a licence, and the video fails with decode error 3 (shown as
+`player.errors.audioRendererError`). Go3's player recognises real Safari only.
+Making it work would need spoofing Safari to Go3's player or our own FairPlay
+client against Go3's licence server: both are unofficial use of Go3's service,
+so the Castlabs window stays the playback route. Nuvio's own player (mpv) can't
+play Go3 at all: Widevine is available only to licensed browsers, and anything
+else would mean circumventing DRM.

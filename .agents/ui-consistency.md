@@ -321,6 +321,10 @@ Person Details opening with no transition). Apply these to every redesigned scre
     languages) rank ahead of resolution among sources that start now, in Best match, Quick pick and
     the Quality sort. The filter is stored per profile, device-local (`stream_sheet_language`).
   - `StreamSheetModelTest` and `StreamsSheetUiTest` cover labels, grouping, filters, picks and the sheet.
+  - A built-in source that is not an addon (media servers, Go3) is a `ServerStreamSource` returned by
+    `ServerStreams.sources`, so the sheet, Quick pick and the player's source list all get it. A source
+    that plays outside Nuvio's player carries only `externalUrl` and opens through `openExternalStreamUrl`
+    (Go3 links go to the Go3 window), and autoplay never starts it. See `docs/go3-live-probe.md`.
   - Exact copies one addon lists twice merge into the best-seeded row (`mergeDuplicateStreams`, "×N"),
     and same-named rows show what tells them apart. A release's stated resolution beats a "UHD" tag;
     BDRip and Remux are labelled from the release; a bare language tag never repeats a chip.

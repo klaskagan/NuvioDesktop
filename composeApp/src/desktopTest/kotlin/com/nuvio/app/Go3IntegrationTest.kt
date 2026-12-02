@@ -116,5 +116,8 @@ class Go3IntegrationTest {
         assertTrue(Go3Playback.isWatchUrl("https://go3.lt/live_tv/extra,live-1/match,programme-2"))
         assertFalse(Go3Playback.isWatchUrl("https://go3.lt.evil.com/watch/a,live-1"))
         assertFalse(Go3Playback.isWatchUrl("https://go3.lt/watch/a,live-1?token=x"))
+        assertTrue(Go3Playback.isWatchUrl("https://go3.lt/watch/helovinas,vod-1021233"))
+        assertTrue(Go3Playback.isWatchUrl("https://go3.lt/watch/serija-1,episode-7373394"))
+        assertFalse(Go3Playback.isWatchUrl("https://go3.lt/watch/serija-1,episode-7373394/x,programme-2?token=x"))
     }
 }
