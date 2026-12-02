@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.nuvio.app.core.ui.DesktopNavigationTabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,11 @@ internal object HomeTabSelection {
     /** Desktop records Home tab switches in its Back history; it installs this while the app runs. */
     var navigator: ((HomeTab) -> Unit)? = null
 
+    /** True while the tab shown came from Back or Forward, so Home returns to where that tab was left. */
+    var restoredByHistory = false
+
     fun select(next: HomeTab) {
+        restoredByHistory = false
         navigator?.invoke(next) ?: run { tab = next }
     }
 }
@@ -175,16 +180,38 @@ internal fun HomeTabsBar(
 }
 
 /**
- * Switching Home tabs from deep in the list returns to the tab strip at [tabsIndex]. Only a real
- * change counts: Home leaves composition under a pushed page and is rebuilt on Back, and a plain
+ * Switching Home tabs from deep in the list returns to the tab strip at [tabsIndex], but Back or
+ * Forward onto a tab returns to where that tab was left (NUVIO-BUG-40). Only a real change counts:
+ * Home leaves composition under a pushed page and is rebuilt on Back, and a plain
  * `LaunchedEffect(tab)` would then scroll the restored list to the top.
  */
 @Composable
 internal fun ScrollToTabsOnHomeTabChange(tab: HomeTab, listState: LazyListState, tabsIndex: Int = 0) {
     var shownTab by rememberSaveable { mutableStateOf(tab.name) }
+    // "Movies=40,12;Shows=3,0": each tab's first visible item and offset, kept across a rebuild.
+    var positions by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(tab) {
-        if (shownTab == tab.name) return@LaunchedEffect
-        shownTab = tab.name
-        if (listState.firstVisibleItemIndex > tabsIndex) listState.animateScrollToItem(tabsIndex)
+        if (shownTab != tab.name) {
+            shownTab = tab.name
+            val saved = if (HomeTabSelection.restoredByHistory) HomeTabScrollPositions.read(positions, tab) else null
+            if (saved != null) listState.scrollToItem(saved.first, saved.second)
+            else if (listState.firstVisibleItemIndex > tabsIndex) listState.animateScrollToItem(tabsIndex)
+        }
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.collect { (index, offset) ->
+            positions = HomeTabScrollPositions.write(positions, tab, index, offset)
+        }
     }
+}
+
+internal object HomeTabScrollPositions {
+    fun read(encoded: String, tab: HomeTab): Pair<Int, Int>? =
+        encoded.split(';').firstNotNullOfOrNull { entry ->
+            val (name, value) = entry.split('=', limit = 2).takeIf { it.size == 2 } ?: return@firstNotNullOfOrNull null
+            if (name != tab.name) return@firstNotNullOfOrNull null
+            val (index, offset) = value.split(',').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return@firstNotNullOfOrNull null
+            index to offset
+        }
+
+    fun write(encoded: String, tab: HomeTab, index: Int, offset: Int): String =
+        (encoded.split(';').filter { it.isNotEmpty() && !it.startsWith(tab.name + "=") } + "${tab.name}=$index,$offset").joinToString(";")
 }

@@ -75,6 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 
 @Composable
 fun ProfileSelectionScreen(
@@ -216,9 +217,11 @@ fun ProfileSelectionScreen(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val profilesScroll = rememberScrollState()
                         Row(
                             modifier = Modifier
-                                .horizontalScroll(rememberScrollState())
+                                .excludeFromHistoryGestures(profilesScroll)
+                                .horizontalScroll(profilesScroll)
                                 .padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
                         ) {

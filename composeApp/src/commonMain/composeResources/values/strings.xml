@@ -502,7 +502,7 @@
     <string name="compose_player_playback_error">Playback error</string>
     <string name="compose_player_playback_speed">Playback Speed</string>
     <string name="compose_player_playing">Playing</string>
-    <string name="compose_player_fetch_subtitles">Tap to fetch subtitles</string>
+    <string name="compose_player_fetch_subtitles">Find addon subtitles</string>
     <string name="compose_player_go_back">Go back</string>
     <string name="compose_player_resuming_from">Resuming from %1$s</string>
     <string name="compose_player_choose_source">Choose source</string>
@@ -1274,6 +1274,7 @@
     <string name="detail_board_cast_crew">Crew</string>
     <string name="detail_board_network">Network</string>
     <string name="detail_board_cast_eps">%1$d eps.</string>
+    <string name="detail_board_cast_show_more">Show %1$d more (%2$d left)</string>
     <string name="detail_board_credit_episodes">%1$d episodes</string>
     <string name="detail_board_credit_open">Click to open their page</string>
     <string name="detail_board_unwatched_only">Unwatched only</string>

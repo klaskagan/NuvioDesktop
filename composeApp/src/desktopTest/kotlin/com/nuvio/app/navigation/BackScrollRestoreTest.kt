@@ -1,5 +1,8 @@
 package com.nuvio.app.navigation
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -142,6 +145,77 @@ class BackScrollRestoreTest {
         scrollPushAndBack(stack, beforeBack = { late.value = false })
         assertEquals("row 39", homeState!!.layoutInfo.visibleItemsInfo.first().key,
             "Back must land on the row that was on top, not the one below it")
+    }
+
+    /**
+     * NUVIO-BUG-41: Details' tab content is one tall item that fills in after the rebuild, so the
+     * restored offset inside it was clamped and Back landed near, not at, the spot.
+     */
+    @Test fun anchorItemThatGrowsAfterRebuildKeepsItsOffset() {
+        val grown = mutableStateOf(true)
+        val stack = show {
+            val state = rememberLazyListState().also { homeState = it }
+            LaunchedEffect(Unit) {
+                homeCompositions++
+                if (!grown.value) {
+                    kotlinx.coroutines.delay(200)
+                    grown.value = true
+                }
+            }
+            com.nuvio.app.core.ui.KeepScrollAnchorOnRebuild(state)
+            LazyColumn(state = state) {
+                items(3, key = { "head $it" }) { Text("head $it") }
+                item(key = "tab") { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth().height(if (grown.value) 4000.dp else 60.dp)) { Text("tab content") } }
+                items(5, key = { "tail $it" }) { Text("tail $it") }
+            }
+        }
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { homeState!!.scrollToItem(3, 1500) } }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        val before = homeState!!.firstVisibleItemScrollOffset
+        assertEquals(1500, before)
+        compose.runOnIdle { stack.add(Details) }
+        compose.waitForIdle()
+        compose.runOnIdle { grown.value = false; stack.removeAt(stack.lastIndex) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        assertEquals(3, homeState!!.firstVisibleItemIndex)
+        assertEquals(1500, homeState!!.firstVisibleItemScrollOffset, "Back must land at the exact offset")
+    }
+
+    /**
+     * NUVIO-BUG-40: Back from Shows to Movies lands where Movies was left, through the real navigator
+     * and its history. Picking a tab from the tab bar still returns to the tab strip.
+     */
+    @Test fun backBetweenHomeTabsReturnsToWhereTheTabWasLeft() {
+        val history = DesktopNavigationHistory(DesktopNavigationLocation())
+        val navigator = NuvioNavigator(NavBackStack<NavKey>(TabsRoute), desktopHistory = history)
+        com.nuvio.app.features.home.HomeTabSelection.restoredByHistory = false
+        com.nuvio.app.features.home.HomeTabSelection.tab = HomeTab.ForYou
+        show {
+            val state = rememberLazyListState().also { homeState = it }
+            ScrollToTabsOnHomeTabChange(com.nuvio.app.features.home.HomeTabSelection.tab, state)
+            LazyColumn(state = state) { items((0 until 100).toList()) { Text("row $it") } }
+        }
+        fun settle() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_000); compose.waitForIdle() }
+        compose.runOnIdle { navigator.selectHomeTab(HomeTab.Movies) }
+        settle()
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { homeState!!.scrollToItem(40, 12) } }
+        settle()
+        compose.runOnIdle { navigator.selectHomeTab(HomeTab.Shows) }
+        settle()
+        assertEquals(0, homeState!!.firstVisibleItemIndex, "Picking Shows from the bar starts at the tab strip")
+        compose.runOnIdle { assertEquals(true, navigator.popBackStack()) }
+        settle()
+        assertEquals(HomeTab.Movies, com.nuvio.app.features.home.HomeTabSelection.tab)
+        assertEquals(40, homeState!!.firstVisibleItemIndex, "Back returns to where Movies was left")
+        assertEquals(12, homeState!!.firstVisibleItemScrollOffset)
+        // Picking another tab is not a Back: it starts at the strip again.
+        compose.runOnIdle { navigator.selectHomeTab(HomeTab.MyLists) }
+        settle()
+        assertEquals(0, homeState!!.firstVisibleItemIndex)
     }
 }
 

@@ -40,6 +40,24 @@ class PageGridFiltersTest {
         assertFalse(bare.hasRatings || bare.mixesTypes)
     }
 
+    /** NUVIO-BUG-38: every menu choice shows how many titles it matches. */
+    @Test
+    fun `counts match what each menu choice would show`() {
+        val counts = pageGridCounts(items) { it == dune }
+        assertEquals(3, counts.total)
+        assertEquals(2, counts.movies)
+        assertEquals(1, counts.shows)
+        assertEquals(mapOf("Sci-Fi" to 2, "Drama" to 2), counts.genres)
+        assertEquals(mapOf(2020 to 2, 2010 to 1), counts.decades)
+        assertEquals(2, counts.minRating[8])
+        assertEquals(3, counts.minRating[7])
+        assertEquals(0, counts.minRating[5]?.minus(3))
+        assertEquals(1, counts.watched)
+        assertEquals(2, counts.unwatched)
+        // A choice's count equals the grid that choice produces.
+        assertEquals(counts.genres.getValue("Drama"), applyPageGridFilters(items, PageGridFilters(genre = "Drama")) { false }.size)
+    }
+
     @Test
     fun `folder hero prefers titles with a backdrop`() {
         val withBackdrop = dune.copy(banner = "https://img/dune.jpg")

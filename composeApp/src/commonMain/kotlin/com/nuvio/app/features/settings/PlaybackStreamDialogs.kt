@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -37,6 +38,7 @@ import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -269,7 +271,8 @@ internal fun StreamAutoPlayRegexDialog(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val presetsState = rememberLazyListState()
+        LazyRow(state = presetsState, modifier = Modifier.excludeFromHistoryGestures(presetsState), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(
                 count = presets.size,
                 key = { presets[it].first },

@@ -187,6 +187,7 @@ internal fun HomeFolderPage(
         (uiState.tabs.firstOrNull { it.isAllTab }?.items ?: catalogTabs.flatMap { it.items })
     }
     val facets = remember(tabItems) { pageGridFacets(tabItems) }
+    val counts = remember(tabItems, watchedKeys) { pageGridCounts(tabItems) { WatchingState.isPosterWatched(watchedKeys, it) } }
     val shown = remember(tabItems, filters, watchedKeys) {
         applyPageGridFilters(tabItems, filters) { WatchingState.isPosterWatched(watchedKeys, it) }
     }
@@ -301,7 +302,7 @@ internal fun HomeFolderPage(
                                     tag = "folder_catalog_picker",
                                 )
                             }
-                            if (!rows) PageGridFilterMenus(filters, facets) { next -> changeKeepingPlace { filters = next } }
+                            if (!rows) PageGridFilterMenus(filters, facets, counts) { next -> changeKeepingPlace { filters = next } }
                         }
                     },
                     trailing = {
@@ -461,7 +462,7 @@ internal fun FolderHero(
 
 /** Sort, Type, Genre, Year, Rating and Watch status, each only when the items can answer it. */
 @Composable
-internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacets, onChange: (PageGridFilters) -> Unit) {
+internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacets, counts: PageGridCounts? = null, onChange: (PageGridFilters) -> Unit) {
     val any = stringResource(Res.string.page_bar_any)
     RedesignMenuButton(
         label = stringResource(Res.string.page_bar_sort),
@@ -480,9 +481,9 @@ internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacet
         RedesignMenuButton(
             label = stringResource(Res.string.page_bar_type),
             options = listOf(
-                RedesignMenuOption<PageGridType?>(null, any),
-                RedesignMenuOption(PageGridType.Movies, stringResource(Res.string.page_bar_type_movies)),
-                RedesignMenuOption(PageGridType.Shows, stringResource(Res.string.page_bar_type_shows)),
+                RedesignMenuOption<PageGridType?>(null, any, counts?.total),
+                RedesignMenuOption(PageGridType.Movies, stringResource(Res.string.page_bar_type_movies), counts?.movies),
+                RedesignMenuOption(PageGridType.Shows, stringResource(Res.string.page_bar_type_shows), counts?.shows),
             ),
             selected = filters.type,
             onSelect = { onChange(filters.copy(type = it)) },
@@ -493,7 +494,7 @@ internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacet
     if (facets.genres.isNotEmpty()) {
         RedesignMenuButton(
             label = stringResource(Res.string.page_bar_genre),
-            options = listOf(RedesignMenuOption<String?>(null, any)) + facets.genres.map { RedesignMenuOption<String?>(it, it) },
+            options = listOf(RedesignMenuOption<String?>(null, any, counts?.total)) + facets.genres.map { RedesignMenuOption<String?>(it, it, counts?.genres?.get(it)) },
             selected = filters.genre,
             onSelect = { onChange(filters.copy(genre = it)) },
             active = filters.genre != null,
@@ -503,7 +504,7 @@ internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacet
     if (facets.decades.isNotEmpty()) {
         RedesignMenuButton(
             label = stringResource(Res.string.page_bar_year),
-            options = listOf(RedesignMenuOption<Int?>(null, any)) + facets.decades.map { RedesignMenuOption<Int?>(it, stringResource(Res.string.page_bar_decade, it)) },
+            options = listOf(RedesignMenuOption<Int?>(null, any, counts?.total)) + facets.decades.map { RedesignMenuOption<Int?>(it, stringResource(Res.string.page_bar_decade, it), counts?.decades?.get(it)) },
             selected = filters.decade,
             onSelect = { onChange(filters.copy(decade = it)) },
             active = filters.decade != null,
@@ -513,7 +514,7 @@ internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacet
     if (facets.hasRatings) {
         RedesignMenuButton(
             label = stringResource(Res.string.page_bar_rating),
-            options = listOf(RedesignMenuOption<Int?>(null, any)) + listOf(8, 7, 6, 5).map { RedesignMenuOption<Int?>(it, stringResource(Res.string.page_bar_rating_min, it)) },
+            options = listOf(RedesignMenuOption<Int?>(null, any, counts?.total)) + PageGridRatingChoices.map { RedesignMenuOption<Int?>(it, stringResource(Res.string.page_bar_rating_min, it), counts?.minRating?.get(it)) },
             selected = filters.minRating,
             onSelect = { onChange(filters.copy(minRating = it)) },
             active = filters.minRating != null,
@@ -523,9 +524,9 @@ internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacet
     RedesignMenuButton(
         label = stringResource(Res.string.page_bar_watch_status),
         options = listOf(
-            RedesignMenuOption<PageGridWatchStatus?>(null, any),
-            RedesignMenuOption(PageGridWatchStatus.Unwatched, stringResource(Res.string.page_bar_watch_unwatched)),
-            RedesignMenuOption(PageGridWatchStatus.Watched, stringResource(Res.string.page_bar_watch_watched)),
+            RedesignMenuOption<PageGridWatchStatus?>(null, any, counts?.total),
+            RedesignMenuOption(PageGridWatchStatus.Unwatched, stringResource(Res.string.page_bar_watch_unwatched), counts?.unwatched),
+            RedesignMenuOption(PageGridWatchStatus.Watched, stringResource(Res.string.page_bar_watch_watched), counts?.watched),
         ),
         selected = filters.watchStatus,
         onSelect = { onChange(filters.copy(watchStatus = it)) },

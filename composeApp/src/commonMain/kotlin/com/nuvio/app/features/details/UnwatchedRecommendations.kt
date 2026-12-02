@@ -54,7 +54,7 @@ internal object UnwatchedRecommendations {
             useTrakt && traktConnected -> TraktRelatedRepository.getRelatedForPlayback(meta)
                 .ifEmpty { meta.moreLikeThis.takeIf { meta.moreLikeThisSource == MoreLikeThisSource.TRAKT }.orEmpty() }
             meta.moreLikeThisSource == MoreLikeThisSource.TRAKT -> withTimeoutOrNull(4_000L) {
-                MetaDetailsRepository.fetch(meta.type, meta.id, cacheResult = false)
+                MetaDetailsRepository.fetch(meta.type, meta.id, cacheResult = false, userInitiated = true)
             }?.moreLikeThis.orEmpty()
             else -> meta.moreLikeThis
         }

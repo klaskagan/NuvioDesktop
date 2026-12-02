@@ -24,6 +24,15 @@ internal object PlayerOutlineIcons {
     /** `#icon-fullscreen-exit` */
     val FullscreenExit: ImageVector by lazy { outline("FullscreenExit", "M9 4.5V9H4.5M15 4.5V9h4.5M19.5 15H15v4.5M4.5 15H9v4.5") }
 
+    /** `#icon-pip`: the page fills the small window, here it is a thick outline (a 1.9 stroke nearly fills it). */
+    val PictureInPicture: ImageVector by lazy {
+        outline(
+            "PictureInPicture",
+            "M5.9 5h12.2a2.4 2.4 0 0 1 2.4 2.4v9.2a2.4 2.4 0 0 1-2.4 2.4H5.9a2.4 2.4 0 0 1-2.4-2.4V7.4A2.4 2.4 0 0 1 5.9 5z" +
+                "M13 12h4.5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H13a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z",
+        )
+    }
+
     private fun outline(name: String, pathData: String): ImageVector =
         ImageVector.Builder(
             name = "PlayerOutline.$name",

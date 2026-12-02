@@ -244,6 +244,8 @@ internal fun FavoritesScreen(
             }
         }
     }
+    val genreCounts = remember(sorted) { sorted.flatMap { it.entry.genres.distinct() }.groupingBy { it }.eachCount() }
+    val watchedCount = remember(sorted, watched, fullyWatched) { sorted.count { isWatched(it.preview) } }
     val rowsMode = rows && filter == FavoritesFilter.All && !reordering
 
     // The page's ambient light is the hero's first artwork, as on Home; only the active tab steers it.
@@ -385,7 +387,7 @@ internal fun FavoritesScreen(
                                 )
                                 if (genres.isNotEmpty()) RedesignMenuButton(
                                     label = genre ?: stringResource(Res.string.favorites_genre),
-                                    options = genres.map { RedesignMenuOption<String?>(it, it) },
+                                    options = genres.map { RedesignMenuOption<String?>(it, it, genreCounts[it]) },
                                     selected = genre,
                                     onSelect = { genre = it },
                                     active = genre != null,
@@ -394,7 +396,13 @@ internal fun FavoritesScreen(
                                 )
                                 RedesignMenuButton(
                                     label = stringResource(Res.string.favorites_watch_status),
-                                    options = WatchFilter.entries.map { RedesignMenuOption(it, it.label()) },
+                                    options = WatchFilter.entries.map {
+                                        RedesignMenuOption(it, it.label(), when (it) {
+                                            WatchFilter.Any -> sorted.size
+                                            WatchFilter.Watched -> watchedCount
+                                            WatchFilter.Unwatched -> sorted.size - watchedCount
+                                        })
+                                    },
                                     selected = watchFilter,
                                     onSelect = { watchFilter = it },
                                     active = watchFilter != WatchFilter.Any,
