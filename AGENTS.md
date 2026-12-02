@@ -146,10 +146,10 @@ uncommitted work.
 A session that published or read a design artifact is woken by every new comment
 on it and acts on stale context. Once its work is merged, the session calls the
 artifacts `unwatch` tool for each artifact it published or watched, then is
-archived: `archive_session` or the sidebar in the desktop app, or in the
-terminal's session list (`claude agents`) select the row and press Ctrl+X twice
-(`claude rm <id>` from a shell). The transcript stays resumable with
-`claude --resume`. Never archive or remove a session that is still working.
+archived: `archive_session` or the sidebar in the desktop app. A terminal
+background session is removed from a shell with `claude rm <id>` (find the id
+with `claude agents --json --all`); Ctrl+X in the terminal list did not work
+for the user. The transcript stays resumable with `claude --resume`. Never archive or remove a session that is still working.
 
 Keep shared UI/state in commonMain and platform integrations in their existing
 platform source sets. Follow the touched feature's localization and state patterns.
