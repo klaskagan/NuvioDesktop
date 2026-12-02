@@ -284,4 +284,16 @@ class StreamParserTest {
         assertEquals(null, stream.youTubeIdToResolve)
         assertEquals("https://example.com/video.mp4", stream.playableDirectUrl)
     }
+
+    @Test
+    fun `parse drops a non-video file offered as a release`() {
+        val payload = """{"streams":[
+          {"name":"Comet","description":"WandaVision S01E09 1080p x264-TOMMY[rartv] - Downloader.exe","url":"https://x/a"},
+          {"name":"Comet","description":"ok","infoHash":"abc","behaviorHints":{"filename":"setup.EXE"}},
+          {"name":"Comet","description":"WandaVision S01E09 1080p x264-TOMMY[rartv]\n1.2 GB site.com","infoHash":"def","behaviorHints":{"filename":"WandaVision.S01E09.mkv"}}
+        ]}"""
+        val streams = StreamParser.parse(payload, "Comet", "comet")
+        assertEquals(1, streams.size)
+        assertEquals("def", streams.single().infoHash)
+    }
 }

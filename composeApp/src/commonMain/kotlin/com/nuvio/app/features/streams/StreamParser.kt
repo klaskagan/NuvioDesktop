@@ -36,6 +36,13 @@ object StreamParser {
             }
 
             val hintsObj = obj["behaviorHints"] as? JsonObject
+            if (isNonVideoRelease(
+                    filename = hintsObj?.string("filename"),
+                    text = listOfNotNull(obj.string("description"), obj.string("title"), obj.string("name")),
+                )
+            ) {
+                return@mapNotNull null
+            }
             val proxyHeaders = hintsObj
                 ?.objectValue("proxyHeaders")
                 ?.toProxyHeaders()
@@ -63,6 +70,37 @@ object StreamParser {
                     proxyHeaders = proxyHeaders,
                 ),
             )
+        }
+    }
+
+    private val nonVideoExtensions = setOf(
+        "exe", "msi", "bat", "cmd", "scr", "lnk", "dmg", "apk", "jar", "ps1",
+        "zip", "rar", "7z", "gz", "tar", "iso", "txt", "nfo", "jpg", "jpeg", "png", "gif",
+        "srt", "sub", "ass", "ssa", "idx", "sfv", "pdf", "docx",
+    )
+
+    private fun extensionOf(name: String): String? {
+        val trimmed = name.trim()
+        val dot = trimmed.lastIndexOf('.')
+        if (dot < 0 || dot == trimmed.lastIndex) return null
+        val ext = trimmed.substring(dot + 1)
+        return ext.takeIf { it.length in 1..5 && it.all { c -> c.isLetterOrDigit() } }?.lowercase()
+    }
+
+    /**
+     * Torrent releases sometimes expose a non-video file (for example "Downloader.exe") as the
+     * playable file. Such entries must never be listed or auto-played (NUVIO-BUG-15).
+     */
+    internal fun isNonVideoRelease(filename: String?, text: List<String>): Boolean {
+        if (filename != null) {
+            extensionOf(filename)?.let { return it in nonVideoExtensions }
+        }
+        return text.any { block ->
+            block.lineSequence().any { line ->
+                val last = line.trim().substringAfterLast(' ').substringAfterLast('/')
+                    .trimEnd('`', '*', '_', ')', ']')
+                extensionOf(last) in nonVideoExtensions
+            }
         }
     }
 
