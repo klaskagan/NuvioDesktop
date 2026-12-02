@@ -153,6 +153,7 @@ import nuvio.composeapp.generated.resources.streams_sheet_remembered
 import nuvio.composeapp.generated.resources.streams_sheet_starting_from_start
 import nuvio.composeapp.generated.resources.streams_sheet_starting_from
 import nuvio.composeapp.generated.resources.streams_sheet_step_opening
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 
 /** Desktop windows at least this wide show the Sources sheet in place of the two-pane layout. */
 internal val StreamsSheetMinWidth = 1000.dp
@@ -729,7 +730,8 @@ private fun SheetFilters(
 ) {
     val all = stringResource(Res.string.streams_sheet_all)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val addonScroll = rememberScrollState()
+        Row(Modifier.fillMaxWidth().excludeFromHistoryGestures(addonScroll).horizontalScroll(addonScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterPill(all, selected = uiState.selectedFilter == null, onClick = { StreamsRepository.selectFilter(null) },
                 trailing = uiState.groups.sumOf { it.streams.size }.takeIf { it > 0 }?.toString(), tag = "streams_sheet_addon_all")
             // Every addon shows how its search went: a count, still searching, no results or failed.
@@ -797,7 +799,8 @@ private fun SheetFilters(
             )
         }
         if (languages.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val languageScroll = rememberScrollState()
+            Row(Modifier.fillMaxWidth().excludeFromHistoryGestures(languageScroll).horizontalScroll(languageScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterPill(
                     stringResource(Res.string.streams_sheet_all_languages),
                     selected = filter.language == null,

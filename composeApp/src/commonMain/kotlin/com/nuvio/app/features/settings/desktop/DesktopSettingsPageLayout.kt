@@ -90,6 +90,7 @@ import nuvio.composeapp.generated.resources.settings_redesign_live_preview
 import nuvio.composeapp.generated.resources.settings_redesign_on_this_page
 import nuvio.composeapp.generated.resources.settings_redesign_show_preview
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 
 /** One section of a [DesktopSettingsPageLayout]: a title above a frosted group of rows. */
 internal class DesktopSettingsSection(
@@ -226,7 +227,8 @@ internal fun DesktopSettingsPageLayout(
                 }
                 if (!wide && sections.size >= 2) {
                     item(key = "pills") {
-                        Row(Modifier.width(columnWidth).padding(top = 14.dp).horizontalScroll(rememberScrollState())) {
+                        val pillScroll = rememberScrollState()
+                        Row(Modifier.width(columnWidth).padding(top = 14.dp).excludeFromHistoryGestures(pillScroll).horizontalScroll(pillScroll)) {
                             RedesignPillGroup(
                                 options = sections.indices.toList(),
                                 selected = activeSection,
