@@ -45,6 +45,11 @@ interface PlayerEngineController {
         useCustomSubtitles: Boolean = false,
     ) {}
     fun setSubtitleVisible(visible: Boolean) {}
+    /**
+     * Desktop: decodes a second subtitle track next to the main one (mpv secondary-sid) and hands
+     * its text to the controls, which draw it above the main subtitle. Null turns it off.
+     */
+    fun setSecondarySubtitle(source: SecondarySubtitleSource?) {}
     /** Desktop: keeps the right [fraction] of the window free of picture (the docked party chat). */
     fun setVideoMarginRight(fraction: Float) {}
     fun setSubtitleDelayMs(delayMs: Int) {}
@@ -179,6 +184,28 @@ data class PlayerControlMoments(
      * the opening stays up instead of showing the start of the video and then jumping.
      */
     val awaitingInitialSeek: Boolean = false,
+    /** Two subtitles (Audio & subtitles popover). Kept here because of the constructor limit. */
+    val secondSubtitle: PlayerControlSecondSubtitle = PlayerControlSecondSubtitle(),
+)
+
+/** Where the engine reads the second subtitle from. */
+sealed interface SecondarySubtitleSource {
+    /** A track in the engine's subtitle list, by [SubtitleTrack.index]. */
+    data class BuiltIn(val trackIndex: Int) : SecondarySubtitleSource
+
+    /** An addon subtitle file the engine loads next to the main one. */
+    data class External(val url: String) : SecondarySubtitleSource
+}
+
+/** The "Second subtitle" row and picker of the Audio & subtitles popover. */
+data class PlayerControlSecondSubtitle(
+    /** False hides the row (the engine cannot show two subtitles). */
+    val supported: Boolean = false,
+    val label: String = "Second subtitle",
+    /** Detail on the main track's row in the second picker, which cannot be picked twice. */
+    val mainLabel: String = "Main subtitle",
+    /** Id of the chosen option in subtitleOptionItems, empty when off. */
+    val optionId: String = "",
 )
 
 data class PlayerControlsState(

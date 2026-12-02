@@ -362,6 +362,11 @@ internal class PlayerScreenRuntime(
     var selectedSubtitleIndex by mutableStateOf(-1)
     var selectedAddonSubtitleId by mutableStateOf<String?>(null)
     var useCustomSubtitles by mutableStateOf(false)
+    /** Two subtitles: the track shown above the main one, null when off. */
+    var secondarySubtitle by mutableStateOf<SecondarySubtitleChoice?>(null)
+    var secondarySubtitleRestoreApplied = false
+    /** What the engine was last told to show as the second subtitle. */
+    var appliedSecondarySubtitleSource: SecondarySubtitleSource? = null
     var preferredAudioSelectionApplied by mutableStateOf(false)
     var appliedAudioPreferences: AppliedAudioPreferences? = null
     var preferredSubtitleSelectionApplied by mutableStateOf(false)

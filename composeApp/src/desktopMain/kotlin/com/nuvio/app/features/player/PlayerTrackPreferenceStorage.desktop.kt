@@ -16,6 +16,15 @@ internal actual object PlayerTrackPreferenceStorage {
     private const val audioLanguageKey = "audio_language"
     private const val audioNameKey = "audio_name"
     private const val audioTrackIdKey = "audio_track_id"
+    private const val secondarySubtitleTypeKey = "secondary_subtitle_type"
+    private const val secondarySubtitleLanguageKey = "secondary_subtitle_language"
+    private const val secondarySubtitleNameKey = "secondary_subtitle_name"
+    private const val secondarySubtitleTrackIdKey = "secondary_subtitle_track_id"
+    private const val secondarySubtitleIsForcedKey = "secondary_subtitle_is_forced"
+    private const val secondaryAddonSubtitleIdKey = "secondary_addon_subtitle_id"
+    private const val secondaryAddonSubtitleUrlKey = "secondary_addon_subtitle_url"
+    private const val secondaryAddonSubtitleItemIdKey = "secondary_addon_subtitle_item_id"
+    private const val secondaryAddonSubtitleAddonNameKey = "secondary_addon_subtitle_addon_name"
     private const val subtitleDelayMsKey = "subtitle_delay_ms"
     private const val audioDelayMsKey = "audio_delay_ms"
     private val store = DesktopStorage.store("nuvio_player_track_preferences")
@@ -35,6 +44,15 @@ internal actual object PlayerTrackPreferenceStorage {
             audioLanguage = loadString(audioLanguageKey, id),
             audioName = loadString(audioNameKey, id),
             audioTrackId = loadString(audioTrackIdKey, id),
+            secondarySubtitleType = loadString(secondarySubtitleTypeKey, id),
+            secondarySubtitleLanguage = loadString(secondarySubtitleLanguageKey, id),
+            secondarySubtitleName = loadString(secondarySubtitleNameKey, id),
+            secondarySubtitleTrackId = loadString(secondarySubtitleTrackIdKey, id),
+            secondarySubtitleIsForced = loadBoolean(secondarySubtitleIsForcedKey, id),
+            secondaryAddonSubtitleId = loadString(secondaryAddonSubtitleIdKey, id),
+            secondaryAddonSubtitleUrl = loadString(secondaryAddonSubtitleUrlKey, id),
+            secondaryAddonSubtitleItemId = loadString(secondaryAddonSubtitleItemIdKey, id),
+            secondaryAddonSubtitleAddonName = loadString(secondaryAddonSubtitleAddonNameKey, id),
         )
         return preference.takeIf {
             listOf(
@@ -49,6 +67,7 @@ internal actual object PlayerTrackPreferenceStorage {
                 it.audioLanguage,
                 it.audioName,
                 it.audioTrackId,
+                it.secondarySubtitleType,
             ).any { value -> !value.isNullOrBlank() }
         }
     }
@@ -67,6 +86,15 @@ internal actual object PlayerTrackPreferenceStorage {
         putOptionalString(audioLanguageKey, id, preference.audioLanguage)
         putOptionalString(audioNameKey, id, preference.audioName)
         putOptionalString(audioTrackIdKey, id, preference.audioTrackId)
+        putOptionalString(secondarySubtitleTypeKey, id, preference.secondarySubtitleType)
+        putOptionalString(secondarySubtitleLanguageKey, id, preference.secondarySubtitleLanguage)
+        putOptionalString(secondarySubtitleNameKey, id, preference.secondarySubtitleName)
+        putOptionalString(secondarySubtitleTrackIdKey, id, preference.secondarySubtitleTrackId)
+        putOptionalBoolean(secondarySubtitleIsForcedKey, id, preference.secondarySubtitleIsForced)
+        putOptionalString(secondaryAddonSubtitleIdKey, id, preference.secondaryAddonSubtitleId)
+        putOptionalString(secondaryAddonSubtitleUrlKey, id, preference.secondaryAddonSubtitleUrl)
+        putOptionalString(secondaryAddonSubtitleItemIdKey, id, preference.secondaryAddonSubtitleItemId)
+        putOptionalString(secondaryAddonSubtitleAddonNameKey, id, preference.secondaryAddonSubtitleAddonName)
     }
 
     actual fun loadSubtitleDelayMs(videoId: String): Int? {

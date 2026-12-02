@@ -3,7 +3,7 @@ package com.nuvio.app.features.player
 internal val PlayerScreenRuntime.subtitleStyle: SubtitleStyleState
     get() = playerSettingsUiState.subtitleStyle
 
-private val PlayerScreenRuntime.subtitlePreferenceItemId: String
+internal val PlayerScreenRuntime.subtitlePreferenceItemId: String
     get() = "${playbackSession.videoId}|${activeSeasonNumber ?: -1}|${activeEpisodeNumber ?: -1}"
 
 internal val PlayerScreenRuntime.activeAddonSubtitleType: String
@@ -217,6 +217,9 @@ internal fun PlayerScreenRuntime.refreshTracks() {
 
     // The engine may have just switched: restore the selection captured before the switch.
     applyPendingEngineSwitchTrackPreference()
+
+    restoreSecondarySubtitleIfNeeded()
+    applySecondarySubtitle()
 }
 
 private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTracks(

@@ -260,6 +260,17 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `#videoDim` layer (first child of `.player`, under every control) dims the picture and subtitles;
   above 100 % Kotlin sets mpv `gamma` (`DesktopPlayerBrightness.kt`, re-applied on every new mpv
   handle). Never dim the display or the controls. Saved per profile as `playback_brightness`.
+- **Two subtitles (desktop only, `PlayerPlatformFeatures.secondSubtitle`):** mpv decodes the second
+  track as `secondary-sid` with `secondary-sub-visibility=no`. `NativePlayerController` polls
+  `secondary-sub-text` and `sub-text` while one is on and pushes `window.playerSecondSubtitle`. The
+  controls draw `#secondSubtitle` (under `#videoDim`) above the main cue from the style-sample mapping.
+  No transitions on it (the user saw it slide), and it holds a fixed spot with room for a two-line
+  main cue, so it never moves between cues.
+  A reconcile pass re-adds an addon file (`sub-add … auto`) after the main subtitle's
+  `clearExternalSubtitles` drops it. Mask the second track in `getSubtitleTracks` and ignore
+  `main-selection` 1 in `readQualityTracks`, because mpv also marks it `selected`. State lives in
+  `PlayerControlMoments.secondSubtitle` (constructor limit), and choices persist per title as
+  `secondary_*` track-preference keys (`PlayerSecondarySubtitle.kt`).
 - **Stream info is a toggle, not a modal:** `streamInfoOn` + `#streamInfoOverlay`, plain text in the
   top strip beside Back (fits a film's letterbox bar), takes no clicks. JS sends `streamInfo` 1/0;
   Kotlin's `streamInfoLive` refreshes media info once a second (bitrate, `droppedFrames`, buffer).
