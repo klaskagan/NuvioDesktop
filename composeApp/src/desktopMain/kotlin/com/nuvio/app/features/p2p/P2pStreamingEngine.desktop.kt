@@ -127,6 +127,7 @@ actual object P2pStreamingEngine {
         var activeEngine: NuvioEngine? = null
         var preparedStream: NuvioStream? = null
         var attached = false
+        var addedTorrentId: String? = null
         var startupStatsJob: Job? = null
         return try {
             phase.set("ensure_engine")
@@ -143,7 +144,10 @@ actual object P2pStreamingEngine {
             val torrentId = if (reusedTorrent) {
                 canonicalHash
             } else {
-                resolvedEngine.addMagnet(magnetUri).also { knownTorrentIds += it }
+                resolvedEngine.addMagnet(magnetUri).also {
+                    knownTorrentIds += it
+                    addedTorrentId = it
+                }
             }
             ensureCurrentGeneration(generation)
             logPhase(startedAtMs, phase.get(), "torrent=${diagnosticId(torrentId)} cached=$reusedTorrent")
@@ -195,6 +199,7 @@ actual object P2pStreamingEngine {
             diagnostics.w { "start phase=${phase.get()} cancelled elapsedMs=${elapsedSince(startedAtMs)}" }
             withContext(NonCancellable) {
                 cleanupFailedStart(generation, activeEngine, preparedStream, attached, P2pStreamingState.Idle)
+                discardAddedTorrent(activeEngine, addedTorrentId)
             }
             throw cancellation
         } catch (error: Exception) {
@@ -205,6 +210,7 @@ actual object P2pStreamingEngine {
             val terminalState = P2pStreamingState.Error(error.message ?: localizedP2pUnknownTorrentError())
             withContext(NonCancellable) {
                 cleanupFailedStart(generation, activeEngine, preparedStream, attached, terminalState)
+                discardAddedTorrent(activeEngine, addedTorrentId)
             }
             throw error
         } finally {
@@ -281,6 +287,23 @@ actual object P2pStreamingEngine {
         } else {
             preparedStream?.let { stream -> stopPreparedStream(activeEngine, stream.id) }
             detachGenerationIfCurrent(generation, terminalState)
+        }
+    }
+
+    /**
+     * A start that never produced a stream (cancelled by the fallback timeout, or failed) must not
+     * leave the torrent it added running in the engine: it kept using peers and disk, and
+     * `activeTorrents` grew with every given-up source. Torrents the start only reused stay.
+     */
+    private suspend fun discardAddedTorrent(activeEngine: NuvioEngine?, torrentId: String?) {
+        if (activeEngine == null || torrentId == null) return
+        knownTorrentIds -= torrentId
+        try {
+            activeEngine.removeTorrent(torrentId)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            log.w(error) { "Error removing a torrent whose start was given up" }
         }
     }
 
