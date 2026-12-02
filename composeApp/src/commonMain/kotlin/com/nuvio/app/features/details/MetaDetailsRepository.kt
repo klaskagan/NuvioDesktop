@@ -36,6 +36,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -125,7 +128,24 @@ object MetaDetailsRepository {
         activeRequestKey = requestKey
         _uiState.value = MetaDetailsUiState(isLoading = true)
 
+        userLoadsInFlight.update { it + 1 }
         scope.launch {
+            try {
+                loadFromAddons(type, id, requestKey, mdbListSettings, metaScreenSettingsFingerprint)
+            } finally {
+                userLoadsInFlight.update { it - 1 }
+            }
+        }
+    }
+
+    private suspend fun loadFromAddons(
+        type: String,
+        id: String,
+        requestKey: String,
+        mdbListSettings: com.nuvio.app.features.mdblist.MdbListSettings,
+        metaScreenSettingsFingerprint: String,
+    ) {
+        run {
             val metaLookupId = resolveMetaLookupId(itemId = id, itemType = type)
             val manifests = findReadyMetaManifests(type = type, id = metaLookupId)
 
@@ -140,7 +160,7 @@ object MetaDetailsRepository {
                         mdbListSettings = mdbListSettings,
                         metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
                     )
-                    return@launch
+                    return
                 }
 
                 log.w { "No addon provides meta for type=$type id=$id" }
@@ -148,12 +168,12 @@ object MetaDetailsRepository {
                     errorMessage = getString(Res.string.details_no_addon_meta),
                 )
                 activeRequestKey = null
-                return@launch
+                return
             }
 
             for (manifest in manifests) {
                 val result = withContext(Dispatchers.Default) {
-                    tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
+                    tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false, deferSeasonWork = true)
                 }
                 if (result != null) {
                     publishLoadedMeta(
@@ -164,7 +184,8 @@ object MetaDetailsRepository {
                         mdbListSettings = mdbListSettings,
                         metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
                     )
-                    return@launch
+                    launchSeasonEnrichment(requestKey, result, metaLookupId)
+                    return
                 }
             }
 
@@ -178,13 +199,49 @@ object MetaDetailsRepository {
                     mdbListSettings = mdbListSettings,
                     metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
                 )
-                return@launch
+                return
             }
 
             _uiState.value = MetaDetailsUiState(
                 errorMessage = getString(Res.string.details_load_failed_all_addons),
             )
             activeRequestKey = null
+        }
+    }
+
+    /**
+     * Season-by-season TMDB work (episode titles and stills, per-season trailers) that
+     * the first publish does not wait for. Each piece is merged into the open page and
+     * the cached copies as it arrives (NUVIO-BUG-6).
+     */
+    private fun launchSeasonEnrichment(requestKey: String, meta: MetaDetails, fallbackItemId: String) {
+        if (meta.videos.none { it.season != null }) return
+        scope.launch {
+            val settings = TmdbSettingsRepository.snapshot()
+            if (!settings.enabled) return@launch
+            try {
+                withContext(Dispatchers.Default) {
+                    TmdbMetadataService.enrichSeasonWork(meta, fallbackItemId, settings) { transform ->
+                        withContext(Dispatchers.Main) { applySeasonUpdate(requestKey, transform) }
+                    }
+                }
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                log.w { "Season enrichment failed for $requestKey: ${error.message}" }
+            }
+        }
+    }
+
+    private fun applySeasonUpdate(requestKey: String, transform: (MetaDetails) -> MetaDetails) {
+        cachedMetaByRequestKey[requestKey]?.let { entry ->
+            cachedMetaByRequestKey[requestKey] = entry.copy(
+                baseMeta = transform(entry.baseMeta),
+                metaScreenMeta = entry.metaScreenMeta?.let(transform),
+            )
+        }
+        val state = _uiState.value
+        if (activeRequestKey == requestKey && state.meta != null && "${state.meta.type}:${state.meta.id}" == requestKey) {
+            _uiState.value = state.copy(meta = transform(state.meta))
         }
     }
 
@@ -207,7 +264,29 @@ object MetaDetailsRepository {
         _uiState.value = MetaDetailsUiState()
     }
 
-    suspend fun fetch(type: String, id: String, cacheResult: Boolean = true): MetaDetails? {
+    /**
+     * Background callers (Home prefetch, progress and notification resolvers) share a small
+     * number of slots and wait while the user is opening a title, so a title opened during the
+     * startup burst is not queued behind about forty prefetches (NUVIO-BUG-7). Callers the user
+     * is waiting on pass userInitiated = true and skip the gate.
+     */
+    private val backgroundSlots = Semaphore(BACKGROUND_FETCH_CONCURRENCY)
+    private val userLoadsInFlight = MutableStateFlow(0)
+
+    private suspend fun <T> runBackground(userInitiated: Boolean, block: suspend () -> T): T {
+        if (userInitiated) return block()
+        return backgroundSlots.withPermit {
+            userLoadsInFlight.first { it == 0 }
+            block()
+        }
+    }
+
+    suspend fun fetch(
+        type: String,
+        id: String,
+        cacheResult: Boolean = true,
+        userInitiated: Boolean = false,
+    ): MetaDetails? {
         val requestKey = "$type:$id"
         cachedMetaByRequestKey[requestKey]?.let { return it.baseMeta }
         ServerItemRef.parse(id)?.let { ref ->
@@ -221,8 +300,10 @@ object MetaDetailsRepository {
         val manifests = findReadyMetaManifests(type = type, id = metaLookupId)
 
         for (manifest in manifests) {
-            val result = withTimeoutOrNull(FETCH_TIMEOUT_MS) {
-                tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
+            val result = runBackground(userInitiated) {
+                withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+                    tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
+                }
             }
             if (result != null) {
                 if (cacheResult) {
@@ -270,6 +351,7 @@ object MetaDetailsRepository {
         }
     }
 
+    private const val BACKGROUND_FETCH_CONCURRENCY = 3
     private const val FETCH_TIMEOUT_MS = 5_000L
     private const val METADATA_PROVIDER_READY_TIMEOUT_MS = 10_000L
     private const val TMDB_ENRICH_TIMEOUT_MS = 5_000L
@@ -280,6 +362,7 @@ object MetaDetailsRepository {
         type: String,
         id: String,
         includeMdbList: Boolean,
+        deferSeasonWork: Boolean = false,
     ): MetaDetails? {
         val url = buildAddonResourceUrl(
             manifestUrl = manifest.transportUrl,
@@ -299,6 +382,7 @@ object MetaDetailsRepository {
                 fallbackItemId = id,
                 settings = TmdbSettingsRepository.snapshot(),
                 timeoutMs = TMDB_ENRICH_TIMEOUT_MS,
+                deferSeasonWork = deferSeasonWork,
             )
             val enriched = if (includeMdbList) {
                 MdbListSettingsRepository.ensureLoaded()

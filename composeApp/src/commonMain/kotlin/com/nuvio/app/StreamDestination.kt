@@ -145,7 +145,7 @@ internal fun StreamDestination(
         val metaType = launch.parentMetaType ?: launch.type
         val metaId = launch.parentMetaId ?: return@LaunchedEffect
         val resolvedVideoId = runCatching {
-            MetaDetailsRepository.fetch(metaType, metaId)
+            MetaDetailsRepository.fetch(metaType, metaId, userInitiated = true)
         }.getOrNull()
             ?.videos
             ?.firstOrNull { video ->

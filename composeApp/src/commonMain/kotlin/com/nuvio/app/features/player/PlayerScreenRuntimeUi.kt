@@ -1628,7 +1628,7 @@ private fun PlayerScreenRuntime.prepareEpisodesForPlayerControls() {
     if (!isSeries) return
     if (playerMetaVideos.isEmpty()) {
         scope.launch {
-            playerMetaVideos = MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.videos ?: emptyList()
+            playerMetaVideos = MetaDetailsRepository.fetch(parentMetaType, parentMetaId, userInitiated = true)?.videos ?: emptyList()
         }
     }
 }

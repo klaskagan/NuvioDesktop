@@ -164,7 +164,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         if (playerMetaVideos.isEmpty()) {
             val requestedType = parentMetaType
             val requestedId = parentMetaId
-            MetaDetailsRepository.fetch(requestedType, requestedId)?.let { meta ->
+            MetaDetailsRepository.fetch(requestedType, requestedId, userInitiated = true)?.let { meta ->
                 if (parentMetaType != requestedType || parentMetaId != requestedId) return@LaunchedEffect
                 playerMeta = meta
                 playerMetaVideos = meta.videos
