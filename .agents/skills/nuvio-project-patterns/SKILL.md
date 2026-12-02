@@ -102,7 +102,10 @@ match the design".
   (`osascript -e 'tell application "System Events" to set frontmost of (first process whose
   unix id is <pid>) to true'`, pid from `ps` with `-Dnuvio.desktop.devName=<task>`), and never
   click another session's app. Running `desktopTest` while the review app is open rebuilds its
-  jar under it ("ZipFile invalid LOC header"): relaunch the app after tests.
+  jar under it ("ZipFile invalid LOC header"): relaunch the app after tests. Never drive the
+  app with computer use while full-app UI tests run (`desktop-ui-tests.init.gradle`): the test
+  windows take keyboard focus, so typed text lands in "GradleWorkerMain" and the typing can break
+  tests (2 Dec QA). Do the in-app checks first, then run the suite.
 - **Watch it your way windows** (TV picker, Shuffle, Save to list) open through
   `BoardAnchoredPopover` / `BoardPopoverPanel` (`BoardPopover.kt`): the frosted panel over the
   lightly dimmed board, Esc or a click on the dim closes it, placed `Below` the tile, `Beside`
