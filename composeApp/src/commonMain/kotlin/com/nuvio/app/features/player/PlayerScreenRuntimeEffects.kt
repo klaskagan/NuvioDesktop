@@ -537,6 +537,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 // re-reads its launch from the store).
                 PlayerLaunchStore.markExited(launchId)
             }
+            // A source is saved for reuse when it is picked, before it plays. Leaving (or a
+            // fallback run ending) before it ever started must not keep it as "the last link".
+            if (!initialLoadCompleted && activeSourceUrl != linkCacheSourceUrl) {
+                removeFailedStreamFromCache()
+            }
             clearRewindSubtitles()
             playerController?.clearNowPlayingInfo()
             P2pStreamingEngine.shutdown()
