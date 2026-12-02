@@ -377,14 +377,13 @@ object MetaDetailsRepository {
             val payload = fetchAddonResponseText(url)
             log.d { "Raw payload length=${payload.length}, first 500 chars: ${payload.take(500)}" }
             val result = MetaDetailsParser.parse(payload)
-            val tmdbEnriched = withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
-                TmdbMetadataService.enrichMeta(
-                    meta = result,
-                    fallbackItemId = id,
-                    settings = TmdbSettingsRepository.snapshot(),
-                    deferSeasonWork = deferSeasonWork,
-                )
-            } ?: result
+            val tmdbEnriched = TmdbMetadataService.enrichMeta(
+                meta = result,
+                fallbackItemId = id,
+                settings = TmdbSettingsRepository.snapshot(),
+                timeoutMs = TMDB_ENRICH_TIMEOUT_MS,
+                deferSeasonWork = deferSeasonWork,
+            )
             val enriched = if (includeMdbList) {
                 MdbListSettingsRepository.ensureLoaded()
                 withTimeoutOrNull(MDBLIST_ENRICH_TIMEOUT_MS) {

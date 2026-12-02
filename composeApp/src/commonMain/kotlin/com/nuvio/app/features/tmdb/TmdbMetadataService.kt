@@ -23,6 +23,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -37,6 +39,18 @@ import org.jetbrains.compose.resources.getString
 
 object TmdbMetadataService {
     private val log = Logger.withTag("TmdbMetadata")
+
+    // Every per-season request (episodes, season trailers) shares these slots. OkHttp allows 5
+    // concurrent requests per host and a long show (Y&R, General Hospital) has 50+ seasons: fired
+    // all at once they queued the cast, details and ratings requests behind them, so the shared
+    // deadline expired before the core data arrived and the Cast tab vanished (NUVIO-BUG-10).
+    // One limiter serves both the in-deadline path and the background enrichSeasonWork (NUVIO-BUG-6),
+    // so the two can never add up to more than SEASON_FAN_OUT_CONCURRENCY at once.
+    private val seasonFanOutSlots = Semaphore(SEASON_FAN_OUT_CONCURRENCY)
+
+    internal suspend fun <T> inSeasonFanOutSlot(block: suspend () -> T): T =
+        seasonFanOutSlots.withPermit { block() }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     fun cachedOriginalTitle(tmdbId: String, type: String): String? {
@@ -61,7 +75,6 @@ object TmdbMetadataService {
     private val backdropCache = linkedMapOf<String, String?>()
     private val backdropCacheMutex = Mutex()
     private val backdropRequests = Semaphore(4)
-    private const val SEASON_REQUEST_CONCURRENCY = 6
     private const val SEASON_ENRICHMENT_CHUNK = 6
 
     private val landscapeArtworkCache = LandscapeArtworkCache<TmdbLandscapeArtwork>()
@@ -669,51 +682,58 @@ object TmdbMetadataService {
         meta: MetaDetails,
         fallbackItemId: String,
         settings: TmdbSettings,
+        timeoutMs: Long,
         deferSeasonWork: Boolean = false,
+    ): MetaDetails = enrichMetaWithinDeadline(
+        meta = meta,
+        settings = settings,
+        timeoutMs = timeoutMs,
+        resolveTmdbId = { tmdbType ->
+            TmdbService.ensureTmdbId(meta.id, tmdbType, fallbackImdbId = meta.imdbId)
+                ?: TmdbService.ensureTmdbId(fallbackItemId, tmdbType, fallbackImdbId = meta.imdbId)
+        },
+        // With deferSeasonWork the per-season episode and trailer calls (hundreds for a soap) are
+        // left to enrichSeasonWork, so the board is not held back by them (NUVIO-BUG-6).
+        fetchCore = { tmdbId, tmdbType ->
+            fetchEnrichment(
+                tmdbId, tmdbType, settings.language, settings,
+                includeSeasonTrailers = !deferSeasonWork,
+            )
+        },
+        fetchEpisodes = { tmdbId, seasons ->
+            if (deferSeasonWork) emptyMap() else fetchEpisodeEnrichment(tmdbId, seasons, settings.language)
+        },
+    )
+
+    internal suspend fun enrichMetaWithinDeadline(
+        meta: MetaDetails,
+        settings: TmdbSettings,
+        timeoutMs: Long,
+        resolveTmdbId: suspend (String) -> String?,
+        fetchCore: suspend (String, String) -> TmdbEnrichment?,
+        fetchEpisodes: suspend (String, List<Int>) -> Map<Pair<Int, Int>, TmdbEpisodeEnrichment>,
     ): MetaDetails {
         if (!settings.enabled) return meta
 
-        val tmdbType = normalizeMetaType(meta.type)
-        val tmdbId = TmdbService.ensureTmdbId(meta.id, tmdbType, fallbackImdbId = meta.imdbId)
-            ?: TmdbService.ensureTmdbId(fallbackItemId, tmdbType, fallbackImdbId = meta.imdbId)
-            ?: return meta
-
-        // With deferSeasonWork the per-season episode and trailer calls (hundreds for a soap) are
-        // left to enrichSeasonWork, so the board is not held back by them (NUVIO-BUG-6).
-        val needsEpisodes = !deferSeasonWork && (
-            settings.useEpisodes || settings.useSeasonPosters
-        ) && tmdbType == "tv"
-        val (enrichment, episodeMap) = coroutineScope {
-            val enrichmentDeferred = async {
-                fetchEnrichment(
-                    tmdbId = tmdbId,
-                    mediaType = tmdbType,
-                    language = settings.language,
-                    settings = settings,
-                    includeSeasonTrailers = !deferSeasonWork,
-                )
-            }
-            val episodeDeferred = if (needsEpisodes) {
-                async {
+        var enrichment: TmdbEnrichment? = null
+        var episodeMap: Map<Pair<Int, Int>, TmdbEpisodeEnrichment> = emptyMap()
+        withTimeoutOrNull(timeoutMs) {
+            val tmdbType = normalizeMetaType(meta.type)
+            val tmdbId = resolveTmdbId(tmdbType) ?: return@withTimeoutOrNull
+            // The same deadline bounds both branches. Keep completed results when the other
+            // branch runs out of time, so episode requests cannot erase cast and show details.
+            coroutineScope {
+                launch { enrichment = fetchCore(tmdbId, tmdbType) }
+                if (tmdbType == "tv" && (settings.useEpisodes || settings.useSeasonPosters)) {
                     val seasons = meta.videos.mapNotNull { it.season }.distinct()
-                    fetchEpisodeEnrichment(
-                        tmdbId = tmdbId,
-                        seasonNumbers = seasons,
-                        language = settings.language,
-                    )
+                    if (seasons.isNotEmpty()) {
+                        launch { episodeMap = fetchEpisodes(tmdbId, seasons) }
+                    }
                 }
-            } else {
-                null
             }
-            enrichmentDeferred.await() to episodeDeferred?.await()
         }
 
-        return applyEnrichment(
-            meta = meta,
-            enrichment = enrichment,
-            episodeMap = episodeMap.orEmpty(),
-            settings = settings,
-        )
+        return applyEnrichment(meta, enrichment, episodeMap, settings)
     }
 
 
@@ -1013,12 +1033,15 @@ object TmdbMetadataService {
             }
             val trailers = async {
                 if (settings.useTrailers && (mediaType == "movie" || mediaType == "tv")) {
-                    fetchTrailers(
-                        tmdbId = numericId,
-                        mediaType = mediaType,
-                        language = normalizedLanguage,
-                        includeSeasons = includeSeasonTrailers,
-                    )
+                    // Season trailers fetch one request per season: never let them hold the cast back.
+                    withTimeoutOrNull(TRAILERS_BUDGET_MS) {
+                        fetchTrailers(
+                            tmdbId = numericId,
+                            mediaType = mediaType,
+                            language = normalizedLanguage,
+                            includeSeasons = includeSeasonTrailers,
+                        )
+                    }.orEmpty()
                 } else {
                     emptyList()
                 }
@@ -1191,11 +1214,10 @@ object TmdbMetadataService {
         val cacheKey = "$numericId:${normalizedSeasons.joinToString(",")}:$normalizedLanguage"
         episodeCache[cacheKey]?.let { return@withContext it }
 
-        val seasonRequests = Semaphore(SEASON_REQUEST_CONCURRENCY)
         val pairs = coroutineScope {
             normalizedSeasons.map { season ->
                 async {
-                    val details = seasonRequests.withPermit {
+                    val details = inSeasonFanOutSlot {
                         fetch<TmdbSeasonDetailsResponse>(
                             endpoint = "tv/$numericId/season/$season",
                             query = mapOf("language" to normalizedLanguage),
@@ -1364,11 +1386,10 @@ object TmdbMetadataService {
             )
             val seasonCount = (details?.numberOfSeasons ?: 0).coerceAtLeast(0)
             if (seasonCount > 0) {
-                val seasonRequests = Semaphore(SEASON_REQUEST_CONCURRENCY)
                 val seasonVideos = coroutineScope {
                     (1..seasonCount).map { seasonNumber ->
                         async {
-                            seasonNumber to seasonRequests.withPermit {
+                            seasonNumber to inSeasonFanOutSlot {
                                 fetchTmdbVideos(
                                     endpoint = "tv/$tmdbId/season/$seasonNumber/videos",
                                     language = language,
@@ -1598,6 +1619,8 @@ private fun englishCreditTitlesById(credits: TmdbPersonCombinedCreditsResponse?)
     return titles
 }
 
+internal const val SEASON_FAN_OUT_CONCURRENCY = 3
+private const val TRAILERS_BUDGET_MS = 2_500L
 private const val TMDB_TALK_GENRE_ID = 10767
 private val TALK_SHOW_HOST_CHARACTER_REGEX = Regex("\\b(co-?)?host(s|ess)?\\b", RegexOption.IGNORE_CASE)
 
