@@ -428,7 +428,12 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   (turning P2P on asks for consent, so its card opens the page).
 - **No side sheets in Settings.** Short lists expand in place under their row. Long lists and
   multi-part editors open as a sub-page in the content column with Back, so the rail and the live
-  preview stay visible. Only sign-in and confirmations use a centred dialog.
+  preview stay visible. Only sign-in, confirmations and the Custom theme editor use a centred
+  dialog, built on `SettingsDialogFrame` (fade and settle, close with `closeSettingsDialog`).
+  Small choosers are popovers under their pill, like `DesktopAppIconPopover`. An editor that
+  changes a look reports its draft so the page's preview repaints, and Cancel drops it
+  (`DesktopCustomThemeDialog`). A UI test that captures a dialog or popover writes every
+  `isRoot()` node, since `onRoot()` fails once there are two.
 - **Drag and drop for every reorderable list:** Addons, Home catalogs and collections, Hero
   catalogs, Details tabs, Collections, Collection folders, seasonal sources, tracker lists that
   support reordering, and Overview in Edit. All use `sh.calvin.reorderable` with Home's row lift

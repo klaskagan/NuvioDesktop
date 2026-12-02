@@ -39,7 +39,7 @@ import nuvio.composeapp.generated.resources.custom_theme_hue
 import nuvio.composeapp.generated.resources.custom_theme_saturation
 import org.jetbrains.compose.resources.stringResource
 
-private val colorSwatches = listOf(
+internal val colorSwatches = listOf(
     0xFF6B6B, 0xFFB37A, 0xFFD45C, 0x22D37C, 0x4DE3FF,
     0x3185F5, 0xB75AFF, 0xEC70A9, 0xFFFFFF,
 )

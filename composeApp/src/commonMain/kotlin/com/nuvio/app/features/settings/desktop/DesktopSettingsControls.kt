@@ -370,6 +370,9 @@ internal fun SettingsSlider(
     onValueChange: (Int) -> Unit,
     enabled: Boolean = true,
     tag: String? = null,
+    /** A colour track (Custom theme's hue, saturation, brightness) drawn whole instead of the white fill. */
+    trackBrush: androidx.compose.ui.graphics.Brush? = null,
+    width: Dp = 140.dp,
 ) {
     val span = (range.last - range.first).coerceAtLeast(1)
     val latestValue by rememberUpdatedState(value)
@@ -390,7 +393,7 @@ internal fun SettingsSlider(
     val thumb by animateDpAsState(if (focused) 18.dp else 16.dp, tween(140), label = "settings_slider_thumb")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints(
-            Modifier.width(140.dp).height(24.dp)
+            Modifier.width(width).height(24.dp)
                 .focusable(enabled, interaction)
                 .onKeyEvent { event ->
                     if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -425,12 +428,17 @@ internal fun SettingsSlider(
         ) {
             widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             val track = maxWidth
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)))
-            Box(Modifier.width(track * shown).height(4.dp).clip(CircleShape).background(RedesignColors.textPrimary))
+            if (trackBrush != null) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(trackBrush))
+            } else {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)))
+                Box(Modifier.width(track * shown).height(4.dp).clip(CircleShape).background(RedesignColors.textPrimary))
+            }
             Box(
                 Modifier.offset(x = track * shown - thumb / 2).size(thumb)
                     .settingsFocusRing(focused, thumb / 2)
-                    .clip(CircleShape).background(Color.White),
+                    .clip(CircleShape).background(Color.White)
+                    .then(if (trackBrush != null) Modifier.border(1.dp, Color.Black.copy(alpha = 0.35f), CircleShape) else Modifier),
             )
         }
         Text(

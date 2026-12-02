@@ -554,4 +554,11 @@
     <string name="settings_licenses_section_libraries">Libraries</string>
     <string name="settings_licenses_description">Licenses for Nuvio and the services and libraries it uses.</string>
     <string name="servers_choose">Choose</string>
+    <string name="settings_custom_theme_dialog_title">Your custom theme</string>
+    <string name="settings_custom_theme_dialog_subtitle">Pick one color, or three for a gradient. Select a color to edit it.</string>
+    <string name="settings_custom_theme_hex_hint">Six characters, with or without #</string>
+    <string name="settings_app_icon_restart_note">Changing the icon restarts Nuvio.</string>
+    <string name="settings_app_icon_confirm_title">Change the app icon?</string>
+    <string name="settings_app_icon_confirm_message">Nuvio restarts to show %1$s.</string>
+    <string name="settings_app_icon_confirm_action">Change and restart</string>
 </resources>

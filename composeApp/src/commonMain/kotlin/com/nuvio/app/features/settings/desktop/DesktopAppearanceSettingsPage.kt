@@ -75,11 +75,17 @@ import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.availableAppThemes
-import com.nuvio.app.features.settings.AppIconPicker
+import com.nuvio.app.features.settings.AppIconOption
 import com.nuvio.app.features.settings.AppIconPlatform
 import com.nuvio.app.features.settings.AppIconRepository
 import com.nuvio.app.features.settings.AppLanguage
-import com.nuvio.app.features.settings.CustomThemeEditor
+import com.nuvio.app.features.settings.labelResource
+import com.nuvio.app.core.ui.NuvioStatusModal
+import androidx.compose.animation.core.MutableTransitionState
+import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.settings_app_icon_confirm_action
+import nuvio.composeapp.generated.resources.settings_app_icon_confirm_message
+import nuvio.composeapp.generated.resources.settings_app_icon_confirm_title
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.settings.labelResource
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
@@ -120,7 +126,10 @@ internal fun DesktopAppearanceSettingsPage(
     }.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showCustomEditor by remember { mutableStateOf(false) }
-    var showIconPicker by remember { mutableStateOf(false) }
+    // The Custom theme dialog's colours while it's open, so the live preview repaints behind it.
+    var customDraft by remember { mutableStateOf<CustomThemeColors?>(null) }
+    val iconPopover = remember { MutableTransitionState(false) }
+    var confirmIcon by remember { mutableStateOf<AppIconOption?>(null) }
 
     val themes = availableAppThemes(memberAccess.entitlements)
     // Every string is resolved here, in the page's own composition (lazy items compose inside scroll handling).
@@ -164,10 +173,17 @@ internal fun DesktopAppearanceSettingsPage(
                     sAppIcon, first = true, enabled = appIcon.pending == null,
                     description = iconFailed.takeIf { appIcon.changeFailed },
                 ) {
-                    SettingsValueButton(appIconLabel, {
-                        AppIconRepository.clearFailure()
-                        showIconPicker = true
-                    }, tag = "appearance_app_icon")
+                    Box {
+                        SettingsValueButton(appIconLabel, {
+                            AppIconRepository.clearFailure()
+                            iconPopover.targetState = !iconPopover.targetState
+                        }, tag = "appearance_app_icon")
+                        DesktopAppIconPopover(iconPopover, appIcon) { icon ->
+                            iconPopover.targetState = false
+                            if (AppIconPlatform.requiresCloseConfirmation) confirmIcon = icon
+                            else scope.launch { AppIconRepository.select(icon) }
+                        }
+                    }
                 }
             }
             SettingsRow(sLanguage, first = !AppIconPlatform.isSupported) {
@@ -195,7 +211,8 @@ internal fun DesktopAppearanceSettingsPage(
         scrollToTopRequests = scrollToTopRequests,
         preview = { height ->
             HomeLivePreview(
-                palette = ThemeColors.getColorPalette(selectedTheme, customColors),
+                palette = customDraft?.let { ThemeColors.getColorPalette(AppTheme.CUSTOM, it) }
+                    ?: ThemeColors.getColorPalette(selectedTheme, customColors),
                 pureBlack = amoled,
                 height = height,
                 rowTitle = previewRow,
@@ -205,24 +222,27 @@ internal fun DesktopAppearanceSettingsPage(
     )
 
     if (showCustomEditor) {
-        CustomThemeEditor(
+        DesktopCustomThemeDialog(
             initialColors = customColors,
             allowGradient = memberAccess.tier != null,
+            onDraft = { customDraft = it },
             onSave = ThemeSettingsRepository::setCustomTheme,
             onDismiss = { showCustomEditor = false },
         )
     }
-    if (showIconPicker) {
-        AppIconPicker(
-            isTablet = true,
-            state = appIcon,
-            onSelected = { icon -> scope.launch { AppIconRepository.select(icon) } },
-            onDismiss = {
-                AppIconRepository.clearFailure()
-                showIconPicker = false
-            },
-        )
-    }
+    NuvioStatusModal(
+        title = stringResource(Res.string.settings_app_icon_confirm_title),
+        message = confirmIcon?.let { stringResource(Res.string.settings_app_icon_confirm_message, stringResource(it.labelResource)) }.orEmpty(),
+        isVisible = confirmIcon != null,
+        confirmText = stringResource(Res.string.settings_app_icon_confirm_action),
+        dismissText = stringResource(Res.string.action_cancel),
+        onConfirm = {
+            val icon = confirmIcon
+            confirmIcon = null
+            if (icon != null) scope.launch { AppIconRepository.select(icon) }
+        },
+        onDismiss = { confirmIcon = null },
+    )
 }
 
 private class ThemeChoice(val theme: AppTheme, val palette: ThemeColorPalette, val label: String)

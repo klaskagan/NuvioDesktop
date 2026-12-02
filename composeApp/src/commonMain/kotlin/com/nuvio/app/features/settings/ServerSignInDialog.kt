@@ -59,7 +59,9 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.RedesignPillButton
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.settings.desktop.SettingsDialogFrame
 import com.nuvio.app.features.settings.desktop.SettingsTextField
+import com.nuvio.app.features.settings.desktop.closeSettingsDialog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -89,9 +91,7 @@ internal class SignInHost(val dialog: Boolean, val sheetState: SheetState) {
             dismissNuvioBottomSheet(sheetState, then)
             return
         }
-        shown.targetState = false
-        snapshotFlow { shown.isIdle && !shown.currentState }.first { it }
-        then()
+        closeSettingsDialog(shown, then)
     }
 }
 
@@ -139,49 +139,26 @@ internal fun ServerSignInContainer(
         return
     }
 
-    com.nuvio.app.navigation.BlockDesktopHistoryGestures()
     val scope = rememberCoroutineScope()
     fun dismiss() {
         if (!busy && host.shown.targetState) scope.launch { host.close(onDismiss) }
     }
-    LaunchedEffect(host) { host.shown.targetState = true }
-    val transition = rememberTransition(host.shown, label = "sign_in_dialog")
-    val alpha by transition.animateFloat({ tween(if (targetState) 220 else 150) }, label = "sign_in_alpha") { if (it) 1f else 0f }
-    val scale by transition.animateFloat({ tween(if (targetState) 220 else 150) }, label = "sign_in_scale") { if (it) 1f else 0.96f }
     val cancelLabel = stringResource(Res.string.action_cancel)
 
-    BasicAlertDialog(
+    SettingsDialogFrame(
+        shown = host.shown,
         onDismissRequest = ::dismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        width = if (wide) 520.dp else 460.dp,
+        tag = "server_sign_in_dialog",
     ) {
-        Column(
-            Modifier
-                .width(if (wide) 520.dp else 460.dp)
-                .heightIn(max = 720.dp)
-                .graphicsLayer {
-                    this.alpha = alpha
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .background(SignInDialogFill, SignInDialogShape)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), SignInDialogShape)
-                .verticalScroll(rememberScrollState())
-                .animateContentSize(tween(220))
-                .padding(26.dp)
-                .testTag("server_sign_in_dialog"),
+        CompositionLocalProvider(
+            LocalSignInDialog provides true,
+            LocalSignInCancel provides SignInAction(cancelLabel, enabled = !busy, tag = "server_sign_in_cancel", onClick = ::dismiss),
         ) {
-            CompositionLocalProvider(
-                LocalSignInDialog provides true,
-                LocalSignInCancel provides SignInAction(cancelLabel, enabled = !busy, tag = "server_sign_in_cancel", onClick = ::dismiss),
-            ) {
-                content()
-            }
+            content()
         }
     }
 }
-
-private val SignInDialogShape = RoundedCornerShape(22.dp)
-private val SignInDialogFill = Color(0xF7141519)
 
 /** Switches between a flow's steps. In the dialog the old step fades out and the new one in. */
 @Composable
