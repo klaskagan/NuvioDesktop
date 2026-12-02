@@ -349,7 +349,7 @@ let state = {
   subtitleStyleTabLabel: "Style",
   forcedLabel: "Forced",
   noneLabel: "None",
-  fetchSubtitlesLabel: "Tap to fetch subtitles",
+  fetchSubtitlesLabel: "Find addon subtitles",
   subtitleDelayLabel: "Subtitle Delay",
   resetLabel: "Reset",
   autoSyncLabel: "Auto Sync",
@@ -712,6 +712,7 @@ const syncVolumeControl = () => {
   const volumeFormat = state.volumeLevelLabelFormat || "";
   const label = percent === 0 ? mutedStr : volumeFormat.replace("%s", `${percent}%`).replace("%1$s", `${percent}%`);
   volumeControl.style.setProperty("--volume-position", `${sliderPosition}%`);
+  volumeControl.classList.toggle("is-boosting", percent > 100);
   volumeSlider.value = String(percent);
   volumeSlider.setAttribute("aria-label", label);
   volumeSlider.setAttribute("aria-valuetext", percent > 100 ? `${percent}%, boosted` : `${percent}%`);
@@ -1350,10 +1351,21 @@ const buildCheckIcon = () => {
   return svg;
 };
 
-const appendEmptyTrackState = (container, label) => {
+const appendEmptyTrackState = (container, label, retryCommand) => {
   const empty = document.createElement("div");
   empty.className = "track-empty";
   empty.textContent = label;
+  if (retryCommand) {
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "track-empty-action";
+    retry.textContent = state.reloadLabel || "Reload";
+    retry.addEventListener("click", event => {
+      event.stopPropagation();
+      send(retryCommand, 0);
+    });
+    empty.appendChild(retry);
+  }
   container.appendChild(empty);
 };
 
@@ -2424,6 +2436,7 @@ const renderSourceModal = (modalOpened = false) => {
     appendEmptyTrackState(
       sourceList,
       state.sourceIsLoading ? "Loading streams..." : (state.noStreamsLabel || "No streams found"),
+      state.sourceIsLoading ? null : "reloadSources",
     );
     return;
   }
@@ -2636,6 +2649,7 @@ const renderEpisodeStreams = (modalOpened = false) => {
     appendEmptyTrackState(
       episodeStreamList,
       state.episodeStreamsIsLoading ? "Loading streams..." : (state.noStreamsLabel || "No streams found"),
+      state.episodeStreamsIsLoading ? null : "reloadEpisodeStreams",
     );
     return;
   }
@@ -3924,8 +3938,9 @@ const renderChrome = () => {
     ? String(moments().bufferingPercentTemplate || "Buffering {percent} %").replace("{percent}", String(Math.round(bufferPercent)))
     : (state.bufferingLabel || "Buffering");
   const speedText = formatTransferSpeed(bufferingInfo.bytesPerSecond);
-  bufferingDetail.textContent = speedText;
-  bufferingDetail.hidden = !speedText;
+  // The speed line fades and collapses instead of popping; the last text stays while it fades out.
+  if (speedText) bufferingDetail.textContent = speedText;
+  bufferingDetail.classList.toggle("has-speed", Boolean(speedText));
   bufferingStatus.classList.toggle("visible", showBuffering);
   setAttr(bufferingStatus, "aria-hidden", showBuffering ? "false" : "true");
   bufferingLoadingIndicator.setActive(showBuffering);
@@ -3965,7 +3980,7 @@ const renderChrome = () => {
     if (nextEpisodeButtonLabel) nextEpisodeButtonLabel.textContent = nextLabel;
   }
   syncFullscreenButtons();
-  setAttr(backButton, "aria-label", state.closeLabel || "Close player");
+  setAttr(backButton, "aria-label", state.backLabel || "Back");
   setAttr(submitIntroButton, "aria-label", state.submitIntroLabel || "Submit Intro");
   setAttr(videoSettingsButton, "aria-label", state.videoSettingsLabel || "Video settings");
   setProgress(positionMs, durationMs, bufferedPositionMs);
