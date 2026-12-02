@@ -65,6 +65,7 @@ import com.nuvio.app.features.collection.PageGridFilterMenus
 import com.nuvio.app.features.collection.PageGridFilters
 import com.nuvio.app.features.collection.PageStateCard
 import com.nuvio.app.features.collection.applyPageGridFilters
+import com.nuvio.app.features.collection.pageGridCounts
 import com.nuvio.app.features.collection.folderHeroHeight
 import com.nuvio.app.features.collection.folderHeroItems
 import com.nuvio.app.features.collection.pageGridFacets
@@ -123,6 +124,7 @@ internal fun HomeSeeAllPage(
     var filters by remember(target) { mutableStateOf(PageGridFilters()) }
     val isWatched: (MetaPreview) -> Boolean = { WatchingState.isPosterWatched(watchedKeys, it, fullyWatchedSeriesKeys) }
     val facets = remember(items) { pageGridFacets(items) }
+    val counts = remember(items, watchedKeys, fullyWatchedSeriesKeys) { pageGridCounts(items, isWatched) }
     val shown = remember(items, filters, watchedKeys, fullyWatchedSeriesKeys) { applyPageGridFilters(items, filters, isWatched) }
     val heroSource = remember(items.take(24)) { folderHeroItems(items.take(24)) }
     val loading = uiState.isLoading && items.isEmpty()
@@ -238,7 +240,7 @@ internal fun HomeSeeAllPage(
                     onBack = onBack,
                     horizontalPadding = padding,
                     modifier = Modifier.bleedHorizontally(padding),
-                    menus = if (failed || loading) null else { { PageGridFilterMenus(filters, facets, setFilters) } },
+                    menus = if (failed || loading) null else { { PageGridFilterMenus(filters, facets, counts, setFilters) } },
                     trailing = {
                         if (items.isNotEmpty()) {
                             Text(

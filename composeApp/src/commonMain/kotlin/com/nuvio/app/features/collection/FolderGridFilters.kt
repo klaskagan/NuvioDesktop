@@ -53,6 +53,31 @@ internal fun pageGridFacets(items: List<MetaPreview>): PageGridFacets = PageGrid
     mixesTypes = items.any { it.isShow() } && items.any { !it.isShow() },
 )
 
+/** How many of the page's titles each menu choice matches, shown beside the choice (NUVIO-BUG-38). */
+internal data class PageGridCounts(
+    val total: Int,
+    val movies: Int,
+    val shows: Int,
+    val genres: Map<String, Int>,
+    val decades: Map<Int, Int>,
+    val minRating: Map<Int, Int>,
+    val watched: Int,
+) {
+    val unwatched: Int get() = total - watched
+}
+
+internal val PageGridRatingChoices = listOf(8, 7, 6, 5)
+
+internal fun pageGridCounts(items: List<MetaPreview>, isWatched: (MetaPreview) -> Boolean): PageGridCounts = PageGridCounts(
+    total = items.size,
+    movies = items.count { !it.isShow() },
+    shows = items.count { it.isShow() },
+    genres = items.flatMap { it.genres.filter { g -> g.isNotBlank() }.distinct() }.groupingBy { it }.eachCount(),
+    decades = items.mapNotNull { it.releaseYear()?.let { year -> year / 10 * 10 } }.groupingBy { it }.eachCount(),
+    minRating = PageGridRatingChoices.associateWith { min -> items.count { (it.ratingValue() ?: 0.0) >= min } },
+    watched = items.count(isWatched),
+)
+
 /** Applies the pinned bar's menus to a grid, keeping the catalog's order unless a sort is picked. */
 internal fun applyPageGridFilters(
     items: List<MetaPreview>,
