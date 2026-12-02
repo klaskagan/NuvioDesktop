@@ -136,6 +136,7 @@ internal class NuvioNavigator(
 
     fun selectHomeTab(tab: com.nuvio.app.features.home.HomeTab) {
         desktopHistory?.selectHomeTab(tab)
+        com.nuvio.app.features.home.HomeTabSelection.restoredByHistory = false
         com.nuvio.app.features.home.HomeTabSelection.tab = tab
     }
 
@@ -143,6 +144,7 @@ internal class NuvioNavigator(
 
     private fun restoreDesktop(location: DesktopNavigationLocation?): Boolean {
         if (location == null) return false
+        com.nuvio.app.features.home.HomeTabSelection.restoredByHistory = true
         com.nuvio.app.features.home.HomeTabSelection.tab = location.homeTab
         val old = currentRoute
         val target = location.routes
