@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -510,7 +511,7 @@ private fun PaletteResults(
         sections.forEach { section ->
             item(key = "label:${section.group}", contentType = "label") {
                 Row(
-                    Modifier.animateItem().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
+                    paletteItemFade().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -532,7 +533,7 @@ private fun PaletteResults(
                 // Design "Loading titles": three placeholder rows shaped like title rows.
                 listOf(0.42f to 0.26f, 0.34f to 0.30f, 0.48f to 0.22f).forEachIndexed { i, (first, second) ->
                     item(key = "placeholder:$i", contentType = "placeholder") {
-                        PaletteRowPlaceholder(first, second, Modifier.animateItem().testTag("command_palette_title_placeholder"))
+                        PaletteRowPlaceholder(first, second, paletteItemFade().testTag("command_palette_title_placeholder"))
                     }
                 }
             }
@@ -550,7 +551,7 @@ private fun PaletteResults(
                         hoverEnabled = hoverEnabled,
                         onHover = { onHover(rowIndex) },
                         onClick = { onRun(rowIndex) },
-                        modifier = Modifier.animateItem(),
+                        modifier = paletteItemFade(),
                     )
                 }
             }
@@ -567,7 +568,7 @@ private fun PaletteResults(
                     hoverEnabled = hoverEnabled,
                     onHover = { onHover(rowCount) },
                     onClick = { onRun(rowCount) },
-                    modifier = Modifier.animateItem(),
+                    modifier = paletteItemFade(),
                 )
             }
         }
@@ -713,3 +714,10 @@ private fun KeyCap(text: String) {
         Text(text, style = redesignText(11.sp, FontWeight.SemiBold, RedesignColors.textSecondary), maxLines = 1)
     }
 }
+
+/**
+ * Results crossfade (design "Motion"): items fade in and out over 140 ms but take their new
+ * place at once. Never add a placement spec: the owner found rows and groups sliding annoying.
+ */
+private fun LazyItemScope.paletteItemFade(): Modifier =
+    Modifier.animateItem(fadeInSpec = tween(140), placementSpec = null, fadeOutSpec = tween(140))
