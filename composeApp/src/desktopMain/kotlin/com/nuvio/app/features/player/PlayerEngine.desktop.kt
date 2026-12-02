@@ -13,8 +13,10 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import com.nuvio.app.core.ui.PlayerOutlineIcons
+import com.nuvio.app.features.settings.desktop.settingsFocusRing
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.focusable
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
@@ -445,6 +447,9 @@ private fun NativePlayerSurface(
     }
 }
 
+private val PipRestoreFill = Color(0xFFF5F6F7)
+private val PipRestoreContent = Color(0xFF0B0C0E)
+
 @Composable
 private fun PipPlaceholder(
     artwork: String?,
@@ -485,22 +490,25 @@ private fun PipPlaceholder(
             }
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
+            val focused by interaction.collectIsFocusedAsState()
             val fill by animateColorAsState(
-                if (hovered) Color.White else Color(0xFFF5F6F7),
+                if (hovered) Color.White else PipRestoreFill,
                 tween(160),
                 label = "pip_restore_fill",
             )
             Row(
-                Modifier.clip(RoundedCornerShape(50)).background(fill)
+                Modifier.settingsFocusRing(focused, corner = 22.dp)
+                    .clip(RoundedCornerShape(50)).background(fill)
                     .hoverable(interaction)
+                    .focusable(interactionSource = interaction)
                     .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onRestore)
                     .padding(horizontal = 20.dp, vertical = 11.dp)
                     .testTag("player_pip_restore"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = null, tint = Color(0xFF0B0C0E), modifier = Modifier.size(18.dp))
-                Text(restoreLabel, style = redesignText(14.sp, FontWeight.Bold, Color(0xFF0B0C0E)))
+                Icon(PlayerOutlineIcons.PictureInPicture, contentDescription = null, tint = PipRestoreContent, modifier = Modifier.size(18.dp))
+                Text(restoreLabel, style = redesignText(14.sp, FontWeight.Bold, PipRestoreContent))
             }
         }
     }

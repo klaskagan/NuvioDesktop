@@ -301,7 +301,7 @@ data class PlayerControlsState(
     val subtitleStyleTabLabel: String = "Style",
     val forcedLabel: String = "Forced",
     val noneLabel: String = "None",
-    val fetchSubtitlesLabel: String = "Tap to fetch subtitles",
+    val fetchSubtitlesLabel: String = "Find addon subtitles",
     val subtitleDelayLabel: String = "Subtitle Delay",
     val resetLabel: String = "Reset",
     val autoSyncLabel: String = "Auto Sync",
