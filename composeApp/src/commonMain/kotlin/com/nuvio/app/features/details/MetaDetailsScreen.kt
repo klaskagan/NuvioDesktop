@@ -1300,6 +1300,8 @@ fun MetaDetailsScreen(
                     )
                 }
                 val listState = rememberLazyListState()
+                // Details A to B and Back rebuilds A: its tab content fills in a moment later (NUVIO-BUG-41).
+                com.nuvio.app.core.ui.KeepScrollAnchorOnRebuild(listState)
                 val heroStretchState = rememberHeroStretchState(listState)
                 val density = LocalDensity.current
                 val safeAreaTopPx = with(density) {
