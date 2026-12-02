@@ -38,6 +38,15 @@ import org.jetbrains.compose.resources.getString
 
 object TmdbMetadataService {
     private val log = Logger.withTag("TmdbMetadata")
+
+    // Per-season requests (episodes, season trailers) share these slots. OkHttp allows 5
+    // concurrent requests per host and a long show (Y&R, General Hospital) has 50+ seasons:
+    // fired all at once they queued the cast, details and ratings requests behind them, so the
+    // shared deadline expired before the core data arrived and the Cast tab vanished.
+    private val seasonFanOutSlots = Semaphore(SEASON_FAN_OUT_CONCURRENCY)
+
+    internal suspend fun <T> inSeasonFanOutSlot(block: suspend () -> T): T =
+        seasonFanOutSlots.withPermit { block() }
     private val json = Json { ignoreUnknownKeys = true }
 
     fun cachedOriginalTitle(tmdbId: String, type: String): String? {
@@ -957,11 +966,14 @@ object TmdbMetadataService {
             }
             val trailers = async {
                 if (settings.useTrailers && (mediaType == "movie" || mediaType == "tv")) {
-                    fetchTrailers(
-                        tmdbId = numericId,
-                        mediaType = mediaType,
-                        language = normalizedLanguage,
-                    )
+                    // Trailers fetch one request per season: never let them hold the cast back.
+                    withTimeoutOrNull(TRAILERS_BUDGET_MS) {
+                        fetchTrailers(
+                            tmdbId = numericId,
+                            mediaType = mediaType,
+                            language = normalizedLanguage,
+                        )
+                    }.orEmpty()
                 } else {
                     emptyList()
                 }
@@ -1135,10 +1147,12 @@ object TmdbMetadataService {
         val pairs = coroutineScope {
             normalizedSeasons.map { season ->
                 async {
-                    val details = fetch<TmdbSeasonDetailsResponse>(
-                        endpoint = "tv/$numericId/season/$season",
-                        query = mapOf("language" to normalizedLanguage),
-                    ) ?: return@async emptyMap()
+                    val details = inSeasonFanOutSlot {
+                        fetch<TmdbSeasonDetailsResponse>(
+                            endpoint = "tv/$numericId/season/$season",
+                            query = mapOf("language" to normalizedLanguage),
+                        )
+                    } ?: return@async emptyMap()
 
                     details.episodes
                         .mapNotNull { episode ->
@@ -1304,10 +1318,12 @@ object TmdbMetadataService {
                 val seasonVideos = coroutineScope {
                     (1..seasonCount).map { seasonNumber ->
                         async {
-                            seasonNumber to fetchTmdbVideos(
-                                endpoint = "tv/$tmdbId/season/$seasonNumber/videos",
-                                language = language,
-                            )
+                            seasonNumber to inSeasonFanOutSlot {
+                                fetchTmdbVideos(
+                                    endpoint = "tv/$tmdbId/season/$seasonNumber/videos",
+                                    language = language,
+                                )
+                            }
                         }
                     }.awaitAll()
                 }
@@ -1532,6 +1548,8 @@ private fun englishCreditTitlesById(credits: TmdbPersonCombinedCreditsResponse?)
     return titles
 }
 
+internal const val SEASON_FAN_OUT_CONCURRENCY = 3
+private const val TRAILERS_BUDGET_MS = 2_500L
 private const val TMDB_TALK_GENRE_ID = 10767
 private val TALK_SHOW_HOST_CHARACTER_REGEX = Regex("\\b(co-?)?host(s|ess)?\\b", RegexOption.IGNORE_CASE)
 

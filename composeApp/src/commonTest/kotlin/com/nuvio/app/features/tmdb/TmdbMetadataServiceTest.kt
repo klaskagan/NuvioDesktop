@@ -5,6 +5,7 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
@@ -68,6 +69,27 @@ class TmdbMetadataServiceTest {
         assertEquals(listOf(network), result.networks)
         assertEquals("Returning Series", result.status)
         assertEquals(listOf(episode), result.videos)
+    }
+
+    @Test
+    fun `season fan-out leaves request slots free for the core data`() = runTest {
+        var running = 0
+        var peak = 0
+        kotlinx.coroutines.coroutineScope {
+            val scope = this
+            (1..40).map {
+                scope.async {
+                    TmdbMetadataService.inSeasonFanOutSlot {
+                        running++
+                        peak = maxOf(peak, running)
+                        delay(100)
+                        running--
+                    }
+                }
+            }.forEach { it.await() }
+        }
+        assertEquals(SEASON_FAN_OUT_CONCURRENCY, peak)
+        assertTrue(SEASON_FAN_OUT_CONCURRENCY < 5, "OkHttp allows 5 requests per host")
     }
 
     @Test
