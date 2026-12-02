@@ -567,7 +567,7 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
 internal fun PlayerScreenRuntime.openEpisodesPanel() {
     if (playerMetaVideos.isEmpty()) {
         scope.launch {
-            playerMetaVideos = MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.videos ?: emptyList()
+            playerMetaVideos = MetaDetailsRepository.fetch(parentMetaType, parentMetaId, userInitiated = true)?.videos ?: emptyList()
         }
     }
     showEpisodesPanel = true

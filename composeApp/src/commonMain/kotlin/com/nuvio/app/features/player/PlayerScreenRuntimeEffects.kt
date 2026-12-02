@@ -120,7 +120,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                     }.orEmpty()
                 }
             recommendationMeta.moreLikeThisSource == MoreLikeThisSource.TRAKT -> withTimeoutOrNull(4_000L) {
-                MetaDetailsRepository.fetch("movie", currentId, cacheResult = false)
+                MetaDetailsRepository.fetch("movie", currentId, cacheResult = false, userInitiated = true)
             }?.moreLikeThis.orEmpty()
             else -> recommendationMeta.moreLikeThis
         }
@@ -192,7 +192,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         if (playerMetaVideos.isEmpty()) {
             val requestedType = parentMetaType
             val requestedId = parentMetaId
-            MetaDetailsRepository.fetch(requestedType, requestedId)?.let { meta ->
+            MetaDetailsRepository.fetch(requestedType, requestedId, userInitiated = true)?.let { meta ->
                 if (parentMetaType != requestedType || parentMetaId != requestedId) return@LaunchedEffect
                 playerMeta = meta
                 playerMetaVideos = meta.videos
