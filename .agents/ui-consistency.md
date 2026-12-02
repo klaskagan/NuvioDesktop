@@ -547,6 +547,11 @@ rule, 28 Nov 2026). Three existing strings still have one:
 when you next touch those strings. To check, grep the `composeResources/values`
 strings for `;` outside entities.
 
+Write a percent sign as a single `%` in `composeResources` strings, never the Android
+escape `%%`: Compose resources replace only the numbered arguments and show `%%` as typed
+("74%% watched" on the Details board, `detail_board_percent_watched`, 2 Dec 2026). Other
+existing `%%` strings are listed in the Nuvio Bugs page for that bug.
+
 A redrawn input keeps the old input's privacy: API keys, tokens, PINs and passwords
 show as dots with a reveal eye, never clear text. Before replacing a field, check
 whether it used `SettingsSecretTextField` or a password transformation. Settings'
