@@ -19,6 +19,7 @@ import com.nuvio.app.core.ui.NuvioShelfHeaderStyle
 import com.nuvio.app.core.ui.RedesignTypography
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.home.components.HomeBoard
+import com.nuvio.app.features.home.components.HomeBoardSide
 import com.nuvio.app.features.home.components.HomeSkeletonHero
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.home.components.HomeStateCard
@@ -106,7 +107,7 @@ class HomeStatesCaptureTest {
                                 HomeBoard(
                                     height = 474.dp,
                                     expanded = false,
-                                    resumeItems = emptyList(),
+                                    side = HomeBoardSide.Empty,
                                     onResumeClick = null,
                                     onResumeLongPress = null,
                                     sideLoading = true,

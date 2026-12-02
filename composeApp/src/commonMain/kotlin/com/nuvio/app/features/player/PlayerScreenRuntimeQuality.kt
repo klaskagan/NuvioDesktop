@@ -45,7 +45,12 @@ internal fun PlayerScreenRuntime.discoverPlayerQuality() {
             (it.playableDirectUrl != null || it.serverTarget != null ||
                 com.nuvio.app.features.debrid.DirectDebridPlaybackResolver.shouldResolveToPlayableStream(it))
     }
-    qualityChoices = quickQualityChoices(streams, current, decodedHeight)
+    qualityChoices = quickQualityChoices(
+        streams = streams,
+        current = current,
+        currentHeight = decodedHeight,
+        preferredAudioLanguages = preferredAudioLanguageTargets,
+    )
     qualityStatus = if (qualityChoices.isEmpty()) "No alternative resolutions available" else ""
 }
 

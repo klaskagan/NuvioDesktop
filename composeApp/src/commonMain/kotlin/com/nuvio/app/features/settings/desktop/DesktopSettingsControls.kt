@@ -41,6 +41,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_hide_secret
+import nuvio.composeapp.generated.resources.settings_show_secret
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +71,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
@@ -157,6 +165,8 @@ internal fun SettingsRow(
     highlight: List<String> = emptyList(),
     /** Lets Settings search move keyboard focus into its first result. */
     focusRequester: FocusRequester? = null,
+    /** A logo before the label (media server providers). */
+    leading: (@Composable () -> Unit)? = null,
     control: @Composable RowScope.() -> Unit = {},
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -187,6 +197,7 @@ internal fun SettingsRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            leading?.invoke()
             Column(Modifier.weight(1f)) {
                 Text(settingsSearchMarked(title, highlight), style = redesignText(14.5.sp, FontWeight.Medium))
                 if (description != null) {
@@ -359,6 +370,9 @@ internal fun SettingsSlider(
     onValueChange: (Int) -> Unit,
     enabled: Boolean = true,
     tag: String? = null,
+    /** A colour track (Custom theme's hue, saturation, brightness) drawn whole instead of the white fill. */
+    trackBrush: androidx.compose.ui.graphics.Brush? = null,
+    width: Dp = 140.dp,
 ) {
     val span = (range.last - range.first).coerceAtLeast(1)
     val latestValue by rememberUpdatedState(value)
@@ -379,7 +393,7 @@ internal fun SettingsSlider(
     val thumb by animateDpAsState(if (focused) 18.dp else 16.dp, tween(140), label = "settings_slider_thumb")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints(
-            Modifier.width(140.dp).height(24.dp)
+            Modifier.width(width).height(24.dp)
                 .focusable(enabled, interaction)
                 .onKeyEvent { event ->
                     if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -414,12 +428,17 @@ internal fun SettingsSlider(
         ) {
             widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             val track = maxWidth
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)))
-            Box(Modifier.width(track * shown).height(4.dp).clip(CircleShape).background(RedesignColors.textPrimary))
+            if (trackBrush != null) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(trackBrush))
+            } else {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)))
+                Box(Modifier.width(track * shown).height(4.dp).clip(CircleShape).background(RedesignColors.textPrimary))
+            }
             Box(
                 Modifier.offset(x = track * shown - thumb / 2).size(thumb)
                     .settingsFocusRing(focused, thumb / 2)
-                    .clip(CircleShape).background(Color.White),
+                    .clip(CircleShape).background(Color.White)
+                    .then(if (trackBrush != null) Modifier.border(1.dp, Color.Black.copy(alpha = 0.35f), CircleShape) else Modifier),
             )
         }
         Text(
@@ -547,32 +566,86 @@ internal fun SettingsTextField(
     monospace: Boolean = false,
     singleLine: Boolean = true,
     tag: String? = null,
+    /** An API key or token: dots until the eye reveals it, as today's SettingsSecretTextField. */
+    secret: Boolean = false,
+    enabled: Boolean = true,
+    /** Return (or the keypad's Enter) submits, as in the sign-in dialogs. */
+    onSubmit: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    var revealed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val showLabel = stringResource(Res.string.settings_show_secret)
+    val hideLabel = stringResource(Res.string.settings_hide_secret)
     val textStyle = redesignText(13.sp, color = RedesignColors.textPrimary, lineHeight = 18.sp).let {
         if (monospace) it.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) else it
     }
-    androidx.compose.foundation.text.BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = singleLine,
-        maxLines = if (singleLine) 1 else 4,
-        textStyle = textStyle,
-        cursorBrush = androidx.compose.ui.graphics.SolidColor(RedesignColors.textPrimary),
-        interactionSource = interaction,
-        modifier = modifier
+    val shape = RoundedCornerShape(12.dp)
+    // The frame holds the field and, for a secret, the reveal eye beside it: an eye inside the
+    // field's decoration only focused the field, the click never reached it.
+    Row(
+        modifier
             .settingsFocusRing(focused, 12.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
             .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-            .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        decorationBox = { inner ->
-            Box {
-                if (value.isEmpty()) Text(placeholder, style = textStyle.copy(color = RedesignColors.textMuted))
-                inner()
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = singleLine || secret,
+            maxLines = if (singleLine || secret) 1 else 4,
+            textStyle = textStyle,
+            visualTransformation = if (secret && !revealed) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            keyboardOptions = when {
+                secret && !revealed -> androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password)
+                keyboardType != null -> androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType, autoCorrectEnabled = false)
+                else -> androidx.compose.foundation.text.KeyboardOptions.Default
+            },
+            enabled = enabled,
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(RedesignColors.textPrimary),
+            interactionSource = interaction,
+            modifier = Modifier
+                .weight(1f)
+                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                .then(
+                    if (onSubmit != null) {
+                        Modifier.onPreviewKeyEvent { event ->
+                            val enter = event.key == androidx.compose.ui.input.key.Key.Enter || event.key == androidx.compose.ui.input.key.Key.NumPadEnter
+                            if (enter && event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) onSubmit()
+                            enter
+                        }
+                    } else Modifier,
+                )
+                .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
+                .padding(start = 14.dp, end = if (secret) 4.dp else 14.dp, top = 10.dp, bottom = 10.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) Text(placeholder, style = textStyle.copy(color = RedesignColors.textMuted))
+                    inner()
+                }
+            },
+        )
+        if (secret) {
+            Box(
+                Modifier
+                    .padding(end = 6.dp)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = if (revealed) hideLabel else showLabel) { revealed = !revealed }
+                    .then(tag?.let { Modifier.testTag("${it}_reveal") } ?: Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    contentDescription = if (revealed) hideLabel else showLabel,
+                    tint = RedesignColors.textMuted,
+                    modifier = Modifier.size(18.dp),
+                )
             }
-        },
-    )
+        }
+    }
 }

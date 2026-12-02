@@ -121,6 +121,10 @@ match the design".
 - **Ambient backdrops** (`ShellBackdrop`): create the page's `BackdropFocusController(artwork)` with
   the artwork it already knows. Without it the page opened on black and faded in (party page,
   returning to Details), even with the blurred image cached.
+  When the destination artwork is uncached, retain the previous rendered bitmap until the
+  destination's blur is ready. Cinematic Details also retains that bitmap while metadata is
+  pending, since a slow load can outlast the normal mesh fallback timer. Regression:
+  `ShellBackdropUiTest.cinematicBackdropKeepsRenderedArtworkAcrossSlowMetadataAndUncachedEntry`.
   A redesigned surface still honours the feature's own settings: the Details board ignored
   Settings → Details page → Background Mode from the board redesign until 29 Nov 2026. On the
   board Cinematic = blurred artwork, Dominant Color = the artwork's main colour, Normal = the
@@ -133,6 +137,10 @@ match the design".
 - **Trakt comments:** POST /comments wants the item as Trakt returns it (title, year, ids); a bare
   `{"ids":{"imdb":…}}` show was refused with 400 invalid_request_body, so posting never worked.
   `TraktCommentsRepository.post` looks the show/film up first. Regression: `TraktCommentBodyTest`.
+- **TMDB API requests** share an in-flight response by full URL through `TmdbApiRequests`.
+  Home prefetch and Details could otherwise fetch the same endpoint concurrently. Keep language
+  and credential variants separate, and leave completed results to each caller's metadata cache.
+  `TmdbApiRequestsTest` checks overlap, cancellation and retry.
 - **More like this / watched filters:** a filter that hides watched titles must use the same rule as
   the poster ✓ (`MovieRecommendationRules.isWatched`, which counts `fullyWatchedSeriesKeys`). Filtering
   on watched keys alone kept fully watched series, ✓ and all, under "Unwatched only". Cards use the
@@ -143,6 +151,15 @@ match the design".
 - **Library button state** reads `LibraryRepository.isSavedByDefault`: in the list its toggle
   adds to (Trakt's watchlist), not in any list. Status trackers (WeTrakr, Simkl) count any status,
   because their toggle clears every status.
+  For Trakt, an automatic refresh request can return while an existing refresh is still
+  publishing snapshots. Keep the membership write and its rollback under the repository's
+  refresh mutex so a pre-write snapshot cannot restore a removed title. To check this,
+  hold a mocked watchlist GET with a saved title, request removal, release the GET and
+  assert that the removal posts after the refresh and the title stays absent.
+- **Cast & crew data:** slow TMDB episode requests used to erase completed cast and network data
+  when the shared enrichment deadline expired. Keep completed results from each branch and use
+  addon data for the rest. Regression: `TmdbMetadataServiceTest.episode timeout keeps credits and
+  show details`.
 - **Board-only tab inputs:** anything only the board has (gallery images, the reviews
   source) is added in `boardContentArgs` in `MetaDetailsScreen.kt`. Tab visibility and
   tab content both read those args (`detailBoardItems` takes no separate `hasContent`).
@@ -223,7 +240,8 @@ It applies even when the request only says "match the design".
   Trakt's titles under WeTrakr), and a remembered choice the new source can't do (Your rank on WeTrakr) falls back
   to the default. Every person ♥ (person page, Search's person card) goes through `TrackingFavorites.setPersonFavorite`;
   Search's was a no-op placeholder. Check source switches in the running app.
-- **Tests:** `HomeBoardResumeTileTest`, `NumberedRankingShelfTest`, `SeasonalSpotlightSectionTest`, `LandscapeMediaCardTest`, `MainAppTabNavigationTest`, `SeasonalCollectionNavigationTest`, `PosterZoomNativeReturnTest` (for when the zoom overlay is replaced).
+- **Board side column:** sorted by what each title is, never by its place in Continue Watching (`homeBoardSide` in `HomeBoard.kt`). Resume is the latest title partway through, Up next only what starts fresh (next episode, new episode, new season), tagged, uncapped and scrolling, and the row carries on from Resume with the other partly watched titles. Taking items 1 to 4 by position put half-watched titles under Up next and dropped next episodes past the fourth (30 Nov). Up next's list uses `containedScroll()` so its end never scrolls Home (this recurred). On Movies, Up next is the films in the Library source's Save list (`LibraryRepository.saveList()`, found through the provider's `toggledDefaultMembership`, never a tracker name), less watched, in-progress and unreleased films (`homeSavedFilms`); their right-click is the library menu, with Undo on Home's bottom pill (`HomeUndoToast`). Films stop at 5 on Movies and 3 after the episodes on For you, with no count row. Switching tabs crossfades Up next's whole list (keyed by tab), never reorders rows in view: the user does not want to watch it reorganise. Regressions: `HomeBoardTest`, `HomeBoardResumeTileTest`.
+- **Tests:** `HomeBoardTest`, `HomeBoardResumeTileTest`, `NumberedRankingShelfTest`, `SeasonalSpotlightSectionTest`, `LandscapeMediaCardTest`, `MainAppTabNavigationTest`, `SeasonalCollectionNavigationTest`, `PosterZoomNativeReturnTest` (for when the zoom overlay is replaced).
 - **Branch:** Home redesign work is on a worktree cut from `nuvio-redesign` and merges back there, never into develop.
 
 ## Player redesign: design doc and build tracker
@@ -250,6 +268,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `streamRowInfo` fields (`headline`, `details`, `releaseName`, `languages`) added to
   `PlayerControlSourceItem`, grouped by `quality`. Keep the existing keys (S subtitles, T/A audio, C sources,
   E episodes) unless the user changes them.
+- **Quality release selection:** keep the current release for its own resolution. Rank other
+  playable releases by the configured audio priority using Sources row language tags, then by
+  cache availability and provider order. A tagged download-only release cannot win over a
+  playable one. The regression in `PlayerRuntimeQualityTest` uses Russian, English and Polish
+  releases in one tier and checks that English wins until a playable Russian release is present.
 - **Edges and panels (29 Nov 2026):** the top row and the bar share one edge inset, `--hp` (40 from
   1024 wide). Side panels (`.side-panel`, `.subtitle-style-panel`) sit between the top buttons and
   the seek track (`--side-panel-top`, `--side-panel-bottom`) and never cover a control; `side-open`
@@ -307,6 +330,10 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   re-suppress the Compose opening when a source arrives, or hide the opening on `isLoading` alone.
   The page fades in over 0.25 s, and `nativeOpeningPainted` (Compose then grows the black host
   canvas to full size) is sent only when that fade completes (`revealAfterFirstPaintAnimated`).
+  The macOS first-paint deadline routes to the Compose playback error while the host stays small.
+  A timer that revealed the surface without WebKit's acknowledgement could show black before the
+  page painted. Late `firstPaint` after the deadline must leave the surface hidden. Regression:
+  `NativePlayerControllerTeardownTest.controlsPaintTimeoutReportsStartupErrorWithoutExpandingTheHost`.
   Sent at its start, the black host showed through the half-transparent page as a ~100 ms dark dip
   at the handoff (28 Nov 2026). The Compose opening reveals itself once its backdrop loads, so the
   backdrop uses `openingArtworkRequest` (no crossfade, `OpeningArtworkRequestTest`): the app's
@@ -340,6 +367,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   page covers it (open, see known bugs). The logo fill only moves forward
   across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
   rest with P2P progress or mpv's buffer percent; full once mpv is ready.
+- **Torrent startup:** metadata or route preparation can remain suspended when no peers are
+  reachable. Keep the startup deadline around the engine call so cancellation releases the
+  pending start. Carry the automatic-selection flag into the player so the configured fallback
+  can skip the failed hash across add-ons and keep the pending resume point. Verify timeout,
+  cancellation, successful startup and replacement with `PlayerP2pStartupTest`.
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
   because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
@@ -375,6 +407,14 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   "Decisions and motion" table. `NuvioNavigator.openDesktopSettings` canonicalizes on the way in,
   so history only holds rail pages. `DesktopNavigationHistoryTest` covers the whole table and
   checks that every old page is hosted by its rail page (nothing dropped).
+- **Keys stay hidden.** A redrawn field keeps today's field's behavior, not just its value. API
+  keys, tokens and client IDs use `SettingsTextField(secret = true)` (dots plus a reveal eye, like
+  today's `SettingsSecretTextField`). `InlineKeyField` is secret by default. Only plain values
+  (the TMDB language) pass `secret = false`. On 1 Dec the redesigned TMDB, Ratings, Integrations
+  and Up next pages showed keys in clear text. The eye sits beside the field, not in its
+  decoration box (a click there only focused the field). Compose desktop keeps the Password
+  semantics after a reveal, so test the eye's action label. Regression check:
+  `DesktopServicesPagesTest.apiKeyFieldsAreHiddenUntilRevealed`.
 - **Shell (build step 1):** `DesktopSettingsShell.kt` draws the rail (search, Overview pinned,
   six groups, auto-scroll to the active page) and switches pages with the hero-carousel fade and
   12 dp lift. Desktop always uses it, at any window width. A rail page not redrawn yet shows
@@ -399,7 +439,12 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   (turning P2P on asks for consent, so its card opens the page).
 - **No side sheets in Settings.** Short lists expand in place under their row. Long lists and
   multi-part editors open as a sub-page in the content column with Back, so the rail and the live
-  preview stay visible. Only sign-in and confirmations use a centred dialog.
+  preview stay visible. Only sign-in, confirmations and the Custom theme editor use a centred
+  dialog, built on `SettingsDialogFrame` (fade and settle, close with `closeSettingsDialog`).
+  Small choosers are popovers under their pill, like `DesktopAppIconPopover`. An editor that
+  changes a look reports its draft so the page's preview repaints, and Cancel drops it
+  (`DesktopCustomThemeDialog`). A UI test that captures a dialog or popover writes every
+  `isRoot()` node, since `onRoot()` fails once there are two.
 - **Drag and drop for every reorderable list:** Addons, Home catalogs and collections, Hero
   catalogs, Details tabs, Collections, Collection folders, seasonal sources, tracker lists that
   support reordering, and Overview in Edit. All use `sh.calvin.reorderable` with Home's row lift
@@ -415,7 +460,7 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   ⌘F finds in the current screen: a screen claims it with `FindShortcutHandler`, and unclaimed it
   falls back to top-bar Search (`AppKeyboardShortcuts.handleFind`, Main.kt). In Settings ⌘F
   focuses the rail's field, and ⌘F again hands the text over (`requestSearchFocus(query)`, which
-  SearchScreen types in). ⌘K always opens top-bar Search. `DesktopSettingsShellTest` covers results,
+  SearchScreen types in). ⌘K opens the command palette (see below), whose Tab hands its query to Search the same way. `DesktopSettingsShellTest` covers results,
   close spellings, Esc and the hand-off. A setting row in the results opens its page. Rows don't
   work in place yet, and Return doesn't yet land on the row itself (that needs redrawn pages' row keys).
 - **Overview (build step 3):** `DesktopSettingsOverview.kt` is a `LazyVerticalStaggeredGrid` (three
@@ -469,6 +514,68 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   same registry key). Watch party hosting still starts from the player. Join opens `PartyRoute(code)`,
   and the design's reaction and chat switches wait for settings behind them. The join form is today's
   `JoinContent` from `PartyScreen.kt` (user, 1 Dec 2026: keep that UI), not a settings row.
+- **Content pages (build step 4, group 4):** Addons, Plugins, Catalogs & discovery, Media servers and
+  a server's sub-page are redrawn (`DesktopAddonsSettingsPage.kt`, `DesktopContentSettingsPages.kt`,
+  and `desktopMain/.../DesktopPluginsSettingsPage.desktop.kt`, an `expect` because the plugin runtime
+  and its settings dialog aren't in commonMain). List rows share `DesktopContentListRow.kt`: logo, name,
+  version, status badges, one line that expands in place on click, 32 dp round tools and a toggle with
+  its own hit target. Addons reorder with `ReorderableColumn` (a list inside one section item, so not a
+  lazy reorder state): the whole row is the handle, Option+↑/↓ moves the focused row and focus follows
+  it by index. Catalogs & discovery owns Collections (count, New opens `CollectionEditorRoute(null)` via
+  `onNewCollectionClick`) and Search's rows. Its old Sources links are rail pages, and Go3 stays on
+  Integrations. Dialogs a page opens (install, consent, remove, country picker, server sign-in) compose
+  outside the lazy list, so the country picker is split into `rememberStreamingCountryPicker` and
+  `StreamingCountryDialog`. Registry rows desktop added keep search lean: a row's description is
+  search text too, and a borrowed description that mentioned "subtitles" pushed the shell test's
+  hand-off row out of a "subtit" search. `DesktopContentPagesTest` seeds the repositories in memory
+  and writes PNGs to `build/reports/settings-content`.
+- **Services pages, part 1 (build step 4, group 5):** TMDB, Ratings and Integrations are redrawn
+  (`DesktopServicesSettingsPages.kt`). Keys and the TMDB language stay inline fields with Save
+  (`InlineKeyField`). Integrations holds Discord (hidden from Advanced on desktop), Kinopoisk, Go3 and
+  the football lineups key, which moved from Player. Its store is desktop code, so commonMain reaches it
+  through `expect object FootballLineupsKey` (read, save, validate). The registry hides
+  `player-football-lineups` on desktop and adds `integrations-football-lineups`.
+  `DesktopServicesPagesTest` writes PNGs to `build/reports/settings-services`.
+- **Debrid (redrawn 1 Dec):** `DesktopDebridSettingsPages.kt` has Accounts (rows open today's key or
+  device dialogs), Links, Results and Filters as real sections, and the `SettingsPage.DebridFilters`
+  sub-page (Back, desktop parent Debrid) that replaces the 23 nested filter dialogs: Preferred,
+  Required and Excluded as a segmented control over `DebridFilterCategory` chip rows. A preferred list
+  emptied falls back to every option (`normalized()` does the same). Languages show the first 13
+  plus selected ones until Show all. A fresh profile has every known resolution Required (legacy
+  minimum-quality migration), so More filters reads "7 set": that is today's state, not a bug.
+- **Hosting today's page body in the redesign (Tracking):** when a page's logic is large
+  (pickers, availability, fallbacks), host today's composables instead of rewriting them.
+  `LocalSettingsRedesignRows` (in `SettingsComponents.kt`) makes `SettingsSection`, `SettingsGroup`,
+  `SettingsGroupDivider`, `SettingsNavigationRow` and `SettingsSwitchRow` draw with the redesign
+  controls, and a page's own value rows can branch on it too (`TrackingPreferenceActionRow`,
+  `DebridPreferenceRow`: a value pill that opens today's picker). Tracking hosts its inner composables
+  as sections. A page can pass a lazy body as `DesktopSettingsPageLayout(legacyItems = …)` (System pages do).
+  Such bodies resolve strings inside the lazy list, which deadlocks in `runResourceBlocking` on first
+  load during scroll (Tracking's wheel-scroll test hung, 1 Dec). Call `PreloadSettingsStrings(prefixes)`
+  in the page's composition so those loads are cache hits. Regression: the page test's wheel scroll.
+- **Tracking brand cards:** every tracker (Trakt, WeTrakr, Simkl, MDBList) goes through
+  `TrackingProviderCard`, which hands off to `TrackingBrandCard` under `LocalSettingsRedesignRows`. Add a
+  tracker by feeding `TrackingProviderCard`, never a separate card, so it gets the unified layout, the
+  in-card sign-in code step and Disconnect's confirmation. Tags are `tracking_card_<brand>[_connect|_sync|…]`.
+  `DesktopServicesPagesTest.trackingBrandCardsShowEachStateWithItsActions` covers the states.
+- **Sign-in dialogs (media servers):** Plex, Silo and Jellyfin/Emby sign-in open as the design's
+  centred dialog from the redesigned Media servers pages (`ServerSignInSheet(dialog = true)`), and
+  stay today's bottom sheet on phones and tablets. The flows (`PlexSignInFlow`, `SiloSignInFlow`) are
+  shared. Only the surface changes: `ServerSignInDialog.kt` has the host (`rememberSignInHost`,
+  `ServerSignInContainer`: 460 dp, 520 for a server list, fade-in, `close` animates out before
+  `onConnected`), `SignInSteps` (crossfading steps), `SignInActions` (footer: other routes left,
+  Cancel and the white main pill right) and `SignInTextField`. The parts in `ServerSignInParts.kt`
+  branch on `LocalSignInDialog`. Add a sign-in step through these, never a sheet-only control.
+  Plex's browser and code routes need different PINs, so the dialog shows one at a time with the
+  other one click away. `DesktopContentPagesTest.serverSignInOpensAsACentredDialog` covers it.
+- **System pages:** Notifications, Advanced and About are redrawn to their frames in
+  `DesktopSystemSettingsPages.kt` (1 Dec). Advanced no longer links Paired TVs (it has its own rail
+  page). About's footer goes in `legacyItems` (the layout's only slot after the sections). Paired TVs
+  and About's sub-pages stay on the shell's fallback branch: `DesktopSettingsPageLayout(sections = emptyList())` hosting
+  `legacyPageContent` through `legacyItems`, with `PreloadSettingsStrings` for their string prefixes.
+  `DesktopSettingsLegacyPageLayout` is now only used by Settings search results. A page that gets a
+  real redraw joins `DesktopRedesignedPages` as before. `DesktopSettingsShellTest.systemPagesUseTheRedesignedLayoutAndScroll`
+  writes PNGs to `build/reports/settings-system`.
 - **Settings background (1 Dec 2026, user):** Settings sits on plain black by default (the party
   screen's look), not the shell backdrop. `ThemeSettingsRepository.settingsBackground`
   (`SettingsBackground.Black` or `App`) gates the backdrop in `MainTabsDestination`, and the choice is
@@ -491,6 +598,23 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 - **Branch:** a worktree cut from `nuvio-redesign`, merged back there, never into develop.
 - **Finish:** check the frame in the running app, update its `STATUS` row and `CHANGELOG` in
   `gen_settings.py`, regenerate, republish both pages, and say what changed in the tracker.
+
+## Command palette (⌘K)
+
+- **Source of truth:** the Command palette design, https://claude.ai/artifact/3rhoCagjMPftqFKW4oWKNL, and its
+  tracker, https://claude.ai/artifact/WGi3g8emmCPTn6rAV38UpC. Sources: `~/Documents/Nuvio/design/command-palette/`
+  (`STATUS`, `NEXT_UP`, `CHANGELOG` in `gen_palette.py`; README has the publish routine).
+- **Code:** `features/palette/` (`CommandPaletteModels.kt` ranking and groups, `CommandPalette.kt` the panel and
+  keys, `CommandPaletteHost.kt` builds Go to and Settings rows). MainAppContent hosts it above the shell
+  (desktop only) and routes `PaletteTarget`s. Main.kt's ⌘K calls `AppKeyboardShortcuts.toggleCommandPalette()`;
+  it is ignored on `PlayerRoute` and the palette closes when the player opens.
+- **Never a second list:** settings rows come from `settingsSearchEntries` filtered by `desktopSettingsSearch`,
+  and rail pages from `desktopSettingsDestinations` (shared with Settings' rail).
+- **Keys:** the palette's field has focus, so the AWT key dispatcher would move focus with ↑ ↓ and take Enter
+  when keyboard navigation is on. The palette claims ↑ ↓ ← → Enter Tab ⌘⌫ through
+  `AppKeyboardShortcuts.claimModalKeys` (checked first in `PlatformKeyboardNavigation.desktop.kt`) and the
+  field's `onPreviewKeyEvent` (the path UI tests use). Esc goes through `OverlayEscapeHandler`: clear, then close.
+- **Tests:** `CommandPaletteModelsTest`, `CommandPaletteTest` (no isolation needed).
 
 ## Integrate state and behavior
 

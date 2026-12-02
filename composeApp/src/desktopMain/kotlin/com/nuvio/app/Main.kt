@@ -158,9 +158,9 @@ fun main(args: Array<String>) {
                         AppKeyboardShortcuts.handleFind()
                         true
                     }
-                    // ⌘K always opens top-bar Search.
+                    // ⌘K opens the command palette (and closes it again); off during playback.
                     command && event.key == androidx.compose.ui.input.key.Key.K -> {
-                        AppKeyboardShortcuts.requestSearchFocus()
+                        AppKeyboardShortcuts.toggleCommandPalette()
                         true
                     }
                     else -> false

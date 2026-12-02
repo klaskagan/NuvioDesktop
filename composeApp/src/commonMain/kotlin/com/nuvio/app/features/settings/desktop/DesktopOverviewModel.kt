@@ -1,5 +1,10 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.settings.DiscordRichPresenceRepository
+import com.nuvio.app.features.search.SearchHistoryRepository
+import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamBadgePlacement
 import com.nuvio.app.features.streams.StreamAutoPlayMode
@@ -235,6 +240,12 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
     val amoled by remember { ThemeSettingsRepository.ensureLoaded(); ThemeSettingsRepository.amoledEnabled }.collectAsStateWithLifecycle()
     val appLanguage by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
     val controllerNavigation by DesktopNavigationPreference.enabled.collectAsStateWithLifecycle()
+    val recentSearches by remember { SearchHistoryRepository.ensureLoaded(); SearchHistoryRepository.enabled }.collectAsStateWithLifecycle()
+    val hideUnplayable by remember { SearchRepository.ensurePreferencesLoaded(); SearchRepository.hideUnplayable }.collectAsStateWithLifecycle()
+    val plugins by PluginRepository.uiState.collectAsStateWithLifecycle()
+    val tmdb by remember { TmdbSettingsRepository.ensureLoaded(); TmdbSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val mdb by remember { MdbListSettingsRepository.ensureLoaded(); MdbListSettingsRepository.uiState }.collectAsStateWithLifecycle()
+    val discord by remember { DiscordRichPresenceRepository.ensureLoaded(); DiscordRichPresenceRepository.enabled }.collectAsStateWithLifecycle()
     val languageOptions = AppLanguage.entries.map { RedesignMenuOption(it.name, stringResource(it.labelRes)) }
     val home by remember { HomeCatalogSettingsRepository.snapshot(); HomeCatalogSettingsRepository.uiState }.collectAsStateWithLifecycle()
     val cw by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsStateWithLifecycle()
@@ -411,6 +422,18 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
                 OverviewKeyedControl(OverviewControl.Action(connect, onOpenTracking), sub = notConnected)
             },
         )
+        // Content (redrawn in step 4). Install fields, lists and the country picker open their page.
+        put("recent-searches", OverviewKeyedControl(OverviewControl.Toggle(recentSearches, SearchHistoryRepository::setEnabled)))
+        put("hide-unplayable-search-results", OverviewKeyedControl(OverviewControl.Toggle(hideUnplayable, SearchRepository::setHideUnplayable)))
+        put("plugins-enabled", OverviewKeyedControl(OverviewControl.Toggle(plugins.pluginsEnabled, PluginRepository::setPluginsEnabled)))
+        put("plugins-group-by-repository", OverviewKeyedControl(OverviewControl.Toggle(plugins.groupStreamsByRepository, PluginRepository::setGroupStreamsByRepository)))
+        // Services (redrawn in step 4). Keys and the Go3 actions open their page.
+        put("tmdb-enable", OverviewKeyedControl(OverviewControl.Toggle(tmdb.enabled, TmdbSettingsRepository::setEnabled)))
+        put("mdb-enable", OverviewKeyedControl(OverviewControl.Toggle(mdb.enabled, MdbListSettingsRepository::setEnabled)))
+        put("mdb-show-on-hero", OverviewKeyedControl(OverviewControl.Toggle(mdb.showOnHero, MdbListSettingsRepository::setShowOnHero)))
+        if (DiscordRichPresenceRepository.isSupported) {
+            put("integrations-discord", OverviewKeyedControl(OverviewControl.Toggle(discord, DiscordRichPresenceRepository::setEnabled)))
+        }
         // Appearance (redrawn in step 4). App icon opens its picker on the page, so its card shows Open ›.
         put("amoled", OverviewKeyedControl(OverviewControl.Toggle(amoled, ThemeSettingsRepository::setAmoled)))
         put("controller-navigation", OverviewKeyedControl(OverviewControl.Toggle(controllerNavigation, DesktopNavigationPreference::setEnabled)))

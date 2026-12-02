@@ -96,6 +96,7 @@ object TraktPublicListSourceResolver {
             items = items,
             rawItemCount = items.size,
             nextSkip = if (page < pageCount && items.isNotEmpty()) page + 1 else null,
+            totalCount = response.headerInt("x-pagination-item-count"),
         )
     }
 

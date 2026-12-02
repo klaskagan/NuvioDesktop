@@ -7,7 +7,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Coalesces duplicate visible cards and bounds successful and missing-artwork results. */
+/**
+ * Coalesces duplicate loads and bounds completed results. A capacity of zero shares only pending
+ * loads, leaving retention and retry policy to the caller.
+ */
 internal class LandscapeArtworkCache<V>(
     private val capacity: Int = 4096,
     private val now: () -> Long = WatchProgressClock::nowEpochMs,
@@ -31,8 +34,10 @@ internal class LandscapeArtworkCache<V>(
         try {
             val value = load()
             mutex.withLock {
-                entries[key] = Entry(value, now() + if (value == null) 60_000L else 6 * 60 * 60 * 1000L)
-                while (entries.size > capacity) entries.remove(entries.keys.first())
+                if (capacity > 0) {
+                    entries[key] = Entry(value, now() + if (value == null) 60_000L else 6 * 60 * 60 * 1000L)
+                    while (entries.size > capacity) entries.remove(entries.keys.first())
+                }
                 pending.remove(key)
                 request.complete(value)
             }

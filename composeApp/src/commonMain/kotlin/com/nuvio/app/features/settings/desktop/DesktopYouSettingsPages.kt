@@ -224,7 +224,7 @@ internal fun DesktopAccountSettingsPage(eyebrow: String, topInset: Dp, scrollToT
 
 /** The design's red outline pill for destructive actions (Delete account). */
 @Composable
-private fun DangerPillButton(label: String, tag: String, onClick: () -> Unit) {
+internal fun DangerPillButton(label: String, tag: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()

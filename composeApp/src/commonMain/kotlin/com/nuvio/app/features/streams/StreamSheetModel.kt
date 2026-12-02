@@ -376,7 +376,7 @@ private fun StreamRowInfo.learnedScore(learned: StreamPickPreference?): Int {
     return score
 }
 
-private fun StreamRowInfo.languageRank(preferred: List<String>): Int =
+internal fun StreamRowInfo.languageRank(preferred: List<String>): Int =
     preferred.indexOfFirst { wanted -> languages.any { it.equals(wanted, ignoreCase = true) } }.let { if (it < 0) Int.MAX_VALUE else it }
 
 /**

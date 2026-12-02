@@ -51,7 +51,6 @@ import com.nuvio.app.features.player.MovieRecommendationTiming
 import com.nuvio.app.features.player.PlayerPlatformFeatures
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.formatPlaybackSpeedLabel
-import com.nuvio.app.features.settings.FootballLineupsSettings
 import com.nuvio.app.features.settings.labelRes
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.flow.Flow
@@ -64,7 +63,7 @@ import org.jetbrains.compose.resources.stringResource
  * Player and Interface rows: loading screen and steps, pause overlay, seek thumbnails, chapters and
  * the chapter name, content warnings, hold to speed and its speed, and film recommendations with
  * their timing. Play with and Classic controls stay off desktop as today (no external player, no
- * classic layout). Football lineups keep today's block here until Integrations is redrawn.
+ * classic layout). Football lineups moved to Integrations.
  */
 @Composable
 internal fun DesktopPlayerSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
@@ -96,7 +95,6 @@ internal fun DesktopPlayerSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
     val sRecommendationsDescription = stringResource(Res.string.settings_playback_movie_recommendations_description)
     val sTiming = stringResource(Res.string.settings_player_recommendations_timing)
     val sTimingDescription = stringResource(Res.string.settings_playback_movie_recommendation_timing_description)
-    val sLineups = stringResource(Res.string.settings_player_section_lineups)
     val previewChapter = stringResource(Res.string.settings_player_preview_chapter)
     val previewWarning = stringResource(Res.string.settings_player_preview_warning)
     val previewPaused = stringResource(Res.string.settings_player_preview_paused)
@@ -152,8 +150,6 @@ internal fun DesktopPlayerSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
                 }
             })
         }
-        // Football lineups move to Integrations with that page's redraw. Today's block stays here until then.
-        add(DesktopSettingsSection("lineups", sLineups, grouped = false) { FootballLineupsSettings(isTablet = true) })
     }
 
     DesktopSettingsPageLayout(

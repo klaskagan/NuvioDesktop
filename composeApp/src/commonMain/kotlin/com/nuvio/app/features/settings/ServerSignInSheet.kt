@@ -1,6 +1,12 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.RedesignColors
+import com.nuvio.app.core.ui.redesignText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,27 +78,31 @@ internal data class ServerSignInRequest(
     val username: String = "",
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Signs in to a media server. [dialog] draws it as the Settings redesign's centred dialog (desktop
+ * Settings, the design's "Sign-in" frames). Otherwise it is today's bottom sheet.
+ */
 @Composable
 internal fun ServerSignInSheet(
     request: ServerSignInRequest,
     onConnected: (ServerConnection) -> Unit,
     onDismiss: () -> Unit,
+    dialog: Boolean = false,
 ) {
     when (val provider = request.provider) {
         is PlexProvider -> {
-            PlexSignInSheet(provider = provider, onConnected = onConnected, onDismiss = onDismiss)
+            PlexSignInSheet(provider = provider, onConnected = onConnected, onDismiss = onDismiss, dialog = dialog)
             return
         }
         is SiloProvider -> {
-            SiloSignInSheet(provider = provider, address = request.address, onConnected = onConnected, onDismiss = onDismiss)
+            SiloSignInSheet(provider = provider, address = request.address, onConnected = onConnected, onDismiss = onDismiss, dialog = dialog)
             return
         }
         else -> Unit
     }
     val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val host = rememberSignInHost(dialog)
     var address by rememberSaveable { mutableStateOf(request.address) }
     var username by rememberSaveable { mutableStateOf(request.username) }
     var password by remember { mutableStateOf("") }
@@ -108,7 +118,7 @@ internal fun ServerSignInSheet(
             try {
                 val connection = ServerRepository.connect(request.provider, address, username.trim(), password)
                 password = ""
-                dismissNuvioBottomSheet(sheetState) { onConnected(connection) }
+                host.close { onConnected(connection) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: ServerException) {
@@ -121,114 +131,99 @@ internal fun ServerSignInSheet(
         }
     }
 
-    NuvioModalBottomSheet(
-        onDismissRequest = { if (!connecting) onDismiss() },
-        sheetState = sheetState,
-    ) {
-        Column(
+    ServerSignInContainer(host = host, busy = connecting, onDismiss = onDismiss) {
+        SheetHeader(
+            title = stringResource(Res.string.servers_sign_in_title, request.provider.displayName),
+            subtitle = stringResource(Res.string.servers_sign_in_subtitle, request.provider.displayName),
+        )
+        Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
+        val addressFocus = remember { FocusRequester() }
+        if (dialog) LaunchedEffect(Unit) { runCatching { addressFocus.requestFocus() } }
+        Column(verticalArrangement = Arrangement.spacedBy(if (dialog) NuvioTokens.Space.s10 else NuvioTokens.Space.s12)) {
+            SignInTextField(
+                value = address,
+                onValueChange = {
+                    address = it
+                    error = null
+                },
+                label = stringResource(Res.string.servers_address),
+                placeholder = stringResource(Res.string.servers_address_hint),
+                enabled = !connecting,
+                keyboardType = KeyboardType.Uri,
+                focusRequester = addressFocus,
+                tag = "server_sign_in_address",
+            )
+            SignInTextField(
+                value = username,
+                onValueChange = {
+                    username = it
+                    error = null
+                },
+                label = stringResource(Res.string.servers_username),
+                enabled = !connecting,
+                tag = "server_sign_in_username",
+            )
+            SignInTextField(
+                value = password,
+                onValueChange = {
+                    password = it
+                    error = null
+                },
+                label = stringResource(Res.string.servers_password),
+                enabled = !connecting,
+                secret = true,
+                imeAction = ImeAction.Done,
+                onImeAction = ::connect,
+                tag = "server_sign_in_password",
+            )
+        }
+        if (dialog) {
+            SignInErrorText(error?.signInMessage(request.provider))
+            SignInActions(
+                primary = SignInAction(
+                    label = stringResource(if (connecting) Res.string.servers_connecting else Res.string.servers_connect),
+                    enabled = canConnect,
+                    loading = connecting,
+                    tag = "server_sign_in_connect",
+                    onClick = ::connect,
+                ),
+            )
+            return@ServerSignInContainer
+        }
+        error?.let { failure ->
+            Spacer(modifier = Modifier.height(NuvioTokens.Space.s10))
+            Text(
+                text = failure.signInMessage(request.provider),
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.danger,
+            )
+        }
+        Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
+        Button(
+            onClick = ::connect,
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(
-                    start = tokens.spacing.sheetPadding,
-                    end = tokens.spacing.sheetPadding,
-                    bottom = tokens.spacing.sheetPadding,
-                ),
+                .height(NuvioTokens.Space.s56),
+            enabled = canConnect,
+            shape = tokens.shapes.button,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = tokens.colors.accent,
+                contentColor = tokens.colors.onAccent,
+            ),
         ) {
-            SheetHeader(
-                title = stringResource(Res.string.servers_sign_in_title, request.provider.displayName),
-                subtitle = stringResource(Res.string.servers_sign_in_subtitle, request.provider.displayName),
-            )
-            Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-            Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12)) {
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = {
-                        address = it
-                        error = null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !connecting,
-                    singleLine = true,
-                    label = { Text(stringResource(Res.string.servers_address)) },
-                    placeholder = { Text(stringResource(Res.string.servers_address_hint)) },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
-                    ),
-                    shape = tokens.shapes.button,
-                    colors = sheetFieldColors(),
-                )
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = {
-                        username = it
-                        error = null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !connecting,
-                    singleLine = true,
-                    label = { Text(stringResource(Res.string.servers_username)) },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Next,
-                    ),
-                    shape = tokens.shapes.button,
-                    colors = sheetFieldColors(),
-                )
-                SettingsSecretTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        error = null
-                    },
-                    label = stringResource(Res.string.servers_password),
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !connecting,
-                    shape = tokens.shapes.button,
-                    colors = sheetFieldColors(),
-                    imeAction = ImeAction.Done,
-                    keyboardActions = KeyboardActions(onDone = { connect() }),
-                )
-            }
-            error?.let { failure ->
-                Spacer(modifier = Modifier.height(NuvioTokens.Space.s10))
-                Text(
-                    text = failure.signInMessage(request.provider),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.danger,
-                )
-            }
-            Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-            Button(
-                onClick = ::connect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(NuvioTokens.Space.s56),
-                enabled = canConnect,
-                shape = tokens.shapes.button,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = tokens.colors.accent,
-                    contentColor = tokens.colors.onAccent,
-                ),
-            ) {
-                if (connecting) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NuvioLoadingIndicator(
-                            modifier = Modifier.size(tokens.icons.sm),
-                            color = tokens.colors.onAccent,
-                        )
-                        Text(stringResource(Res.string.servers_connecting))
-                    }
-                } else {
-                    Text(stringResource(Res.string.servers_connect))
+            if (connecting) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NuvioLoadingIndicator(
+                        modifier = Modifier.size(tokens.icons.sm),
+                        color = tokens.colors.onAccent,
+                    )
+                    Text(stringResource(Res.string.servers_connecting))
                 }
+            } else {
+                Text(stringResource(Res.string.servers_connect))
             }
         }
     }
@@ -237,6 +232,14 @@ internal fun ServerSignInSheet(
 @Composable
 internal fun SheetHeader(title: String, subtitle: String) {
     val tokens = MaterialTheme.nuvio
+    if (LocalSignInDialog.current) {
+        Text(title, style = redesignText(20.sp, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(subtitle, style = redesignText(14.sp, color = RedesignColors.textSecondary, lineHeight = 20.sp))
+        }
+        return
+    }
     Text(
         text = title,
         style = MaterialTheme.typography.titleLarge,
@@ -268,7 +271,7 @@ internal fun sheetFieldColors(): TextFieldColors {
 }
 
 @Composable
-private fun ServerFailure.signInMessage(provider: ServerProvider): String = when (this) {
+internal fun ServerFailure.signInMessage(provider: ServerProvider): String = when (this) {
     ServerFailure.AUTH_REQUIRED -> stringResource(Res.string.servers_error_auth)
     ServerFailure.NOT_FOUND -> stringResource(Res.string.servers_error_address)
     ServerFailure.UNREACHABLE -> stringResource(Res.string.servers_error_unreachable)

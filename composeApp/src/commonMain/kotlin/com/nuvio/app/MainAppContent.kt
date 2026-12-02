@@ -141,6 +141,7 @@ import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.home.opensDetails
 import com.nuvio.app.features.home.components.shouldBlurContinueWatchingArtwork
 import com.nuvio.app.features.home.components.HomeCardContextMenu
+import com.nuvio.app.features.home.components.HomeUndoToast
 import com.nuvio.app.features.details.components.BoardMenuAction
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
@@ -386,6 +387,9 @@ internal fun MainAppContent(
         val featurePosterOverlay = remember { PosterZoomOverlayHostState() }
         var selectedContinueWatchingForActions by remember { mutableStateOf<ContinueWatchingItem?>(null) }
         var selectedContinueWatchingZoomAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
+        // Movies' Up next: the saved film whose library menu is open, and its lifted still.
+        var selectedSavedFilm by remember { mutableStateOf<com.nuvio.app.features.home.components.HomeSavedFilm?>(null) }
+        var selectedSavedFilmAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
         val libraryDisintegrationRequests = remember { DisintegrationRequestController<String>() }
         val continueWatchingDisintegrationRequests = remember { DisintegrationRequestController<String>() }
         var requestedSettingsPageName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -607,6 +611,21 @@ internal fun MainAppContent(
                 searchFocusRequestCount = 0
             }
         }
+    }
+
+    val commandPalette = remember { com.nuvio.app.features.palette.CommandPaletteState() }
+    LaunchedEffect(Unit) {
+        AppKeyboardShortcuts.commandPaletteRequests.collect {
+            when {
+                commandPalette.isOpen -> commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle, "")
+                // Not available during playback (v1).
+                desktopHistory == null || navController.currentRoute is PlayerRoute -> Unit
+                else -> commandPalette.open()
+            }
+        }
+    }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute is PlayerRoute) commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle, "")
     }
 
     LaunchedEffect(Unit) {
@@ -1525,6 +1544,12 @@ internal fun MainAppContent(
             selectedContinueWatchingForActions = item
         }
 
+        val onSavedFilmLongPress: (com.nuvio.app.features.home.components.HomeSavedFilm) -> Unit = { film ->
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            selectedSavedFilmAnchor = PosterZoomAnchorHolder.consume()
+            selectedSavedFilm = film
+        }
+
         fun selectDetailNavigationTab(tab: AppScreenTab) {
             if (desktopHistory != null) {
                 navController.selectDesktopTab(tab, resetToRoot = true)
@@ -1900,6 +1925,7 @@ internal fun MainAppContent(
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onContinueWatchingDetails = onContinueWatchingDetails,
+                                onSavedFilmLongPress = onSavedFilmLongPress,
                                 onSwitchProfile = onSwitchProfile,
                                 onDesktopSettingsPageChange = if (desktopHistory != null) {
                                     { page -> navController.openDesktopSettings(page) }
@@ -1954,6 +1980,9 @@ internal fun MainAppContent(
                                     null
                                 },
                                 onCollectionsSettingsClick = { navController.navigate(CollectionsRoute(collectionsTitle)) },
+                                onNewCollectionSettingsClick = {
+                                    navController.navigate(CollectionEditorRoute(collectionId = null, title = newCollectionTitle))
+                                },
                                 onWatchPartySettingsClick = { navController.navigate(PartyRoute(title = watchPartyTitle)) },
                                 onSettingsProfileSelected = selectNavigationProfile,
                                 onOpenWatchParty = { code -> navController.navigate(PartyRoute(code = code, title = watchPartyTitle)) },
@@ -2608,6 +2637,59 @@ internal fun MainAppContent(
                 }
             }
 
+            if (isDesktop) selectedSavedFilm?.let { film ->
+                // Home design "Movies · Up next row menu": the library's actions for a saved film, on the
+                // same lifted-card menu as Continue Watching. Remove and Mark as watched offer Undo.
+                key(film.item.id, selectedSavedFilmAnchor) {
+                    val item = film.item
+                    val listName = film.listTitle
+                    val removeLabel = listName?.let { stringResource(Res.string.home_up_next_remove_from, it) }
+                        ?: stringResource(Res.string.hero_remove_from_library)
+                    val removedText = stringResource(Res.string.home_up_next_removed_from, item.name, listName ?: stringResource(Res.string.compose_nav_library))
+                    val watchedText = stringResource(Res.string.home_up_next_marked_watched, item.name)
+                    val allProviders = com.nuvio.app.features.tracking.TrackingProviderId.entries.toSet()
+                    CompositionLocalProvider(LocalRedesignMenuSurface provides shellMenuSurface.color) {
+                    HomeCardContextMenu(
+                        title = listOfNotNull(item.name, item.releaseInfo?.take(4)).joinToString(" · "),
+                        anchor = selectedSavedFilmAnchor,
+                        actions = listOf(
+                            BoardMenuAction(stringResource(Res.string.action_play), Icons.Default.PlayArrow, "film_menu_play") {
+                                onPlay(item.type, item.id, item.id, item.type, item.name, item.logo, item.poster, item.banner, null, null, null, null, item.description, null)
+                            },
+                            BoardMenuAction(stringResource(Res.string.cw_action_go_to_details), Icons.Default.Info, "film_menu_details") {
+                                navController.navigate(DetailRoute(type = item.type, id = item.id, title = item.name))
+                            },
+                            BoardMenuAction(stringResource(Res.string.hero_mark_watched), Icons.Default.CheckCircle, "film_menu_watched") {
+                                coroutineScope.launch {
+                                    WatchingActions.togglePosterWatched(item.toMetaPreview())
+                                    HomeUndoToast.show(watchedText) {
+                                        coroutineScope.launch { WatchingActions.togglePosterWatched(item.toMetaPreview()) }
+                                    }
+                                }
+                            },
+                            BoardMenuAction(removeLabel, Icons.Default.DeleteOutline, "film_menu_remove", destructive = true, separatorBefore = true) {
+                                coroutineScope.launch {
+                                    // Picking Remove is the confirmation; Undo puts it back in the same list.
+                                    runCatching { LibraryRepository.toggleSaved(item, confirmedRemovalProviders = allProviders) }
+                                        .onSuccess {
+                                            HomeUndoToast.show(removedText) {
+                                                coroutineScope.launch { runCatching { LibraryRepository.toggleSaved(item) } }
+                                            }
+                                        }
+                                        .onFailure { error -> if (error is kotlinx.coroutines.CancellationException) throw error }
+                                }
+                            },
+                        ),
+                        onDismiss = {
+                            selectedSavedFilm = null
+                            selectedSavedFilmAnchor = null
+                            PosterZoomOverlayCoordinator.hide()
+                        },
+                    )
+                    }
+                }
+            }
+
             if (!isDesktop) selectedContinueWatchingForActions?.let { item ->
                 selectedContinueWatchingZoomAnchor?.let { anchor ->
                     key(item.videoId, anchor) {
@@ -2825,6 +2907,53 @@ internal fun MainAppContent(
                     .align(Alignment.BottomCenter)
                     .zIndex(15f),
             )
+
+            // ⌘K command palette (Command palette design). Desktop only, never over the player.
+            if (desktopHistory != null) {
+                fun openPaletteTab(tab: AppScreenTab) {
+                    if (navController.currentRoute is TabsRoute) activateTab(tab) else selectDetailNavigationTab(tab)
+                }
+                com.nuvio.app.features.palette.CommandPaletteHost(
+                    state = commandPalette,
+                    surface = shellMenuSurface.color,
+                    historyAvailable = historyAvailable.value,
+                    favoritesAvailable = favoritesAvailable.value,
+                    onRun = { target ->
+                        when (target) {
+                            is com.nuvio.app.features.palette.PaletteTarget.Tab -> openPaletteTab(target.tab)
+                            is com.nuvio.app.features.palette.PaletteTarget.HomeSection -> {
+                                navController.selectHomeTab(target.tab)
+                                openPaletteTab(AppScreenTab.Home)
+                            }
+                            com.nuvio.app.features.palette.PaletteTarget.Downloads ->
+                                navController.navigate(DownloadsRoute(downloadsTitle))
+                            is com.nuvio.app.features.palette.PaletteTarget.Folder -> navController.navigate(
+                                if (com.nuvio.app.features.collection.StreamingCollection.provider(target.collectionId, target.folderId) != null) {
+                                    StreamingProviderRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
+                                } else {
+                                    FolderDetailRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
+                                },
+                            )
+                            is com.nuvio.app.features.palette.PaletteTarget.SettingsRailPage ->
+                                navController.openDesktopSettings(target.page.name, leavePage = true)
+                            is com.nuvio.app.features.palette.PaletteTarget.Setting -> when (val setting = target.target) {
+                                is com.nuvio.app.features.settings.SettingsSearchTarget.Page ->
+                                    navController.openDesktopSettings(setting.page.name, leavePage = true)
+                                com.nuvio.app.features.settings.SettingsSearchTarget.Collections ->
+                                    navController.openDesktopSettings("ContentDiscovery", leavePage = true)
+                                com.nuvio.app.features.settings.SettingsSearchTarget.SwitchProfile -> onSwitchProfile()
+                                com.nuvio.app.features.settings.SettingsSearchTarget.CheckForUpdates ->
+                                    appUpdaterController.checkForUpdates(force = true, showNoUpdateFeedback = true)
+                            }
+                        }
+                    },
+                    onSearchEverything = { query, _ ->
+                        if (navController.currentRoute !is TabsRoute) selectDetailNavigationTab(AppScreenTab.Search)
+                        AppKeyboardShortcuts.requestSearchFocus(query)
+                    },
+                    modifier = Modifier.zIndex(18f),
+                )
+            }
 
             NuvioToastHost(
                 modifier = Modifier

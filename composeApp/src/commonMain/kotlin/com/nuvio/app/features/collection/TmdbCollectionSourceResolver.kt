@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -46,11 +47,14 @@ object TmdbCollectionSourceResolver {
 
     suspend fun resolve(source: CollectionSource, page: Int = 1): CatalogPage = withContext(Dispatchers.Default) {
         if (source.mediaType.equals("BOTH", true)) {
-            val movie = resolve(source.copy(mediaType = "movie"), page)
+            // Both halves at once: one after the other doubled the row's wait.
+            val movieLoad = async { resolve(source.copy(mediaType = "movie"), page) }
             val series = resolve(source.copy(mediaType = "tv"), page)
+            val movie = movieLoad.await()
             return@withContext CatalogPage(items = (movie.items + series.items).distinctBy { "${it.type}:${it.id}" },
                 rawItemCount = movie.rawItemCount + series.rawItemCount,
-                nextSkip = listOfNotNull(movie.nextSkip, series.nextSkip).maxOrNull())
+                nextSkip = listOfNotNull(movie.nextSkip, series.nextSkip).maxOrNull(),
+                totalCount = if (movie.totalCount != null && series.totalCount != null) movie.totalCount + series.totalCount else null)
         }
         val settings = TmdbSettingsRepository.snapshot()
         val apiKey = TmdbSettingsRepository.effectiveApiKey()
@@ -79,6 +83,31 @@ object TmdbCollectionSourceResolver {
                 query = mapOf("language" to language),
             )?.toPreview(TmdbCollectionMediaType.MOVIE)
         }
+    }
+
+    private val brandLogos = mutableMapOf<String, String?>()
+
+    /**
+     * The studio's or network's TMDB logo, else null. Cached per id. Company and network sources use
+     * their own id; a discover row filtered by studio (a service's Marvel or Lucasfilm row,
+     * withCompanies = "420") uses its first company.
+     */
+    suspend fun brandLogoUrl(source: CollectionSource): String? {
+        if (!source.isTmdb) return null
+        val (type, id) = brandOf(source) ?: return null
+        val key = "$type:$id"
+        if (key in brandLogos) return brandLogos[key]
+        val url = runCatching { importMetadata(type, id).coverImageUrl }.getOrNull()
+        brandLogos[key] = url
+        return url
+    }
+
+    internal fun brandOf(source: CollectionSource): Pair<TmdbCollectionSourceType, Int>? = when (val type = source.tmdbType()) {
+        TmdbCollectionSourceType.COMPANY, TmdbCollectionSourceType.NETWORK -> source.tmdbId?.let { type to it }
+        TmdbCollectionSourceType.DISCOVER -> source.filters?.withCompanies
+            ?.split('|', ',')?.firstNotNullOfOrNull { it.trim().toIntOrNull() }
+            ?.let { TmdbCollectionSourceType.COMPANY to it }
+        else -> null
     }
 
     suspend fun importMetadata(sourceType: TmdbCollectionSourceType, id: Int): TmdbSourceImportMetadata =
@@ -251,6 +280,7 @@ object TmdbCollectionSourceResolver {
             items = items,
             rawItemCount = items.size,
             nextSkip = if ((body.page ?: page) < (body.totalPages ?: page) && items.isNotEmpty()) page + 1 else null,
+            totalCount = body.totalResults,
         )
     }
 
@@ -324,6 +354,7 @@ object TmdbCollectionSourceResolver {
             items = items,
             rawItemCount = items.size,
             nextSkip = if ((body.page ?: page) < (body.totalPages ?: page) && items.isNotEmpty()) page + 1 else null,
+            totalCount = body.totalResults,
         )
     }
 
@@ -638,6 +669,7 @@ private data class TmdbListResponse(
     val name: String? = null,
     val page: Int? = null,
     @SerialName("total_pages") val totalPages: Int? = null,
+    @SerialName("total_results") val totalResults: Int? = null,
     val items: List<TmdbListItem>? = null,
 )
 
@@ -653,6 +685,7 @@ private data class TmdbCollectionResponse(
 private data class TmdbDiscoverResponse(
     val page: Int? = null,
     @SerialName("total_pages") val totalPages: Int? = null,
+    @SerialName("total_results") val totalResults: Int? = null,
     val results: List<TmdbListItem>? = null,
 )
 

@@ -177,7 +177,8 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    if (DiscordRichPresenceRepository.isSupported) {
+    // Desktop shows Discord on Integrations (Settings redesign, Services group).
+    if (DiscordRichPresenceRepository.isSupported && !com.nuvio.app.isDesktop) {
         item {
             val discordEnabledFlow = remember {
                 DiscordRichPresenceRepository.ensureLoaded()
@@ -236,7 +237,7 @@ internal fun LazyListScope.advancedSettingsContent(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun SentrySettingsDialog(
+internal fun SentrySettingsDialog(
     enabled: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,

@@ -286,8 +286,7 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
     )
     externalSubtitles = stream.externalSubtitles
     activeSourceUrl = p2pSentinelUrl(infoHash, stream.p2pFileIdx)
-    // A torrent is never an auto-selected source here, so the episode has nothing to fall back from.
-    restartSourceFallback(activeSourceUrl, autoSelection = null)
+    restartSourceFallback(activeSourceUrl, autoSelection = PlayerSourceFallbackTried.None.takeIf { isAutoPlay })
     activeSourceAudioUrl = null
     activeSourceHeaders = emptyMap()
     activeSourceResponseHeaders = emptyMap()

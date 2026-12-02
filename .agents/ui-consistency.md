@@ -402,6 +402,29 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   paging covers the whole period; until then show the label alone or "–", never a
   partial number. History's header kicker and Board tiles are the reference
   (`coveredFrom` in `HistoryScreen.kt`).
+- A row's title count ("58 titles") is the whole list, not its loaded page. The Collage
+  banner showed "40 titles" for Lucasfilm (58) and Marvel (86) because folder rows
+  report `tab.items.size`. Use `rememberCatalogTotal` (`CatalogTotals.kt`, which pages
+  the list once with See all's rules) and show "40+" until it is counted.
+  `CatalogTotalsTest` covers multi-page, duplicate-page and capped lists.
+- Independent rows load independently. A row starts as soon as its own inputs are known and shows
+  as soon as it is ready. Never wait for a sibling's request, or for a whole set of rows. The
+  Disney+ page's Lucasfilm and Marvel banners took 5 to 12 s: the service rows waited for every
+  carousel to finish (only to learn the region), then for the slowest row's playability check.
+  `rememberStreamingCollectionRows` (rows arrive through `loadRows`' `onRows`) and
+  `SearchDiscoveryShelvesUi.rowsRegion` are the reference. `StreamingCollectionRowsProgressTest`
+  catches a repeat. Time the steps in the running app before guessing at the slow part.
+- A picker opened from a control must outlive that control when its own choice re-lays out the
+  row. Picking Collage banner (or Editorial band) from a Home row's ⋯ closed the Row style picker:
+  band styles draw ⋯ in the band's corner, so the old ⋯ and the picker inside it were disposed.
+  The picker's open state lives in `homeRowHeader`, not in `HomeRowHeader.actions`, and keeps the
+  anchor it opened at. Nor may it close on data that only exists after the pick (Home rows publish
+  Collage titles once they draw as a collage). `HomeRowStylePickerTest`
+  (`pickingCollageFromTheRowsMoreMenuKeepsThePickerOpen`,
+  `collageBannerStaysOpenUntilAHomeRowPublishesItsTitles`) catches a repeat.
+- A composable that returns cached state behind a plain-field key check must read the state
+  first. `if (cache.key == key) cache.state else emptyList()` skips the read on the first
+  composition, so later writes never redraw it.
 - Retry must restart the failed request. Setting an error screen back to Loading
   leaves it there when the request effect is keyed only by an unchanged ID.
   Use the retry counter in `PersonDetailScreen` as the reference.
@@ -494,12 +517,15 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   A bare `LazyRow` sends a sideways swipe to Back instead of scrolling the row; it recurred on Home row
   styles and the Favorites people rows. `HorizontalScrollHistoryGuardTest` fails for a new file with a
   horizontal scroller that doesn't opt out; allowlist only with a reason no history gesture reaches it.
-- A list scrolling inside a tile (Library's Your lists, the Cloud files panel) keeps its wheel and
+- A list scrolling inside a tile (Library's Your lists, the Cloud files panel, Home's Up next) keeps its wheel and
   trackpad scroll: `Modifier.containedScroll()` before its scroller. Compose otherwise hands the
   leftover at its end to the page, which then scrolls under the pointer. A nested-scroll connection
   alone isn't enough on desktop: a wheel the list can't use bubbles to the page as a raw pointer
   event, so the modifier consumes that too. Assert the page's scroll range, not a child's bounds.
-  `LibraryDesktopUiTest.yourListsKeepsItsScrollFromThePage`.
+  `LibraryDesktopUiTest.yourListsKeepsItsScrollFromThePage`, `HomeBoardResumeTileTest.upNextKeepsItsScrollFromThePage`.
+  This keeps recurring (Library, Details, then Home's Up next on 1 Dec 2026): every new `LazyColumn`,
+  `LazyVerticalGrid` or `verticalScroll` placed inside a page that scrolls needs it, plus a test that wheels
+  past its end and asserts the page did not move. Check it by wheeling past the end in the running app.
   Details' Ratings by episode adds it only while it has rows to scroll, so a grid that fits
   lets the page scroll (`SeriesAudienceDetailsUiTest`). A grid's scroll-into-view follows
   the keyboard cursor or selection, never hover: revealing the hovered cell made the
@@ -520,6 +546,12 @@ rule, 28 Nov 2026). Three existing strings still have one:
 `settings_p2p_clear_cache_usage_pending` and `favorites_error_message`. Fix them
 when you next touch those strings. To check, grep the `composeResources/values`
 strings for `;` outside entities.
+
+A redrawn input keeps the old input's privacy: API keys, tokens, PINs and passwords
+show as dots with a reveal eye, never clear text. Before replacing a field, check
+whether it used `SettingsSecretTextField` or a password transformation. Settings'
+redesign field is `SettingsTextField(secret = true)` (1 Dec 2026 regression, see the
+project skill's "Keys stay hidden").
 
 When Settings categories or parent pages change, update desktop history defaults
 and retained category-name mappings as well as both responsive Settings screens.

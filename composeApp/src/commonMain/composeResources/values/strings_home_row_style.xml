@@ -22,6 +22,9 @@
     <string name="home_row_description">Row description</string>
     <string name="home_row_description_hint">Shown under the row\'s name in the band. Enter saves.</string>
     <string name="home_row_description_placeholder">A line about this row</string>
+    <string name="home_row_background">Background</string>
+    <string name="home_row_background_none">None</string>
+    <string name="home_row_background_hint">Shown behind the collage. None keeps the plain banner.</string>
     <string name="home_row_curated">Curated</string>
     <string name="home_row_titles_count">%1$s titles</string>
     <string name="home_row_tonight">Tonight</string>

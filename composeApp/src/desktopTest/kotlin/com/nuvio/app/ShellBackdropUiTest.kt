@@ -1,5 +1,8 @@
 package com.nuvio.app
 
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
@@ -9,6 +12,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.nuvio.app.core.ui.BackdropClearDebounceMs
+import com.nuvio.app.core.ui.BackdropFocusController
+import com.nuvio.app.core.ui.LastShownBackdrop
+import com.nuvio.app.core.ui.ShellBackdrop
 import com.nuvio.app.core.ui.ShellBackdropMode
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.settings.DesktopNavigationLayout
@@ -71,6 +78,50 @@ class ShellBackdropUiTest {
         // Redesigned desktop Settings pages sit on the shell backdrop too (settingsPageUsesShellBackdrop).
         assertNotEquals(solid, settings.getRGB(x, y), "Settings' backdrop shows through the sidebar")
     }
+
+    @Test fun cinematicBackdropKeepsRenderedArtworkAcrossSlowMetadataAndUncachedEntry() =
+        runDesktopComposeUiTest(width = 480, height = 360) {
+            assumeTrue("App preferences require the isolated test profile",
+                System.getProperty("nuvio.test.isolatedHome") == "true")
+            val previous = LastShownBackdrop.artwork
+            val painted = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).apply {
+                for (y in 0 until height) for (x in 0 until width) setRGB(x, y, 0xFFFF2010.toInt())
+            }.toComposeImageBitmap()
+            val source = LastShownBackdrop.Artwork("file:///nuvio-test-source.png", painted)
+            val loading = mutableStateOf(true)
+            val hasDestinationUrl = mutableStateOf(false)
+            val detailsWithoutMetadata = BackdropFocusController()
+            val detailsWithUrl = BackdropFocusController("file:///nuvio-test-uncached-destination.png")
+            try {
+                LastShownBackdrop.artwork = source
+                mainClock.autoAdvance = false
+                setContent {
+                    AppEnvironment {
+                        key(hasDestinationUrl.value) {
+                            ShellBackdrop(
+                                controller = if (hasDestinationUrl.value) detailsWithUrl else detailsWithoutMetadata,
+                                awaitingArtwork = loading.value,
+                            )
+                        }
+                    }
+                }
+                mainClock.advanceTimeByFrame()
+                val holdingSource = capture("cinematic-awaiting-metadata").getRGB(240, 280)
+                mainClock.advanceTimeBy(BackdropClearDebounceMs + 1000)
+                assertEquals(holdingSource, capture("cinematic-slow-metadata").getRGB(240, 280))
+
+                runOnIdle { loading.value = false }
+                mainClock.advanceTimeBy(BackdropClearDebounceMs + 1000)
+                val mesh = capture("cinematic-missing-artwork").getRGB(240, 280)
+                assertNotEquals(mesh, holdingSource)
+
+                runOnIdle { hasDestinationUrl.value = true }
+                mainClock.advanceTimeByFrame()
+                assertEquals(holdingSource, capture("cinematic-uncached-entry").getRGB(240, 280))
+            } finally {
+                LastShownBackdrop.artwork = previous
+            }
+        }
 
     private fun SkikoComposeUiTest.capture(name: String): BufferedImage {
         waitForIdle()

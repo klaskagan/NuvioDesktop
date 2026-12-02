@@ -59,7 +59,6 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -241,7 +240,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // falling back to the next source. It has an effect only where that fallback applies.
         val startupTimeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
         delay(startupTimeoutSeconds * 1_000L)
-        if (!initialLoadCompleted && errorMessage == null) {
+        if (!initialLoadCompleted && errorMessage == null &&
+            (activeTorrentInfoHash == null || p2pResolvedSourceUrl != null)
+        ) {
             tryFallbackToNextSourceAfterError(
                 getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds),
             )
@@ -277,43 +278,28 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         playbackSnapshot = PlayerPlaybackSnapshot()
         initialLoadCompleted = false
 
-        try {
-            val localUrl = P2pStreamingEngine.startStream(
-                P2pStreamRequest(
-                    infoHash = infoHash,
-                    fileIdx = requestedFileIdx,
-                    filename = requestedFilename,
-                    trackers = requestedTrackers,
-                ),
-            )
-            if (activeTorrentInfoHash == infoHash && activeTorrentFileIdx == requestedFileIdx) {
-                activeSourceAudioUrl = null
-                activeSourceHeaders = emptyMap()
-                activeSourceResponseHeaders = emptyMap()
-                p2pResolvedSourceUrl = localUrl
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            errorMessage = getString(
-                Res.string.player_error_failed_start_torrent,
-                error.message ?: genericUnknownLabel,
-            )
-            controlsVisible = !playerControlsLocked
-            initialLoadCompleted = true
-        }
+        startP2pPlayback(
+            P2pStreamRequest(
+                infoHash = infoHash,
+                fileIdx = requestedFileIdx,
+                filename = requestedFilename,
+                trackers = requestedTrackers,
+            ),
+            genericUnknownLabel = genericUnknownLabel,
+        )
     }
 
     LaunchedEffect(p2pStreamingState, activeTorrentInfoHash) {
         val state = p2pStreamingState
-        if (activeTorrentInfoHash != null && state is P2pStreamingState.Error) {
+        // Startup errors are handled by startP2pPlayback. This observer owns errors after a route
+        // was prepared, so it cannot overwrite an automatic source switch during startup.
+        if (activeTorrentInfoHash != null && p2pResolvedSourceUrl != null && state is P2pStreamingState.Error) {
             p2pResolvedSourceUrl = null
             playerController = null
             playerControllerSourceUrl = null
             playbackSnapshot = PlayerPlaybackSnapshot()
-            initialLoadCompleted = true
-            errorMessage = getString(Res.string.player_error_torrent, state.message)
-            controlsVisible = !playerControlsLocked
+            removeFailedStreamFromCache()
+            showErrorUnlessSourceFallback(getString(Res.string.player_error_torrent, state.message))
         }
     }
 

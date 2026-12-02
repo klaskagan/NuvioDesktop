@@ -192,7 +192,7 @@ internal fun TrackingProviderCards(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (isTablet) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet && !LocalSettingsRedesignRows.current) 16.dp else 12.dp),
     ) {
         TraktProviderCard(
             uiState = traktUiState,
@@ -376,6 +376,22 @@ internal fun TrackingProviderCard(
     onInfoRequested: (() -> Unit)? = null,
     onDisconnect: () -> Unit,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        TrackingBrandCard(
+            brand = brand, mode = mode, credentialsConfigured = credentialsConfigured, isLoading = isLoading,
+            connectedLabel = connectedLabel, connectedDescription = connectedDescription,
+            signInDescription = signInDescription, finishSignInLabel = finishSignInLabel,
+            approvalDescription = approvalDescription, connectLabel = connectLabel, openLoginLabel = openLoginLabel,
+            disconnectLabel = disconnectLabel, missingCredentialsMessage = missingCredentialsMessage,
+            approvalCode = authorizationCode ?: approvalCode, approvalUrl = approvalUrl,
+            approvalCodeCopiedMessage = approvalCodeCopiedMessage, modifier = modifier, syncLabel = syncLabel,
+            infoLabel = infoLabel, isSyncing = isSyncing, statusMessage = statusMessage, errorMessage = errorMessage,
+            websiteLabel = websiteLabel, websiteUrl = websiteUrl, onConnectRequested = onConnectRequested,
+            onResumeAuthorization = onResumeAuthorization, onCancelAuthorization = onCancelAuthorization,
+            onSyncRequested = onSyncRequested, onInfoRequested = onInfoRequested, onDisconnect = onDisconnect,
+        )
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
@@ -718,7 +734,7 @@ private fun TrackingBrandMessage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TrackingDisconnectDialog(
+internal fun TrackingDisconnectDialog(
     brand: TrackingBrand,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -807,7 +823,7 @@ internal fun TrackingBrandGlyph(
 }
 
 @Composable
-private fun TrackingBrandWordmark(
+internal fun TrackingBrandWordmark(
     brand: TrackingBrand,
     contentDescription: String,
 ) {

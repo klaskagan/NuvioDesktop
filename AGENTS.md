@@ -43,6 +43,9 @@ skill is not in the session catalog, read that file directly.
   prefetch scheduler: that per-row reveal was removed because it made scrolling
   slow. Keep collection cover shapes independent of the global media poster
   style; preserve explicit exclusions.
+- A scroller inside a scrolling page (a list in a tile or panel) must not hand its
+  leftover scroll to the page: `Modifier.containedScroll()` and a wheel-past-the-end
+  test. It has recurred, see "A list scrolling inside a tile" in `.agents/ui-consistency.md`.
 - Keep loading, empty, error, and editor states coherent; competing forms should
   not remain open together. Prevent stale asynchronous work from changing a newer
   selection or reopening a dismissed view.
@@ -62,6 +65,18 @@ skill is not in the session catalog, read that file directly.
   the user explicitly opts out or a concrete build/runtime blocker prevents it;
   report that blocker. Run focused tests as appropriate. Do not package a standalone
   `.app` or DMG unless explicitly requested; never replace the installed app.
+
+## Bugs and work tracking
+
+Known bugs and features in flight live in two Notion databases outside the repo
+(Claude: Notion connector, Codex: Notion plugin). Read the rules file before using
+either, and never file them as GitHub issues: this repository is public.
+
+- Bugs: Nuvio Bugs. Rules in `~/Documents/Nuvio/known-bugs.md`. Check it before
+  fixing or QA-ing an area, claim a bug before working on it, and add confirmed
+  bugs you won't fix now. Refer to bugs by ID (for example NUVIO-BUG-12).
+- Features: Nuvio Work. Rules in `~/Documents/Nuvio/nuvio-work.md`. Update the
+  feature's row when you start, finish a step, or hand work back to the user.
 
 ## Addon, collection, and catalog recovery
 

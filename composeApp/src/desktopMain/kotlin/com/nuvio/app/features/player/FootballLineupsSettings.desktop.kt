@@ -53,3 +53,17 @@ internal actual fun FootballLineupsSettings(isTablet: Boolean) {
         }
     }
 }
+
+internal actual object FootballLineupsKey {
+    actual val isSupported: Boolean = true
+    actual fun read(): String = FootballKeyStore.read()
+    actual fun save(key: String) = FootballKeyStore.save(key)
+    actual suspend fun validate(key: String): Boolean = try {
+        PitchApiProvider(key.trim()).use { it.validate() }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+}

@@ -25,51 +25,74 @@ import nuvio.composeapp.generated.resources.search_discovery_retry
 import nuvio.composeapp.generated.resources.search_streaming_country
 import org.jetbrains.compose.resources.stringResource
 
+/** The streaming-country picker: its regions load once the dialog opens or a country is set. */
+internal class StreamingCountryPicker {
+    var open by mutableStateOf(false)
+    var regions by mutableStateOf<Map<String, String>?>(null)
+    var failed by mutableStateOf(false)
+    var attempt by mutableStateOf(0)
+}
+
 @Composable
-internal fun SearchStreamingCountrySettings(isTablet: Boolean) {
+internal fun rememberStreamingCountryPicker(): StreamingCountryPicker {
+    val picker = remember { StreamingCountryPicker() }
     val selected by SearchStreamingCountry.override.collectAsStateWithLifecycle()
-    var open by remember { mutableStateOf(false) }
-    var regions by remember { mutableStateOf<Map<String, String>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var attempt by remember { mutableStateOf(0) }
-    val title = stringResource(Res.string.search_streaming_country)
-    val automatic = stringResource(Res.string.search_country_automatic)
-    LaunchedEffect(open, selected, attempt) {
-        if ((!open && selected == null) || regions != null) return@LaunchedEffect
-        failed = false
+    LaunchedEffect(picker.open, selected, picker.attempt) {
+        if ((!picker.open && selected == null) || picker.regions != null) return@LaunchedEffect
+        picker.failed = false
         try {
-            regions = SearchStreamingCountry.regions()
+            picker.regions = SearchStreamingCountry.regions()
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            failed = true
+            picker.failed = true
         }
     }
+    return picker
+}
+
+/** The selected country's name, or [automatic]. */
+@Composable
+internal fun StreamingCountryPicker.label(automatic: String): String {
+    val selected by SearchStreamingCountry.override.collectAsStateWithLifecycle()
+    return selected?.let { regions?.get(it) ?: it } ?: automatic
+}
+
+@Composable
+internal fun StreamingCountryDialog(picker: StreamingCountryPicker, title: String, automatic: String) {
+    if (!picker.open) return
+    val selected by SearchStreamingCountry.override.collectAsStateWithLifecycle()
+    DialogSurface(title = title, onDismissRequest = { picker.open = false }) {
+        DialogOption(text = automatic, selected = selected == null, onClick = {
+            SearchStreamingCountry.set(null)
+            picker.open = false
+        })
+        val countries = picker.regions
+        when {
+            countries != null -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(countries.entries.sortedBy { it.value }, key = { it.key }) { (code, name) ->
+                    DialogOption(text = name, selected = selected == code, onClick = {
+                        SearchStreamingCountry.set(code)
+                        picker.open = false
+                    })
+                }
+            }
+            picker.failed -> TextButton(onClick = { picker.attempt++ }) { Text(stringResource(Res.string.search_discovery_retry)) }
+            else -> NuvioLoadingIndicator()
+        }
+    }
+}
+
+@Composable
+internal fun SearchStreamingCountrySettings(isTablet: Boolean) {
+    val picker = rememberStreamingCountryPicker()
+    val title = stringResource(Res.string.search_streaming_country)
+    val automatic = stringResource(Res.string.search_country_automatic)
     SettingsNavigationRow(
         title = title,
-        description = selected?.let { regions?.get(it) ?: it } ?: automatic,
+        description = picker.label(automatic),
         isTablet = isTablet,
-        onClick = { open = true },
+        onClick = { picker.open = true },
     )
-    if (open) {
-        DialogSurface(title = title, onDismissRequest = { open = false }) {
-            DialogOption(text = automatic, selected = selected == null, onClick = {
-                SearchStreamingCountry.set(null)
-                open = false
-            })
-            val countries = regions
-            when {
-                countries != null -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(countries.entries.sortedBy { it.value }, key = { it.key }) { (code, name) ->
-                        DialogOption(text = name, selected = selected == code, onClick = {
-                            SearchStreamingCountry.set(code)
-                            open = false
-                        })
-                    }
-                }
-                failed -> TextButton(onClick = { attempt++ }) { Text(stringResource(Res.string.search_discovery_retry)) }
-                else -> NuvioLoadingIndicator()
-            }
-        }
-    }
+    StreamingCountryDialog(picker, title, automatic)
 }

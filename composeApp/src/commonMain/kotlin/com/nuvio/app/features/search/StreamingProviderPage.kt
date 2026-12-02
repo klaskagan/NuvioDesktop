@@ -139,6 +139,7 @@ import com.nuvio.app.features.home.components.HomeRowHideState
 import com.nuvio.app.features.home.components.HomeRowReorderEffects
 import com.nuvio.app.features.home.components.HomeRowReorderState
 import com.nuvio.app.features.home.components.RowStyleBinding
+import com.nuvio.app.features.home.components.COLLAGE_BACKDROP_CHOICES
 import com.nuvio.app.features.home.components.rememberRowReorderDim
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 
@@ -248,20 +249,26 @@ internal sealed interface TagPageRow {
     /** Where its Row style is kept: the row's place, or a service's own row by its catalog. */
     val styleKey: String get() = rowId.name
 
+    /** The key of the section the row draws as (Collage banner reads its picked backdrop by it). */
+    val sectionKey: String
+
     data class Chart(val chart: SearchTopTenCatalog, val section: HomeCatalogSection) : TagPageRow {
         override val key get() = "tag-top10:${section.key}"
         override val rowId get() = chart.rowId()
+        override val sectionKey get() = section.key
     }
 
     data class Rail(val shelf: SearchShelfKey, val items: List<MetaPreview>) : TagPageRow {
         override val key get() = "tag-rail:${shelf.sort}:${shelf.television}"
         override val rowId get() = shelf.rowId()
+        override val sectionKey get() = key
     }
 
     /** One of the service's own rows, filling the Service collections slot. */
     data class Collection(val section: HomeCatalogSection, val items: List<MetaPreview>) : TagPageRow {
         override val key get() = "tag-collection:${section.key}"
         override val rowId get() = StreamingRowId.ServiceCollections
+        override val sectionKey get() = section.key
         override val styleKey get() = StreamingRowLayout.collectionStyleKey(section.key)
     }
 }
@@ -479,6 +486,8 @@ internal fun LazyListScope.streamingProviderPage(
                         supplies = supplies,
                         // Editorial band's line is written per Home row; service rows have none.
                         excluded = setOf(HomeRowStyleChoice.EditorialBand),
+                        backdropKey = row.sectionKey,
+                        backdropChoices = remember(items) { items.take(COLLAGE_BACKDROP_CHOICES) },
                     ),
                     hideLabel = stringResource(Res.string.search_row_hide),
                     // A service's own row comes and goes with its slot: Row style only.
@@ -715,6 +724,8 @@ private fun LazyListScope.tagTabsFillItem(listState: androidx.compose.foundation
 
 internal class StreamingCollectionRowsCache {
     var key: Any? = null
+    /** The key being loaded: its rows show as they arrive, before [key] is set. */
+    var loadingKey: Any? = null
     var state by mutableStateOf<List<HomeCatalogSection>>(emptyList())
 }
 
@@ -730,7 +741,7 @@ internal fun rememberStreamingCollectionRows(
     addons: List<ManagedAddon>,
     active: Boolean,
     filterResults: suspend (List<MetaPreview>) -> List<MetaPreview> = SearchRepository::filterDiscoveryResults,
-    loadRows: suspend (CollectionFolder, String, List<ManagedAddon>, suspend (List<MetaPreview>) -> List<MetaPreview>) -> List<HomeCatalogSection> =
+    loadRows: suspend (CollectionFolder, String, List<ManagedAddon>, suspend (List<MetaPreview>) -> List<MetaPreview>, (List<HomeCatalogSection>) -> Unit) -> List<HomeCatalogSection> =
         StreamingCollection::loadRows,
 ): List<HomeCatalogSection> {
     val session = LocalSearchDiscoverySession.current ?: remember { SearchDiscoverySession() }
@@ -747,11 +758,16 @@ internal fun rememberStreamingCollectionRows(
             return@LaunchedEffect
         }
         if (region == null) return@LaunchedEffect
-        val rows = loadRows(folder, region, addons, filterResults)
+        cache.loadingKey = key
+        cache.state = emptyList()
+        val rows = loadRows(folder, region, addons, filterResults) { partial -> if (cache.loadingKey == key) cache.state = partial }
         cache.key = key
         cache.state = rows
     }
-    return if (cache.key == key) cache.state else emptyList()
+    // Read before the key check: the keys are plain fields, so the state read is what redraws the
+    // page as rows arrive.
+    val state = cache.state
+    return if (cache.key == key || cache.loadingKey == key) state else emptyList()
 }
 
 // ---------- Header controls: tabs, fallback note, Customize rows ----------

@@ -1,7 +1,6 @@
 package com.nuvio.app.features.tmdb
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.addons.httpGetText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -10,7 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 object TmdbService {
-    private val idResolver = TmdbIdResolver { url -> httpGetText(url) }
+    private val idResolver = TmdbIdResolver(TmdbApiRequests.shared::get)
 
     suspend fun ensureTmdbId(videoId: String, mediaType: String, fallbackImdbId: String? = null): String? =
         idResolver.ensureTmdbId(videoId, mediaType, TmdbSettingsRepository.effectiveApiKey(), fallbackImdbId)

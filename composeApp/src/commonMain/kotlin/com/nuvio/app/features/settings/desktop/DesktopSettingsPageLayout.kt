@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -137,6 +139,11 @@ internal fun DesktopSettingsPageLayout(
     onBack: (() -> Unit)? = null,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     belowDescription: (@Composable () -> Unit)? = null,
+    /**
+     * Today's lazy page body (Debrid), appended after [sections] in the settings column and drawn
+     * with the redesign's rows ([com.nuvio.app.features.settings.LocalSettingsRedesignRows]).
+     */
+    legacyItems: (LazyListScope.() -> Unit)? = null,
 ) = RedesignTypography {
     SettingsPageChromeEffects()
     // Strings for lazy items are resolved here: lazy items compose inside scroll handling, where a
@@ -249,6 +256,7 @@ internal fun DesktopSettingsPageLayout(
                         }
                     }
                 }
+                if (legacyItems != null) BridgedLazyListScope(this, columnWidth).legacyItems()
             }
             NuvioDesktopVerticalScrollbar(
                 state = listState,
@@ -476,6 +484,34 @@ internal fun DesktopSettingsLegacyPageLayout(
                 state = listState,
                 modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(bottom = 8.dp, end = 4.dp),
             )
+        }
+    }
+}
+
+/** Wraps each of today's lazy items in the settings column, with the redesign's rows. */
+private class BridgedLazyListScope(private val base: LazyListScope, private val columnWidth: Dp) : LazyListScope {
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        val w = columnWidth
+        base.item(key, contentType) {
+            val scope = this
+            Box(Modifier.width(w)) {
+                CompositionLocalProvider(com.nuvio.app.features.settings.LocalSettingsRedesignRows provides true) { scope.content() }
+            }
+        }
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        val w = columnWidth
+        base.items(count, key, contentType) { index ->
+            val scope = this
+            Box(Modifier.width(w)) {
+                CompositionLocalProvider(com.nuvio.app.features.settings.LocalSettingsRedesignRows provides true) { scope.itemContent(index) }
+            }
         }
     }
 }

@@ -114,6 +114,8 @@ internal fun HomeSeeAllPage(
 ) {
     // A seasonal catalog keeps its theme's artwork and intro on top instead of the name and hero.
     val seasonalTheme = remember(target) { target.seasonalThemeOrNull() }
+    // A studio row (Marvel, Lucasfilm) opens with its logo in the name's place, as its Collage banner.
+    val brandLogo = com.nuvio.app.features.home.components.rememberBrandLogo(target)
     val posterStyle = rememberPosterCardStyleUiState()
     val items = uiState.items
     val landscape = posterStyle.catalogLandscapeModeEnabled ||
@@ -211,7 +213,7 @@ internal fun HomeSeeAllPage(
             } else {
                 item(key = "name", span = { GridItemSpan(maxLineSpan) }) {
                     // The catalog's name above the hero, as the service page's logo.
-                    HomePageNameBand(title, logoUrl = null)
+                    HomePageNameBand(title, logoUrl = null, brandLogo = brandLogo)
                 }
             }
             if (showHero) {
@@ -232,6 +234,7 @@ internal fun HomeSeeAllPage(
                     tint = backdrop?.tint,
                     name = title,
                     logoUrl = null,
+                    brandLogo = brandLogo,
                     onBack = onBack,
                     horizontalPadding = padding,
                     modifier = Modifier.bleedHorizontally(padding),

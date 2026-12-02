@@ -1,6 +1,9 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.ui.Modifier
+import com.nuvio.app.features.streams.AddonStreamGroup
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamsUiState
 import kotlinx.coroutines.*
 import kotlin.test.*
 
@@ -85,6 +88,34 @@ class PlayerRuntimeQualityTest {
         assertFalse(runtime.qualityBusy)
         assertEquals(5, runtime.sourceStreamsState.groups.single().streams.size)
     }
+    @Test fun qualityMenuUsesPreferredThenSecondaryAudioForEligibleReleases() {
+        val runtime = runtime()
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            preferredAudioLanguage = "ru",
+            secondaryPreferredAudioLanguage = "en",
+        )
+        val sources = listOf(
+            StreamItem(name = "[TB+] 480p", title = "Fixture.PL.480p.WEB-DL.avi\n🇵🇱", url = "https://example.test/pl", addonId = "torrentio", addonName = "Torrentio TB"),
+            StreamItem(name = "[TB+] 480p", title = "Fixture.480p.WEB-DL.avi\n🇬🇧 / 🇮🇳", url = "https://example.test/en", addonId = "torrentio", addonName = "Torrentio TB"),
+            StreamItem(name = "[TB download] 480p", title = "Fixture.480p.WEB-DL.avi\n🇷🇺", url = "https://example.test/ru-pending", addonId = "torrentio", addonName = "Torrentio TB"),
+        )
+        val requestToken = "movie::quality-fixture::null::null::pluginsGrouped=false"
+        fun updateSources(streams: List<StreamItem>) {
+            runtime.sourceStreamsState = StreamsUiState(
+                requestToken = requestToken,
+                groups = listOf(AddonStreamGroup("torrentio", "Torrentio TB", streams = streams)),
+            )
+            runtime.discoverPlayerQuality()
+        }
+
+        updateSources(sources)
+        assertEquals(sources[1], runtime.qualityChoices.single().stream)
+
+        val russianReady = sources.last().copy(name = "[TB+] 480p", url = "https://example.test/ru")
+        updateSources(sources + russianReady)
+        assertEquals(russianReady, runtime.qualityChoices.single().stream)
+    }
+
     @Test fun previousTitleSourcesCannotPopulateTheNewTitlesQualityMenu() {
         val runtime = runtime()
         runtime.sourceStreamsState = com.nuvio.app.features.streams.StreamsUiState(

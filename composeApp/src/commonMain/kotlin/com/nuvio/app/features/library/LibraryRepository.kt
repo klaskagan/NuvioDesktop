@@ -418,6 +418,27 @@ object LibraryRepository {
         return localState.contains(id, type)
     }
 
+    /**
+     * The list the Library source's Save adds to, with its items in the list's own order: Trakt's
+     * and MDBList's Watchlist, WeTrakr's Planning, Simkl's Plan to Watch, or Nuvio's own library
+     * (title null) without a tracker. Home's Movies Up next reads it (Home design "Up next · library
+     * sources"); nothing here names a tracker, so a new one with a Save list just works.
+     */
+    fun saveList(): LibrarySaveList {
+        ensureLoaded()
+        val provider = activeLibraryProvider()
+            ?: return LibrarySaveList(title = null, items = localState.snapshot().items.sortedByDescending { it.savedAtEpochMs }, isLoaded = localState.snapshot().hasLoaded)
+        val snapshot = provider.snapshot()
+        val key = defaultSaveListKey(snapshot.tabs, provider::toggledDefaultMembership)
+            ?: return LibrarySaveList(title = null, items = emptyList(), isLoaded = snapshot.hasLoaded)
+        val section = snapshot.sections.firstOrNull { it.type == key }
+        return LibrarySaveList(
+            title = section?.displayTitle ?: snapshot.tabs.firstOrNull { it.key == key }?.title,
+            items = section?.items.orEmpty(),
+            isLoaded = snapshot.hasLoaded,
+        )
+    }
+
     fun savedItem(id: String): LibraryItem? {
         ensureLoaded()
 
@@ -765,6 +786,27 @@ object LibraryRepository {
 }
 
 internal const val LOCAL_LIBRARY_LIST_KEY = "local"
+
+/** The Save list of the Library source: [title] is null for Nuvio's own library. */
+data class LibrarySaveList(
+    val title: String?,
+    val items: List<LibraryItem>,
+    val isLoaded: Boolean,
+)
+
+/**
+ * The tab a source's Save turns on for a title in no list: its default list. Asked of the provider
+ * itself ([toggledDefaultMembership]), so Trakt's watchlist, WeTrakr's planning status and Simkl's
+ * plan-to-watch come out without naming them.
+ */
+internal fun defaultSaveListKey(
+    tabs: List<com.nuvio.app.features.tracking.TrackingLibraryTab>,
+    toggledDefaultMembership: (Map<String, Boolean>) -> Map<String, Boolean>,
+): String? {
+    if (tabs.isEmpty()) return null
+    val none = tabs.associate { it.key to false }
+    return toggledDefaultMembership(none).entries.firstOrNull { it.value }?.key
+}
 
 private val LibraryItem.isServerItem: Boolean
     get() = ServerItemRef.isServerId(id)

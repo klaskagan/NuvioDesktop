@@ -209,7 +209,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.runBlocking
 
-private const val CLOUD_SERVICES_FAQ_URL = "https://nuvioapp.space/faq#common-cloud-library-and-cloud-services"
+internal const val CLOUD_SERVICES_FAQ_URL = "https://nuvioapp.space/faq#common-cloud-library-and-cloud-services"
 
 // Upper bound for device-authorization polling when every redeem keeps throwing. Device codes
 // expire server-side within minutes (TorBox/Premiumize), so this is comfortably beyond any code's
@@ -582,7 +582,7 @@ private enum class DebridTemplateField {
     DESCRIPTION,
 }
 
-private fun templatePreview(value: String, defaultValue: String): String {
+internal fun templatePreview(value: String, defaultValue: String): String {
     val defaultFormat = runBlocking { getString(Res.string.settings_debrid_template_default_format) }
     val originalFormat = runBlocking { getString(Res.string.settings_debrid_template_original_format) }
     val trimmed = value.trim()
@@ -597,7 +597,7 @@ private fun templatePreview(value: String, defaultValue: String): String {
 }
 
 @Composable
-private fun prepareCountLabel(limit: Int): String =
+internal fun prepareCountLabel(limit: Int): String =
     if (limit == 1) {
         stringResource(Res.string.settings_debrid_prepare_count_one)
     } else {
@@ -641,7 +641,7 @@ private fun DebridPrepareCountDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun DebridTemplateDialog(
+internal fun DebridTemplateDialog(
     title: String,
     description: String,
     currentValue: String,
@@ -705,6 +705,12 @@ private fun DebridPreferenceRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        com.nuvio.app.features.settings.desktop.SettingsRow(title, description = description, first = true, enabled = enabled) {
+            com.nuvio.app.features.settings.desktop.SettingsValueButton(value, { if (enabled) onClick() })
+        }
+        return
+    }
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
     val verticalPadding = if (isTablet) 16.dp else 14.dp
     Row(
@@ -1096,7 +1102,7 @@ private fun <T> DebridMultiChoiceDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun DebridTextListDialog(
+internal fun DebridTextListDialog(
     title: String,
     selectedValues: List<String>,
     onSelected: (List<String>) -> Unit,
@@ -1145,7 +1151,7 @@ private fun DebridTextListDialog(
 }
 
 @Composable
-private fun streamMaxResultsLabel(value: Int): String =
+internal fun streamMaxResultsLabel(value: Int): String =
     if (value <= 0) {
         stringResource(Res.string.settings_debrid_results_all)
     } else {
@@ -1153,7 +1159,7 @@ private fun streamMaxResultsLabel(value: Int): String =
     }
 
 @Composable
-private fun sortProfileLabel(value: DebridSortProfile): String =
+internal fun sortProfileLabel(value: DebridSortProfile): String =
     when (value) {
         DebridSortProfile.ORIGINAL -> stringResource(Res.string.settings_debrid_sort_original)
         DebridSortProfile.BEST_QUALITY -> stringResource(Res.string.settings_debrid_sort_best_quality)
@@ -1208,7 +1214,7 @@ private fun sizeRangeLabel(preferences: DebridStreamPreferences): String =
     sizeRangeLabel(preferences.sizeMinGb, preferences.sizeMaxGb)
 
 @Composable
-private fun sizeRangeLabel(minGb: Int, maxGb: Int): String =
+internal fun sizeRangeLabel(minGb: Int, maxGb: Int): String =
     when {
         minGb <= 0 && maxGb <= 0 -> stringResource(Res.string.settings_debrid_selection_any)
         minGb <= 0 -> stringResource(Res.string.settings_debrid_size_up_to, maxGb)
@@ -1216,7 +1222,7 @@ private fun sizeRangeLabel(minGb: Int, maxGb: Int): String =
         else -> stringResource(Res.string.settings_debrid_size_range_value, minGb, maxGb)
     }
 
-private fun sortProfileFor(criteria: List<DebridStreamSortCriterion>): DebridSortProfile {
+internal fun sortProfileFor(criteria: List<DebridStreamSortCriterion>): DebridSortProfile {
     val normalized = criteria.map { it.key to it.direction }
     val bestQuality = DebridStreamSortCriterion.defaultOrder.map { it.key to it.direction }
     val legacyQuality = listOf(
@@ -1238,7 +1244,7 @@ private fun sortProfileFor(criteria: List<DebridStreamSortCriterion>): DebridSor
     }
 }
 
-private fun sortCriteriaForProfile(profile: DebridSortProfile): List<DebridStreamSortCriterion> =
+internal fun sortCriteriaForProfile(profile: DebridSortProfile): List<DebridStreamSortCriterion> =
     when (profile) {
         DebridSortProfile.ORIGINAL -> DebridStreamSortCriterion.originalOrder
         DebridSortProfile.BEST_QUALITY -> DebridStreamSortCriterion.defaultOrder
@@ -1266,7 +1272,7 @@ private data class DebridRuleRow(
     val value: String,
 )
 
-private enum class DebridSortProfile {
+internal enum class DebridSortProfile {
     ORIGINAL,
     BEST_QUALITY,
     LARGEST,
@@ -1308,7 +1314,7 @@ private enum class DebridStreamPicker {
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun DebridDeviceAuthDialog(
+internal fun DebridDeviceAuthDialog(
     provider: DebridProvider,
     currentValue: String,
     onConnected: (String) -> Unit,
@@ -1596,7 +1602,7 @@ private fun String?.toDeviceAuthStatusMessage(fallback: String): String {
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun DebridApiKeyDialog(
+internal fun DebridApiKeyDialog(
     providerId: String,
     title: String,
     subtitle: String,
@@ -1689,13 +1695,13 @@ private fun DebridApiKeyDialog(
     }
 }
 
-private fun maskDebridApiKey(key: String, notSetLabel: String): String {
+internal fun maskDebridApiKey(key: String, notSetLabel: String): String {
     val trimmed = key.trim()
     if (trimmed.isBlank()) return notSetLabel
     return if (trimmed.length <= 4) "****" else "******${trimmed.takeLast(4)}"
 }
 
-private fun providerCredentialStatus(
+internal fun providerCredentialStatus(
     provider: DebridProvider,
     credential: String,
     notSetLabel: String,
@@ -1711,6 +1717,12 @@ private fun DebridInfoRow(
     isTablet: Boolean,
     text: String,
 ) {
+    if (LocalSettingsRedesignRows.current) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+            com.nuvio.app.features.settings.desktop.ContentDetailText(text, muted = true)
+        }
+        return
+    }
     Text(
         text = text,
         modifier = Modifier

@@ -645,6 +645,7 @@ internal class NativePlayerController(
             "resumeTvHandoff" -> com.nuvio.app.features.handoff.resumeTvHandoffPlayback()
             "cursorActivity" -> host.noteCursorActivity()
             "nativeOpeningPainted" -> host.onNativeOpeningPainted?.invoke()
+            "nativeOpeningTimedOut" -> pendingSource?.onError("The player controls did not finish loading.")
             "seekPreviewWarm" -> seekPreviewThumbnailerForEvent()?.let { thumbnailer ->
                 currentDurationMs()?.let { duration -> thumbnailer.warmUp(value.toLong(), duration) }
             }

@@ -143,31 +143,8 @@ object CatalogRepository {
 
         activeJob = scope.launch {
             runCatching {
-                when (val target = request.target) {
-                    is CatalogTarget.Addon -> fetchCatalogPage(
-                        manifestUrl = target.manifestUrl,
-                        type = target.contentType,
-                        catalogId = target.catalogId,
-                        genre = target.genre,
-                        skip = requestedSkip.takeIf { it > 0 },
-                        forceRefresh = forceRefresh,
-                    )
-
-                    is CatalogTarget.CollectionSource -> fetchCollectionSourcePage(
-                        target = target,
-                        skip = requestedSkip,
-                        forceRefresh = forceRefresh,
-                    )
-
-                    is CatalogTarget.Seasonal -> com.nuvio.app.features.home.SeasonalSpotlightRepository.page(
-                        themeId = target.themeId,
-                        page = requestedSkip.takeIf { it > 0 } ?: 1,
-                    )
-
-                    is CatalogTarget.Server -> ServerCatalog.page(target, skip = requestedSkip)
-
-                    is CatalogTarget.Library -> error(getString(Res.string.catalog_load_failed))
-                }.withUnreleasedFilter(request.hideUnreleasedContent)
+                fetchCatalogTargetPage(request.target, requestedSkip, forceRefresh)
+                    .withUnreleasedFilter(request.hideUnreleasedContent)
             }.fold(
                 onSuccess = { page ->
                     if (activeRequest != request) return@fold
@@ -222,10 +199,44 @@ object CatalogRepository {
         )
 }
 
-private fun CatalogPage.withUnreleasedFilter(hideUnreleasedContent: Boolean): CatalogPage {
+/** One page of [target] at [skip] (a page number for TMDB and Trakt sources). Not for Library targets. */
+internal suspend fun fetchCatalogTargetPage(
+    target: CatalogTarget,
+    skip: Int,
+    forceRefresh: Boolean = false,
+): CatalogPage = when (target) {
+    is CatalogTarget.Addon -> fetchCatalogPage(
+        manifestUrl = target.manifestUrl,
+        type = target.contentType,
+        catalogId = target.catalogId,
+        genre = target.genre,
+        skip = skip.takeIf { it > 0 },
+        forceRefresh = forceRefresh,
+    )
+    is CatalogTarget.CollectionSource -> fetchCollectionSourcePage(target = target, skip = skip, forceRefresh = forceRefresh)
+    is CatalogTarget.Seasonal -> com.nuvio.app.features.home.SeasonalSpotlightRepository.page(
+        themeId = target.themeId,
+        page = skip.takeIf { it > 0 } ?: 1,
+    )
+    is CatalogTarget.Server -> ServerCatalog.page(target, skip = skip)
+    is CatalogTarget.Library -> error(getString(Res.string.catalog_load_failed))
+}
+
+internal fun CatalogPage.withUnreleasedFilter(hideUnreleasedContent: Boolean): CatalogPage {
     if (!hideUnreleasedContent) return this
     val filteredItems = items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
     return if (filteredItems.size == items.size) this else copy(items = filteredItems)
+}
+
+/** The collection source a [CatalogTarget.CollectionSource] row reads (with the service's regional variant). */
+internal suspend fun resolveCollectionSource(target: CatalogTarget.CollectionSource): com.nuvio.app.features.collection.CollectionSource? {
+    CollectionRepository.initialize()
+    return CollectionRepository.getCollection(target.collectionId)
+        ?.folders
+        ?.firstOrNull { it.id == target.folderId }
+        ?.resolvedSources
+        ?.firstOrNull { it.catalogRouteKey() == target.sourceKey }
+        ?.let { com.nuvio.app.features.collection.StreamingCollection.regionalSource(target.collectionId, target.folderId, it) }
 }
 
 private suspend fun fetchCollectionSourcePage(
@@ -233,14 +244,7 @@ private suspend fun fetchCollectionSourcePage(
     skip: Int,
     forceRefresh: Boolean,
 ): CatalogPage {
-    CollectionRepository.initialize()
-    val source = CollectionRepository.getCollection(target.collectionId)
-        ?.folders
-        ?.firstOrNull { it.id == target.folderId }
-        ?.resolvedSources
-        ?.firstOrNull { it.catalogRouteKey() == target.sourceKey }
-        ?.let { com.nuvio.app.features.collection.StreamingCollection.regionalSource(target.collectionId, target.folderId, it) }
-        ?: error(getString(Res.string.catalog_load_failed))
+    val source = resolveCollectionSource(target) ?: error(getString(Res.string.catalog_load_failed))
 
     return when {
         source.isTmdb -> TmdbCollectionSourceResolver.resolve(source = source, page = skip.coerceAtLeast(1))

@@ -41,6 +41,7 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerPlatformFeatures
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isDesktop
+import com.nuvio.app.features.servers.ServerProviders
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.*
@@ -136,6 +137,14 @@ internal fun settingsSearchEntries(
         val audio = stringResource(Res.string.settings_dest_audio)
         val video = stringResource(Res.string.settings_dest_video)
         val p2p = stringResource(Res.string.settings_dest_p2p)
+        val catalogs = stringResource(Res.string.settings_dest_catalogs)
+        val catalogCollections = stringResource(Res.string.settings_catalogs_section_collections)
+        val catalogSearch = stringResource(Res.string.settings_catalogs_section_search)
+        val tmdb = stringResource(Res.string.settings_dest_tmdb)
+        val tmdbUseFor = stringResource(Res.string.settings_tmdb_use_for)
+        val ratings = stringResource(Res.string.settings_dest_ratings)
+        val ratingsSection = stringResource(Res.string.settings_ratings_section)
+        val ratingsProviders = stringResource(Res.string.settings_ratings_section_providers)
         val language = stringResource(Res.string.settings_audio_section_language)
         val output = stringResource(Res.string.settings_audio_section_output)
         val decoding = stringResource(Res.string.settings_video_section_decoding)
@@ -202,7 +211,44 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_profiles_open_last), profiles, stringResource(Res.string.settings_profiles_section_opens),
                 stringResource(Res.string.settings_profiles_open_last_description),
             ),
-        )
+            // Content group (step 4): Catalogs & discovery owns Collections and Search's rows.
+            "content-discovery" to DesktopRegistryLabel(catalogs, catalogs, "", stringResource(Res.string.settings_dest_catalogs_description)),
+            "collections" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_catalogs_your_collections), catalogs, catalogCollections,
+                stringResource(Res.string.settings_catalogs_your_collections_description),
+            ),
+            "recent-searches" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_content_discovery_recent_searches), catalogs, catalogSearch,
+                stringResource(Res.string.settings_content_discovery_recent_searches_description),
+            ),
+            "hide-unplayable-search-results" to DesktopRegistryLabel(
+                stringResource(Res.string.settings_content_discovery_hide_unplayable), catalogs, catalogSearch,
+                stringResource(Res.string.settings_content_discovery_hide_unplayable_description),
+            ),
+            "streaming-availability-country" to DesktopRegistryLabel(stringResource(Res.string.search_streaming_country), catalogs, catalogSearch),
+            // Services group (step 4): TMDB and Ratings keep their keys with the pages' labels. Football
+            // lineups moved from Player to Integrations (a new key, since the target page changed).
+            "player-football-lineups" to null,
+            "tmdb" to DesktopRegistryLabel(tmdb, tmdb, "", stringResource(Res.string.settings_dest_tmdb_description)),
+            "tmdb-enable" to DesktopRegistryLabel(stringResource(Res.string.settings_tmdb_enrichment_row), tmdb, tmdb, stringResource(Res.string.settings_tmdb_enrichment_row_description)),
+            "tmdb-language" to DesktopRegistryLabel(stringResource(Res.string.settings_tmdb_language_row), tmdb, tmdb, stringResource(Res.string.settings_tmdb_preferred_language_description)),
+            "tmdb-api-key" to DesktopRegistryLabel(stringResource(Res.string.settings_tmdb_key_row), tmdb, tmdb, stringResource(Res.string.settings_tmdb_key_row_description)),
+            "mdblist" to DesktopRegistryLabel(ratings, ratings, "", stringResource(Res.string.settings_dest_ratings_description)),
+            "mdb-enable" to DesktopRegistryLabel(stringResource(Res.string.settings_ratings_enable), ratings, ratingsSection, stringResource(Res.string.settings_ratings_enable_description)),
+            "mdb-show-on-hero" to DesktopRegistryLabel(stringResource(Res.string.settings_ratings_hero), ratings, ratingsSection, stringResource(Res.string.settings_ratings_hero_description)),
+            "mdb-api-key" to DesktopRegistryLabel(stringResource(Res.string.settings_mdb_api_key_title), ratings, stringResource(Res.string.settings_ratings_section_key), stringResource(Res.string.settings_mdb_ratings_key_override_description)),
+        ) + listOf(
+            "tmdb-trailers" to Res.string.settings_tmdb_module_trailers, "tmdb-artwork" to Res.string.settings_tmdb_module_artwork,
+            "tmdb-basic-info" to Res.string.settings_tmdb_module_basic_info, "tmdb-details" to Res.string.settings_tmdb_module_details,
+            "tmdb-credits" to Res.string.settings_tmdb_module_credits, "tmdb-companies" to Res.string.settings_tmdb_module_production_companies,
+            "tmdb-networks" to Res.string.settings_tmdb_module_networks, "tmdb-episodes" to Res.string.settings_tmdb_module_episodes,
+            "tmdb-season-posters" to Res.string.settings_tmdb_module_season_posters, "tmdb-more-like-this" to Res.string.settings_tmdb_module_more_like_this,
+            "tmdb-collections" to Res.string.settings_tmdb_module_collections,
+        ).associate { (key, title) -> key to DesktopRegistryLabel(stringResource(title), tmdb, tmdbUseFor) } + listOf(
+            "mdb-imdb" to Res.string.source_imdb, "mdb-tmdb" to Res.string.source_tmdb, "mdb-tomatoes" to Res.string.source_rotten_tomatoes,
+            "mdb-metacritic" to Res.string.source_metacritic, "mdb-trakt" to Res.string.source_trakt, "mdb-letterboxd" to Res.string.source_letterboxd,
+            "mdb-audience" to Res.string.source_audience_score,
+        ).associate { (key, title) -> key to DesktopRegistryLabel(stringResource(title), ratings, ratingsProviders) }
     }
 
     fun add(
@@ -686,6 +732,68 @@ internal fun settingsSearchEntries(
             key = "plugins",
             title = pluginsPage,
             description = stringResource(Res.string.settings_content_discovery_plugins_description),
+        )
+    }
+    if (isDesktop) {
+        // Content pages' own rows (design doc Pages → Content), so search and Overview's Add find them.
+        val addonsLabel = stringResource(Res.string.settings_dest_addons)
+        addRow(
+            page = SettingsPage.Addons,
+            key = "addons-install",
+            title = stringResource(Res.string.settings_addons_url_row),
+            pageLabel = addonsLabel,
+            section = stringResource(Res.string.settings_addons_section_add),
+        )
+        addRow(
+            page = SettingsPage.Addons,
+            key = "addons-installed",
+            title = stringResource(Res.string.settings_addons_section_installed),
+            description = stringResource(Res.string.settings_addons_reorder_hint),
+            pageLabel = addonsLabel,
+            section = stringResource(Res.string.settings_addons_section_installed),
+        )
+        if (pluginsEnabled) {
+            val pluginsLabel = stringResource(Res.string.settings_dest_plugins)
+            val pluginsSection = stringResource(Res.string.settings_plugins_section_plugins)
+            addRow(
+                page = SettingsPage.Plugins,
+                key = "plugins-enabled",
+                title = stringResource(Res.string.plugins_enable_globally_title),
+                description = stringResource(Res.string.plugins_enable_globally_desc),
+                pageLabel = pluginsLabel,
+                section = pluginsSection,
+            )
+            addRow(
+                page = SettingsPage.Plugins,
+                key = "plugins-group-by-repository",
+                title = stringResource(Res.string.plugins_group_by_repo_title),
+                description = stringResource(Res.string.plugins_group_by_repo_desc),
+                pageLabel = pluginsLabel,
+                section = pluginsSection,
+            )
+            addRow(
+                page = SettingsPage.Plugins,
+                key = "plugins-add-repository",
+                title = stringResource(Res.string.settings_plugins_url_row),
+                description = stringResource(Res.string.plugins_empty_repos_subtitle),
+                pageLabel = pluginsLabel,
+                section = stringResource(Res.string.settings_plugins_section_add),
+            )
+        }
+        addRow(
+            page = SettingsPage.ContentDiscovery,
+            key = "collections-new",
+            title = stringResource(Res.string.settings_catalogs_new_collection),
+            pageLabel = stringResource(Res.string.settings_dest_catalogs),
+            section = stringResource(Res.string.settings_catalogs_section_collections),
+        )
+        addRow(
+            page = SettingsPage.MediaServers,
+            key = "media-servers-add",
+            title = stringResource(Res.string.settings_servers_section_add),
+            description = ServerProviders.registered.joinToString(", ") { it.displayName },
+            pageLabel = stringResource(Res.string.settings_dest_media_servers),
+            section = stringResource(Res.string.settings_servers_section_add),
         )
     }
     addPage(
@@ -1325,6 +1433,63 @@ internal fun settingsSearchEntries(
         )
     }
 
+    if (isDesktop) {
+        // Rows desktop's Services pages show that today's registry lacked.
+        val ratingsLabel = stringResource(Res.string.settings_dest_ratings)
+        addRow(SettingsPage.MdbListRatings, "mdb-mal", stringResource(Res.string.source_mal), "", ratingsLabel, stringResource(Res.string.settings_ratings_section_providers))
+        val integrationsLabel = stringResource(Res.string.settings_dest_integrations)
+        val otherSection = stringResource(Res.string.settings_integrations_section_other)
+        if (DiscordRichPresenceRepository.isSupported) {
+            addRow(SettingsPage.Integrations, "integrations-discord", stringResource(Res.string.settings_advanced_discord_rich_presence),
+                stringResource(Res.string.settings_advanced_discord_rich_presence_description), integrationsLabel, otherSection)
+        }
+        addRow(SettingsPage.Integrations, "integrations-kinopoisk", stringResource(Res.string.settings_integrations_kinopoisk_key),
+            stringResource(Res.string.settings_kinopoisk_description), integrationsLabel, otherSection)
+        if (com.nuvio.app.features.go3.Go3Catalog.loader != null) {
+            addRow(SettingsPage.Integrations, "integrations-go3", "Go3", stringResource(Res.string.settings_integrations_go3_reset), integrationsLabel, "Go3")
+        }
+        // Debrid (desktop redesign): Accounts, Links, Results, Filters and the Filters sub-page.
+        val debridLabel = stringResource(Res.string.settings_dest_debrid)
+        val debridLinks = stringResource(Res.string.settings_debrid_section_links)
+        val debridResults = stringResource(Res.string.settings_debrid_section_results)
+        val debridFilters = stringResource(Res.string.settings_debrid_section_filters)
+        addRow(SettingsPage.Debrid, "debrid-accounts", stringResource(Res.string.settings_debrid_section_accounts),
+            stringResource(Res.string.settings_debrid_section_providers), debridLabel, stringResource(Res.string.settings_debrid_section_accounts))
+        addRow(SettingsPage.Debrid, "debrid-cloud-library", stringResource(Res.string.settings_debrid_cloud_library),
+            stringResource(Res.string.settings_debrid_cloud_library_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-resolve-links", stringResource(Res.string.settings_debrid_enable),
+            stringResource(Res.string.settings_debrid_enable_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-resolve-with", stringResource(Res.string.settings_debrid_resolve_with),
+            stringResource(Res.string.settings_debrid_resolve_with_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-prepare", stringResource(Res.string.settings_debrid_prepare_instant_playback),
+            stringResource(Res.string.settings_debrid_prepare_instant_playback_description), debridLabel, debridLinks)
+        addRow(SettingsPage.Debrid, "debrid-max-results", stringResource(Res.string.settings_debrid_max_results),
+            stringResource(Res.string.settings_debrid_max_results_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-sort", stringResource(Res.string.settings_debrid_sort_results),
+            stringResource(Res.string.settings_debrid_sort_results_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-per-resolution", stringResource(Res.string.settings_debrid_per_resolution_limit),
+            stringResource(Res.string.settings_debrid_per_resolution_limit_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-per-quality", stringResource(Res.string.settings_debrid_per_quality_limit),
+            stringResource(Res.string.settings_debrid_per_quality_limit_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-size", stringResource(Res.string.settings_debrid_size_range),
+            stringResource(Res.string.settings_debrid_size_range_desc), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-name-template", stringResource(Res.string.settings_debrid_name_template),
+            stringResource(Res.string.settings_debrid_name_template_description), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-description-template", stringResource(Res.string.settings_debrid_description_template),
+            stringResource(Res.string.settings_debrid_description_template_description), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-reset-templates", stringResource(Res.string.settings_debrid_formatter_reset_title),
+            stringResource(Res.string.settings_debrid_formatter_reset_subtitle), debridLabel, debridResults)
+        addRow(SettingsPage.Debrid, "debrid-filters", stringResource(Res.string.settings_debrid_section_filters),
+            stringResource(Res.string.settings_debrid_filters_description), debridLabel, debridFilters)
+        addRow(SettingsPage.DebridFilters, "debrid-more-filters", stringResource(Res.string.settings_debrid_more_filters),
+            stringResource(Res.string.settings_debrid_more_filters_description), debridLabel, debridFilters)
+        if (FootballLineupsKey.isSupported) {
+            val lineups = stringResource(Res.string.settings_integrations_section_lineups)
+            addRow(SettingsPage.Integrations, "integrations-football-lineups", stringResource(Res.string.settings_integrations_lineups_key),
+                stringResource(Res.string.settings_integrations_lineups_none), integrationsLabel, lineups)
+        }
+    }
+
     if (notificationsEnabled) {
         val notificationsAlerts = stringResource(Res.string.settings_notifications_section_alerts)
         addRow(
@@ -1386,6 +1551,9 @@ internal fun settingsSearchEntries(
         PlaybackSearchRow("trakt-continue-watching-window", stringResource(Res.string.trakt_continue_watching_window), stringResource(Res.string.trakt_continue_watching_subtitle)),
         PlaybackSearchRow("trakt-comments", stringResource(Res.string.settings_trakt_comments), stringResource(Res.string.settings_trakt_comments_description)),
         PlaybackSearchRow("trakt-more-like-this-source", stringResource(Res.string.trakt_more_like_this_source_title), stringResource(Res.string.trakt_more_like_this_source_subtitle)),
+        // Tracking's Favorites rows (the ⌘K palette and Settings search found nothing for "fav").
+        PlaybackSearchRow("tracking-favorite-titles", stringResource(Res.string.settings_tracking_favorites_titles), stringResource(Res.string.settings_tracking_favorites_titles_description)),
+        PlaybackSearchRow("tracking-favorite-people", stringResource(Res.string.settings_tracking_favorites_people), stringResource(Res.string.settings_tracking_favorites_people_description)),
     ).forEach { row ->
         addRow(
             page = SettingsPage.TraktAuthentication,

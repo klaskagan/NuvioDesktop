@@ -171,6 +171,7 @@ class DesktopNavigationHistoryTest {
             "MdbListRatings" to SettingsPage.MdbListRatings,
             "TmdbEnrichment" to SettingsPage.TmdbEnrichment,
             "Debrid" to SettingsPage.Debrid,
+            "DebridFilters" to SettingsPage.DebridFilters,
             "Integrations" to SettingsPage.Integrations,
             "Notifications" to SettingsPage.Notifications,
             "PairedTvs" to SettingsPage.PairedTvs,

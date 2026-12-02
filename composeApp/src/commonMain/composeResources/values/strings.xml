@@ -3588,4 +3588,23 @@
     <string name="detail_board_restart_episode">Start %1$s from the beginning</string>
     <string name="detail_board_copy_link">Copy link</string>
     <string name="detail_board_link_copied">Title link copied</string>
+    <string name="palette_placeholder_all">Search anything</string>
+    <string name="palette_placeholder_movies">Search movies</string>
+    <string name="palette_placeholder_shows">Search shows</string>
+    <string name="palette_placeholder_settings">Search settings</string>
+    <string name="palette_group_top_hit">Top hit</string>
+    <string name="palette_group_titles">Titles</string>
+    <string name="palette_group_go_to">Go to</string>
+    <string name="palette_group_actions">Actions</string>
+    <string name="palette_settings_page">Settings page</string>
+    <string name="palette_search_everything_for">Search everything for “%1$s”</string>
+    <string name="palette_search_movies_for">Search movies for “%1$s”</string>
+    <string name="palette_search_shows_for">Search shows for “%1$s”</string>
+    <string name="palette_search_everything_sub">See all results in Search</string>
+    <string name="palette_no_matches">No matches for “%1$s”</string>
+    <string name="palette_hint_move">Move</string>
+    <string name="palette_hint_open">Open</string>
+    <string name="palette_hint_scope">Scope</string>
+    <string name="palette_hint_search_everything">Search everything</string>
+    <string name="palette_hint_anywhere">anywhere</string>
 </resources>

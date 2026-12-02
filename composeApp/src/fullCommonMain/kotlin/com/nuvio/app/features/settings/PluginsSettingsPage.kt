@@ -12,3 +12,11 @@ internal actual fun LazyListScope.pluginsSettingsContent() {
         )
     }
 }
+
+/** Desktop only (it has its own actual): mobile keeps today's Plugins page. */
+@androidx.compose.runtime.Composable
+internal actual fun DesktopPluginsSettingsPage(
+    eyebrow: String,
+    topInset: androidx.compose.ui.unit.Dp,
+    scrollToTopRequests: kotlinx.coroutines.flow.Flow<Unit>,
+) = Unit
