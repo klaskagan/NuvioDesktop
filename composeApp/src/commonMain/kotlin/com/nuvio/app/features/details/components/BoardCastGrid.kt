@@ -52,6 +52,7 @@ import nuvio.composeapp.generated.resources.detail_board_cast_all
 import nuvio.composeapp.generated.resources.detail_board_cast_cast
 import nuvio.composeapp.generated.resources.detail_board_cast_crew
 import nuvio.composeapp.generated.resources.detail_board_cast_eps
+import nuvio.composeapp.generated.resources.detail_board_cast_show_more
 import nuvio.composeapp.generated.resources.person_role_creator
 import nuvio.composeapp.generated.resources.person_role_director
 import nuvio.composeapp.generated.resources.person_role_writer
@@ -60,6 +61,9 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class CastFilter { All, Cast, Crew }
 
 private const val CastColumns = 8
+
+/** Tiles drawn at first and added per "Show more": a 3,490-person cast took 2.3 s to compose in one go (NUVIO-BUG-9). */
+internal const val CastPageSize = CastColumns * 12
 private val CastGap = 16.dp
 private val PortraitShape = RoundedCornerShape(12.dp)
 
@@ -121,15 +125,27 @@ internal fun BoardCastGrid(
             label = "cast_filter",
         ) { shown ->
             val people = remember(cast, shown, crewRoles) { castFilterPeople(cast, shown, crewRoles) }
+            var visibleCount by remember(people) { mutableStateOf(CastPageSize) }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val tileWidth = (maxWidth - CastGap * (CastColumns - 1)) / CastColumns
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    people.chunked(CastColumns).forEach { row ->
+                    people.take(visibleCount).chunked(CastColumns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(CastGap)) {
                             row.forEach { person ->
                                 PortraitTile(person, isSeries, Modifier.width(tileWidth), onCastClick)
                             }
                         }
+                    }
+                    if (people.size > visibleCount) {
+                        val interaction = remember { MutableInteractionSource() }
+                        val hovered by interaction.collectIsHoveredAsState()
+                        Text(
+                            stringResource(Res.string.detail_board_cast_show_more, minOf(CastPageSize, people.size - visibleCount), people.size - visibleCount),
+                            style = redesignText(13.sp, FontWeight.SemiBold, if (hovered) RedesignColors.textPrimary else RedesignColors.textSecondary),
+                            modifier = Modifier.hoverable(interaction)
+                                .clickable(interactionSource = interaction, indication = null, role = Role.Button) { visibleCount += CastPageSize }
+                                .testTag("detail_board_cast_show_more"),
+                        )
                     }
                 }
             }
