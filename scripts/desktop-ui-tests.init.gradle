@@ -1,16 +1,53 @@
-// Run full-screen integration tests without reading or changing a real app profile:
-// ./gradlew -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest --tests 'com.nuvio.app.MainAppTabNavigationTest'
-allprojects {
-    tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
-        systemProperty 'user.home', new File(temporaryDir, 'isolated-home').absolutePath
+// Run full-app desktop UI tests without reading or changing a real app profile:
+// ./gradlew -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest
+// One class: add --tests 'com.nuvio.app.MainAppTabNavigationTest'.
+//
+// Every test class runs in its own JVM with its own app-data home, a few JVMs at a time
+// (-Pnuvio.uiTests.forks=N, default 3). A class can't inherit another class's stored
+// settings or Coil's singleton image loader, so the whole suite runs in one command.
+// Homes are wiped at the start of each run: composeApp/build/tmp/desktopTest/isolated-homes.
+// A class still running after -Pnuvio.uiTests.classTimeoutMin minutes (default 10, 0 = off)
+// prints its thread stacks and fails, instead of hanging the run.
+import org.gradle.api.tasks.bundling.Jar
+import org.gradle.api.tasks.testing.Test
+
+allprojects { p ->
+    tasks.withType(Test).configureEach { Test t ->
+        File homeRoot = new File(t.temporaryDir, 'isolated-homes')
+        systemProperty 'nuvio.test.homeRoot', homeRoot.absolutePath
+        // Fallback when the per-JVM agent isn't attached (tasks outside composeApp).
+        systemProperty 'user.home', new File(homeRoot, 'shared').absolutePath
         systemProperty 'nuvio.test.isolatedHome', 'true'
         // macOS Java preferences ignore user.home; isolate auth and other preference stores too.
         systemProperty 'java.util.prefs.PreferencesFactory', 'com.nuvio.app.core.storage.IsolatedPreferencesFactory'
+        // Test JVMs must not take focus from the person at the Mac: without this, every JVM that
+        // loads AWT shows up as a "Gradle Worker Main" Dock app and grabs keyboard focus.
+        jvmArgs '-Dapple.awt.UIElement=true'
         // Real Swing/native player fixtures need the same AWT access as the packaged desktop app.
         jvmArgs '--add-opens=java.desktop/java.awt=ALL-UNNAMED',
             '--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED',
             '--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED',
             '--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED',
             '--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED'
+        systemProperty 'nuvio.test.classTimeoutMin', (p.findProperty('nuvio.uiTests.classTimeoutMin') ?: '10').toString()
+        forkEvery = 1
+        maxParallelForks = (p.findProperty('nuvio.uiTests.forks') ?: '3').toString().toInteger()
+        doFirst { homeRoot.deleteDir() }
+    }
+
+    plugins.withId('org.jetbrains.kotlin.multiplatform') {
+        File agentDir = new File(p.layout.buildDirectory.get().asFile, 'ui-test-agent')
+        def agentJar = tasks.register('desktopUiTestHomeAgent', Jar) {
+            archiveFileName = 'nuvio-ui-test-home-agent.jar'
+            destinationDirectory = agentDir
+            from(tasks.named('compileTestKotlinDesktop')) {
+                include 'com/nuvio/app/testing/PerForkHomeAgent*.class'
+            }
+            manifest { attributes('Premain-Class': 'com.nuvio.app.testing.PerForkHomeAgent') }
+        }
+        tasks.withType(Test).matching { it.name == 'desktopTest' }.configureEach {
+            dependsOn agentJar
+            jvmArgs "-javaagent:${new File(agentDir, 'nuvio-ui-test-home-agent.jar').absolutePath}"
+        }
     }
 }

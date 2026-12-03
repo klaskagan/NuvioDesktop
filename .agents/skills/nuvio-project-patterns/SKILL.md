@@ -704,6 +704,16 @@ share Next Episode orchestration, with cancellation guards for late results.
 
 ## Verify the changed experience
 
+**Every Gradle command goes through `scripts/gradle-locked.sh`** (for example
+`scripts/gradle-locked.sh :composeApp:desktopTest --tests '...'`). It holds the machine-wide
+`/tmp/nuvio-gradle.lock`, so parallel sessions don't compile at once (five at once ran the
+shared Kotlin daemon out of memory), and adds `--max-workers=4`. Never wrap `:composeApp:run`
+in `lockf` yourself: the lock then stays held while the window is open (on 2026-12-03 a Go3
+review window held it 75 minutes and another session's tests waited 48 of them). The wrapper
+compiles under the lock and launches `run` without it. While waiting it prints the holder every
+2 minutes and exits 75 when the holder is a `run` or has held the lock over 30 minutes: report
+that holder to the user instead of retrying. Never stop other sessions' Gradle daemons.
+
 **New worktrees have no `local.properties`.** It is gitignored, so a fresh
 `.claude/worktrees/<name>` checkout fails every Gradle build at
 `:composeApp:generateRuntimeConfigs` ("property 'localPropertiesFile' specifies file
@@ -743,10 +753,11 @@ windows are distinguishable. `pkill -f "bin/java.*MainKt"` stops every agent's
 instance: when other tasks are running, stop only your own PID.
 
 Use `./gradlew :composeApp:desktopTest --tests '<affected test class>'` for focused
-JVM tests. Run Compose UI test classes one per Gradle invocation: classes that wrap
-content in `AppEnvironment` share one JVM, and the second one fails in
-`SingletonImageLoader.setSafe` ("singleton image loader has already been created"),
-which is not a real failure (seen with `LandscapeMediaCardTest` + `NumberedRankingShelfTest`). See the repository's build scripts and `composeApp/build.gradle.kts`
+JVM tests. Without the init script, Compose UI test classes that wrap content in
+`AppEnvironment` share one JVM, and the second one fails in `SingletonImageLoader.setSafe`
+("singleton image loader has already been created"), which is not a real failure. With
+`-I scripts/desktop-ui-tests.init.gradle` every class gets its own JVM, so many classes, or the
+whole suite, run in one command. See the repository's build scripts and `composeApp/build.gradle.kts`
 for the current JDK and packaging requirements. After implementation, launch the
 actual MainKt application with `./gradlew :composeApp:run` and leave its development
 window open for user review before handoff. Tests, screenshots and probe windows
@@ -852,15 +863,24 @@ Full-app desktop UI tests require isolated profile storage. Run them with the
 existing init script, which gives the test JVM a separate app-data home and an in-memory Java preferences store for auth:
 
 ```sh
-./gradlew -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest --tests 'com.nuvio.app.MainAppTabNavigationTest'
+scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest --tests 'com.nuvio.app.MainAppTabNavigationTest'
 ```
 
-The isolated profile lives in `composeApp/build/tmp/desktopTest/isolated-home` and survives
-between runs, and all test classes in a run share one JVM. A class that changes a stored setting
-without restoring it changes the next class's layout: `PersonCreditsNavigationTest` fails after
-`ConfiguredCollectionNavigationTest` and `HistoryNavigationTest` in the same run, and passes alone.
-Before treating a layout assertion as a regression, delete that directory and rerun the class on
-its own.
+Drop `--tests` to run the whole desktop suite: classes run in parallel JVMs (3 by default,
+`-Pnuvio.uiTests.forks=N`).
+
+Each test class runs in its own JVM, and `PerForkHomeAgent` gives that JVM its own home under
+`composeApp/build/tmp/desktopTest/isolated-homes/fork-<pid>`. The homes are wiped when a run
+starts, so a class that changes a stored setting can't change another class's layout (that
+leak made `PersonCreditsNavigationTest` fail after `ConfiguredCollectionNavigationTest` and
+`HistoryNavigationTest`). A new test needs no setup for this.
+
+The test JVMs run with `-Dapple.awt.UIElement=true`, so they stay background apps: without it each
+JVM that loads AWT shows up as a "Gradle Worker Main" Dock app and takes keyboard focus from the
+user (2026-12-03, worse with one JVM per class). Keep it. Check: during a run,
+`lsappinfo list | grep -A8 GradleWorkerMain` shows `type="UIElement"`. Tests that open a real
+window (`*LiveTest`) stay opt-in behind their environment variable. A class running longer than
+10 minutes prints its thread stacks and fails (`-Pnuvio.uiTests.classTimeoutMin=N`, 0 = off).
 
 These integration tests skip without the isolation flag supplied by that script;
 a skipped run does not verify the navigation regression. Do not use a real user
