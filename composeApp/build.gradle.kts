@@ -1091,6 +1091,9 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
+    // Native player tests load the bridge from build/native (NativePlayerBridge.findLocalBuildLibrary).
+    // Build it and its mpv runtime first, or a fresh checkout or CI runner fails them with "Missing native player resource".
+    if (isMacHost) dependsOn(buildMacosPlayerBridge, prepareMacosPlayerRuntime)
 }
 
 kotlin {

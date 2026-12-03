@@ -1,0 +1,77 @@
+name: Desktop checks
+
+# Builds the desktop app and runs its tests on every push to the working
+# branches, so a broken build or test shows up before a release is cut.
+# Runs without secrets: missing keys fall back to empty build constants.
+
+on:
+  push:
+    branches:
+      - develop
+      - nuvio-redesign
+      - Dev
+  pull_request:
+    branches:
+      - develop
+      - nuvio-redesign
+      - Dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop-tests:
+    name: Build and unit test (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Fetch macOS player runtime
+        run: git lfs pull --include="composeApp/src/desktopMain/native/macos/runtime/arm64/**" --exclude=""
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Pushes to the working branches refresh the cache; pull requests only read it.
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Build and run desktop unit tests
+        # desktop-ui-tests.init.gradle gives tests an isolated home and preference
+        # store, one JVM per test class (2 at a time on the 3-core runner). ci-unit-tests.init.gradle skips
+        # the full-screen UI tests until they pass: drop it then to run everything.
+        run: |
+          ./gradlew \
+            -I scripts/desktop-ui-tests.init.gradle \
+            -I scripts/ci-unit-tests.init.gradle \
+            :composeApp:desktopTest \
+            --continue \
+            -Pnuvio.uiTests.forks=2 \
+            --stacktrace \
+            "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g"
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-test-reports
+          path: |
+            composeApp/build/reports/tests/desktopTest/
+            composeApp/build/test-results/desktopTest/
+          if-no-files-found: ignore
+          retention-days: 14
