@@ -319,6 +319,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   A CSS-only corner change leaves square video corners under the page, and a shadowed borderless
   NSWindow gets AppKit's light rim, which the user saw as a white border, so PiP has no window
   shadow (28 Nov 2026). In PiP the PiP button shows `#icon-restore`.
+- **Windows native bridge:** `windows/player_bridge.cpp` loads libmpv at runtime and declares its
+  own subset of the mpv API (`mpv_event_id`, `mpv_format`, function pointers). Shared headers in
+  `native/shared/` compile against that subset on Windows, so a new mpv event, format or call used
+  there must also be declared in the Windows bridge. macOS/Linux use the full mpv header and never
+  catch it: the seek-bar thumbnailer broke the Windows build unnoticed (`MPV_EVENT_END_FILE`,
+  `MPV_EVENT_PLAYBACK_RESTART`, fixed b420feda5, 3 Dec 2026). After touching `native/`, build the
+  Windows MSI with `git push --force origin <branch>:windows-test-build`
+  (`.github/workflows/windows-test-build.yml`) and install it in the Windows 11 VM.
 - **Iterate fast:** serve `player-ui/` with `python3 -I -m http.server`, open `controls.html` in the
   browser pane, stub `window.webkit.messageHandlers.player`, then call `window.playerControls(state)`
   and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).
