@@ -133,6 +133,9 @@ credentials with helper resources.
 
 ## Repository boundaries
 
+Run every Gradle command through `scripts/gradle-locked.sh`: it holds the machine-wide
+build lock and never keeps it while a `run` window is open.
+
 After the user approves the result, commit the approved changes and push them
 to `origin/develop`.
 

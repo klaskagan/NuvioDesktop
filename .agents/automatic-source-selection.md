@@ -31,7 +31,7 @@ source/addon/plugin restrictions ahead of preference ranking.
 Regression references: `StreamAutoPlaySelectorTest`,
 `PlayerScreenRuntimeStateTest`, `PlayerEpisodeSelectionIntegrationTest`, and
 `PlayerNextEpisodeStreamSelectionTest`. Run desktop checks with the isolated
-profile/authentication init script and the shared `/tmp/nuvio-gradle.lock`.
+profile/authentication init script through `scripts/gradle-locked.sh`.
 
 Regex remains a text filter, not a strict decoded-resolution restriction. Verify
 the saved pattern and whether a binge preference was active before treating a
@@ -39,11 +39,11 @@ the saved pattern and whether a binge preference was active before treating a
 
 ## Verification commands
 
-Run these under the shared Gradle lock. The desktop init script isolates profile
+Run these through `scripts/gradle-locked.sh`. The desktop init script isolates profile
 files and authentication/preferences. No live addons or account fixtures are needed.
 
 ```sh
-./gradlew -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest \
+scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest \
   --tests 'com.nuvio.app.features.streams.StreamAutoPlaySelectorTest' \
   --tests 'com.nuvio.app.features.streams.StreamAutoPlayLoadingPolicyTest' \
   --tests 'com.nuvio.app.features.streams.StreamSheetModelTest' \
