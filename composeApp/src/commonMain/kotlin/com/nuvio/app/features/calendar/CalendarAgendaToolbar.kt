@@ -72,7 +72,7 @@ internal fun CalendarAgendaToolbar(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val pillStyle = redesignText(13.sp, FontWeight.SemiBold)
-    val titleStyle = redesignText(34.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking)
+    val titleStyle = agendaTitleStyle(compact = false)
     val monthLabel = CalendarPlatform.monthLabel(selected)
     val todayLabel = stringResource(Res.string.calendar_today)
     val filterLabels = CalendarFilter.entries.map { filterLabel(it) }
@@ -211,7 +211,7 @@ private fun AgendaLead(
                 ) { shown ->
                     Text(
                         shown,
-                        style = redesignText(if (compact) 24.sp else 34.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking),
+                        style = agendaTitleStyle(compact),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -232,6 +232,14 @@ private fun AgendaLead(
         }
     }
 }
+
+/**
+ * The month title. Tabular figures give every year the same width, so the button sized for the
+ * widest month of the shown year doesn't narrow when Next crosses into a new year.
+ */
+@Composable
+private fun agendaTitleStyle(compact: Boolean) =
+    redesignText(if (compact) 24.sp else 34.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking).copy(fontFeatureSettings = "tnum")
 
 @Composable
 private fun AgendaOrientationButton(landscape: Boolean, onClick: () -> Unit, tagPrefix: String) {

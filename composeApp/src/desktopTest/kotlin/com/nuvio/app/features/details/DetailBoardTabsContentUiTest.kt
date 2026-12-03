@@ -184,11 +184,11 @@ class DetailBoardTabsContentUiTest {
         onAllNodesWithTag("detail_gallery_tile")[1].performClick()
         waitForIdle()
         onNodeWithTag("detail_gallery_viewer").assertExists()
-        onNodeWithTag("detail_gallery_caption", useUnmergedTree = true).assertTextContains("2 / 5", substring = true)
+        galleryCaption("2 / 5").assertExists()
         onNodeWithTag("detail_gallery_viewer").requestFocus()
         onNodeWithTag("detail_gallery_viewer").performKeyInput { pressKey(Key.DirectionRight) }
         waitForIdle()
-        onNodeWithTag("detail_gallery_caption", useUnmergedTree = true).assertTextContains("3 / 5", substring = true)
+        galleryCaption("3 / 5").assertExists()
         onNodeWithTag("detail_gallery_set_background").performClick()
         assertEquals(listOf("https://example.test/3.jpg"), backgrounds)
         onNodeWithTag("detail_gallery_viewer").performKeyInput { pressKey(Key.Escape) }
@@ -212,6 +212,10 @@ class DetailBoardTabsContentUiTest {
         onAllNodesWithTag("detail_trailer_card")[0].performClick()
         assertEquals(listOf("k3"), played)
     }
+
+    /** The viewer caption is a row (an optional title link, then kind · source · position): find the text in it. */
+    private fun ComposeUiTest.galleryCaption(text: String) =
+        onNode(hasText(text, substring = true) and hasAnyAncestor(hasTestTag("detail_gallery_caption")), useUnmergedTree = true)
 
     private fun textLayout(node: SemanticsNodeInteraction): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()

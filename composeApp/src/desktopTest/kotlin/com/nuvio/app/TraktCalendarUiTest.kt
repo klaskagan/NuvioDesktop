@@ -53,7 +53,8 @@ class TraktCalendarUiTest {
         save("portrait")
         onNode(hasContentDescription("Calendar Movie") and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Calendar movie detail destination").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Calendar movie detail destination").assertExists()
+        // Redesigned Details shows the overview on the board and again in its Details tab.
+        onAllNodesWithText("Calendar movie detail destination").onFirst().assertExists()
         onAllNodesWithContentDescription("Back").onLast().performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("S1 · E5–7").fetchSemanticsNodes().isNotEmpty() }
         runOnIdle { PosterCardStyleRepository.setCatalogLandscapeModeEnabled(true) }
@@ -63,7 +64,7 @@ class TraktCalendarUiTest {
         save("landscape")
         onNode(hasContentDescription("Calendar Series") and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Calendar series detail destination").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Calendar series detail destination").assertExists()
+        onAllNodesWithText("Calendar series detail destination").onFirst().assertExists()
         onAllNodesWithContentDescription("Back").onLast().performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("S1 · E5–7").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Trakt Calendar").assertExists()

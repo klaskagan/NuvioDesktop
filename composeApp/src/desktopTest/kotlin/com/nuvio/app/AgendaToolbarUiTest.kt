@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.calendar.CalendarAgendaToolbar
 import com.nuvio.app.features.calendar.CalendarFilter
+import com.nuvio.app.features.calendar.CalendarPlatform
 import com.nuvio.app.features.calendar.CalendarView
 import java.io.File
 import javax.imageio.ImageIO
@@ -37,6 +38,27 @@ class AgendaToolbarUiTest {
         }
         onNodeWithText("Day").assertDoesNotExist()
         listOf("All", "Shows", "Movies").forEach { onNodeWithTag("history-filter-$it").assertIsDisplayed() }
+    }
+
+    /** Next from December into January: the title button keeps its width, so nothing after it moves. */
+    @Test fun titleKeepsItsWidthAcrossAYearChange() = runDesktopComposeUiTest(width = 1400, height = 400) {
+        var selected by mutableStateOf("2026-12-15")
+        setContent {
+            AppEnvironment {
+                CalendarAgendaToolbar(
+                    selected, CalendarFilter.All, false, false, {}, {}, {}, {},
+                    previousMonth = {}, nextMonth = {}, view = CalendarView.Month,
+                    title = CalendarPlatform.monthLabel(selected),
+                )
+            }
+        }
+        val tags = listOf("date-picker-button", "today-button", "view-Day", "filter-All", "landscape")
+        fun bounds() = tags.associateWith { onNodeWithTag("calendar-$it").fetchSemanticsNode().boundsInRoot }
+        val december = bounds()
+        selected = "2027-01-15"
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        assertEquals(december, bounds())
     }
 
     private fun verifyToolbar(width: Int, calendar: Boolean) = runDesktopComposeUiTest(width = width, height = 560) {

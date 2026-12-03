@@ -1035,6 +1035,9 @@ fun HomeScreen(
             resolvedBadgeInputs.value = inputs
         }
     }
+    // The Trakt Calendar row is native, not an addon's: with Trakt connected it fills Home on its own,
+    // and it keeps its own empty, error and reconnect messages.
+    val hasCalendarRow = homeUiState.sections.any { it.key == com.nuvio.app.features.trakt.TRAKT_CALENDAR_KEY }
     val hasRenderableCollectionRows = remember(enabledHomeItems, collectionsMap) {
         enabledHomeItems.any { item ->
             item.isCollection && item.key != com.nuvio.app.features.collection.SeasonalCollection.HOME_KEY && collectionsMap[item.key] != null
@@ -1392,7 +1395,7 @@ fun HomeScreen(
 
                 // A seasonal spotlight with no titles doesn't count: with no sources Home asks for one
                 // (Home design "For you · empty") instead of showing a band that reads "No titles available".
-                !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows &&
+                !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows && !hasCalendarRow &&
                     visibleSeasonalSection?.items.isNullOrEmpty() -> {
                     homeContinueWatchingSections(
                         preferences = continueWatchingPreferences,

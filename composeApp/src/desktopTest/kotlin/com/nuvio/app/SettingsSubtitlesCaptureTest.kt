@@ -5,13 +5,12 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import java.io.File
@@ -20,7 +19,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * Settings → Subtitles in the real app shell (design doc Pages → Watch → "Subtitles" and Window
+ * Settings → Subtitles (the rail's Watch group) in the real app shell (design doc Pages → Watch → "Subtitles" and Window
  * sizes), reached through the real Settings navigation. Writes PNGs to
  * build/reports/settings-subtitles for visual review. Run with -I scripts/desktop-ui-tests.init.gradle.
  */
@@ -36,11 +35,7 @@ class SettingsSubtitlesCaptureTest {
             }
         }
         mainClock.advanceTimeBy(1_500)
-        onAllNodesWithText("Media").onFirst().performClick()
-        mainClock.advanceTimeBy(600)
-        onAllNodesWithText("Playback").onFirst().performClick()
-        mainClock.advanceTimeBy(600)
-        onAllNodesWithText("Subtitles").onFirst().performClick()
+        onNodeWithTag("settings_rail_Subtitles").performScrollTo().performClick()
         mainClock.advanceTimeBy(1_200)
         waitForIdle()
         onNodeWithTag("settings_page_layout").assertExists()
