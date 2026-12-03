@@ -118,7 +118,9 @@ class ShellBackdropUiTest {
                 assertEquals(holdingSource, capture("cinematic-slow-metadata").getRGB(240, 280))
 
                 runOnIdle { loading.value = false }
-                mainClock.advanceTimeBy(BackdropClearDebounceMs + 1000)
+                // In steps: one long jump fires the clear debounce but not the effect and the 520 ms
+                // crossfade that follow it, so the capture still showed the artwork (about 2.0-2.6 s in).
+                repeat(((BackdropClearDebounceMs + 1500) / 250).toInt()) { mainClock.advanceTimeBy(250); waitForIdle() }
                 val mesh = capture("cinematic-missing-artwork").getRGB(240, 280)
                 assertNotEquals(mesh, holdingSource)
 
