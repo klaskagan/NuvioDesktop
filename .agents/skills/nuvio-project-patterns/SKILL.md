@@ -912,9 +912,11 @@ Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
   uses kotlinx-coroutines-test's default. A long full-app flow sets
   `kotlinx.coroutines.test.default_timeout` in its class's companion `init` (each class has its
   own JVM). Reference: `ConfiguredCollectionNavigationTest`.
-- With `mainClock.autoAdvance = false`, one long `advanceTimeBy` fires a debounce but not the
-  effects and animation that follow it. Step the clock (250 ms steps with `waitForIdle()`) past a
-  debounce followed by a crossfade. Reference: `ShellBackdropUiTest`'s cinematic test.
+- A `Flow.debounce` inside a `LaunchedEffect` waits in real time, not on `mainClock`: stepping
+  the clock past it passed on a slow Mac and failed every time on a fast one (NUVIO-BUG-49,
+  2026-12-04). Loop with a real-time deadline: `Thread.sleep(100)`, a 250 ms clock step and
+  `waitForIdle()` until the expected state shows, then step on for the animation that follows.
+  Reference: `ShellBackdropUiTest`'s cinematic test.
 - Reach a Settings page through the rail, `settings_rail_<DesktopSettingsDestination>`. The rail
   and pages are lazy lists: scroll to a row that may be below the fold first
   (`performScrollToNode` on the rail's scrollable node or on `settings_page_list`), as
