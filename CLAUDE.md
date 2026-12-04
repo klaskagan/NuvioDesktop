@@ -3,11 +3,11 @@
 Claude Code does not discover `.agents/skills/` on its own. As `AGENTS.md` says, read
 `.agents/skills/nuvio-project-patterns/SKILL.md` directly before implementing.
 
+Launch the app for review (after a visible desktop change, or when asked to relaunch) with the
+`nuvio-review-launch` skill (`.claude/skills/nuvio-review-launch/SKILL.md`). It stops only your own
+previous app, launches detached through `scripts/gradle-locked.sh` and confirms the process.
 Label every review launch with the task, so it shows "Nuvio · <task>" instead of "MainKt":
-
-```sh
-./gradlew :composeApp:run -Pnuvio.desktop.devName="<short task name>"
-```
+`-Pnuvio.desktop.devName="<short task name>"`.
 
 Add `-Pnuvio.desktop.start=<screen>` to open the changed screen at launch instead of clicking to it:
 `settings/subtitles`, `home/movies`, `search/<text>`, `details/movie/tt0111161`, `favorites`, or a

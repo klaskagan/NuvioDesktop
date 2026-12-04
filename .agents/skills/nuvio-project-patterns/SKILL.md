@@ -97,7 +97,8 @@ match the design".
 - **Visual checks:** computer use with full-screen control (background `app_*` clicks
   don't reach MainKt). Hover and open only: never click Rate stars or ♥ (the strip opens
   under the pointer and saves), Play/Resume, or Watch party (it creates a real party).
-  Close layers with Esc. Every Nuvio dev app is the same `net.java.openjdk.java` bundle, so
+  Close layers by clicking an empty spot or the on-screen Back, never Esc through computer use
+  (see `nuvio-review-launch`). Every Nuvio dev app is the same `net.java.openjdk.java` bundle, so
   computer use may only reach another session's window: front your own by process id
   (`osascript -e 'tell application "System Events" to set frontmost of (first process whose
   unix id is <pid>) to true'`, pid from `ps` with `-Dnuvio.desktop.devName=<task>`), and never
@@ -223,10 +224,10 @@ It applies even when the request only says "match the design".
   4. In the handoff, say what changed in the tracker.
 - **Design changes** (only when the user asks): change the frame in `gen_home.py` first, then build to it. The design doc holds design frames only. Never add build renders or test snapshots; the archived "before" screenshots are the only screenshots. Gaps are text in the tracker.
 - **Visual checks:** computer use with full-screen control (background `app_*` clicks don't reach MainKt).
-  - Run your own instance: `./gradlew :composeApp:run -Pnuvio.desktop.devName="<task>"`.
-  - Capture only your window with `screencapture -l<window id>`.
+  - Run your own instance with the `nuvio-review-launch` skill (`-Pnuvio.desktop.start=home/<tab>`).
+  - Use computer-use screenshots, never `screencapture` (it raises a macOS privacy prompt).
   - Hover, right-click and open only. Never Play/Resume, Remove, Mark watched, Add to library or a row style pick, which all save.
-  - Close layers with Esc; the old Row style dialog needs a click outside.
+  - Close layers by clicking outside them, never Esc through computer use (it can reach Claude and end the turn).
   - If hover never registers in one fixed screen area (clicks still work there), another app's
     window is over it: computer-use screenshots hide other apps, and the Claude app's own floating
     panel (top right, about 520 × 720 pt) caused a false "Home hover dead zone" (26 Nov). List the
@@ -740,9 +741,9 @@ unverified.
 
 When another agent's MainKt is running, background computer use (`app_*`) resolves
 `net.java.openjdk.java` to whichever process it finds first, which may be the other
-agent's window; do not click there. Find your own window id from your process's PID
-(CoreGraphics `CGWindowListCopyWindowInfo`) and capture it read-only with
-`screencapture -x -o -l<windowId> out.png`.
+agent's window, so do not click there. Front your own window by its pid first, as the
+`nuvio-review-launch` skill (`.claude/skills/nuvio-review-launch/SKILL.md`) describes. Never run
+`screencapture`: it raises a macOS privacy prompt.
 
 Android compiles with `./gradlew :composeApp:compileAndroidMain` (the KMP Android-library target);
 there is no `compileDebugKotlinAndroid`. Report a pre-existing Android failure separately from your change.
@@ -753,12 +754,13 @@ reference: corners, padding, alignment, typography, icons, focus, selected rows,
 clipping/scrolling, and loading/empty/error states. Exercise mode switching and
 dismissal if changed. Do not claim visual verification from source inspection.
 
-Label every review launch with the task:
-`./gradlew :composeApp:run -Pnuvio.desktop.devName="<short task name>"` (or
+Launch and relaunch the review app with the `nuvio-review-launch` skill
+(`.claude/skills/nuvio-review-launch/SKILL.md`): it stops only your own previous app, launches
+detached through `scripts/gradle-locked.sh`, and confirms the process and log.
+Label every review launch with the task: `-Pnuvio.desktop.devName="<short task name>"` (or
 `NUVIO_DEV_NAME`). The Dock, Cmd-Tab and menu bar then show "Nuvio · <task>"
 instead of "MainKt", and the window title matches, so concurrent agents' review
-windows are distinguishable. `pkill -f "bin/java.*MainKt"` stops every agent's
-instance: when other tasks are running, stop only your own PID.
+windows are distinguishable. Never `pkill -f MainKt`: it stops every agent's instance.
 
 Open the screen under review at launch with `-Pnuvio.desktop.start=<screen>` (or
 `NUVIO_DEV_START`): `home/<for-you|movies|shows|my-lists>`, `search/<text>`,
@@ -790,10 +792,8 @@ app or trigger TV/network activity as part of an unrelated UI check.
 
 ### QA the desktop player with computer use
 
-1. Run one instance: `pkill -f "bin/java.*MainKt"`, then
-   `./gradlew :composeApp:run -Pnuvio.desktop.devName="<task>"` in the background;
-   wait for a `bin/java.*MainKt` process. Stale windows from earlier launches catch
-   clicks and keys.
+1. Run one instance of your own app with the `nuvio-review-launch` skill (it stops your
+   earlier launch first). Stale windows from earlier launches catch clicks and keys.
 2. Grant computer use for `net.java.openjdk.java` ("MainKt") and request full-screen
    control: background `app_*` clicks/typing do not reach this Compose window.
    Screenshot to confirm MainKt is in front.
