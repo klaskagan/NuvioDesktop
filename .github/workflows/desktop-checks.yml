@@ -2,6 +2,8 @@ name: Desktop checks
 
 # Builds the desktop app and runs its tests on every push to the working
 # branches, so a broken build or test shows up before a release is cut.
+# Two parallel jobs: the unit tests, and the full-app UI tests (real Compose
+# windows, which the macOS runner's logged-in session can open, no Xvfb needed).
 # Runs without secrets: missing keys fall back to empty build constants.
 # Pushes that change only docs, agent guidance or .claude files are skipped.
 # A push that also changes code still runs.
@@ -65,12 +67,16 @@ jobs:
 
       - name: Build and run desktop unit tests
         # desktop-ui-tests.init.gradle gives tests an isolated home and preference
-        # store, one JVM per test class (2 at a time on the 3-core runner). ci-unit-tests.init.gradle skips
-        # the full-screen UI tests until they pass: drop it then to run everything.
+        # store, one JVM per test class (2 at a time on the 3-core runner), and fails a
+        # class still running after 10 minutes. ci-test-split.init.gradle leaves out the
+        # UI test classes: the desktop-ui-tests job runs them.
+        # NUVIO-BUG-45: PluginRuntimeDesktopTest can hang under load. The 10-minute class
+        # watchdog fails it with thread stacks instead of blocking the run.
         run: |
           ./gradlew \
             -I scripts/desktop-ui-tests.init.gradle \
-            -I scripts/ci-unit-tests.init.gradle \
+            -I scripts/ci-test-split.init.gradle \
+            -Pnuvio.ci.tests=unit \
             :composeApp:desktopTest \
             --continue \
             -Pnuvio.uiTests.forks=2 \
@@ -81,7 +87,60 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: desktop-test-reports
+          name: desktop-unit-test-reports
+          path: |
+            composeApp/build/reports/tests/desktopTest/
+            composeApp/build/test-results/desktopTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  desktop-ui-tests:
+    name: Full-app UI tests (macOS arm64)
+    runs-on: macos-15
+    # The 10-minute class watchdog bounds each test class, this bounds the whole job.
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Fetch macOS player runtime
+        run: git lfs pull --include="composeApp/src/desktopMain/native/macos/runtime/arm64/**" --exclude=""
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # The unit job writes the cache, this one only reads it.
+          cache-read-only: true
+
+      - name: Run full-app desktop UI tests
+        # Same isolation as the unit job: own home and preference store per test class,
+        # in-memory fixtures, no secrets and no real account. Each class that runs longer
+        # than 10 minutes fails with its thread stacks (desktop-ui-tests.init.gradle).
+        run: |
+          ./gradlew \
+            -I scripts/desktop-ui-tests.init.gradle \
+            -I scripts/ci-test-split.init.gradle \
+            -Pnuvio.ci.tests=ui \
+            :composeApp:desktopTest \
+            --continue \
+            -Pnuvio.uiTests.forks=2 \
+            --stacktrace \
+            "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g"
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-ui-test-reports
           path: |
             composeApp/build/reports/tests/desktopTest/
             composeApp/build/test-results/desktopTest/

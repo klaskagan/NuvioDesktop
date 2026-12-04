@@ -39,7 +39,7 @@ AGENTS.md
 PERFORMANCE_FINDINGS.md
 scripts/*
 !scripts/desktop-ui-tests.init.gradle
-!scripts/ci-unit-tests.init.gradle
+!scripts/ci-test-split.init.gradle
 !scripts/gradle-locked.sh
 !scripts/create-quality-test-fixtures.sh
 !scripts/tv-handoff/

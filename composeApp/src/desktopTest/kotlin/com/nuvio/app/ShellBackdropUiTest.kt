@@ -118,10 +118,20 @@ class ShellBackdropUiTest {
                 assertEquals(holdingSource, capture("cinematic-slow-metadata").getRGB(240, 280))
 
                 runOnIdle { loading.value = false }
-                // In steps: one long jump fires the clear debounce but not the effect and the 520 ms
-                // crossfade that follow it, so the capture still showed the artwork (about 2.0-2.6 s in).
-                repeat(((BackdropClearDebounceMs + 1500) / 250).toInt()) { mainClock.advanceTimeBy(250); waitForIdle() }
-                val mesh = capture("cinematic-missing-artwork").getRGB(240, 280)
+                // The clear debounce (Flow.debounce) waits in real time, not on mainClock: stepping the
+                // clock alone passed on a slow machine and failed on a fast one (NUVIO-BUG-49). Step the
+                // clock for the effect and the 520 ms crossfade, and let real time pass for the debounce.
+                val clearDeadline = System.currentTimeMillis() + BackdropClearDebounceMs + 8_000
+                var mesh = holdingSource
+                while (mesh == holdingSource && System.currentTimeMillis() < clearDeadline) {
+                    Thread.sleep(100)
+                    mainClock.advanceTimeBy(250)
+                    waitForIdle()
+                    mesh = onRoot().captureToImage().toAwtImage().getRGB(240, 280)
+                }
+                // Let the crossfade finish before the capture that is kept for review.
+                repeat(4) { mainClock.advanceTimeBy(250); waitForIdle() }
+                mesh = capture("cinematic-missing-artwork").getRGB(240, 280)
                 assertNotEquals(mesh, holdingSource)
 
                 runOnIdle { hasDestinationUrl.value = true }

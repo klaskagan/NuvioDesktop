@@ -889,6 +889,13 @@ scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle :composeApp:des
 Drop `--tests` to run the whole desktop suite: classes run in parallel JVMs (3 by default,
 `-Pnuvio.uiTests.forks=N`).
 
+CI (`.github/workflows/desktop-checks.yml`, every push to the working branches) runs the same
+command as two parallel jobs, unit tests and full-app UI tests, split by
+`scripts/ci-test-split.init.gradle` (`-Pnuvio.ci.tests=unit|ui`; a file that drives real Compose
+windows or scenes is a UI test). Locally, don't add the split script: one command runs both halves.
+A new UI test needs no CI change. A class that hangs fails after the 10-minute class watchdog,
+and each job has a `timeout-minutes`.
+
 Each test class runs in its own JVM, and `PerForkHomeAgent` gives that JVM its own home under
 `composeApp/build/tmp/desktopTest/isolated-homes/fork-<pid>`. The homes are wiped when a run
 starts, so a class that changes a stored setting can't change another class's layout (that
@@ -911,9 +918,11 @@ Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
   uses kotlinx-coroutines-test's default. A long full-app flow sets
   `kotlinx.coroutines.test.default_timeout` in its class's companion `init` (each class has its
   own JVM). Reference: `ConfiguredCollectionNavigationTest`.
-- With `mainClock.autoAdvance = false`, one long `advanceTimeBy` fires a debounce but not the
-  effects and animation that follow it. Step the clock (250 ms steps with `waitForIdle()`) past a
-  debounce followed by a crossfade. Reference: `ShellBackdropUiTest`'s cinematic test.
+- A `Flow.debounce` inside a `LaunchedEffect` waits in real time, not on `mainClock`: stepping
+  the clock past it passed on a slow Mac and failed every time on a fast one (NUVIO-BUG-49,
+  2026-12-04). Loop with a real-time deadline: `Thread.sleep(100)`, a 250 ms clock step and
+  `waitForIdle()` until the expected state shows, then step on for the animation that follows.
+  Reference: `ShellBackdropUiTest`'s cinematic test.
 - Reach a Settings page through the rail, `settings_rail_<DesktopSettingsDestination>`. The rail
   and pages are lazy lists: scroll to a row that may be below the fold first
   (`performScrollToNode` on the rail's scrollable node or on `settings_page_list`), as
