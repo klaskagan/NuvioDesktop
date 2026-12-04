@@ -63,7 +63,10 @@ skill is not in the session catalog, read that file directly.
   open for the user's review before handing off. Compilation, automated UI tests,
   screenshots and probe windows do not substitute for this launch. Skip only if
   the user explicitly opts out or a concrete build/runtime blocker prevents it;
-  report that blocker. Run focused tests as appropriate. Do not package a standalone
+  report that blocker. When no app code or resources changed (agent docs, skills,
+  `.claude/` hooks and settings, CI workflows, or `scripts/` and docs the app build
+  does not use), run no build and no launch, and say "no app change, no review
+  launch" in the handoff. Run focused tests as appropriate. Do not package a standalone
   `.app` or DMG unless explicitly requested; never replace the installed app.
 
 ## Bugs and work tracking
