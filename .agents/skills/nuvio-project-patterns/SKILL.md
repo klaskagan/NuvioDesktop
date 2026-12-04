@@ -752,14 +752,17 @@ share Next Episode orchestration, with cancellation guards for late results.
 ## Verify the changed experience
 
 **Every Gradle command goes through `scripts/gradle-locked.sh`** (for example
-`scripts/gradle-locked.sh :composeApp:desktopTest --tests '...'`). It holds the machine-wide
-`/tmp/nuvio-gradle.lock`, so parallel sessions don't compile at once (five at once ran the
-shared Kotlin daemon out of memory), and adds `--max-workers=4`. Never wrap `:composeApp:run`
+`scripts/gradle-locked.sh :composeApp:desktopTest --tests '...'`). It holds one of two
+machine-wide slots (`/tmp/nuvio-gradle.lock` and `.2`, `NUVIO_LOCK_SLOTS` changes the count),
+so at most two sessions compile at once (five at once ran the shared Kotlin daemon out of
+memory), and adds `--max-workers=4`. Commands that compile nothing (`--version`, `tasks`,
+`help`, `properties`, `dependencies` and similar) skip the lock. Never wrap `:composeApp:run`
 in `lockf` yourself: the lock then stays held while the window is open (on 2026-12-03 a Go3
 review window held it 75 minutes and another session's tests waited 48 of them). The wrapper
-compiles under the lock and launches `run` without it. While waiting it prints the holder every
-2 minutes and exits 75 when the holder is a `run` or has held the lock over 30 minutes: report
-that holder to the user instead of retrying. Never stop other sessions' Gradle daemons.
+compiles under the lock and launches `run` without it. While waiting it prints the holders every
+2 minutes and exits 75 when every slot is held by a `run` or for over 45 minutes (a full
+`desktopTest` run takes up to 36): report those holders to the user instead of retrying.
+Never stop other sessions' Gradle daemons.
 
 **New worktrees have no `local.properties`.** It is gitignored, so a fresh
 `.claude/worktrees/<name>` checkout fails every Gradle build at
