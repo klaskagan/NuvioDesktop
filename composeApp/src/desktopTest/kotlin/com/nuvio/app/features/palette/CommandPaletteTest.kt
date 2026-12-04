@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
@@ -29,6 +30,7 @@ import com.nuvio.app.AppKeyboardShortcuts
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.settings.SettingsPage
+import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import org.junit.After
@@ -68,6 +70,26 @@ class CommandPaletteTest {
 
     private fun title(name: String, year: String = "2008") = MetaPreview(id = "tt-$name", type = "movie", name = name, releaseInfo = year)
 
+    // Step 3: what the host passes for the empty field and actions.
+    private fun cw(id: String) = ContinueWatchingItem(
+        parentMetaId = id, parentMetaType = "series", videoId = "$id:2:3", title = id, subtitle = "", imageUrl = null,
+        seasonNumber = 2, episodeNumber = 3, resumePositionMs = 0L, durationMs = 0L, progressFraction = 0.5f,
+    )
+    private var continueWatching = emptyList<PaletteItem>()
+    private var cwItems = emptyList<ContinueWatchingItem>()
+    private var recents = emptyList<PaletteItem>()
+    private var recentSearches = emptyList<String>()
+    private val actions = listOf(
+        PaletteItem("action:switch-profile", "Switch profile", PaletteGroup.Actions, PaletteTarget.Action(PaletteAction.SwitchProfile)),
+        PaletteItem("action:fullscreen", "Enter full screen", PaletteGroup.Actions, PaletteTarget.Action(PaletteAction.ToggleFullscreen), shortcut = listOf("⌃", "⌘", "F")),
+    )
+    private val picked = mutableListOf<PaletteItem>()
+
+    private fun withContinueWatching(vararg ids: String) {
+        cwItems = ids.map { cw(it) }
+        continueWatching = cwItems.map { PaletteItem("cw:${it.parentMetaId}", it.parentMetaId, PaletteGroup.ContinueWatching, PaletteTarget.Resume(it), "S2 E3 · 12m left", still = "", progress = 0.5f, resume = it) }
+    }
+
     private fun SkikoComposeUiTest.showPalette() {
         setContent {
             val clipboard = object : ClipboardManager {
@@ -89,6 +111,12 @@ class CommandPaletteTest {
                             emit(PaletteTitles(titleAnswer(q), finished = true))
                         }
                     },
+                    continueWatching = continueWatching,
+                    actions = actions,
+                    recents = recents,
+                    recentSearches = recentSearches,
+                    annotateTitles = { it.withContinueWatching(cwItems, "in Continue watching") { "Resume S2 E3" } },
+                    onPicked = { picked += it },
                 )
             }
         }
@@ -134,9 +162,13 @@ class CommandPaletteTest {
         key(Key.DirectionRight)
         onNodeWithText("Search movies").assertExists()
         key(Key.DirectionLeft)
+        // ← stops at All instead of wrapping round to Settings.
         key(Key.DirectionLeft)
+        onNodeWithText("Search anything").assertExists()
+        repeat(4) { key(Key.DirectionRight) }
+        // → stops at Settings.
         onNodeWithText("Search settings").assertExists()
-        key(Key.DirectionRight)
+        repeat(3) { key(Key.DirectionLeft) }
         onNodeWithText("Search anything").assertExists()
         // Once ↓ highlights a row, → no longer changes the scope.
         key(Key.DirectionDown)
@@ -306,7 +338,7 @@ class CommandPaletteTest {
 
     @Test fun theSettingsScopeNeverSearchesTitles() = runDesktopComposeUiTest(width = 1360, height = 850) {
         showPalette()
-        key(Key.DirectionLeft)
+        repeat(3) { key(Key.DirectionRight) }
         onNodeWithTag("command_palette_field").performTextInput("sub")
         settle()
         assertTrue(titleQueries.isEmpty())
@@ -320,5 +352,109 @@ class CommandPaletteTest {
         onNode(hasText("Subtitles")).performClick()
         settle()
         assertEquals(listOf<PaletteTarget>(PaletteTarget.SettingsRailPage(SettingsPage.PlaybackSubtitles)), ran)
+    }
+
+    @Test fun theEmptyFieldOffersResumeRecentsAndSearches() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        withContinueWatching("Severance", "Breaking Bad")
+        recents = listOf(goTo[2].copy(key = "recent:goto:favorites", group = PaletteGroup.Recent))
+        recentSearches = listOf("kurosawa")
+        showPalette()
+        onNodeWithText("Continue watching").assertExists()
+        onNodeWithText("Recent").assertExists()
+        onNodeWithText("Recent searches").assertExists()
+        // Nothing highlighted yet: every Continue watching row has the quiet ↵ Resume hint.
+        onAllNodesWithTag("command_palette_resume_hint", useUnmergedTree = true).assertCountEquals(2)
+        onNodeWithText("Scope").assertExists()
+        key(Key.DirectionDown)
+        onNodeWithTag("command_palette_row_cw:Severance").assertIsSelected()
+        onNodeWithTag("command_palette_resume_button", useUnmergedTree = true).assertExists()
+        onAllNodesWithTag("command_palette_resume_hint", useUnmergedTree = true).assertCountEquals(1)
+        key(Key.Enter)
+        assertEquals(listOf<PaletteTarget>(PaletteTarget.Resume(cwItems[0])), ran)
+        // Resume is not a recent pick.
+        assertTrue(picked.mapNotNull { it.toRecentPick() }.isEmpty())
+    }
+
+    @Test fun aRecentSearchChipPutsItsQueryBackAndArrowsWalkTheChips() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        recentSearches = listOf("kurosawa", "dune")
+        showPalette()
+        key(Key.DirectionDown)
+        onNodeWithTag("command_palette_chip_kurosawa").assertIsSelected()
+        key(Key.DirectionRight)
+        onNodeWithTag("command_palette_chip_dune").assertIsSelected()
+        // → stops at the last chip, it never changes the scope.
+        key(Key.DirectionRight)
+        onNodeWithTag("command_palette_chip_dune").assertIsSelected()
+        onNodeWithText("Search anything").assertExists()
+        key(Key.Enter)
+        onNodeWithTag("command_palette_field").assertTextEquals("dune")
+        assertTrue(state.isOpen)
+        onNodeWithTag("command_palette_field").performTextClearance()
+        settle()
+        onNodeWithTag("command_palette_chip_kurosawa").performClick()
+        settle()
+        onNodeWithTag("command_palette_field").assertTextEquals("kurosawa")
+    }
+
+    @Test fun theLastQueryLeadsTheChipsWhenCommandKReopens() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        recentSearches = listOf("kurosawa")
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput("the bear")
+        settle()
+        escape()
+        escape()
+        assertFalse(state.isOpen)
+        runOnIdle { state.open() }
+        settle()
+        // Esc reset the field: it opens empty, the query is one chip away.
+        onNodeWithTag("command_palette_field").assertTextEquals("")
+        key(Key.DirectionDown)
+        onNodeWithTag("command_palette_chip_the bear").assertIsSelected()
+        onNodeWithTag("command_palette_chip_kurosawa").assertExists()
+    }
+
+    @Test fun actionsRunAtOnceAndAGreaterThanSignListsOnlyThem() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput(">")
+        settle()
+        onNodeWithText("Actions").assertExists()
+        onNodeWithTag("command_palette_row_goto:home").assertDoesNotExist()
+        onNodeWithTag("command_palette_row_action:fullscreen").assertExists()
+        // ">" never asks the addons for titles.
+        assertTrue(titleQueries.isEmpty())
+        onNodeWithTag("command_palette_field").performTextInput("full")
+        settle()
+        onNodeWithTag("command_palette_row_action:fullscreen").assertIsSelected()
+        key(Key.Enter)
+        assertEquals(listOf<PaletteTarget>(PaletteTarget.Action(PaletteAction.ToggleFullscreen)), ran)
+        assertFalse(state.isOpen)
+        // Actions are not recent picks.
+        assertTrue(picked.mapNotNull { it.toRecentPick() }.isEmpty())
+    }
+
+    @Test fun commandEnterResumesATitleInContinueWatchingAndPicksAreRecorded() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        withContinueWatching("tt-Dark 1")
+        titleAnswer = { listOf(title("Dark 1"), title("Dark 2")) }
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput("dark")
+        settle()
+        onNodeWithText("2008 · Film · in Continue watching").assertExists()
+        onNodeWithTag("command_palette_resume_title", useUnmergedTree = true).assertExists()
+        onNodeWithTag("command_palette_field").performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        settle()
+        assertEquals(listOf<PaletteTarget>(PaletteTarget.Resume(cwItems[0])), ran)
+
+        // A title not in Continue watching: ⌘↵ does nothing, ↵ opens Details and is a recent pick.
+        ran.clear()
+        runOnIdle { state.open() }
+        settle()
+        onNodeWithTag("command_palette_field").performTextInput("dark 2")
+        settle()
+        onNodeWithTag("command_palette_field").performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        settle()
+        assertTrue(ran.isEmpty())
+        key(Key.Enter)
+        assertEquals(listOf<PaletteTarget>(PaletteTarget.Title(title("Dark 2"))), ran)
+        assertEquals(listOf("Dark 2"), picked.mapNotNull { it.toRecentPick() }.map { it.label }.takeLast(1))
     }
 }

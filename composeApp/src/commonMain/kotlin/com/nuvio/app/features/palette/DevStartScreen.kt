@@ -23,12 +23,15 @@ internal sealed interface DevStartScreen {
 
     /** An app link (`nuvio://…`), handled like one opened from outside: Details, Downloads, Party. */
     data class AppUrl(val url: String) : DevStartScreen
+
+    /** The ⌘K palette itself, open over Home. */
+    data object OpenPalette : DevStartScreen
 }
 
 /** What a start screen spec may say, for the message shown when it matches nothing. */
 internal const val DevStartScreenHelp =
     "home, home/<for-you|movies|shows|my-lists>, search, search/<text>, library, calendar, history, " +
-        "favorites, downloads, settings, settings/<page>, details/<movie|series>/<id>, or a nuvio:// link"
+        "favorites, downloads, settings, settings/<page>, details/<movie|series>/<id>, palette, or a nuvio:// link"
 
 /**
  * Reads a start screen spec. Words are matched without case, spaces, dashes or underscores, and a
@@ -53,6 +56,7 @@ internal fun parseDevStartScreen(spec: String): DevStartScreen? {
         "search" -> if (rest.isEmpty()) palette(PaletteTarget.Tab(AppScreenTab.Search))
             else DevStartScreen.Search(rest.joinToString("/"))
         "downloads" -> if (rest.isEmpty()) palette(PaletteTarget.Downloads) else null
+        "palette", "commandpalette" -> if (rest.isEmpty()) DevStartScreen.OpenPalette else null
         "settings" -> when (rest.size) {
             0 -> palette(PaletteTarget.Tab(AppScreenTab.Settings))
             1 -> settingsPageNamed(rest[0])?.let { palette(PaletteTarget.SettingsRailPage(it)) }

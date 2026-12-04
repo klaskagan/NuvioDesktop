@@ -626,7 +626,13 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   when keyboard navigation is on. The palette claims ↑ ↓ ← → Enter Tab ⌘⌫ through
   `AppKeyboardShortcuts.claimModalKeys` (checked first in `PlatformKeyboardNavigation.desktop.kt`) and the
   field's `onPreviewKeyEvent` (the path UI tests use). Esc goes through `OverlayEscapeHandler`: clear, then close.
-- **Tests:** `CommandPaletteModelsTest`, `CommandPaletteTest` (no isolation needed).
+- **Empty field and actions (step 3):** Continue watching rows come from `HomeContinueWatchingSnapshot`, which
+  HomeScreen publishes (Home's own list, never recomputed); Resume runs MainAppContent's `openContinueWatching`.
+  Recent picks are per profile in `PaletteRecentsRepository` (bound to the profile it loaded, last 5). Recent
+  searches are Search's `SearchHistoryRepository` plus the palette's last query as the first chip. Actions run
+  the app's own handlers (profile switcher, updater, `toggleFullscreenAction`). Only Continue watching items get
+  Resume. `-Pnuvio.desktop.start=palette` opens the palette at launch.
+- **Tests:** `CommandPaletteModelsTest`, `CommandPaletteStep3ModelsTest`, `CommandPaletteTest` (no isolation needed).
 
 ## Integrate state and behavior
 

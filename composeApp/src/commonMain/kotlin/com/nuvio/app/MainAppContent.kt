@@ -619,7 +619,7 @@ internal fun MainAppContent(
     LaunchedEffect(Unit) {
         AppKeyboardShortcuts.commandPaletteRequests.collect {
             when {
-                commandPalette.isOpen -> commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle, "")
+                commandPalette.isOpen -> commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle)
                 // Not available during playback (v1).
                 desktopHistory == null || navController.currentRoute is PlayerRoute -> Unit
                 else -> commandPalette.open()
@@ -627,7 +627,7 @@ internal fun MainAppContent(
         }
     }
     LaunchedEffect(currentRoute) {
-        if (currentRoute is PlayerRoute) commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle, "")
+        if (currentRoute is PlayerRoute) commandPalette.close(com.nuvio.app.features.palette.PaletteDismissal.Toggle)
     }
 
     LaunchedEffect(Unit) {
@@ -2944,6 +2944,17 @@ internal fun MainAppContent(
                         }
                         // Details, the way a Search result opens (server library items open their collection).
                         is com.nuvio.app.features.palette.PaletteTarget.Title -> navController.openPreview(target.meta)
+                        // Resume, exactly as the Continue watching card's Resume.
+                        is com.nuvio.app.features.palette.PaletteTarget.Resume -> openContinueWatching(target.item, false, false)
+                        is com.nuvio.app.features.palette.PaletteTarget.Action -> when (target.action) {
+                            com.nuvio.app.features.palette.PaletteAction.SwitchProfile -> onSwitchProfile()
+                            com.nuvio.app.features.palette.PaletteAction.CheckForUpdates ->
+                                appUpdaterController.checkForUpdates(force = true, showNoUpdateFeedback = true)
+                            com.nuvio.app.features.palette.PaletteAction.ToggleFullscreen ->
+                                com.nuvio.app.core.ui.toggleFullscreenAction()
+                        }
+                        // Chips fill the field inside the palette and never reach here.
+                        is com.nuvio.app.features.palette.PaletteTarget.Query -> Unit
                     }
                 }
                 fun searchEverything(query: String, scope: com.nuvio.app.features.palette.PaletteScope) {
@@ -2963,6 +2974,7 @@ internal fun MainAppContent(
                         is com.nuvio.app.features.palette.DevStartScreen.Search ->
                             searchEverything(start.query, com.nuvio.app.features.palette.PaletteScope.All)
                         is com.nuvio.app.features.palette.DevStartScreen.AppUrl -> handleAppUrl(start.url)
+                        com.nuvio.app.features.palette.DevStartScreen.OpenPalette -> commandPalette.open()
                         null -> NuvioToastController.show(
                             "Unknown start screen \"$spec\". Use ${com.nuvio.app.features.palette.DevStartScreenHelp}",
                         )
@@ -2976,6 +2988,7 @@ internal fun MainAppContent(
                     onRun = ::runPaletteTarget,
                     onSearchEverything = ::searchEverything,
                     modifier = Modifier.zIndex(18f),
+                    profileId = profileState.activeProfile?.profileIndex ?: 1,
                 )
             }
 

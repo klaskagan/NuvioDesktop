@@ -8,6 +8,7 @@ import com.nuvio.app.features.search.SearchTitleType
 import com.nuvio.app.features.search.releaseYear
 import com.nuvio.app.features.settings.SettingsPage
 import com.nuvio.app.features.settings.SettingsSearchTarget
+import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 
 /*
  * The ⌘K command palette (Command palette design, https://claude.ai/artifact/3rhoCagjMPftqFKW4oWKNL).
@@ -19,8 +20,9 @@ import com.nuvio.app.features.settings.SettingsSearchTarget
 internal enum class PaletteScope {
     All, Movies, Shows, Settings;
 
-    fun next(): PaletteScope = entries[(ordinal + 1) % entries.size]
-    fun previous(): PaletteScope = entries[(ordinal - 1 + entries.size) % entries.size]
+    /** → stops at Settings and ← at All: no wrapping round (owner, 2 Dec 2026). */
+    fun next(): PaletteScope = entries[(ordinal + 1).coerceAtMost(entries.lastIndex)]
+    fun previous(): PaletteScope = entries[(ordinal - 1).coerceAtLeast(0)]
 
     /** The title type a search in this scope asks for (null: both). */
     val titleType: SearchTitleType?
@@ -34,8 +36,14 @@ internal enum class PaletteScope {
     val searchesTitles: Boolean get() = this != Settings
 }
 
-/** Result groups, in the order they show (design "Typing · mixed results"). */
-internal enum class PaletteGroup { TopHit, Titles, GoTo, Settings, Actions }
+/**
+ * Result groups. Typed: Top hit, Titles, Go to, Settings, Actions (design "Typing · mixed results").
+ * Empty field: Continue watching, Recent, Recent searches (design "Palette · open").
+ */
+internal enum class PaletteGroup { TopHit, ContinueWatching, Titles, GoTo, Settings, Actions, Recent, RecentSearches }
+
+/** What an action row does (design "Actions"). Each runs at once and closes the palette. */
+internal enum class PaletteAction { SwitchProfile, CheckForUpdates, ToggleFullscreen }
 
 internal sealed interface PaletteTarget {
     data class Tab(val tab: AppScreenTab) : PaletteTarget
@@ -48,6 +56,11 @@ internal sealed interface PaletteTarget {
     data class Setting(val target: SettingsSearchTarget) : PaletteTarget
     /** A title from Search: opens its Details. */
     data class Title(val meta: MetaPreview) : PaletteTarget
+    /** A Continue watching item: resumes playback the way Home's card does. */
+    data class Resume(val item: ContinueWatchingItem) : PaletteTarget
+    data class Action(val action: PaletteAction) : PaletteTarget
+    /** A recent search chip: puts the query back in the field, the palette stays open. */
+    data class Query(val text: String) : PaletteTarget
 }
 
 internal data class PaletteItem(
@@ -61,6 +74,15 @@ internal data class PaletteItem(
     val keywords: String = "",
     /** A title's poster, shown instead of [icon]. */
     val poster: String? = null,
+    /** A Continue watching still (64 × 36 with a progress bar), shown instead of [icon]. */
+    val still: String? = null,
+    val progress: Float? = null,
+    /** The Continue watching item behind this row: Resume on its row, ⌘↵ on a title row. */
+    val resume: ContinueWatchingItem? = null,
+    /** The resume label on a title row, "S3 E2" (design "Typing · titles"). */
+    val resumeLabel: String? = null,
+    /** Keys an action already has, shown on its row so the palette teaches them. */
+    val shortcut: List<String> = emptyList(),
 )
 
 /** [loading]: the Titles group while its search runs, drawn as placeholder rows (design "Loading titles"). */
@@ -102,6 +124,64 @@ internal fun MetaPreview.toPaletteItem(filmLabel: String, seriesLabel: String): 
 
 internal const val PaletteGoToLimit = 4
 internal const val PaletteSettingsLimit = 6
+internal const val PaletteActionsLimit = 5
+
+/** Empty field: the top 3 of Continue watching, the last 5 picks, and up to 4 recent searches. */
+internal const val PaletteContinueWatchingLimit = 3
+internal const val PaletteRecentLimit = 5
+internal const val PaletteRecentSearchLimit = 4
+
+/** ">" first shows only actions (design "Actions"). */
+internal const val PaletteActionsPrefix = '>'
+
+/**
+ * The empty field in All (design "Palette · open"): Continue watching, Recent and Recent searches.
+ * [lastQuery] leads the chips. A profile with none of these gets the Go to places instead, so the
+ * panel is never blank. Other scopes start empty: their placeholder says what they search.
+ */
+internal fun buildPaletteEmptySections(
+    scope: PaletteScope,
+    continueWatching: List<PaletteItem>,
+    recents: List<PaletteItem>,
+    recentSearches: List<String>,
+    lastQuery: String?,
+    goTo: List<PaletteItem>,
+): List<PaletteSection> {
+    if (scope != PaletteScope.All) return emptyList()
+    val chips = (listOfNotNull(lastQuery?.trim()?.takeIf { it.isNotEmpty() }) + recentSearches.map { it.trim() })
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+        .take(PaletteRecentSearchLimit)
+        .map { PaletteItem("search:$it", it, PaletteGroup.RecentSearches, PaletteTarget.Query(it)) }
+    val sections = listOfNotNull(
+        continueWatching.take(PaletteContinueWatchingLimit).takeIf { it.isNotEmpty() }?.let { PaletteSection(PaletteGroup.ContinueWatching, it) },
+        recents.take(PaletteRecentLimit).takeIf { it.isNotEmpty() }?.let { PaletteSection(PaletteGroup.Recent, it) },
+        chips.takeIf { it.isNotEmpty() }?.let { PaletteSection(PaletteGroup.RecentSearches, it) },
+    )
+    return sections.ifEmpty { listOf(PaletteSection(PaletteGroup.GoTo, goTo.filter { it.target !is PaletteTarget.Folder })) }
+}
+
+/**
+ * Title rows of shows and films in Continue watching say so and carry its item, so ⌘↵ resumes
+ * (design "Typing · titles"). Other titles are left as they are: only Continue watching resumes.
+ */
+internal fun List<PaletteItem>.withContinueWatching(
+    continueWatching: List<ContinueWatchingItem>,
+    inContinueWatching: String,
+    resumeLabel: (ContinueWatchingItem) -> String,
+): List<PaletteItem> {
+    if (continueWatching.isEmpty()) return this
+    val byId = continueWatching.groupBy { it.parentMetaId }.mapValues { it.value.first() }
+    return map { item ->
+        val meta = (item.target as? PaletteTarget.Title)?.meta ?: return@map item
+        val resume = byId[meta.id] ?: return@map item
+        item.copy(
+            subtitle = listOfNotNull(item.subtitle?.takeIf { it.isNotBlank() }, inContinueWatching).joinToString(" · "),
+            resume = resume,
+            resumeLabel = resumeLabel(resume),
+        )
+    }
+}
 
 /**
  * How well [query] matches an item: exact name, then prefix, then a word start, then anywhere in
@@ -142,8 +222,19 @@ internal fun buildPaletteSections(
     settingsMatches: List<PaletteItem>,
     titles: List<PaletteItem> = emptyList(),
     titlesLoading: Boolean = false,
+    actions: List<PaletteItem> = emptyList(),
 ): List<PaletteSection> {
     if (query.isBlank()) return emptyList()
+    // ">" first: actions only, the rest of the text filters them.
+    if (query.trimStart().startsWith(PaletteActionsPrefix)) {
+        if (scope != PaletteScope.All) return emptyList()
+        val rest = query.trimStart().drop(1).trim()
+        val rows = if (rest.isEmpty()) actions else actions
+            .mapIndexedNotNull { index, item -> paletteMatchScore(item.label, rest, item.keywords)?.let { Triple(item, it, index) } }
+            .sortedWith(compareByDescending<Triple<PaletteItem, Int, Int>> { it.second }.thenBy { it.third })
+            .map { it.first }
+        return listOfNotNull(rows.takeIf { it.isNotEmpty() }?.let { PaletteSection(PaletteGroup.Actions, it) })
+    }
     fun ranked(items: List<PaletteItem>, limit: Int, keepUnmatched: Boolean = false) = items
         .mapIndexedNotNull { index, item ->
             // A setting found through its page ("Watch › Subtitles") ranks above one found only
@@ -167,10 +258,11 @@ internal fun buildPaletteSections(
     } else emptyList()
     val goToRows = if (showLocal) ranked(goTo, PaletteGoToLimit) else emptyList()
     val settingRows = if (showSettings) ranked(settingsMatches, PaletteSettingsLimit, keepUnmatched = true) else emptyList()
+    val actionRows = if (showLocal) ranked(actions, PaletteActionsLimit) else emptyList()
 
     // Top hit: exact or prefix matches only, so a weak letters-in-order hit never leads. Ties go to
     // places, then settings, then titles (a page named like the query beats a film called that).
-    val topHit = (goToRows + settingRows + titleRows)
+    val topHit = (goToRows + settingRows + actionRows + titleRows)
         .filter { it.second >= 600 }
         .maxByOrNull { it.second }
         ?.first
@@ -187,6 +279,7 @@ internal fun buildPaletteSections(
         titlesSection,
         group(PaletteGroup.GoTo, goToRows),
         group(PaletteGroup.Settings, settingRows),
+        group(PaletteGroup.Actions, actionRows),
     )
 }
 

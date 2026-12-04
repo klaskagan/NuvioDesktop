@@ -330,7 +330,7 @@ private fun cwWidePlot(item: ContinueWatchingItem): String? {
 
 /** Time left (“22m left”, “2h 31m left”); Trakt progress with no runtime shows “n% watched”. */
 @Composable
-private fun cwRightLabel(item: ContinueWatchingItem): String {
+internal fun cwRightLabel(item: ContinueWatchingItem): String {
     if (item.progressFraction > 0f) {
         val remaining = cwRemainingMs(item)
             ?: return stringResource(Res.string.home_continue_watching_watched, "${(item.progressFraction * 100f).roundToInt().coerceIn(1, 99)}%")

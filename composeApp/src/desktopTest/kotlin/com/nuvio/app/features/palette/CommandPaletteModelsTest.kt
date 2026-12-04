@@ -106,9 +106,11 @@ class CommandPaletteModelsTest {
         assertTrue(!SearchTitleType.Shows.matches("Movie"))
     }
 
-    @Test fun scopesWrapBothWays() {
+    @Test fun scopesStopAtTheEnds() {
         assertEquals(PaletteScope.Movies, PaletteScope.All.next())
-        assertEquals(PaletteScope.All, PaletteScope.Settings.next())
-        assertEquals(PaletteScope.Settings, PaletteScope.All.previous())
+        assertEquals(PaletteScope.Settings, PaletteScope.Shows.next())
+        assertEquals(PaletteScope.Settings, PaletteScope.Settings.next())
+        assertEquals(PaletteScope.Shows, PaletteScope.Settings.previous())
+        assertEquals(PaletteScope.All, PaletteScope.All.previous())
     }
 }

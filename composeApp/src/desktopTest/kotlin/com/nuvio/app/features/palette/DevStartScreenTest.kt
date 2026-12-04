@@ -37,6 +37,12 @@ class DevStartScreenTest {
         assertEquals(DevStartScreen.AppUrl("nuvio://downloads"), parseDevStartScreen("nuvio://downloads"))
     }
 
+    @Test fun paletteOpensThePaletteItself() {
+        assertEquals(DevStartScreen.OpenPalette, parseDevStartScreen("palette"))
+        assertEquals(DevStartScreen.OpenPalette, parseDevStartScreen("command-palette"))
+        assertNull(parseDevStartScreen("palette/extra"))
+    }
+
     @Test fun specsThatNameNothingAreRefused() {
         listOf("", "  ", "nowhere", "home/nowhere", "details/movie", "details/person/1", "library/extra").forEach {
             assertNull(parseDevStartScreen(it), it)

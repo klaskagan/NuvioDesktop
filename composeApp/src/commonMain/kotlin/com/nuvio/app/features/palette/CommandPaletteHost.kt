@@ -2,6 +2,10 @@ package com.nuvio.app.features.palette
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
@@ -28,6 +32,15 @@ import kotlinx.coroutines.flow.map
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.StreamingCollection
 import com.nuvio.app.features.home.HomeTab
+import com.nuvio.app.features.home.HomeContinueWatchingSnapshot
+import com.nuvio.app.features.home.components.continueWatchingCardArtworkUrl
+import com.nuvio.app.features.home.components.cwMetaLine
+import com.nuvio.app.features.home.components.cwRightLabel
+import com.nuvio.app.features.search.SearchHistoryRepository
+import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.continueWatchingItemKey
+import com.nuvio.app.core.ui.isFullscreenActionActive
+import com.nuvio.app.core.ui.isFullscreenActionSupported
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.settings.SettingsSearchTarget
 import com.nuvio.app.features.settings.desktop.desktopDestination
@@ -52,9 +65,45 @@ internal fun CommandPaletteHost(
     onRun: (PaletteTarget) -> Unit,
     onSearchEverything: (query: String, scope: PaletteScope) -> Unit,
     modifier: Modifier = Modifier,
+    /** The profile Home's Continue watching must belong to (Home's own profile index). */
+    profileId: Int,
+    checkForUpdatesAvailable: Boolean = AppFeaturePolicy.inAppUpdaterEnabled,
 ) {
     if (!state.visibility.currentState && !state.visibility.targetState) return
     val goTo = rememberGoToItems(historyAvailable, favoritesAvailable)
+    // Continue watching: the list Home shows, never a second one.
+    val shelf by HomeContinueWatchingSnapshot.shelf.collectAsStateWithLifecycle()
+    val continueWatchingItems = shelf?.takeIf { it.profileId == profileId }?.items.orEmpty()
+    val continueWatching = continueWatchingItems.take(PaletteContinueWatchingLimit).map { item ->
+        val meta = cwMetaLine(item)
+        val left = cwRightLabel(item)
+        PaletteItem(
+            key = "cw:${continueWatchingItemKey(item)}",
+            label = item.title,
+            group = PaletteGroup.ContinueWatching,
+            target = PaletteTarget.Resume(item),
+            subtitle = listOf(meta, left).filter { it.isNotBlank() }.joinToString(" · "),
+            still = item.continueWatchingCardArtworkUrl(useEpisodeThumbnails = true, preferBackdropForNextUp = false).orEmpty(),
+            progress = item.progressFraction,
+            resume = item,
+        )
+    }
+    val actions = rememberActionItems(continueWatchingItems.firstOrNull(), checkForUpdatesAvailable)
+    val inContinueWatching = stringResource(Res.string.palette_in_continue_watching)
+    val resumeText = stringResource(Res.string.action_resume)
+    // "Resume S3 E2" for an episode, "Resume" for a film (design "Typing · titles").
+    val resumeLabels = continueWatchingItems.distinctBy { it.parentMetaId }.associate { item ->
+        val season = item.seasonNumber
+        val episode = item.episodeNumber
+        item.parentMetaId to if (season == null || episode == null) resumeText
+        else stringResource(Res.string.palette_resume_episode, stringResource(Res.string.streams_episode_badge, season, episode))
+    }
+    val annotateTitles: (List<PaletteItem>) -> List<PaletteItem> = { titles ->
+        titles.withContinueWatching(continueWatchingItems, inContinueWatching) { resumeLabels[it.parentMetaId] ?: resumeText }
+    }
+    // Recent picks, per profile: shown as the row looked, places and pages resolved live.
+    val savedPicks by remember { PaletteRecentsRepository.picks() }.collectAsStateWithLifecycle()
+    val recentSearches by remember { SearchHistoryRepository.ensureLoaded(); SearchHistoryRepository.uiState }.collectAsStateWithLifecycle()
     val partyAvailable by PartyRepository.available.collectAsStateWithLifecycle()
     val destinations = remember(partyAvailable) {
         desktopSettingsDestinations(profilesAvailable = true, watchPartyAvailable = partyAvailable)
@@ -76,10 +125,34 @@ internal fun CommandPaletteHost(
             )
         }
     }
+    val recents = remember(savedPicks, goTo, railItems) {
+        val live = (goTo + railItems).associateBy { it.key }
+        savedPicks.mapNotNull { pick ->
+            val target = pick.target() ?: return@mapNotNull null
+            val known = live[pick.key]
+            // A folder or page that no longer exists drops out.
+            if (known == null && (target is PaletteTarget.Folder || target is PaletteTarget.Tab || target is PaletteTarget.HomeSection)) return@mapNotNull null
+            (known ?: PaletteItem(
+                key = pick.key,
+                label = pick.label,
+                group = PaletteGroup.Recent,
+                target = target,
+                subtitle = pick.subtitle,
+                icon = (target as? PaletteTarget.Setting)?.let { (it.target as? SettingsSearchTarget.Page)?.page?.icon },
+                poster = pick.poster,
+            )).copy(key = "recent:${pick.key}", group = PaletteGroup.Recent)
+        }
+    }
     CommandPalette(
         state = state,
         surface = surface,
         goTo = goTo,
+        continueWatching = continueWatching,
+        actions = actions,
+        recents = recents,
+        recentSearches = recentSearches,
+        annotateTitles = annotateTitles,
+        onPicked = PaletteRecentsRepository::record,
         settingsItems = { query ->
             if (query.isBlank()) emptyList() else {
                 // The one registry, filtered exactly like Settings search.
@@ -138,6 +211,40 @@ private fun paletteTitleSearch(query: String, scope: PaletteScope): Flow<Palette
         .distinctUntilChanged()
         .flatMapLatest { addons -> SearchRepository.searchTitles(query, addons, scope.titleType) }
         .map { state -> PaletteTitles(state.results, finished = !state.isLoading) }
+}
+
+/**
+ * Actions (design "Actions"): Resume the latest Continue watching item, Switch profile, Check for
+ * updates and full screen. Each runs at once through the app's own handler. The full-screen row
+ * shows the window's own shortcut.
+ */
+@Composable
+private fun rememberActionItems(latest: ContinueWatchingItem?, checkForUpdatesAvailable: Boolean): List<PaletteItem> {
+    val resumeLatest = latest?.let { stringResource(Res.string.palette_action_resume, it.title) }
+    val resumeSub = latest?.let { item -> listOf(cwMetaLine(item), cwRightLabel(item)).filter { it.isNotBlank() }.joinToString(" · ") }
+    val switchProfile = stringResource(Res.string.palette_action_switch_profile)
+    val switchProfileSub = stringResource(Res.string.palette_action_switch_profile_sub)
+    val checkUpdates = stringResource(Res.string.palette_action_check_updates)
+    val fullscreen = isFullscreenActionSupported
+    val fullscreenOn = if (fullscreen) isFullscreenActionActive() else false
+    val fullscreenLabel = stringResource(if (fullscreenOn) Res.string.palette_action_exit_full_screen else Res.string.palette_action_enter_full_screen)
+    return remember(latest, resumeLatest, resumeSub, switchProfile, checkUpdates, fullscreenLabel, checkForUpdatesAvailable) {
+        buildList {
+            if (latest != null && resumeLatest != null) add(
+                PaletteItem("action:resume", resumeLatest, PaletteGroup.Actions, PaletteTarget.Resume(latest), resumeSub, Icons.Rounded.PlayArrow),
+            )
+            add(PaletteItem("action:switch-profile", switchProfile, PaletteGroup.Actions, PaletteTarget.Action(PaletteAction.SwitchProfile), switchProfileSub, Icons.Rounded.Groups, keywords = "profile user account"))
+            if (checkForUpdatesAvailable) add(
+                PaletteItem("action:updates", checkUpdates, PaletteGroup.Actions, PaletteTarget.Action(PaletteAction.CheckForUpdates), icon = Icons.Rounded.CloudDownload, keywords = "update version"),
+            )
+            if (fullscreen) add(
+                PaletteItem(
+                    "action:fullscreen", fullscreenLabel, PaletteGroup.Actions, PaletteTarget.Action(PaletteAction.ToggleFullscreen),
+                    icon = Icons.Rounded.Fullscreen, keywords = "fullscreen full screen window", shortcut = paletteFullscreenShortcut,
+                ),
+            )
+        }
+    }
 }
 
 @Composable

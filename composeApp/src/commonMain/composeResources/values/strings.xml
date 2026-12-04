@@ -3614,4 +3614,15 @@
     <string name="palette_more_title_one">1 more title in Search</string>
     <string name="palette_hint_copy_title">Copy title</string>
     <string name="palette_hint_copied">Copied</string>
+    <string name="palette_group_continue_watching">Continue watching</string>
+    <string name="palette_group_recent">Recent</string>
+    <string name="palette_group_recent_searches">Recent searches</string>
+    <string name="palette_in_continue_watching">in Continue watching</string>
+    <string name="palette_resume_episode">Resume %1$s</string>
+    <string name="palette_action_resume">Resume %1$s</string>
+    <string name="palette_action_switch_profile">Switch profile</string>
+    <string name="palette_action_switch_profile_sub">Opens the profile switcher</string>
+    <string name="palette_action_check_updates">Check for updates</string>
+    <string name="palette_action_enter_full_screen">Enter full screen</string>
+    <string name="palette_action_exit_full_screen">Exit full screen</string>
 </resources>

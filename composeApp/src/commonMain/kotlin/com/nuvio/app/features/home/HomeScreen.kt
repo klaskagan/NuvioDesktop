@@ -670,6 +670,15 @@ fun HomeScreen(
         )
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
+    // The ⌘K palette offers Resume on this same list (Command palette design "Palette · open").
+    LaunchedEffect(activeProfileId, continueWatchingItems, continueWatchingPreferences.isVisible) {
+        if (isDesktop) {
+            HomeContinueWatchingSnapshot.publish(
+                activeProfileId,
+                if (continueWatchingPreferences.isVisible) continueWatchingItems else emptyList(),
+            )
+        }
+    }
 
     LaunchedEffect(activeProfileId) {
         hasUserScrolledContinueWatching = false
