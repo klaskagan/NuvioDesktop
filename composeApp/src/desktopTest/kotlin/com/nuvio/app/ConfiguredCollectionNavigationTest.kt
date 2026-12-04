@@ -23,6 +23,16 @@ import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class ConfiguredCollectionNavigationTest {
+    companion object {
+        init {
+            // Each test walks Home → folder → paginated grid → details and back over a local server,
+            // about 80 s while the suite runs three test JVMs at once. runDesktopComposeUiTest's outer
+            // runTest ignores testTimeout and stops at kotlinx-coroutines-test's 60 s default, which it
+            // reads once per JVM (and every test class has its own JVM).
+            System.setProperty("kotlinx.coroutines.test.default_timeout", "3m")
+        }
+    }
+
     @Test fun homeToDecadePaginatesAndRestoresAfterMovieDetails() = runDesktopComposeUiTest(width = 1440, height = 1000) {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
         assertNull(java.util.prefs.Preferences.userRoot().node("nuvio-isolation-probe").get("value", null))
@@ -90,10 +100,15 @@ class ConfiguredCollectionNavigationTest {
             onNodeWithText("Row style").performClick()
             onNodeWithText("Numbered ranking").performClick()
             onNodeWithContentDescription("Rank 1", useUnmergedTree = true).assertIsDisplayed()
+            // Picking Numbered ranking starts at its medium size (Ranking S/M/L).
             assertEquals(
-                com.nuvio.app.features.home.HomeRowStyle.NumberedRanking,
+                com.nuvio.app.features.home.HomeRowStyle.NumberedRankingMedium,
                 HomeCatalogSettingsRepository.uiState.value.rowStyles[shelfKey],
             )
+            // A style with sizes keeps the panel open on its size switch: a click outside closes it.
+            onAllNodes(isRoot()).onFirst().performMouseInput { click(androidx.compose.ui.geometry.Offset(1300f, 950f)) }
+            waitForIdle()
+            onNodeWithTag("home_row_style_picker").assertDoesNotExist()
             onNodeWithText("Popular movies - Movies").performClick()
             waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("catalog_grid").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("home_see_all_page").assertIsDisplayed()

@@ -896,6 +896,27 @@ user (2026-12-03, worse with one JVM per class). Keep it. Check: during a run,
 window (`*LiveTest`) stay opt-in behind their environment variable. A class running longer than
 10 minutes prints its thread stacks and fails (`-Pnuvio.uiTests.classTimeoutMin=N`, 0 = off).
 
+Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
+- The app's own update check is off under the isolation flag (`AppUpdaterPlatform.isSupported`
+  on desktop). Before, a found GitHub release put an "Update available" banner over the window
+  and moved every page down 68 dp, so layout asserts depended on the network
+  (`Go3IntegrationTest`'s backdrop height).
+- `runDesktopComposeUiTest(testTimeout = …)` doesn't lift the 60 s limit: its outer `runTest`
+  uses kotlinx-coroutines-test's default. A long full-app flow sets
+  `kotlinx.coroutines.test.default_timeout` in its class's companion `init` (each class has its
+  own JVM). Reference: `ConfiguredCollectionNavigationTest`.
+- With `mainClock.autoAdvance = false`, one long `advanceTimeBy` fires a debounce but not the
+  effects and animation that follow it. Step the clock (250 ms steps with `waitForIdle()`) past a
+  debounce followed by a crossfade. Reference: `ShellBackdropUiTest`'s cinematic test.
+- Reach a Settings page through the rail, `settings_rail_<DesktopSettingsDestination>`. The rail
+  and pages are lazy lists: scroll to a row that may be below the fold first
+  (`performScrollToNode` on the rail's scrollable node or on `settings_page_list`), as
+  `Go3IntegrationTest` does. Old category names (Media, Playback, Layout) no longer exist.
+- Redesigned Details shows the overview twice (board and Details tab): match it with
+  `onAllNodesWithText(…).onFirst()`.
+- A date-driven test must not depend on today's month: test the edge with a fixed date
+  (`AgendaToolbarUiTest.titleKeepsItsWidthAcrossAYearChange`).
+
 These integration tests skip without the isolation flag supplied by that script;
 a skipped run does not verify the navigation regression. Do not use a real user
 profile as a full-app test fixture.

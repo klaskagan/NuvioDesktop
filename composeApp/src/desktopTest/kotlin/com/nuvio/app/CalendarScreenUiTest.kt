@@ -417,7 +417,8 @@ class CalendarScreenUiTest {
         for (title in listOf("Navigation Series", "Navigation Movie")) {
             onNode((hasContentDescription(title) or hasText(title)) and hasClickAction()).performClick()
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("$title detail destination").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithText("$title detail destination").assertExists()
+            // Redesigned Details shows the overview on the board and again in its Details tab.
+            onAllNodesWithText("$title detail destination").onFirst().assertExists()
             onAllNodesWithContentDescription("Back").onLast().performClick()
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("calendar-screen").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("calendar-view-Day").assertIsSelected()

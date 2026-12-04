@@ -19,6 +19,7 @@ import com.nuvio.app.core.ui.ShellBackdrop
 import com.nuvio.app.core.ui.ShellBackdropMode
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.settings.DesktopNavigationLayout
+import com.nuvio.app.features.settings.SettingsBackground
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import java.awt.image.BufferedImage
 import java.io.File
@@ -61,6 +62,11 @@ class ShellBackdropUiTest {
         onNodeWithContentDescription("Settings").performClick()
         mainClock.advanceTimeBy(600)
         val settings = capture("settings")
+        // Settings → Navigation & background → "App" puts Settings back on the shell backdrop.
+        runOnIdle { ThemeSettingsRepository.setSettingsBackground(SettingsBackground.App) }
+        mainClock.advanceTimeBy(600)
+        val settingsOnApp = capture("settings-app-background")
+        runOnIdle { ThemeSettingsRepository.setSettingsBackground(SettingsBackground.Default) }
 
         onNodeWithContentDescription("Search").performClick()
         mainClock.advanceTimeBy(600)
@@ -75,8 +81,9 @@ class ShellBackdropUiTest {
         val solid = searchSolid.getRGB(x, y)
         assertNotEquals(solid, searchAmbient.getRGB(x, y), "Search's backdrop should show through the frosted sidebar")
         assertNotEquals(solid, library.getRGB(x, y), "Library is a backdrop tab: its backdrop shows through the sidebar")
-        // Redesigned desktop Settings pages sit on the shell backdrop too (settingsPageUsesShellBackdrop).
-        assertNotEquals(solid, settings.getRGB(x, y), "Settings' backdrop shows through the sidebar")
+        // Desktop Settings is black by default (SettingsBackground.Default), the solid shell colour.
+        assertEquals(solid, settings.getRGB(x, y), "Settings sits on black by default")
+        assertNotEquals(solid, settingsOnApp.getRGB(x, y), "With the App background, Settings' backdrop shows through the sidebar")
     }
 
     @Test fun cinematicBackdropKeepsRenderedArtworkAcrossSlowMetadataAndUncachedEntry() =
@@ -111,7 +118,9 @@ class ShellBackdropUiTest {
                 assertEquals(holdingSource, capture("cinematic-slow-metadata").getRGB(240, 280))
 
                 runOnIdle { loading.value = false }
-                mainClock.advanceTimeBy(BackdropClearDebounceMs + 1000)
+                // In steps: one long jump fires the clear debounce but not the effect and the 520 ms
+                // crossfade that follow it, so the capture still showed the artwork (about 2.0-2.6 s in).
+                repeat(((BackdropClearDebounceMs + 1500) / 250).toInt()) { mainClock.advanceTimeBy(250); waitForIdle() }
                 val mesh = capture("cinematic-missing-artwork").getRGB(240, 280)
                 assertNotEquals(mesh, holdingSource)
 

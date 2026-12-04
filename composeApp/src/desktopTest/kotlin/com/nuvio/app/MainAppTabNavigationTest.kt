@@ -9,6 +9,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.settings.DesktopNavigationLayout
@@ -43,10 +46,13 @@ class MainAppTabNavigationTest {
                 MainAppContent(initialTab = AppScreenTab.Settings, ownsAppRuntime = false, showLaunchOverlay = false)
             }
         }
-        onNodeWithText("Layout").performClick()
-        onNodeWithText("Collections").assertIsDisplayed()
+        // Collections is a row on the Settings rail's Home page.
+        onNodeWithTag("settings_rail_Home").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("settings_page_list").performScrollToNode(hasTestTag("home_collections"))
+        onNodeWithTag("home_collections").assertIsDisplayed()
         mainClock.autoAdvance = false
-        onNodeWithText("Collections").performClick()
+        onNodeWithTag("home_collections").performClick()
         mainClock.advanceTimeBy(500)
         onNodeWithText("New Collection").assertIsDisplayed()
         onNodeWithContentDescription("Search").assertIsDisplayed()

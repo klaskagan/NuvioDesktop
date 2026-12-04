@@ -1,30 +1,26 @@
 package com.nuvio.app.features.trailer
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import com.nuvio.app.AppEnvironment
-import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.details.*
 import java.io.File
 import javax.imageio.ImageIO
 import androidx.compose.ui.graphics.toAwtImage
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 
-/** Exercises the actual Details shelf handler with invalid, offline-only video IDs. */
+/**
+ * Exercises the actual Details page with an invalid, offline-only video ID. On the desktop board a
+ * trailer picked from the Trailers tab plays in the expanded featured tile (design frame
+ * "A · Trailer expanded"), not in the old popup with Enter fullscreen and Retry. When it can't play,
+ * the tile offers Open on YouTube and Close, and Close folds the board back.
+ */
 @OptIn(ExperimentalTestApi::class)
 class DetailsTrailerUiTest {
-    @Test fun nativeDetailsOpensOverlayAndOnlyExpandEntersFullscreen() = checkOverlay(TrailerPlayerBackend.Native)
-    @Test fun youtubeDetailsOpensOverlayAndOnlyExpandEntersFullscreen() = checkOverlay(TrailerPlayerBackend.YouTube)
+    @Test fun nativePickedTrailerExpandsTheBoardAndCloseFoldsItBack() = checkBoard(TrailerPlayerBackend.Native)
+    @Test fun youtubePickedTrailerExpandsTheBoardAndCloseFoldsItBack() = checkBoard(TrailerPlayerBackend.YouTube)
 
-    private fun checkOverlay(backend: TrailerPlayerBackend) = runDesktopComposeUiTest(width = 1280, height = 1000) {
+    private fun checkBoard(backend: TrailerPlayerBackend) = runDesktopComposeUiTest(width = 1280, height = 1000) {
         check(System.getProperty("nuvio.test.isolatedHome") == "true")
         MetaScreenSettingsRepository.setTrailerPlayerBackend(backend)
         MetaScreenSettingsRepository.setHeroTrailerPlayback(false)
@@ -44,27 +40,19 @@ class DetailsTrailerUiTest {
         waitUntil(timeoutMillis = 10_000) {
             onAllNodesWithContentDescription("Nothing can prepare you for it.").fetchSemanticsNodes().isNotEmpty()
         }
+        val collapsed = onNodeWithTag("detail_board").fetchSemanticsNode().boundsInRoot.height
         onNodeWithContentDescription("Nothing can prepare you for it.").performScrollTo().performClick()
-        onNodeWithContentDescription("Enter fullscreen").assertIsDisplayed()
-        onNodeWithContentDescription("Exit fullscreen").assertDoesNotExist()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
-        val initial = onNodeWithContentDescription("Enter fullscreen").fetchSemanticsNode().boundsInRoot
-        onNodeWithText("Retry").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithContentDescription("Enter fullscreen").assertIsDisplayed()
-        assertEquals(initial, onNodeWithContentDescription("Enter fullscreen").fetchSemanticsNode().boundsInRoot)
-        save("overlay-error")
-        onNodeWithContentDescription("Enter fullscreen").performClick()
-        onNodeWithContentDescription("Exit fullscreen").assertIsDisplayed()
+        // The page glides to the top and the board grows into the window.
+        waitUntil(timeoutMillis = 5_000) { onNodeWithTag("detail_board").fetchSemanticsNode().boundsInRoot.height > collapsed + 100f }
         onNodeWithContentDescription("Enter fullscreen").assertDoesNotExist()
-        onNodeWithText("Retry").assertIsDisplayed()
-        save("fullscreen-error")
-        onNodeWithContentDescription("Exit fullscreen").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Enter fullscreen").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithContentDescription("Enter fullscreen").assertIsDisplayed()
-        onNodeWithContentDescription("Close trailer").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Enter fullscreen").fetchSemanticsNodes().isEmpty() }
-        onNodeWithContentDescription("Nothing can prepare you for it.").assertIsDisplayed()
+        // The invalid clip can't play: the tile says so and offers Open on YouTube and Close.
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("detail_board_trailer_failed").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("detail_board_trailer_open_youtube").assertIsDisplayed()
+        save("board-failed")
+        onNode(hasText("Close") and hasAnyAncestor(hasTestTag("detail_board_trailer_failed"))).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("detail_board_trailer_failed").fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onNodeWithTag("detail_board").fetchSemanticsNode().boundsInRoot.height <= collapsed + 1f }
+        onNodeWithContentDescription("Nothing can prepare you for it.").assertExists()
     }
 
     private fun ComposeUiTest.save(name: String) {

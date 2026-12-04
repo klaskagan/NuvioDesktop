@@ -43,17 +43,20 @@ class Go3IntegrationTest {
             assertEquals(Go3Playback.Request(replay, "Go3 test replay"), opened)
             onNodeWithContentDescription("Back").performClick()
             mainClock.advanceTimeBy(600)
+            // The rest needs no frame-exact timing: let Settings compose and settle on its own.
+            mainClock.autoAdvance = true
             onNodeWithContentDescription("Settings").performClick()
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("settings_rail").fetchSemanticsNodes().isNotEmpty() }
+            // Go3 sits on the Settings rail's Integrations page (Services group).
+            onNode(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("settings_rail")))
+                .performScrollToNode(hasTestTag("settings_rail_Integrations"))
+            onNodeWithTag("settings_rail_Integrations").performClick()
             mainClock.advanceTimeBy(600)
-            onNodeWithText("Media", useUnmergedTree = true).performClick()
-            mainClock.advanceTimeBy(600)
-            onNodeWithText("Content & Discovery").performScrollTo().performClick()
-            mainClock.advanceTimeBy(600)
-            onNodeWithText("Go3").performScrollTo().performClick()
-            mainClock.advanceTimeBy(600)
-            onNodeWithText("Sign in / Open Go3").performClick()
+            onNodeWithTag("settings_page_list").performScrollToNode(hasTestTag("integrations_go3_open"))
+            onNodeWithTag("integrations_go3_open").performClick()
             assertEquals("signin",accountAction)
-            onNodeWithText("Reset Go3 session").performClick()
+            onNodeWithTag("settings_page_list").performScrollToNode(hasTestTag("integrations_go3_reset"))
+            onNodeWithTag("integrations_go3_reset").performClick()
             mainClock.advanceTimeBy(600)
             onNodeWithText("Reset Go3 session?").assertExists()
             onNodeWithText("Cancel").performClick()

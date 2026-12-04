@@ -135,7 +135,8 @@ class DetailBoardExpandedTrailerUiTest {
                 DetailBoard(expanded = expanded, hasSide = false, viewportHeight = 1000.dp, side = {}) {}
             }
         }
-        assertEquals(440f, onNodeWithTag("detail_board").getUnclippedBoundsInRoot().height.value, 1f)
+        // Collapsed, the board is Home's board: 56% of the viewport, 430–540 dp.
+        assertEquals(540f, onNodeWithTag("detail_board").getUnclippedBoundsInRoot().height.value, 1f)
         expanded = true
         mainClock.advanceTimeBy(1_000)
         assertEquals(850f, onNodeWithTag("detail_board").getUnclippedBoundsInRoot().height.value, 1f)
