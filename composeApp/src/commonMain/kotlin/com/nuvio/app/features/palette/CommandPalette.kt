@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.key.Key
@@ -190,6 +192,9 @@ internal fun CommandPalette(
     // A pointer that happens to rest over a row when the panel opens doesn't highlight it: hover
     // counts only once the pointer moves (it hid the ← → Scope hint on open).
     var pointerMoved by remember(state.openCount) { mutableStateOf(false) }
+    // A row the pointer highlighted. It leaves ← → to the scopes: only rows reached with the keys
+    // take the arrows (a hovered chip made → walk the chips instead of switching scope).
+    var pinnedByPointer by remember(state.openCount) { mutableStateOf(false) }
     val query = field.text
     val trimmed = query.trim()
     SideEffect {
@@ -258,10 +263,13 @@ internal fun CommandPalette(
     // The Search everything row is the last keyboard stop (index rows.size).
     val stopKeys = rows.map { it.key } + if (showsSearchEverything) listOf(SearchEverythingKey) else emptyList()
     val stops = stopKeys.size
-    LaunchedEffect(query, scope) { pinnedKey = null }
+    LaunchedEffect(query, scope) { pinnedKey = null; pinnedByPointer = false }
     val highlighted = pinnedKey?.let { key -> stopKeys.indexOf(key).takeIf { it >= 0 } }
         ?: if (query.isNotBlank() && stops > 0) 0 else -1
-    val highlight: (Int) -> Unit = { index -> pinnedKey = stopKeys.getOrNull(index) }
+    val highlight: (Int) -> Unit = { index -> pinnedKey = stopKeys.getOrNull(index); pinnedByPointer = false }
+    val hoverHighlight: (Int) -> Unit = { index -> pinnedKey = stopKeys.getOrNull(index); pinnedByPointer = true }
+    // Scopes switch only in an empty field with no row picked with the keys (owner, 1 Dec 2026).
+    val arrowsSwitchScope = query.isEmpty() && (highlighted < 0 || pinnedByPointer)
     val shownTitleCount = sections.filter { it.group == PaletteGroup.Titles || it.group == PaletteGroup.TopHit }
         .sumOf { section -> section.items.count { it.target is PaletteTarget.Title } }
     val moreTitles = (currentTitles?.results?.size ?: 0) - shownTitleCount
@@ -312,14 +320,13 @@ internal fun CommandPalette(
                 true
             }
             Key.DirectionRight, Key.DirectionLeft -> {
-                // ← → walk along the Recent searches chips.
-                if (!command && chipRange != null && highlighted in chipRange) {
+                // ← → walk along the Recent searches chips reached with the keys.
+                if (!command && !pinnedByPointer && chipRange != null && highlighted in chipRange) {
                     val next = highlighted + if (key == Key.DirectionRight) 1 else -1
                     if (next in chipRange) highlight(next)
                     return@handle true
                 }
-                // Scopes switch only in an empty field with nothing highlighted (owner, 1 Dec 2026).
-                if (query.isNotEmpty() || highlighted >= 0 || command) return@handle false
+                if (!arrowsSwitchScope || command) return@handle false
                 scope = if (key == Key.DirectionRight) scope.next() else scope.previous()
                 true
             }
@@ -362,19 +369,25 @@ internal fun CommandPalette(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 112.dp),
         ) {
             val shape = RoundedCornerShape(20.dp)
+            // Plain holder, not state: layout passes must not recompose the panel.
+            val panel = remember { arrayOfNulls<LayoutCoordinates>(1) }
             Column(
                 Modifier.width(panelWidth).clip(shape).background(surface)
                     .border(1.dp, RedesignColors.hairline, shape)
+                    .onGloballyPositioned { panel[0] = it }
                     .pointerInput(Unit) { detectAnyPress { } }
                     .pointerInput(Unit) {
                         // Rows moving under a still pointer send Move events too: only a changed
-                        // position counts.
+                        // position counts. Measured in the window, not the panel: the panel scales
+                        // in on open, which moves a still pointer in the panel's own coordinates
+                        // and made it hover the row under it.
                         awaitPointerEventScope {
                             var first: androidx.compose.ui.geometry.Offset? = null
                             while (true) {
                                 val event = awaitPointerEvent()
                                 if (event.type != androidx.compose.ui.input.pointer.PointerEventType.Move) continue
-                                val at = event.changes.firstOrNull()?.position ?: continue
+                                val local = event.changes.firstOrNull()?.position ?: continue
+                                val at = panel[0]?.takeIf { it.isAttached }?.localToRoot(local) ?: continue
                                 val start = first ?: at.also { first = it }
                                 if ((at - start).getDistance() > 3f) pointerMoved = true
                             }
@@ -400,11 +413,11 @@ internal fun CommandPalette(
                     moreTitles = moreTitles,
                     maxHeight = windowHeight * 0.6f,
                     hoverEnabled = pointerMoved,
-                    onHover = highlight,
+                    onHover = hoverHighlight,
                     onRun = run,
                 )
                 PaletteFooter(
-                    showScopeHint = query.isEmpty() && highlighted < 0,
+                    showScopeHint = arrowsSwitchScope,
                     canSearchEverything = scope.searchesTitles,
                     showCopyHint = highlightedTitle != null,
                     copied = copiedAt != null,

@@ -396,6 +396,23 @@ class CommandPaletteTest {
         onNodeWithTag("command_palette_field").assertTextEquals("kurosawa")
     }
 
+    @Test fun aChipUnderThePointerLeavesTheArrowsToTheScopes() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        recentSearches = listOf("kurosawa", "dune")
+        showPalette()
+        // The pointer rests on a chip as the panel opens: no highlight until it moves.
+        onNodeWithTag("command_palette_chip_kurosawa").performMouseInput { moveTo(center) }
+        settle()
+        onNodeWithTag("command_palette_chip_kurosawa").assertIsNotSelected()
+        // Moving it highlights the chip, but → still switches the scope (user, 4 Dec 2026).
+        onNodeWithTag("command_palette_chip_kurosawa").performMouseInput { moveBy(androidx.compose.ui.geometry.Offset(8f, 0f)) }
+        settle()
+        onNodeWithTag("command_palette_chip_kurosawa").assertIsSelected()
+        onNodeWithText("Scope").assertExists()
+        key(Key.DirectionRight)
+        onNodeWithText("Search movies").assertExists()
+        onNodeWithTag("command_palette_chip_dune").assertDoesNotExist()
+    }
+
     @Test fun theLastQueryLeadsTheChipsWhenCommandKReopens() = runDesktopComposeUiTest(width = 1360, height = 850) {
         recentSearches = listOf("kurosawa")
         showPalette()

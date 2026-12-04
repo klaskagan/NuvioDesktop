@@ -3327,6 +3327,7 @@
     <string name="football_lineups_remove">Remove</string>
     <string name="window_menu_file">File</string>
     <string name="window_menu_window">Window</string>
+    <string name="window_menu_command_palette">Command Palette…</string>
     <string name="window_menu_close">Close Window</string>
     <string name="window_menu_minimize">Minimize</string>
     <string name="history_title">History</string>

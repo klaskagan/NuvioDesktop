@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.core.ui.CardDepthStyleRepository
+import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.features.player.PlayerPlatformFeatures
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isDesktop
@@ -71,6 +73,8 @@ internal data class SettingsSearchEntry(
     val category: String,
     val icon: ImageVector,
     val target: SettingsSearchTarget,
+    /** The switch that shows this row, while it is off (the row is hidden on its page). */
+    val needs: String? = null,
 ) {
     val searchableText: String = listOf(title, description, page, section, category)
         .joinToString(separator = " ")
@@ -1566,7 +1570,62 @@ internal fun settingsSearchEntries(
         )
     }
 
+    if (isDesktop) {
+        val poster by remember { PosterCardStyleRepository.ensureLoaded(); PosterCardStyleRepository.uiState }.collectAsStateWithLifecycle()
+        val depth by remember { CardDepthStyleRepository.ensureLoaded(); CardDepthStyleRepository.uiState }.collectAsStateWithLifecycle()
+        val p2p by P2pSettingsRepository.uiState.collectAsStateWithLifecycle()
+        val marked = entries.markedHidden(
+            desktopHiddenRows(
+                depthEffect = depth.enabled,
+                hoverPreview = poster.hoverPreviewEnabled,
+                hoverTrailers = poster.hoverPreviewTrailerEnabled,
+                animeSkip = playerSettings.animeSkipEnabled,
+                introSubmit = playerSettings.introSubmitEnabled,
+                p2p = p2p.p2pEnabled,
+            ),
+        )
+        return marked
+    }
     return entries
+}
+
+/** Rows a desktop page shows only while [switchKey]'s switch is on (`SettingsDependentRows`). */
+internal class HiddenRows(val switchKey: String, val on: Boolean, val rowKeys: List<String>)
+
+/**
+ * Desktop rows behind an on/off switch, so search can say which switch shows them (a "Top sheen"
+ * hit led to a page without that row, 4 Dec 2026). Outer switches first: the first one that is off
+ * is the one named. Keep in step with the `SettingsDependentRows` blocks of the desktop pages.
+ */
+internal fun desktopHiddenRows(
+    depthEffect: Boolean,
+    hoverPreview: Boolean,
+    hoverTrailers: Boolean,
+    animeSkip: Boolean,
+    introSubmit: Boolean,
+    p2p: Boolean,
+): List<HiddenRows> = listOf(
+    HiddenRows(
+        "poster-card-depth-effect", depthEffect,
+        listOf("edge", "sheen", "coverage", "apply-to", "fine-tune", "reset").map { "poster-card-depth-$it" },
+    ),
+    HiddenRows(
+        "hover-preview-enabled", hoverPreview,
+        listOf("poster-hover-mode", "hover-open-delay", "hover-trailers", "hover-trailer-sound", "hover-trailer-start"),
+    ),
+    HiddenRows("hover-trailers", hoverTrailers, listOf("hover-trailer-sound", "hover-trailer-start")),
+    HiddenRows("playback-anime-skip", animeSkip, listOf("playback-anime-skip-client")),
+    HiddenRows("playback-intro-submit", introSubmit, listOf("playback-introdb-key")),
+    HiddenRows("playback-p2p-enabled", p2p, listOf("playback-p2p-hide-stats")),
+)
+
+/** Marks each row hidden behind a switch that is off with that switch's label. */
+internal fun List<SettingsSearchEntry>.markedHidden(hidden: List<HiddenRows>): List<SettingsSearchEntry> {
+    val titles = associate { it.key to it.title }
+    return map { entry ->
+        val switch = hidden.firstOrNull { !it.on && entry.key in it.rowKeys } ?: return@map entry
+        entry.copy(needs = titles[switch.switchKey] ?: return@map entry)
+    }
 }
 
 private data class PlaybackSearchRow(

@@ -159,6 +159,7 @@
     </plurals>
     <string name="settings_search_match_title">%1$s match “%2$s”</string>
     <string name="settings_search_match_title_both">%1$s and %2$s match “%3$s”</string>
+    <string name="settings_search_needs">Turn on %1$s to see it</string>
     <string name="settings_search_hint">↓ moves into the results · Return opens the page at that row</string>
     <string name="settings_search_no_match_title">No settings match “%1$s”</string>
     <string name="settings_search_no_match_hint">Esc clears the search</string>
