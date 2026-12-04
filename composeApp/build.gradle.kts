@@ -1350,10 +1350,15 @@ compose.desktop {
         // so concurrent agent tasks can tell their app windows apart. Unset for packaged builds.
         val devName = (providers.gradleProperty("nuvio.desktop.devName").orNull
             ?: System.getenv("NUVIO_DEV_NAME"))?.trim()?.takeIf { it.isNotEmpty() }
+        // Opens a development run on one screen (settings/subtitles, home/movies, search/<text>,
+        // details/movie/<id>, a nuvio:// link). Unset for packaged builds.
+        val devStart = (providers.gradleProperty("nuvio.desktop.start").orNull
+            ?: System.getenv("NUVIO_DEV_START"))?.trim()?.takeIf { it.isNotEmpty() }
         jvmArgs += listOfNotNull(
             devName?.let { "-Xdock:name=Nuvio · $it" },
             devName?.let { "-Dapple.awt.application.name=Nuvio · $it" },
             devName?.let { "-Dnuvio.desktop.devName=$it" },
+            devStart?.let { "-Dnuvio.desktop.start=$it" },
             "-Dapple.awt.application.appearance=NSAppearanceNameDarkAqua",
             // Keep AWT from loading its own GTK (Swing L&F/file dialogs): the
             // bridge owns the process's GTK via initGtkEarly (skoruppa's fix).

@@ -75,6 +75,9 @@ fun main(args: Array<String>) {
     configureLinuxSwingGlobalsBeforeAwt()
     installDesktopOpenUriHandler()
     handleDesktopLaunchArgs(args)
+    // Development: open a screen straight away (-Pnuvio.desktop.start=settings/subtitles).
+    System.getProperty("nuvio.desktop.start")
+        ?.let(com.nuvio.app.features.palette.DevStartScreenRequest::request)
     preloadNativePlayerBridgeAsync()
     // Load cached profile data synchronously so the profile color is available
     // on the very first Compose frame (matching Android's SharedPreferences behavior).

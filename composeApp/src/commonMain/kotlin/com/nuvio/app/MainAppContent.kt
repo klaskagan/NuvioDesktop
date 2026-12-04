@@ -99,6 +99,7 @@ import com.nuvio.app.core.ui.NuvioContinueWatchingActionSheet
 import com.nuvio.app.core.ui.NuvioFloatingPrompt
 import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
 import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioToastHost
 import com.nuvio.app.core.ui.PosterZoomAnchor
@@ -224,6 +225,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2913,47 +2915,66 @@ internal fun MainAppContent(
                 fun openPaletteTab(tab: AppScreenTab) {
                     if (navController.currentRoute is TabsRoute) activateTab(tab) else selectDetailNavigationTab(tab)
                 }
+                fun runPaletteTarget(target: com.nuvio.app.features.palette.PaletteTarget) {
+                    when (target) {
+                        is com.nuvio.app.features.palette.PaletteTarget.Tab -> openPaletteTab(target.tab)
+                        is com.nuvio.app.features.palette.PaletteTarget.HomeSection -> {
+                            navController.selectHomeTab(target.tab)
+                            openPaletteTab(AppScreenTab.Home)
+                        }
+                        com.nuvio.app.features.palette.PaletteTarget.Downloads ->
+                            navController.navigate(DownloadsRoute(downloadsTitle))
+                        is com.nuvio.app.features.palette.PaletteTarget.Folder -> navController.navigate(
+                            if (com.nuvio.app.features.collection.StreamingCollection.provider(target.collectionId, target.folderId) != null) {
+                                StreamingProviderRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
+                            } else {
+                                FolderDetailRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
+                            },
+                        )
+                        is com.nuvio.app.features.palette.PaletteTarget.SettingsRailPage ->
+                            navController.openDesktopSettings(target.page.name, leavePage = true)
+                        is com.nuvio.app.features.palette.PaletteTarget.Setting -> when (val setting = target.target) {
+                            is com.nuvio.app.features.settings.SettingsSearchTarget.Page ->
+                                navController.openDesktopSettings(setting.page.name, leavePage = true)
+                            com.nuvio.app.features.settings.SettingsSearchTarget.Collections ->
+                                navController.openDesktopSettings("ContentDiscovery", leavePage = true)
+                            com.nuvio.app.features.settings.SettingsSearchTarget.SwitchProfile -> onSwitchProfile()
+                            com.nuvio.app.features.settings.SettingsSearchTarget.CheckForUpdates ->
+                                appUpdaterController.checkForUpdates(force = true, showNoUpdateFeedback = true)
+                        }
+                        // Details, the way a Search result opens (server library items open their collection).
+                        is com.nuvio.app.features.palette.PaletteTarget.Title -> navController.openPreview(target.meta)
+                    }
+                }
+                fun searchEverything(query: String, scope: com.nuvio.app.features.palette.PaletteScope) {
+                    if (navController.currentRoute !is TabsRoute) selectDetailNavigationTab(AppScreenTab.Search)
+                    // Search opens on the palette's Movies or Shows tab.
+                    AppKeyboardShortcuts.requestSearchFocus(query, scope.titleType)
+                }
+                // Development: open the screen a review launch asked for (-Pnuvio.desktop.start), once Home is up.
+                LaunchedEffect(Unit) {
+                    if (!ownsAppRuntime) return@LaunchedEffect
+                    val spec = com.nuvio.app.features.palette.DevStartScreenRequest.pending.filterNotNull().first()
+                    appGateController?.appReady?.first { it }
+                    snapshotFlow { initialHomeReady }.first { it }
+                    com.nuvio.app.features.palette.DevStartScreenRequest.markHandled()
+                    when (val start = com.nuvio.app.features.palette.parseDevStartScreen(spec)) {
+                        is com.nuvio.app.features.palette.DevStartScreen.Palette -> runPaletteTarget(start.target)
+                        is com.nuvio.app.features.palette.DevStartScreen.Search ->
+                            searchEverything(start.query, com.nuvio.app.features.palette.PaletteScope.All)
+                        is com.nuvio.app.features.palette.DevStartScreen.AppUrl -> handleAppUrl(start.url)
+                        null -> NuvioToastController.show(
+                            "Unknown start screen \"$spec\". Use ${com.nuvio.app.features.palette.DevStartScreenHelp}",
+                        )
+                    }
+                }
                 com.nuvio.app.features.palette.CommandPaletteHost(
                     state = commandPalette,
                     surface = shellMenuSurface.color,
                     historyAvailable = historyAvailable.value,
                     favoritesAvailable = favoritesAvailable.value,
-                    onRun = { target ->
-                        when (target) {
-                            is com.nuvio.app.features.palette.PaletteTarget.Tab -> openPaletteTab(target.tab)
-                            is com.nuvio.app.features.palette.PaletteTarget.HomeSection -> {
-                                navController.selectHomeTab(target.tab)
-                                openPaletteTab(AppScreenTab.Home)
-                            }
-                            com.nuvio.app.features.palette.PaletteTarget.Downloads ->
-                                navController.navigate(DownloadsRoute(downloadsTitle))
-                            is com.nuvio.app.features.palette.PaletteTarget.Folder -> navController.navigate(
-                                if (com.nuvio.app.features.collection.StreamingCollection.provider(target.collectionId, target.folderId) != null) {
-                                    StreamingProviderRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
-                                } else {
-                                    FolderDetailRoute(collectionId = target.collectionId, folderId = target.folderId, title = target.title)
-                                },
-                            )
-                            is com.nuvio.app.features.palette.PaletteTarget.SettingsRailPage ->
-                                navController.openDesktopSettings(target.page.name, leavePage = true)
-                            is com.nuvio.app.features.palette.PaletteTarget.Setting -> when (val setting = target.target) {
-                                is com.nuvio.app.features.settings.SettingsSearchTarget.Page ->
-                                    navController.openDesktopSettings(setting.page.name, leavePage = true)
-                                com.nuvio.app.features.settings.SettingsSearchTarget.Collections ->
-                                    navController.openDesktopSettings("ContentDiscovery", leavePage = true)
-                                com.nuvio.app.features.settings.SettingsSearchTarget.SwitchProfile -> onSwitchProfile()
-                                com.nuvio.app.features.settings.SettingsSearchTarget.CheckForUpdates ->
-                                    appUpdaterController.checkForUpdates(force = true, showNoUpdateFeedback = true)
-                            }
-                            // Details, the way a Search result opens (server library items open their collection).
-                            is com.nuvio.app.features.palette.PaletteTarget.Title -> navController.openPreview(target.meta)
-                        }
-                    },
-                    onSearchEverything = { query, scope ->
-                        if (navController.currentRoute !is TabsRoute) selectDetailNavigationTab(AppScreenTab.Search)
-                        // Search opens on the palette's Movies or Shows tab.
-                        AppKeyboardShortcuts.requestSearchFocus(query, scope.titleType)
-                    },
+                    onRun = ::runPaletteTarget,
+                    onSearchEverything = ::searchEverything,
                     modifier = Modifier.zIndex(18f),
                 )
             }

@@ -760,6 +760,12 @@ instead of "MainKt", and the window title matches, so concurrent agents' review
 windows are distinguishable. `pkill -f "bin/java.*MainKt"` stops every agent's
 instance: when other tasks are running, stop only your own PID.
 
+Open the screen under review at launch with `-Pnuvio.desktop.start=<screen>` (or
+`NUVIO_DEV_START`): `home/<for-you|movies|shows|my-lists>`, `search/<text>`,
+`settings/<page>` (a page name or its end, `subtitles`), `details/<movie|series>/<id>`,
+a tab name, or any `nuvio://` link. It runs through the command palette's own targets once
+Home is ready, and an unknown name shows a toast that lists the forms (`DevStartScreen.kt`).
+
 Use `./gradlew :composeApp:desktopTest --tests '<affected test class>'` for focused
 JVM tests. Without the init script, Compose UI test classes that wrap content in
 `AppEnvironment` share one JVM, and the second one fails in `SingletonImageLoader.setSafe`
