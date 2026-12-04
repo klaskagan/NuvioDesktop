@@ -522,4 +522,5 @@
     <string name="settings_app_icon_confirm_title">Сменить значок приложения?</string>
     <string name="settings_app_icon_confirm_message">Nuvio перезапустится, чтобы показать %1$s.</string>
     <string name="settings_app_icon_confirm_action">Сменить и перезапустить</string>
+    <string name="settings_search_needs">Включите %1$s, чтобы увидеть это</string>
 </resources>

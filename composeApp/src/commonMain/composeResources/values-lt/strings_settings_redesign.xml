@@ -522,4 +522,5 @@
     <string name="settings_app_icon_confirm_title">Pakeisti programos piktogramą?</string>
     <string name="settings_app_icon_confirm_message">Nuvio pasileis iš naujo, kad parodytų %1$s.</string>
     <string name="settings_app_icon_confirm_action">Pakeisti ir paleisti iš naujo</string>
+    <string name="settings_search_needs">Įjunkite %1$s, kad pamatytumėte</string>
 </resources>

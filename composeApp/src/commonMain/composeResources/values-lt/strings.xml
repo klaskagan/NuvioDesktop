@@ -3476,4 +3476,5 @@
     <string name="palette_action_enter_full_screen">Visas ekranas</string>
     <string name="palette_action_exit_full_screen">Išeiti iš viso ekrano</string>
     <string name="downloads_downloading_count">Atsisiunčiama: %1$d</string>
+    <string name="window_menu_command_palette">Komandų paletė…</string>
 </resources>
