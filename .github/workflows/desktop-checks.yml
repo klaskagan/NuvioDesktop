@@ -3,6 +3,8 @@ name: Desktop checks
 # Builds the desktop app and runs its tests on every push to the working
 # branches, so a broken build or test shows up before a release is cut.
 # Runs without secrets: missing keys fall back to empty build constants.
+# Pushes that change only docs, agent guidance or .claude files are skipped.
+# A push that also changes code still runs.
 
 on:
   push:
@@ -10,11 +12,21 @@ on:
       - develop
       - nuvio-redesign
       - Dev
+    paths-ignore:
+      - "**/*.md"
+      - ".claude/**"
+      - ".agents/**"
+      - "docs/**"
   pull_request:
     branches:
       - develop
       - nuvio-redesign
       - Dev
+    paths-ignore:
+      - "**/*.md"
+      - ".claude/**"
+      - ".agents/**"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
