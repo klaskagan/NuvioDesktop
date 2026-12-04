@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import nuvio.composeapp.generated.resources.plural_streams_sheet_count
+import org.jetbrains.compose.resources.pluralStringResource
 import nuvio.composeapp.generated.resources.streams_sheet_download_quality_size
 import com.nuvio.app.core.ui.ProvideRedesignMenuSurface
 import nuvio.composeapp.generated.resources.streams_sheet_download_folder_line_no_space
@@ -641,7 +643,7 @@ private fun AlternativeRow(label: String, row: StreamRowInfo, onPlay: (StreamIte
 private fun SheetHeader(uiState: StreamsUiState, total: Int, downloadMode: Boolean = false, downloadWhat: String? = null) {
     val loading = uiState.isAnyLoading || uiState.groups.any { it.isLoading }
     val addons = uiState.groups.count { it.streams.isNotEmpty() }
-    val count = if (addons == 1) stringResource(Res.string.streams_sheet_count_one_addon, total) else stringResource(Res.string.streams_sheet_count, total, addons)
+    val count = pluralStringResource(Res.plurals.plural_streams_sheet_count, addons, total, addons)
     Column {
         Text(
             when {

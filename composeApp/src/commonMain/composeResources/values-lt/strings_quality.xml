@@ -1,0 +1,13 @@
+<resources>
+    <string name="player_quality_title">Kokybė</string>
+    <string name="player_quality_playing">Rodoma {quality}</string>
+    <string name="player_quality_none_torrent">Greitas kokybės keitimas negalimas. Pasirinkite srautą skiltyje „Šaltiniai“.</string>
+    <string name="player_quality_sources_loading">Šaltiniai įkeliami…</string>
+    <string name="player_quality_none_alternative">Kitų raiškų nėra</string>
+    <string name="player_quality_switching">Perjungiama į %1$s…</string>
+    <string name="player_quality_loading_background">%1$s įkeliama fone…</string>
+    <string name="player_quality_buffer_failed">Nepavyko įkelti naujos kokybės. Paliktas dabartinis srautas.</string>
+    <string name="player_quality_switch_failed">Nepavyko pakeisti kokybės. Atkurtas ankstesnis šaltinis. Pasirinkite raišką ir bandykite dar kartą.</string>
+    <string name="player_quality_restore_failed">Nepavyko atkurti atkūrimo. Atidarykite „Šaltiniai“ arba bandykite dar kartą.</string>
+    <string name="player_quality_requires_download">Reikia atsisiųsti. Pasirinkite leidimą skiltyje „Šaltiniai“.</string>
+</resources>

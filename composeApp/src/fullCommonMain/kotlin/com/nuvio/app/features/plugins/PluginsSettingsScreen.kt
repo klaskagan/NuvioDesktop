@@ -43,6 +43,7 @@ import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.features.plugins.runtime.PluginRuntime
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.plugins_provider_settings
 import nuvio.composeapp.generated.resources.plugins_badge_disabled
 import nuvio.composeapp.generated.resources.plugins_badge_enabled
 import nuvio.composeapp.generated.resources.plugins_badge_providers
@@ -403,7 +404,7 @@ fun PluginsSettingsPageContent(
                                 }) {
                                     Icon(
                                         imageVector = Icons.Rounded.Settings,
-                                        contentDescription = "Provider settings",
+                                        contentDescription = stringResource(Res.string.plugins_provider_settings),
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }

@@ -1,0 +1,22 @@
+<resources>
+    <string name="controller_hint_home">Pradžia</string>
+    <string name="controller_hint_exit">Išeiti</string>
+    <string name="controller_hint_exit_player">Uždaryti grotuvą</string>
+    <string name="controller_hint_close_keyboard">Slėpti klaviatūrą</string>
+    <string name="controller_hint_tabs">Skirtukai</string>
+    <string name="controller_hint_content">Turinys</string>
+    <string name="controller_hint_search">Paieška</string>
+    <string name="controller_hint_navigation">Naršymas</string>
+    <string name="controller_hint_clear_search">Išvalyti paiešką</string>
+    <string name="controller_hint_focus_search">Į paiešką</string>
+    <string name="controller_hint_menu">Meniu</string>
+    <string name="controller_hint_switch_folder">Keisti aplanką</string>
+    <string name="controller_hint_season">Sezonas</string>
+    <string name="controller_hint_options">Parinktys</string>
+    <string name="controller_hint_reload">Atnaujinti</string>
+    <string name="controller_hint_addon_filter">Priedų filtras</string>
+    <string name="controller_hint_seek">Persukti 10 s</string>
+    <string name="controller_hint_audio">Garsas</string>
+    <string name="controller_hint_subtitles">Subtitrai</string>
+    <string name="controller_hint_episodes_info">Serijos / Info</string>
+</resources>

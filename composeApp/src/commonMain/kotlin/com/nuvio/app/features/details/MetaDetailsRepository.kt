@@ -114,7 +114,8 @@ object MetaDetailsRepository {
             return
         }
 
-        if (currentState.meta?.type == type && currentState.meta.id == id && !currentState.isLoading) {
+        val refreshingShownMeta = staleShownMeta && currentState.meta?.type == type && currentState.meta.id == id
+        if (!refreshingShownMeta && currentState.meta?.type == type && currentState.meta.id == id && !currentState.isLoading) {
             log.d { "Skipping reload for cached meta — type=$type id=$id" }
             activeRequestKey = requestKey
             return
@@ -126,7 +127,9 @@ object MetaDetailsRepository {
         }
 
         activeRequestKey = requestKey
-        _uiState.value = MetaDetailsUiState(isLoading = true)
+        // A settings refresh keeps the title on screen while the new version loads.
+        _uiState.value = MetaDetailsUiState(isLoading = true, meta = currentState.meta.takeIf { refreshingShownMeta })
+        staleShownMeta = false
 
         userLoadsInFlight.update { it + 1 }
         scope.launch {
@@ -258,7 +261,31 @@ object MetaDetailsRepository {
         return cachedMeta.withUnreleasedFilter()
     }
 
+    /**
+     * Drops every cached title after a change to how metadata is built (TMDB language or the
+     * "Use TMDB for" groups), so the next [load] fetches again. Unlike [clear] the open page keeps
+     * its title, and its reload (keyed on those settings) replaces it in place.
+     */
+    fun invalidateCachedMeta() {
+        cachedMetaByRequestKey.clear()
+        staleShownMeta = _uiState.value.meta != null
+    }
+
+    /** Set by [invalidateCachedMeta]: the shown title was built with older settings. */
+    private var staleShownMeta = false
+
+    internal fun showCachedForTest(meta: MetaDetails) {
+        val requestKey = "${meta.type}:${meta.id}"
+        cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = meta)
+        activeRequestKey = requestKey
+        staleShownMeta = false
+        _uiState.value = MetaDetailsUiState(meta = meta)
+    }
+
+    internal fun isCachedForTest(type: String, id: String): Boolean = "$type:$id" in cachedMetaByRequestKey
+
     fun clear() {
+        staleShownMeta = false
         activeRequestKey = null
         cachedMetaByRequestKey.clear()
         _uiState.value = MetaDetailsUiState()

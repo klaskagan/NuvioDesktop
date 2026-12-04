@@ -8,6 +8,7 @@ class Go3LanguageTest {
     @Test
     fun followsNuviosLanguageWhereGo3HasIt() {
         assertEquals("RU", Go3Language.of(AppLanguage.RUSSIAN, "lt"))
+        assertEquals("LT", Go3Language.of(AppLanguage.LITHUANIAN, "en"))
         assertEquals("EN", Go3Language.of(AppLanguage.ENGLISH, "lt"))
         assertEquals("EN", Go3Language.of(AppLanguage.GERMAN, "lt"))
     }

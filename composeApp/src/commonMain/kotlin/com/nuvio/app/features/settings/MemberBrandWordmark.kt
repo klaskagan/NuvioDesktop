@@ -1,5 +1,10 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.community_membership_tier_supporter
+import nuvio.composeapp.generated.resources.member_badge_supporter_plus
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
@@ -48,13 +53,13 @@ internal const val MemberBadgeGradientWidthMultiplier = 2.4f
 internal const val MemberBadgeSweepHalfDurationMs = 2_750
 
 internal data class MemberBadgeStyle(
-    val label: String,
+    val label: StringResource,
     val colorStops: List<Pair<Float, Color>>,
 )
 
 internal fun MemberTier.badgeStyle(): MemberBadgeStyle = when (this) {
     MemberTier.SUPPORTER -> MemberBadgeStyle(
-        label = "Supporter",
+        label = Res.string.community_membership_tier_supporter,
         colorStops = listOf(
             0f to Color(0xFFD4843D),
             0.5f to Color(0xFFFFDE90),
@@ -63,7 +68,7 @@ internal fun MemberTier.badgeStyle(): MemberBadgeStyle = when (this) {
     )
 
     MemberTier.SUPPORTER_PLUS -> MemberBadgeStyle(
-        label = "Supporter+",
+        label = Res.string.member_badge_supporter_plus,
         colorStops = listOf(
             0f to Color(0xFF91A8FF),
             0.52f to Color(0xFFF08BD8),
@@ -124,7 +129,7 @@ private fun MemberBadge(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Spacer(modifier = Modifier.width(height * 0.14f))
         Text(
-            text = badgeStyle.label,
+            text = stringResource(badgeStyle.label),
             style = TextStyle(
                 brush = gradientBrush,
                 fontSize = (height.value * MemberWordmarkHeightRatio).sp,

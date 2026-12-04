@@ -139,14 +139,23 @@ internal fun retentionAxisTicks(
     return if (fits(endpoints)) endpoints else endpoints.firstOrNull { labelWidths[it.index] <= chartWidth }?.let(::listOf).orEmpty()
 }
 
-/** "1 h 40", "2 h" or "40 min": time watched as the Your stats tile shows it. */
-internal fun formatWatchedMinutes(minutes: Int): String {
+/**
+ * "1 h 40", "2 h" or "40 min": time watched as the Your stats tile shows it. The patterns are the
+ * localized `detail_facts_runtime_minutes`, `detail_facts_runtime_hours` and
+ * `details_stats_hours_minutes` (hours, then zero-padded minutes).
+ */
+internal fun formatWatchedMinutes(
+    minutes: Int,
+    minutesPattern: String,
+    hoursPattern: String,
+    hoursMinutesPattern: String,
+): String {
     val hours = minutes / 60
     val rest = minutes % 60
     return when {
-        hours == 0 -> "$rest min"
-        rest == 0 -> "$hours h"
-        else -> "$hours h ${rest.toString().padStart(2, '0')}"
+        hours == 0 -> minutesPattern.replace("%1\$d", rest.toString())
+        rest == 0 -> hoursPattern.replace("%1\$d", hours.toString())
+        else -> hoursMinutesPattern.replace("%1\$d", hours.toString()).replace("%2\$s", rest.toString().padStart(2, '0'))
     }
 }
 

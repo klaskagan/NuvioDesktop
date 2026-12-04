@@ -1,0 +1,126 @@
+<resources>
+    <string name="details_stats_season">Сезон</string>
+    <string name="details_stats_season_n">Сезон %1$d</string>
+    <string name="details_stats_season_short">S%1$d</string>
+    <string name="details_stats_specials_short">СП</string>
+    <string name="details_stats_special_episode_code">SP E%1$d</string>
+    <string name="details_stats_watched_of_aired">%1$d/%2$d</string>
+    <string name="details_stats_your_progress">Ваш прогресс</string>
+    <string name="details_stats_loading_history">Загрузка истории просмотров…</string>
+    <string name="details_stats_watched_count">Просмотрено %1$d из %2$d</string>
+    <string name="details_stats_no_aired">Нет вышедших эпизодов</string>
+    <string name="details_stats_open_season">Открыть: %1$s</string>
+    <string name="details_stats_unavailable">Статистика эпизодов недоступна</string>
+    <string name="details_stats_loading">Загрузка статистики эпизодов…</string>
+    <string name="details_stats_partial">Часть статистики эпизодов не загрузилась</string>
+    <plurals name="details_stats_plays">
+        <item quantity="one">%1$s просмотр</item>
+        <item quantity="few">%1$s просмотра</item>
+        <item quantity="many">%1$s просмотров</item>
+        <item quantity="other">%1$s просмотра</item>
+    </plurals>
+    <plurals name="details_stats_trakt_watchers">
+        <item quantity="one">%1$s зритель Trakt</item>
+        <item quantity="few">%1$s зрителя Trakt</item>
+        <item quantity="many">%1$s зрителей Trakt</item>
+        <item quantity="other">%1$s зрителя Trakt</item>
+    </plurals>
+    <string name="details_stats_seasons_failed">Не удалось загрузить сезоны из Trakt</string>
+    <string name="details_stats_no_trakt_data">В Trakt нет данных об эпизодах</string>
+    <string name="details_stats_retention">Удержание</string>
+    <string name="details_stats_percent">%1$s%</string>
+    <plurals name="details_stats_watchers_on_first">
+        <item quantity="one">%1$s зритель Trakt у E1</item>
+        <item quantity="few">%1$s зрителя Trakt у E1</item>
+        <item quantity="many">%1$s зрителей Trakt у E1</item>
+        <item quantity="other">%1$s зрителя Trakt у E1</item>
+    </plurals>
+    <string name="details_stats_retention_summary">У E%1$d %2$d% зрителей Trakt от E1</string>
+    <string name="details_stats_retention_counts">(%1$s из %2$s)</string>
+    <string name="details_stats_biggest_drop">Самый большой спад: E%1$d → E%2$d, %3$s п.</string>
+    <plurals name="details_stats_retention_cell">
+        <item quantity="one">%1$s% от E1 · %2$s зритель</item>
+        <item quantity="few">%1$s% от E1 · %2$s зрителя</item>
+        <item quantity="many">%1$s% от E1 · %2$s зрителей</item>
+        <item quantity="other">%1$s% от E1 · %2$s зрителя</item>
+    </plurals>
+    <string name="details_stats_retention_unavailable">Удержание недоступно</string>
+    <string name="details_stats_fingerprint">Отпечаток</string>
+    <string name="details_stats_fingerprint_episode">Отпечаток · E%1$d</string>
+    <string name="details_stats_relative">Относительно этого сезона</string>
+    <string name="details_stats_row_rating">Рейтинг</string>
+    <string name="details_stats_row_retention">Удержание</string>
+    <string name="details_stats_row_rewatch">Пересмотры</string>
+    <string name="details_stats_row_talk">Обсуждения</string>
+    <string name="details_stats_cell_rating">Рейтинг %1$d%</string>
+    <string name="details_stats_cell_retention">Удержание %1$s% от E1</string>
+    <string name="details_stats_cell_rewatch">%1$s просмотра на зрителя</string>
+    <plurals name="details_stats_cell_talk">
+        <item quantity="one">%1$s комментарий или голос</item>
+        <item quantity="few">%1$s комментария и голоса</item>
+        <item quantity="many">%1$s комментариев и голосов</item>
+        <item quantity="other">%1$s комментария и голоса</item>
+    </plurals>
+    <string name="details_stats_no_stats">Пока нет статистики</string>
+    <string name="details_stats_ratings_kicker">Оценки Trakt из 10</string>
+    <string name="details_stats_ratings_title">Оценки по эпизодам</string>
+    <string name="details_stats_unaired">Не вышел</string>
+    <string name="details_stats_unrated">Без оценки</string>
+    <string name="details_stats_out_of_ten">%1$s из 10</string>
+    <string name="details_stats_best_lowest">Лучший %1$s · %2$s   Худший %3$s · %4$s</string>
+    <string name="details_stats_you_kicker">Вы</string>
+    <string name="details_stats_your_title">Ваш %1$s</string>
+    <string name="details_stats_episodes_watched">эпизодов просмотрено</string>
+    <string name="details_stats_time_watched">просмотрено</string>
+    <string name="details_stats_score">%1$s/10</string>
+    <string name="details_stats_rate">Оценить</string>
+    <string name="details_stats_your_rating">ваша оценка</string>
+    <string name="details_stats_not_rated">ещё не оценено</string>
+    <string name="details_stats_synced_with">Синхронизировано с %1$s</string>
+    <string name="details_stats_next_kicker">Далее для вас</string>
+    <string name="details_stats_trakt_rating">Рейтинг Trakt</string>
+    <string name="details_stats_minutes">%1$d мин</string>
+    <string name="details_stats_hours_minutes">%1$d ч %2$s</string>
+    <string name="details_stats_left_to_watch">осталось посмотреть</string>
+    <string name="details_stats_runtime">длительность</string>
+    <string name="details_stats_selected">Выбрано</string>
+    <string name="details_stats_preview">Превью</string>
+    <plurals name="details_awards_family_wins">
+        <item quantity="one">%2$s: %1$d</item>
+        <item quantity="few">%2$s: %1$d</item>
+        <item quantity="many">%2$s: %1$d</item>
+        <item quantity="other">%2$s: %1$d</item>
+    </plurals>
+    <plurals name="details_awards_other_wins">
+        <item quantity="one">ещё %1$d награда</item>
+        <item quantity="few">ещё %1$d награды</item>
+        <item quantity="many">ещё %1$d наград</item>
+        <item quantity="other">ещё %1$d награды</item>
+    </plurals>
+    <plurals name="details_awards_nominations">
+        <item quantity="one">%1$d номинация</item>
+        <item quantity="few">%1$d номинации</item>
+        <item quantity="many">%1$d номинаций</item>
+        <item quantity="other">%1$d номинации</item>
+    </plurals>
+    <plurals name="person_credit_summary_titles">
+        <item quantity="one">%1$d тайтл</item>
+        <item quantity="few">%1$d тайтла</item>
+        <item quantity="many">%1$d тайтлов</item>
+        <item quantity="other">%1$d тайтла</item>
+    </plurals>
+    <string name="person_credit_summary_since">%1$s · с %2$s</string>
+    <string name="person_birth_line_died">умер(ла) %1$s</string>
+    <plurals name="person_birth_line_age">
+        <item quantity="one">%1$d год</item>
+        <item quantity="few">%1$d года</item>
+        <item quantity="many">%1$d лет</item>
+        <item quantity="other">%1$d года</item>
+    </plurals>
+
+
+    <string name="runtime_hours_minutes">%1$d ч %2$d мин</string>
+    <string name="runtime_hours_only">%1$d ч</string>
+    <string name="runtime_minutes_only">%1$d мин</string>
+
+</resources>

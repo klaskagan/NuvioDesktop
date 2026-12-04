@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.userMessage
 import com.nuvio.app.features.p2p.P2pStreamRequest
 import com.nuvio.app.features.p2p.P2pStreamingEngine
 import kotlinx.coroutines.CancellationException
@@ -26,7 +27,7 @@ internal suspend fun PlayerScreenRuntime.startP2pPlayback(
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
-        failP2pStartup(request, getString(Res.string.player_error_failed_start_torrent, error.message ?: genericUnknownLabel))
+        failP2pStartup(request, getString(Res.string.player_error_failed_start_torrent, error.userMessage() ?: genericUnknownLabel))
         return
     }
 

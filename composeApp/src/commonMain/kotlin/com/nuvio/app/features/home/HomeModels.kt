@@ -32,7 +32,7 @@ data class MetaPreview(
     val externalRatings: List<MetaExternalRating> = emptyList(),
     val catalogRank: Int? = null,
     val alternateIds: Set<String> = emptySet(),
-    /** TMDB genre ids from a discover result (names via [tmdbGenreName]); empty elsewhere. */
+    /** TMDB genre ids from a discover result (names via [rememberTmdbGenreNames]), empty elsewhere. */
     val tmdbGenreIds: List<Int> = emptyList(),
 )
 

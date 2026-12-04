@@ -1,5 +1,9 @@
 package com.nuvio.app.features.simkl
 
+import nuvio.composeapp.generated.resources.library_simkl_load_failed
+import nuvio.composeapp.generated.resources.Res
+import com.nuvio.app.core.i18n.localizedString
+import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingMediaReference
@@ -159,7 +163,7 @@ object SimklSyncRepository : TrackingProfileStore {
                 _state.value = previous.copy(
                     isLoading = false,
                     hasLoaded = true,
-                    errorMessage = error.message ?: "Unable to sync Simkl",
+                    errorMessage = error.userMessage() ?: localizedString(Res.string.library_simkl_load_failed),
                 )
             }
             return@withLock

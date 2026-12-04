@@ -1,5 +1,7 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.core.i18n.userArgumentError
+import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.addons.encodeUnsafeHttpUrlCharacters
@@ -180,7 +182,7 @@ actual object PluginRepository {
         val manifestUrl = try {
             normalizeManifestUrl(rawUrl)
         } catch (error: IllegalArgumentException) {
-            return AddPluginRepositoryResult.Error(error.message ?: getString(Res.string.plugins_error_enter_valid_url))
+            return AddPluginRepositoryResult.Error(error.userMessage() ?: getString(Res.string.plugins_error_enter_valid_url))
         }
 
         if (_uiState.value.repositories.any { it.manifestUrl == manifestUrl }) {
@@ -203,7 +205,7 @@ actual object PluginRepository {
             pushToServer()
             AddPluginRepositoryResult.Success(repo)
         } catch (error: Throwable) {
-            AddPluginRepositoryResult.Error(error.message ?: getString(Res.string.plugins_repository_install_failed))
+            AddPluginRepositoryResult.Error(error.userMessage() ?: getString(Res.string.plugins_repository_install_failed))
         }
     }
 
@@ -648,7 +650,7 @@ actual object PluginRepository {
 
     private fun normalizeManifestUrl(rawUrl: String): String {
         val trimmed = rawUrl.trim()
-        require(trimmed.isNotEmpty()) { runBlocking { getString(Res.string.plugins_error_enter_repo_url) } }
+        if (trimmed.isEmpty()) userArgumentError(runBlocking { getString(Res.string.plugins_error_enter_repo_url) })
 
         val normalizedScheme = when {
             trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed

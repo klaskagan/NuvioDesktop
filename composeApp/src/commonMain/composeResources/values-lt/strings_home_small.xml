@@ -1,0 +1,35 @@
+<resources>
+    <string name="home_row_more">Eilutės „%1$s“ parinktys</string>
+    <string name="home_row_reorder">Keisti tvarką</string>
+    <string name="home_row_hide">Slėpti pradžios ekrane</string>
+    <string name="home_row_hidden">„%1$s“ paslėpta</string>
+    <string name="home_row_undo">Anuliuoti</string>
+    <string name="home_row_move_up">Aukščiau</string>
+    <string name="home_row_move_down">Žemiau</string>
+    <string name="home_row_drag">Vilkite, kad pakeistumėte tvarką</string>
+    <string name="home_row_hint_move">perkelti arba vilkti</string>
+    <string name="home_row_hint_done">baigta</string>
+    <string name="home_row_hint_cancel">atšaukti</string>
+    <string name="home_state_no_sources_title">Pradėkite pridėdami katalogą</string>
+    <string name="home_state_no_sources_message">Pradžios ekrane rodomos eilutės iš jūsų priedų ir paslaugų. Pridėkite priedą arba prijunkite paslaugą.</string>
+    <string name="home_state_open_addons">Atidaryti priedus</string>
+    <string name="home_state_load_failed_message">Nepavyko įkelti eilučių.</string>
+    <string name="home_state_offline_title">Nėra ryšio</string>
+    <string name="home_state_offline_message">Anksčiau atidarytos eilutės veikia. Naujos įsikels, kai vėl būsite prisijungę.</string>
+    <string name="home_up_next_remove_from">Pašalinti iš „%1$s“</string>
+    <string name="home_up_next_removed_from">„%1$s“ pašalintas iš „%2$s“</string>
+    <string name="home_up_next_marked_watched">„%1$s“ pažymėtas kaip žiūrėtas</string>
+    <string name="settings_playback_subtitle_auto_sync">Automatinis subtitrų sinchronizavimas</string>
+    <string name="settings_playback_subtitle_auto_sync_description">Priderinti pasirinktus priedo subtitrus prie vaizdo įraše įterptų subtitrų laiko.</string>
+    <string name="settings_playback_auto_sync_mode_aggressive">Sinchronizavimo paieška: išsami</string>
+    <string name="settings_playback_auto_sync_mode_aggressive_description">Ilgiau lygina kitus subtitrus ir įterptus takelius, kad rastų tikslesnį atitikmenį. Taikomi tik patikimi atitikmenys.</string>
+    <string name="settings_playback_auto_sync_mode_passive">Sinchronizavimo paieška: greita</string>
+    <string name="settings_playback_auto_sync_mode_passive_description">Naudoja pirmą aiškų atitikmenį. Kaip ir išsamioje paieškoje, taikomi tik patikimi atitikmenys.</string>
+    <string name="settings_playback_auto_sync_tolerance">Sinchronizavimo leistinas nuokrypis: %1$s</string>
+    <string name="settings_playback_auto_sync_tolerance_description">Palikti originalų subtitrų laiką, jei poslinkis ne didesnis už šią vertę. Spustelėkite, kad pakeistumėte.</string>
+    <string name="settings_playback_auto_sync_tolerance_off">Išjungta</string>
+    <string name="settings_playback_auto_sync_tolerance_value">%1$d ms</string>
+    <string name="autosync_toast_no_fit">Sinchronizuoti nepavyko: šie subtitrai netinka šiai vaizdo įrašo versijai.</string>
+    <string name="autosync_label_synced">Sinchronizuota</string>
+    <string name="player_picture_in_picture">Nuvio rodomas vaizdo lange.</string>
+</resources>

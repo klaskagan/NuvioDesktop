@@ -1,0 +1,152 @@
+<resources>
+    <plurals name="downloads_episodes">
+        <item quantity="one">%1$d эпизод</item>
+        <item quantity="few">%1$d эпизода</item>
+        <item quantity="many">%1$d эпизодов</item>
+        <item quantity="other">%1$d эпизода</item>
+    </plurals>
+    <plurals name="downloads_titles">
+        <item quantity="one">%1$d название</item>
+        <item quantity="few">%1$d названия</item>
+        <item quantity="many">%1$d названий</item>
+        <item quantity="other">%1$d названия</item>
+    </plurals>
+    <plurals name="detail_board_sources_ready">
+        <item quantity="one">Источники готовы из %1$d аддона</item>
+        <item quantity="few">Источники готовы из %1$d аддонов</item>
+        <item quantity="many">Источники готовы из %1$d аддонов</item>
+        <item quantity="other">Источники готовы из %1$d аддона</item>
+    </plurals>
+    <plurals name="detail_reviews_likes">
+        <item quantity="one">%1$d отметка «нравится»</item>
+        <item quantity="few">%1$d отметки «нравится»</item>
+        <item quantity="many">%1$d отметок «нравится»</item>
+        <item quantity="other">%1$d отметки «нравится»</item>
+    </plurals>
+    <plurals name="details_season_count">
+        <item quantity="one">%1$d сезон</item>
+        <item quantity="few">%1$d сезона</item>
+        <item quantity="many">%1$d сезонов</item>
+        <item quantity="other">%1$d сезона</item>
+    </plurals>
+    <plurals name="home_quick_look_seasons">
+        <item quantity="one">%1$d сезон</item>
+        <item quantity="few">%1$d сезона</item>
+        <item quantity="many">%1$d сезонов</item>
+        <item quantity="other">%1$d сезона</item>
+    </plurals>
+    <plurals name="person_career_title_count">
+        <item quantity="one">%1$d название</item>
+        <item quantity="few">%1$d названия</item>
+        <item quantity="many">%1$d названий</item>
+        <item quantity="other">%1$d названия</item>
+    </plurals>
+    <plurals name="person_credit_episode_count">
+        <item quantity="one">%1$d эпизод</item>
+        <item quantity="few">%1$d эпизода</item>
+        <item quantity="many">%1$d эпизодов</item>
+        <item quantity="other">%1$d эпизода</item>
+    </plurals>
+    <plurals name="calendar_release_count">
+        <item quantity="one">%1$d релиз</item>
+        <item quantity="few">%1$d релиза</item>
+        <item quantity="many">%1$d релизов</item>
+        <item quantity="other">%1$d релиза</item>
+    </plurals>
+    <plurals name="history_watch_count">
+        <item quantity="one">%1$d просмотр</item>
+        <item quantity="few">%1$d просмотра</item>
+        <item quantity="many">%1$d просмотров</item>
+        <item quantity="other">%1$d просмотра</item>
+    </plurals>
+    <plurals name="history_stat_episodes">
+        <item quantity="one">эпизод</item>
+        <item quantity="few">эпизода</item>
+        <item quantity="many">эпизодов</item>
+        <item quantity="other">эпизода</item>
+    </plurals>
+    <plurals name="history_stat_movies">
+        <item quantity="one">фильм</item>
+        <item quantity="few">фильма</item>
+        <item quantity="many">фильмов</item>
+        <item quantity="other">фильма</item>
+    </plurals>
+    <plurals name="history_stat_days">
+        <item quantity="one">день активности</item>
+        <item quantity="few">дня активности</item>
+        <item quantity="many">дней активности</item>
+        <item quantity="other">дня активности</item>
+    </plurals>
+    <plurals name="library_title_count">
+        <item quantity="one">%1$d название</item>
+        <item quantity="few">%1$d названия</item>
+        <item quantity="many">%1$d названий</item>
+        <item quantity="other">%1$d названия</item>
+    </plurals>
+    <plurals name="library_list_count">
+        <item quantity="one">%1$d список</item>
+        <item quantity="few">%1$d списка</item>
+        <item quantity="many">%1$d списков</item>
+        <item quantity="other">%1$d списка</item>
+    </plurals>
+    <plurals name="library_cloud_item_count">
+        <item quantity="one">%1$d элемент</item>
+        <item quantity="few">%1$d элемента</item>
+        <item quantity="many">%1$d элементов</item>
+        <item quantity="other">%1$d элемента</item>
+    </plurals>
+    <plurals name="library_server_library_count">
+        <item quantity="one">%1$d медиатека</item>
+        <item quantity="few">%1$d медиатеки</item>
+        <item quantity="many">%1$d медиатек</item>
+        <item quantity="other">%1$d медиатеки</item>
+    </plurals>
+    <plurals name="library_ago_days">
+        <item quantity="one">%1$d день назад</item>
+        <item quantity="few">%1$d дня назад</item>
+        <item quantity="many">%1$d дней назад</item>
+        <item quantity="other">%1$d дня назад</item>
+    </plurals>
+    <plurals name="library_ago_weeks">
+        <item quantity="one">%1$d неделю назад</item>
+        <item quantity="few">%1$d недели назад</item>
+        <item quantity="many">%1$d недель назад</item>
+        <item quantity="other">%1$d недели назад</item>
+    </plurals>
+    <plurals name="library_ago_months">
+        <item quantity="one">%1$d месяц назад</item>
+        <item quantity="few">%1$d месяца назад</item>
+        <item quantity="many">%1$d месяцев назад</item>
+        <item quantity="other">%1$d месяца назад</item>
+    </plurals>
+    <plurals name="library_file_count">
+        <item quantity="one">%1$d файл</item>
+        <item quantity="few">%1$d файла</item>
+        <item quantity="many">%1$d файлов</item>
+        <item quantity="other">%1$d файла</item>
+    </plurals>
+    <plurals name="library_provider_count">
+        <item quantity="one">%1$d провайдер</item>
+        <item quantity="few">%1$d провайдера</item>
+        <item quantity="many">%1$d провайдеров</item>
+        <item quantity="other">%1$d провайдера</item>
+    </plurals>
+    <plurals name="downloads_downloading_count">
+        <item quantity="one">Загружается: %1$d</item>
+        <item quantity="few">Загружается: %1$d</item>
+        <item quantity="many">Загружается: %1$d</item>
+        <item quantity="other">Загружается: %1$d</item>
+    </plurals>
+    <plurals name="downloads_paused_count">
+        <item quantity="one">На паузе: %1$d</item>
+        <item quantity="few">На паузе: %1$d</item>
+        <item quantity="many">На паузе: %1$d</item>
+        <item quantity="other">На паузе: %1$d</item>
+    </plurals>
+    <plurals name="downloads_failed_count">
+        <item quantity="one">С ошибкой: %1$d</item>
+        <item quantity="few">С ошибкой: %1$d</item>
+        <item quantity="many">С ошибкой: %1$d</item>
+        <item quantity="other">С ошибкой: %1$d</item>
+    </plurals>
+</resources>

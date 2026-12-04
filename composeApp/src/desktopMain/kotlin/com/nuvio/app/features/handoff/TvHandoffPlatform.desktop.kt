@@ -17,6 +17,67 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.tv_handoff_add_tv
+import nuvio.composeapp.generated.resources.tv_handoff_default_name
+import nuvio.composeapp.generated.resources.tv_handoff_edit_tv
+import nuvio.composeapp.generated.resources.tv_handoff_enter_code
+import nuvio.composeapp.generated.resources.tv_handoff_field_app_id
+import nuvio.composeapp.generated.resources.tv_handoff_field_ip
+import nuvio.composeapp.generated.resources.tv_handoff_field_mac
+import nuvio.composeapp.generated.resources.tv_handoff_field_name
+import nuvio.composeapp.generated.resources.tv_handoff_find_tvs
+import nuvio.composeapp.generated.resources.tv_handoff_forget
+import nuvio.composeapp.generated.resources.tv_handoff_intro
+import nuvio.composeapp.generated.resources.tv_handoff_looking
+import nuvio.composeapp.generated.resources.tv_handoff_no_paired
+import nuvio.composeapp.generated.resources.tv_handoff_none_found
+import nuvio.composeapp.generated.resources.tv_handoff_pair
+import nuvio.composeapp.generated.resources.tv_handoff_pair_tv
+import nuvio.composeapp.generated.resources.tv_handoff_pairing_code
+import nuvio.composeapp.generated.resources.tv_handoff_previously_saved
+import nuvio.composeapp.generated.resources.tv_handoff_receiver_note
+import nuvio.composeapp.generated.resources.tv_handoff_save_tv
+import nuvio.composeapp.generated.resources.tv_handoff_section_available
+import nuvio.composeapp.generated.resources.tv_handoff_section_details
+import nuvio.composeapp.generated.resources.tv_handoff_section_tvs
+import nuvio.composeapp.generated.resources.tv_handoff_status_account_invalid
+import nuvio.composeapp.generated.resources.tv_handoff_status_approve_on
+import nuvio.composeapp.generated.resources.tv_handoff_status_approve_pairing
+import nuvio.composeapp.generated.resources.tv_handoff_status_awaiting_user
+import nuvio.composeapp.generated.resources.tv_handoff_status_cancelled
+import nuvio.composeapp.generated.resources.tv_handoff_status_cannot_start
+import nuvio.composeapp.generated.resources.tv_handoff_status_choose
+import nuvio.composeapp.generated.resources.tv_handoff_status_connecting
+import nuvio.composeapp.generated.resources.tv_handoff_status_declined
+import nuvio.composeapp.generated.resources.tv_handoff_status_expired
+import nuvio.composeapp.generated.resources.tv_handoff_status_failed
+import nuvio.composeapp.generated.resources.tv_handoff_status_forgotten
+import nuvio.composeapp.generated.resources.tv_handoff_status_identity
+import nuvio.composeapp.generated.resources.tv_handoff_status_invalid_ip
+import nuvio.composeapp.generated.resources.tv_handoff_status_invalid_mac
+import nuvio.composeapp.generated.resources.tv_handoff_status_launching
+import nuvio.composeapp.generated.resources.tv_handoff_status_loading
+import nuvio.composeapp.generated.resources.tv_handoff_status_local_network
+import nuvio.composeapp.generated.resources.tv_handoff_status_name_and_app_id
+import nuvio.composeapp.generated.resources.tv_handoff_status_no_response
+import nuvio.composeapp.generated.resources.tv_handoff_status_none_found
+import nuvio.composeapp.generated.resources.tv_handoff_status_not_local
+import nuvio.composeapp.generated.resources.tv_handoff_status_paired
+import nuvio.composeapp.generated.resources.tv_handoff_status_pairing_failed
+import nuvio.composeapp.generated.resources.tv_handoff_status_playing
+import nuvio.composeapp.generated.resources.tv_handoff_status_profile_required
+import nuvio.composeapp.generated.resources.tv_handoff_status_received
+import nuvio.composeapp.generated.resources.tv_handoff_status_resolving
+import nuvio.composeapp.generated.resources.tv_handoff_status_save_first
+import nuvio.composeapp.generated.resources.tv_handoff_status_saved
+import nuvio.composeapp.generated.resources.tv_handoff_status_sign_in_first
+import nuvio.composeapp.generated.resources.tv_handoff_status_timed_out
+import nuvio.composeapp.generated.resources.tv_handoff_status_unreachable
+import nuvio.composeapp.generated.resources.tv_handoff_status_waking
+import org.jetbrains.compose.resources.stringResource
 import java.net.InetAddress
 import java.nio.file.Files
 import java.nio.file.Path
@@ -39,6 +100,8 @@ internal data class PairedTv(
 ) {
     override fun toString() = name
 }
+
+private val IPV4_ADDRESS = Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
 
 internal fun tvWakePacket(mac: String): ByteArray {
     require(mac.matches(Regex("([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}"))) {
@@ -114,7 +177,7 @@ private class TvHandoffPicker(
     @Volatile private var sending = false
     private var selectedTv by mutableStateOf(devices.firstOrNull())
     private var platformKind by mutableStateOf("sony")
-    private var tvName by mutableStateOf("My TV")
+    private var tvName by mutableStateOf("")
     private var tvHost by mutableStateOf("")
     private var tvMac by mutableStateOf("")
     private var tvAppId by mutableStateOf("com.nuvio.tv")
@@ -148,6 +211,7 @@ private class TvHandoffPicker(
 
     fun startSettings() {
         isOpen = true
+        if (tvName.isEmpty()) tvName = localizedString(Res.string.tv_handoff_default_name)
         selectedTv?.let(::populate)
         rememberAddresses(devices.map { DiscoveredTv(it.name, it.host, it.platform) })
     }
@@ -160,7 +224,7 @@ private class TvHandoffPicker(
         status = ""
         selectedTv = tv
         if (tv != null) populate(tv) else {
-            platformKind = "sony"; tvName = "My TV"; tvHost = ""; tvMac = ""; tvAppId = "com.nuvio.tv"
+            platformKind = "sony"; tvName = localizedString(Res.string.tv_handoff_default_name); tvHost = ""; tvMac = ""; tvAppId = "com.nuvio.tv"
         }
         setupPanel = SetupPanel.Editor
     }
@@ -177,12 +241,12 @@ private class TvHandoffPicker(
     fun Content() {
         val tokens = MaterialTheme.nuvio
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Set up a TV once. Both devices must be on the same home network.",
+            Text(stringResource(Res.string.tv_handoff_intro),
                 style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textSecondary)
-            SettingsSection(title = "TVs", isTablet = true) {
+            SettingsSection(title = stringResource(Res.string.tv_handoff_section_tvs), isTablet = true) {
                 SettingsGroup(isTablet = true) {
                     key(deviceRevision) {
-                        if (devices.isEmpty()) Text("No paired TVs yet.", modifier = Modifier.padding(20.dp),
+                        if (devices.isEmpty()) Text(stringResource(Res.string.tv_handoff_no_paired), modifier = Modifier.padding(20.dp),
                             color = tokens.colors.textMuted)
                         devices.forEachIndexed { index, tv ->
                             if (index > 0) SettingsGroupDivider(isTablet = true)
@@ -192,7 +256,7 @@ private class TvHandoffPicker(
                                 trailingContent = {
                                     IconButton(onClick = { editTv(tv) }, enabled = !working || discovering,
                                         modifier = Modifier.size(36.dp)) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit ${tv.name}",
+                                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(Res.string.tv_handoff_edit_tv, tv.name),
                                             modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                                     }
                                 }, onClick = { editTv(tv) })
@@ -201,28 +265,28 @@ private class TvHandoffPicker(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogButton("Find TVs", { discoverTvs() }, enabled = !working)
-                DialogButton("Add TV", { editTv(null) }, enabled = !working || discovering)
+                DialogButton(stringResource(Res.string.tv_handoff_find_tvs), { discoverTvs() }, enabled = !working)
+                DialogButton(stringResource(Res.string.tv_handoff_add_tv), { editTv(null) }, enabled = !working || discovering)
             }
             val prompt = codePrompt
             if (prompt != null) {
                 SettingsGroup(isTablet = true) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Enter the code shown on Sony")
-                        OutlinedTextField(pairingCode, { pairingCode = it }, singleLine = true, label = { Text("Pairing code") })
+                        Text(stringResource(Res.string.tv_handoff_enter_code))
+                        OutlinedTextField(pairingCode, { pairingCode = it }, singleLine = true, label = { Text(stringResource(Res.string.tv_handoff_pairing_code)) })
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            DialogButton("Pair", { prompt.complete(pairingCode); codePrompt = null }, style = DialogButtonStyle.Primary)
-                            DialogButton("Cancel", { cancelSetup() })
+                            DialogButton(stringResource(Res.string.tv_handoff_pair), { prompt.complete(pairingCode); codePrompt = null }, style = DialogButtonStyle.Primary)
+                            DialogButton(stringResource(Res.string.action_cancel), { cancelSetup() })
                         }
                     }
                 }
             } else when (setupPanel) {
-                SetupPanel.Discovery -> SettingsSection(title = "Available TVs", isTablet = true) {
+                SetupPanel.Discovery -> SettingsSection(title = stringResource(Res.string.tv_handoff_section_available), isTablet = true) {
                     SettingsGroup(isTablet = true) {
                         nearby.forEachIndexed { index, tv ->
                             if (index > 0) SettingsGroupDivider(isTablet = true)
                             SettingsNavigationRow(title = tv.name,
-                                description = tv.host + if (tv.previouslySeen) " · previously saved address" else "",
+                                description = if (tv.previouslySeen) stringResource(Res.string.tv_handoff_previously_saved, tv.host) else tv.host,
                                 isTablet = true, enabled = !working,
                                 onClick = {
                                     val paired = devices.firstOrNull { it.host == tv.host && it.platform == tv.platform }
@@ -233,11 +297,11 @@ private class TvHandoffPicker(
                                     }
                                 })
                         }
-                        if (nearby.isEmpty()) Text(if (discovering) "Looking for TVs…" else "No TVs found.",
+                        if (nearby.isEmpty()) Text(if (discovering) stringResource(Res.string.tv_handoff_looking) else stringResource(Res.string.tv_handoff_none_found),
                             modifier = Modifier.padding(20.dp), color = tokens.colors.textMuted)
                     }
                 }
-                SetupPanel.Editor -> SettingsSection(title = if (selectedTv == null) "Add TV" else "TV details", isTablet = true) {
+                SetupPanel.Editor -> SettingsSection(title = if (selectedTv == null) stringResource(Res.string.tv_handoff_add_tv) else stringResource(Res.string.tv_handoff_section_details), isTablet = true) {
                     SettingsGroup(isTablet = true) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,9 +311,9 @@ private class TvHandoffPicker(
                                     }, label = { Text(label) }, enabled = !working)
                                 }
                             }
-                            OutlinedTextField(tvName, { tvName = it }, label = { Text("TV name") }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(tvHost, { tvHost = it }, label = { Text("Local IP address") }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(tvMac, { tvMac = it }, label = { Text("MAC address for wake · optional") }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(tvName, { tvName = it }, label = { Text(stringResource(Res.string.tv_handoff_field_name)) }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(tvHost, { tvHost = it }, label = { Text(stringResource(Res.string.tv_handoff_field_ip)) }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(tvMac, { tvMac = it }, label = { Text(stringResource(Res.string.tv_handoff_field_mac)) }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val choices = if (platformKind == "lg") listOf("space.nuvio.webos" to "Nuvio", "space.nuvio.native.legacy" to "Native Legacy")
                                     else listOf("com.nuvio.tv" to "Nuvio", "space.nuvio.nativelegacy.strictdebug" to "Native Legacy")
@@ -257,16 +321,16 @@ private class TvHandoffPicker(
                                     FilterChip(selected = tvAppId == id, onClick = { tvAppId = id }, label = { Text(label) }, enabled = !working)
                                 }
                             }
-                            OutlinedTextField(tvAppId, { tvAppId = it }, label = { Text("Nuvio app ID") }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Text("Requires a receiver build with Continue on TV support.", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+                            OutlinedTextField(tvAppId, { tvAppId = it }, label = { Text(stringResource(Res.string.tv_handoff_field_app_id)) }, enabled = !working, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Text(stringResource(Res.string.tv_handoff_receiver_note), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                DialogButton(if (selectedTv != null) "Save TV" else "Pair TV", { pairTv() }, enabled = !working, style = DialogButtonStyle.Primary)
-                                if (selectedTv != null) DialogButton("Forget", {
+                                DialogButton(if (selectedTv != null) stringResource(Res.string.tv_handoff_save_tv) else stringResource(Res.string.tv_handoff_pair_tv), { pairTv() }, enabled = !working, style = DialogButtonStyle.Primary)
+                                if (selectedTv != null) DialogButton(stringResource(Res.string.tv_handoff_forget), {
                                     devices.removeAll { it.id == selectedTv?.id }; persistDevices(); deviceRevision++
                                     selectedTv = null; setupPanel = SetupPanel.None
-                                    status = "Pairing forgotten. Its address remains available for rediscovery."
+                                    status = localizedString(Res.string.tv_handoff_status_forgotten)
                                 }, enabled = !working, style = DialogButtonStyle.Destructive)
-                                DialogButton("Cancel", { cancelSetup() })
+                                DialogButton(stringResource(Res.string.action_cancel), { cancelSetup() })
                             }
                         }
                     }
@@ -290,7 +354,7 @@ private class TvHandoffPicker(
             SwingUtilities.invokeLater {
                 if (!isOpen || discoveryRevision != revision || setupPanel != SetupPanel.Discovery) return@invokeLater
                 discovering = false; busy(false); nearby = found
-                status = if (found.isEmpty()) "Turn the TV on. If discovery is blocked by your network, add its IP address manually." else "Choose a TV to set up."
+                status = if (found.isEmpty()) localizedString(Res.string.tv_handoff_status_none_found) else localizedString(Res.string.tv_handoff_status_choose)
             }
         }
     }
@@ -309,23 +373,27 @@ private class TvHandoffPicker(
         val addressMac = tvMac.trim()
         val packageId = tvAppId.trim()
         val kind = platformKind
-        try {
-            privateTvAddress(address)
-            require(deviceName.isNotBlank() && packageId.matches(Regex("[A-Za-z0-9_.]+"))) { "Enter a TV name and valid app ID." }
-            if (addressMac.isNotBlank()) tvWakePacket(addressMac)
-        } catch (error: Exception) { status = error.message ?: "Check the TV details."; return }
+        // The checks throw English messages for logs. The page shows its own words.
+        val problem = when {
+            !address.matches(IPV4_ADDRESS) -> Res.string.tv_handoff_status_invalid_ip
+            runCatching { privateTvAddress(address) }.isFailure -> Res.string.tv_handoff_status_not_local
+            deviceName.isBlank() || !packageId.matches(Regex("[A-Za-z0-9_.]+")) -> Res.string.tv_handoff_status_name_and_app_id
+            addressMac.isNotBlank() && runCatching { tvWakePacket(addressMac) }.isFailure -> Res.string.tv_handoff_status_invalid_mac
+            else -> null
+        }
+        if (problem != null) { status = localizedString(problem); return }
         val existing = devices.firstOrNull { it.host == address && it.platform == kind }
         if (existing != null) {
             val changed = existing.copy(name = deviceName, mac = addressMac, appId = packageId)
             devices.replaceAll { if (it.id == existing.id) changed else it }
             persistDevices(); rememberAddresses(listOf(DiscoveredTv(deviceName, address, kind)))
             deviceRevision++; selectedTv = changed; setupPanel = SetupPanel.None
-            status = "Saved. Existing pairing preserved."
+            status = localizedString(Res.string.tv_handoff_status_saved)
             return
         }
         val attempt = TvHandoffAttempt()
         pairingAttempt = attempt
-        busy(true); status = "Approve pairing on the TV."
+        busy(true); status = localizedString(Res.string.tv_handoff_status_approve_pairing)
         worker.submit {
             try {
                 val identity = TvIdentity(directory)
@@ -351,14 +419,14 @@ private class TvHandoffPicker(
                     if (!isOpen || pairingAttempt !== attempt) return@invokeLater
                     devices.removeAll { it.id == device.id }; devices += device; persistDevices()
                     deviceRevision++; selectedTv = device; setupPanel = SetupPanel.None
-                    busy(false); status = "Paired. A compatible TV build is required to receive playback."
+                    busy(false); status = localizedString(Res.string.tv_handoff_status_paired)
                 }
             } catch (error: Exception) {
                 SwingUtilities.invokeLater {
                     if (isOpen && pairingAttempt === attempt) {
                         busy(false); status = if (error.hasLocalNetworkDenial())
-                            "Allow Nuvio in macOS Settings → Privacy & Security → Local Network, then retry."
-                        else "Pairing failed. Check the TV is on and try again."
+                            localizedString(Res.string.tv_handoff_status_local_network)
+                        else localizedString(Res.string.tv_handoff_status_pairing_failed)
                     }
                 }
             } finally { attempt.close() }
@@ -369,20 +437,20 @@ private class TvHandoffPicker(
         val tv = selectedTv ?: return
         // Edited addresses/credentials must be saved through pairing first.
         if (tv.host != tvHost.trim() || tv.appId != tvAppId.trim() || tv.mac != tvMac.trim()) {
-            status = "Save your changes with Pair / Save TV first."; return
+            status = localizedString(Res.string.tv_handoff_status_save_first); return
         }
         val senderFile = directory.resolve("sender-id")
         val senderId = if (Files.exists(senderFile)) Files.readString(senderFile) else UUID.randomUUID().toString().also {
             privateWrite(senderFile, it.toByteArray())
         }
         val request = capture(tv.id, senderId) ?: run {
-            status = "Sign in to Nuvio and start a movie or episode before sending."; return
+            status = localizedString(Res.string.tv_handoff_status_sign_in_first); return
         }
         val attempt = TvHandoffAttempt()
         activeAttempt = attempt
-        busy(true); sending = true; canResume = true; status = "Connecting to ${tv.name}…"
+        busy(true); sending = true; canResume = true; status = localizedString(Res.string.tv_handoff_status_connecting, tv.name)
         expiryTimer = Timer(TV_HANDOFF_TTL_MS.toInt()) {
-            if (isCurrent(attempt) && !transferred) { cancelTransfer(); status = "Transfer timed out. Resume here or try again."; busy(false) }
+            if (isCurrent(attempt) && !transferred) { cancelTransfer(); status = localizedString(Res.string.tv_handoff_status_timed_out); busy(false) }
         }.apply { isRepeats = false; start() }
         worker.submit {
             try {
@@ -397,15 +465,21 @@ private class TvHandoffPicker(
                         if (!isCurrent(attempt) || !isOpen) return@invokeLater
                         attempt.receiverReached = true
                         status = when (update.phase) {
-                            TvHandoffPhase.PLAYING -> "Playing on ${tv.name}"
+                            TvHandoffPhase.PLAYING -> localizedString(Res.string.tv_handoff_status_playing, tv.name)
                             TvHandoffPhase.FAILED -> when (update.failureCode) {
-                                "USER_DECLINED" -> "Transfer declined on TV."
-                                "PROFILE_REQUIRED" -> "Select the same profile on TV, then retry."
-                                "ACCOUNT_PROFILE_OR_REQUEST_INVALID" -> "Check the TV account and profile, then retry."
-                                else -> "TV could not start playback. Try another stream or resume here."
+                                "USER_DECLINED" -> localizedString(Res.string.tv_handoff_status_declined)
+                                "PROFILE_REQUIRED" -> localizedString(Res.string.tv_handoff_status_profile_required)
+                                "ACCOUNT_PROFILE_OR_REQUEST_INVALID" -> localizedString(Res.string.tv_handoff_status_account_invalid)
+                                else -> localizedString(Res.string.tv_handoff_status_cannot_start)
                             }
-                            TvHandoffPhase.AWAITING_USER -> "Approve on TV or choose a stream. Desktop code: ${approvalCode}"
-                            else -> "${tv.name}: ${update.phase.name.lowercase().replace('_', ' ')}…"
+                            TvHandoffPhase.AWAITING_USER -> localizedString(Res.string.tv_handoff_status_awaiting_user, approvalCode)
+                            TvHandoffPhase.WAKING -> localizedString(Res.string.tv_handoff_status_waking, tv.name)
+                            TvHandoffPhase.LAUNCHING -> localizedString(Res.string.tv_handoff_status_launching, tv.name)
+                            TvHandoffPhase.RECEIVED -> localizedString(Res.string.tv_handoff_status_received, tv.name)
+                            TvHandoffPhase.RESOLVING -> localizedString(Res.string.tv_handoff_status_resolving, tv.name)
+                            TvHandoffPhase.LOADING -> localizedString(Res.string.tv_handoff_status_loading, tv.name)
+                            TvHandoffPhase.CANCELLED -> localizedString(Res.string.tv_handoff_status_cancelled, tv.name)
+                            TvHandoffPhase.EXPIRED -> localizedString(Res.string.tv_handoff_status_expired, tv.name)
                         }
                         if (update.phase == TvHandoffPhase.PLAYING) {
                             if (transferred) return@invokeLater
@@ -452,7 +526,7 @@ private class TvHandoffPicker(
                 )
                 SwingUtilities.invokeLater {
                     if (isCurrent(attempt) && !transferred && !attempt.receiverReached)
-                        status = "Approve on ${tv.name}. Desktop code: ${approvalCode}"
+                        status = localizedString(Res.string.tv_handoff_status_approve_on, tv.name, approvalCode)
                 }
             } catch (error: Exception) { fail(error, attempt) }
         }
@@ -464,18 +538,18 @@ private class TvHandoffPicker(
         if (attempt != null && !isCurrent(attempt)) return@invokeLater
         if (isOpen && !transferred) {
             cancelTransfer(); busy(false)
-            status = if (error.hasLocalNetworkDenial())
-                "Allow Nuvio in macOS Settings → Privacy & Security → Local Network, then retry."
+            status = localizedString(if (error.hasLocalNetworkDenial())
+                Res.string.tv_handoff_status_local_network
             else if (generateSequence<Throwable>(error) { it.cause }.take(8).any { it is java.net.NoRouteToHostException })
-                "TV is unreachable. Check its power/IP address and Nuvio’s Local Network permission, then retry."
-            else if (error.hasTvIdentityFailure()) "TV identity could not be verified. Pair this TV again."
+                Res.string.tv_handoff_status_unreachable
+            else if (error.hasTvIdentityFailure()) Res.string.tv_handoff_status_identity
             else when (error) {
                 is java.net.SocketTimeoutException, is java.net.ConnectException ->
-                    "TV did not respond. Turn it on, check its IP address and retry."
+                    Res.string.tv_handoff_status_no_response
                 is javax.net.ssl.SSLException, is SecurityException ->
-                    "TV identity could not be verified. Pair this TV again."
-                else -> "TV connection failed. Check the TV is on and retry, or resume here."
-            }
+                    Res.string.tv_handoff_status_identity
+                else -> Res.string.tv_handoff_status_failed
+            })
         }
     }
 

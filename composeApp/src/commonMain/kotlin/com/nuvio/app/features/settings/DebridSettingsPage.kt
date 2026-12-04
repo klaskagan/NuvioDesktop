@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.plural_debrid_prepare_links
+import org.jetbrains.compose.resources.pluralStringResource
+import com.nuvio.app.features.debrid.debridOptionLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -598,11 +601,7 @@ internal fun templatePreview(value: String, defaultValue: String): String {
 
 @Composable
 internal fun prepareCountLabel(limit: Int): String =
-    if (limit == 1) {
-        stringResource(Res.string.settings_debrid_prepare_count_one)
-    } else {
-        stringResource(Res.string.settings_debrid_prepare_count_many, limit)
-    }
+    pluralStringResource(Res.plurals.plural_debrid_prepare_links, limit, limit)
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -805,7 +804,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_preferred_resolutions),
             selectedValues = preferences.preferredResolutions,
             values = DebridStreamResolution.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(preferredResolutions = value.ifEmpty { DebridStreamResolution.defaultOrder })) },
             onDismiss = onDismiss,
         )
@@ -813,7 +812,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_required_resolutions),
             selectedValues = preferences.requiredResolutions,
             values = DebridStreamResolution.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(requiredResolutions = value)) },
             onDismiss = onDismiss,
         )
@@ -821,7 +820,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_excluded_resolutions),
             selectedValues = preferences.excludedResolutions,
             values = DebridStreamResolution.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(excludedResolutions = value)) },
             onDismiss = onDismiss,
         )
@@ -829,7 +828,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_preferred_qualities),
             selectedValues = preferences.preferredQualities,
             values = DebridStreamQuality.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(preferredQualities = value.ifEmpty { DebridStreamQuality.defaultOrder })) },
             onDismiss = onDismiss,
         )
@@ -837,7 +836,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_required_qualities),
             selectedValues = preferences.requiredQualities,
             values = DebridStreamQuality.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(requiredQualities = value)) },
             onDismiss = onDismiss,
         )
@@ -845,7 +844,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_excluded_qualities),
             selectedValues = preferences.excludedQualities,
             values = DebridStreamQuality.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(excludedQualities = value)) },
             onDismiss = onDismiss,
         )
@@ -853,7 +852,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_preferred_visual_tags),
             selectedValues = preferences.preferredVisualTags,
             values = DebridStreamVisualTag.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(preferredVisualTags = value.ifEmpty { DebridStreamVisualTag.defaultOrder })) },
             onDismiss = onDismiss,
         )
@@ -861,7 +860,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_required_visual_tags),
             selectedValues = preferences.requiredVisualTags,
             values = DebridStreamVisualTag.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(requiredVisualTags = value)) },
             onDismiss = onDismiss,
         )
@@ -869,7 +868,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_excluded_visual_tags),
             selectedValues = preferences.excludedVisualTags,
             values = DebridStreamVisualTag.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(excludedVisualTags = value)) },
             onDismiss = onDismiss,
         )
@@ -877,7 +876,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_preferred_audio_tags),
             selectedValues = preferences.preferredAudioTags,
             values = DebridStreamAudioTag.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(preferredAudioTags = value.ifEmpty { DebridStreamAudioTag.defaultOrder })) },
             onDismiss = onDismiss,
         )
@@ -885,7 +884,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_required_audio_tags),
             selectedValues = preferences.requiredAudioTags,
             values = DebridStreamAudioTag.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(requiredAudioTags = value)) },
             onDismiss = onDismiss,
         )
@@ -893,7 +892,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_excluded_audio_tags),
             selectedValues = preferences.excludedAudioTags,
             values = DebridStreamAudioTag.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(excludedAudioTags = value)) },
             onDismiss = onDismiss,
         )
@@ -901,7 +900,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_preferred_channels),
             selectedValues = preferences.preferredAudioChannels,
             values = DebridStreamAudioChannel.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(preferredAudioChannels = value.ifEmpty { DebridStreamAudioChannel.defaultOrder })) },
             onDismiss = onDismiss,
         )
@@ -909,7 +908,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_required_channels),
             selectedValues = preferences.requiredAudioChannels,
             values = DebridStreamAudioChannel.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(requiredAudioChannels = value)) },
             onDismiss = onDismiss,
         )
@@ -917,7 +916,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_excluded_channels),
             selectedValues = preferences.excludedAudioChannels,
             values = DebridStreamAudioChannel.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(excludedAudioChannels = value)) },
             onDismiss = onDismiss,
         )
@@ -925,7 +924,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_preferred_encodes),
             selectedValues = preferences.preferredEncodes,
             values = DebridStreamEncode.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(preferredEncodes = value.ifEmpty { DebridStreamEncode.defaultOrder })) },
             onDismiss = onDismiss,
         )
@@ -933,7 +932,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_required_encodes),
             selectedValues = preferences.requiredEncodes,
             values = DebridStreamEncode.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(requiredEncodes = value)) },
             onDismiss = onDismiss,
         )
@@ -941,7 +940,7 @@ private fun DebridStreamPreferenceDialog(
             title = stringResource(Res.string.settings_debrid_rule_excluded_encodes),
             selectedValues = preferences.excludedEncodes,
             values = DebridStreamEncode.defaultOrder,
-            label = { it.label },
+            label = { debridOptionLabel(it, it.label) },
             onSelected = { value -> onPreferencesChanged(preferences.copy(excludedEncodes = value)) },
             onDismiss = onDismiss,
         )
@@ -951,7 +950,7 @@ private fun DebridStreamPreferenceDialog(
             values = DebridStreamLanguage.entries,
             label = { language ->
                 AvailableLanguageOptions.firstOrNull { it.code == language.code }
-                    ?.let { stringResource(it.labelRes) } ?: language.label
+                    ?.let { stringResource(it.labelRes) } ?: debridOptionLabel(language, language.label)
             },
             onSelected = { value -> onPreferencesChanged(preferences.copy(preferredLanguages = value)) },
             onDismiss = onDismiss,
@@ -962,7 +961,7 @@ private fun DebridStreamPreferenceDialog(
             values = DebridStreamLanguage.entries,
             label = { language ->
                 AvailableLanguageOptions.firstOrNull { it.code == language.code }
-                    ?.let { stringResource(it.labelRes) } ?: language.label
+                    ?.let { stringResource(it.labelRes) } ?: debridOptionLabel(language, language.label)
             },
             onSelected = { value -> onPreferencesChanged(preferences.copy(requiredLanguages = value)) },
             onDismiss = onDismiss,
@@ -973,7 +972,7 @@ private fun DebridStreamPreferenceDialog(
             values = DebridStreamLanguage.entries,
             label = { language ->
                 AvailableLanguageOptions.firstOrNull { it.code == language.code }
-                    ?.let { stringResource(it.labelRes) } ?: language.label
+                    ?.let { stringResource(it.labelRes) } ?: debridOptionLabel(language, language.label)
             },
             onSelected = { value -> onPreferencesChanged(preferences.copy(excludedLanguages = value)) },
             onDismiss = onDismiss,

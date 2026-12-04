@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.core.i18n.resolve
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
@@ -268,7 +269,7 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
             )
         })
         if (go3Available) add(DesktopSettingsSection("go3", "Go3") {
-            SettingsRow("Go3", description = go3Status, first = true) {
+            SettingsRow("Go3", description = go3Status.resolve(), first = true) {
                 SettingsButton(sGo3Open, { Go3Catalog.action("signin") }, tag = "integrations_go3_open")
             }
             SettingsRow(sGo3Reset, description = sGo3ResetDescription) {

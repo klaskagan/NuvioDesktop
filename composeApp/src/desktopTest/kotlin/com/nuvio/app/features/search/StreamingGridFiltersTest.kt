@@ -42,7 +42,7 @@ class StreamingGridFiltersTest {
     }
 
     @Test fun menusOfferOnlyWhatTheLoadedTitlesHave() {
-        assertEquals(listOf("Comedy", "Crime", "Drama"), gridGenreOptions(items).map { it.second })
+        assertEquals(listOf("Comedy", "Crime", "Drama"), gridGenreOptions(items, mapOf(35 to "Comedy", 80 to "Crime", 18 to "Drama")).map { it.second })
         assertEquals(listOf(2020, 2010), gridDecadeOptions(items))
         assertEquals(GridSort.Newest, GridSort.forShelf(SearchShelfSort.New))
     }

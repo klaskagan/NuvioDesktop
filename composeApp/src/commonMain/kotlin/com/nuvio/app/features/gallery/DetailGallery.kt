@@ -1,5 +1,6 @@
 package com.nuvio.app.features.gallery
 
+import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaDetails
@@ -115,7 +116,7 @@ private suspend fun episodeStills(meta: MetaDetails, tmdbId: String?): List<Gall
     episodes.mapIndexed { index, video ->
         async {
             val caption = listOfNotNull(
-                "S${video.season} E${video.episode}",
+                localizedSeasonEpisodeCode(video.season, video.episode),
                 video.title.takeIf { it.isNotBlank() },
             ).joinToString(" · ")
             val fetched = if (tmdbId != null && index < EpisodeStillLookups) {

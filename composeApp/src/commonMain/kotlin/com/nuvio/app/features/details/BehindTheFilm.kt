@@ -1,5 +1,11 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.runtime.Composable
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.details_awards_family_wins
+import nuvio.composeapp.generated.resources.details_awards_nominations
+import nuvio.composeapp.generated.resources.details_awards_other_wins
+import org.jetbrains.compose.resources.pluralStringResource
 import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -177,22 +183,36 @@ private val awardShortNames = mapOf(
 /** "Academy Award for Best Actor" → "Academy Award"; a label with no category is its own family. */
 internal fun awardFamily(label: String): String = label.substringBefore(" for ").trim()
 
+/** The Awards line's parts: the leading two award families with their wins, other wins, nominations. */
+internal data class AwardsSummary(
+    val families: List<Pair<String, Int>>,
+    val otherWins: Int,
+    val nominations: Int,
+)
+
 /**
  * The Details tab's Awards line from Wikidata: wins per award family, the leading two
  * ("4 Oscars · 3 Black Reel Awards"), then other nominations ("1 nomination"). Null when there
  * are none. Wikidata coverage is uneven: big ceremonies are well recorded, festivals less so.
+ * [awardsSummaryText] words it in the app's language. Award names stay Wikidata's own.
  */
-internal fun summarizeAwards(won: List<String>, nominated: List<String>): String? {
-    fun plural(count: Int, family: String): String {
-        val name = awardShortNames[family] ?: family
-        return "$count " + if (count == 1) name else if (name.endsWith("s")) name else name + "s"
-    }
+internal fun summarizeAwards(won: List<String>, nominated: List<String>): AwardsSummary? {
     val families = won.groupingBy(::awardFamily).eachCount().entries
         .sortedWith(compareBy<Map.Entry<String, Int>> { leadingAwards.indexOf(it.key).let { i -> if (i < 0) Int.MAX_VALUE else i } }
             .thenByDescending { it.value })
-    val parts = families.take(2).map { plural(it.value, it.key) }.toMutableList()
-    val otherWins = families.drop(2).sumOf { it.value }
-    if (otherWins > 0) parts += if (otherWins == 1) "1 other win" else "$otherWins other wins"
-    if (nominated.isNotEmpty()) parts += if (nominated.size == 1) "1 nomination" else "${nominated.size} nominations"
-    return parts.joinToString(" · ").ifBlank { null }
+    val summary = AwardsSummary(
+        families = families.take(2).map { (awardShortNames[it.key] ?: it.key) to it.value },
+        otherWins = families.drop(2).sumOf { it.value },
+        nominations = nominated.size,
+    )
+    return summary.takeIf { it.families.isNotEmpty() || it.otherWins > 0 || it.nominations > 0 }
 }
+
+@Composable
+internal fun awardsSummaryText(summary: AwardsSummary): String = buildList {
+    summary.families.forEach { (name, count) ->
+        add(pluralStringResource(Res.plurals.details_awards_family_wins, count, count, name))
+    }
+    if (summary.otherWins > 0) add(pluralStringResource(Res.plurals.details_awards_other_wins, summary.otherWins, summary.otherWins))
+    if (summary.nominations > 0) add(pluralStringResource(Res.plurals.details_awards_nominations, summary.nominations, summary.nominations))
+}.joinToString(" · ")

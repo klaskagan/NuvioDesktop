@@ -353,8 +353,6 @@ let state = {
   subtitleDelayLabel: "Subtitle Delay",
   resetLabel: "Reset",
   autoSyncLabel: "Auto Sync",
-  reloadSmallLabel: "Reload",
-  captureLineLabel: "Capture",
   selectAddonSubtitleFirstLabel: "Select an addon subtitle first",
   loadingSubtitleLinesLabel: "Loading subtitle lines...",
   fontSizeLabel: "Font Size",
@@ -631,10 +629,31 @@ const send = (type, value = 0) => {
   if (webViewBridge) webViewBridge.postMessage({ type, value });
 };
 
+// Static words from the app (PlayerControlsState.uiText, filled by playerControlsUiText in Kotlin).
+// `t` keeps the English fallback for the first frame, before the app's state arrives.
+const t = (key, fallback, arg) => {
+  const text = (state.uiText && state.uiText[key]) || fallback;
+  return arg === undefined ? text : text.replace("%1$s", arg);
+};
+
+let appliedUiText = null;
+const applyStaticText = () => {
+  if (!state.uiText || state.uiText === appliedUiText) return;
+  appliedUiText = state.uiText;
+  const apply = (attribute, write) => document.querySelectorAll(`[${attribute}]`).forEach(element => {
+    const text = state.uiText[element.getAttribute(attribute)];
+    if (text) write(element, text);
+  });
+  apply("data-i18n", (element, text) => { element.textContent = text; });
+  apply("data-i18n-aria", (element, text) => element.setAttribute("aria-label", text));
+  apply("data-i18n-title", (element, text) => element.setAttribute("title", text));
+  apply("data-i18n-tip", (element, text) => element.setAttribute("data-tip-label", text));
+};
+
 const syncFullscreenButtons = () => {
   const isFullscreen = Boolean(state.isFullscreen);
   const icon = isFullscreen ? "#icon-fullscreen-exit" : "#icon-fullscreen";
-  const label = isFullscreen ? "Exit fullscreen" : "Enter fullscreen";
+  const label = isFullscreen ? t("player_ui_exit_fullscreen", "Exit fullscreen") : t("player_ui_enter_fullscreen", "Enter fullscreen");
   if (fullscreenIcon) setAttr(fullscreenIcon, "href", icon);
   if (openingFullscreenIcon) setAttr(openingFullscreenIcon, "href", icon);
   if (fullscreenButton) setAttr(fullscreenButton, "aria-label", label);
@@ -715,11 +734,11 @@ const syncVolumeControl = () => {
   volumeControl.classList.toggle("is-boosting", percent > 100);
   volumeSlider.value = String(percent);
   volumeSlider.setAttribute("aria-label", label);
-  volumeSlider.setAttribute("aria-valuetext", percent > 100 ? `${percent}%, boosted` : `${percent}%`);
+  volumeSlider.setAttribute("aria-valuetext", percent > 100 ? t("player_ui_volume_boosted", "%1$s, boosted", `${percent}%`) : `${percent}%`);
   volumeSlider.setAttribute("title", label);
   volumeIcon.setAttribute("href", percent === 0 ? "#icon-volume-muted" : "#icon-volume");
   if (volumeButton) {
-    const btnLabel = percent === 0 ? "Unmute" : "Mute";
+    const btnLabel = percent === 0 ? t("player_ui_unmute", "Unmute") : t("player_ui_mute", "Mute");
     volumeButton.setAttribute("aria-label", btnLabel);
     volumeButton.setAttribute("title", btnLabel);
   }
@@ -1518,7 +1537,7 @@ const renderAudioTrackList = () => {
     const { name, details } = splitTrackLabel(track.label);
     const language = normalizedLanguageCode(track.language);
     const languageName = language && language !== "und" ? displayLanguageName(language) : "";
-    const title = name || languageName || `Track ${Number(track.index || 0) + 1}`;
+    const title = name || languageName || t("player_ui_track_n", "Track %1$s", String(Number(track.index || 0) + 1));
     const parts = [];
     if (languageName && languageName.toLowerCase() !== title.toLowerCase()) parts.push(languageName);
     parts.push(...details);
@@ -1843,7 +1862,7 @@ const setAutoSyncOpen = open => {
 const renderAutoSyncCues = () => {
   autoSyncCueList.textContent = "";
   autoSyncLabel.textContent = state.syncAutomaticallyLabel || "Sync automatically";
-  autoSyncReload.textContent = state.reloadSmallLabel || "Reload";
+  autoSyncReload.textContent = t("compose_player_reload", "Reload");
   autoSyncCapture.disabled = !state.hasSelectedAddonSubtitle;
   autoSyncCapture.title = state.hasSelectedAddonSubtitle ? "" : (state.selectAddonSubtitleFirstLabel || "Select an addon subtitle first");
   autoSyncReload.disabled = !state.hasSelectedAddonSubtitle;
@@ -3892,7 +3911,7 @@ const renderChrome = () => {
   const qualityButton = settingsQualityRow;
   qualityButton.classList.toggle("quality-loading", !!state.qualityBusy);
   qualityButton.setAttribute("aria-busy", String(!!state.qualityBusy));
-  qualityButton.title = state.qualityBusy ? `Loading ${qualityName(Number(state.qualityRequestedHeight) || qualityLoadingTarget || currentQuality)}` : "Playback quality";
+  qualityButton.title = state.qualityBusy ? t("player_ui_loading_quality", "Loading %1$s", qualityName(Number(state.qualityRequestedHeight) || qualityLoadingTarget || currentQuality)) : t("player_ui_playback_quality", "Playback quality");
   document.getElementById("qualityIconText").textContent = state.qualityBusy ? qualityName(Number(state.qualityRequestedHeight) || qualityLoadingTarget || currentQuality) : currentQuality > 0 ? qualityName(currentQuality) : "HD";
   document.getElementById("qualityLabel").textContent = state.qualityBusy ? qualityName(Number(state.qualityRequestedHeight) || qualityLoadingTarget || currentQuality) : currentQuality > 0 ? qualityName(currentQuality) : (state.qualityLabel || "Quality");
   setTextContent(subtitlesLabel, state.subtitlesLabel || "Subs");
@@ -4005,6 +4024,7 @@ const renderChrome = () => {
 };
 
 const render = (modalOpened = false) => {
+  applyStaticText();
   applyTheme();
   renderChrome();
   renderActiveModal(modalOpened);
@@ -4771,7 +4791,7 @@ submitIntroSubmitButton.addEventListener("click", event => {
   const start = parseIntroTime(submitIntroDraft.startTime);
   const end = parseIntroTime(submitIntroDraft.endTime);
   if (start == null || end == null || end <= start) {
-    submitIntroDraft.status = "Check the start and end times.";
+    submitIntroDraft.status = t("player_ui_check_intro_times", "Check the start and end times.");
     renderSubmitIntroModal();
     return;
   }

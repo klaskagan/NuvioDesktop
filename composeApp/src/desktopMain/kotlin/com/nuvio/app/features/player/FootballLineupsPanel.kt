@@ -36,6 +36,8 @@ internal fun FootballLineupsPanel(modifier: Modifier, close: () -> Unit, session
     val originalLineupsAreNotAvailableText = stringResource(Res.string.football_lineups_original_lineups_are_not_available)
     val retryText = stringResource(Res.string.football_lineups_retry)
     val originalBenchText = stringResource(Res.string.football_lineups_original_bench)
+    val notConfirmedText = stringResource(Res.string.football_lineups_not_confirmed)
+    val notUniqueText = stringResource(Res.string.football_lineups_not_unique)
     var selected by session.selected
     var teams by session.teams
     var message by remember { mutableStateOf("") }
@@ -61,8 +63,8 @@ internal fun FootballLineupsPanel(modifier: Modifier, close: () -> Unit, session
                     selected = found.single()
                     teams = cache[found.single().id] ?: provider.lineups(found.single().id)
                     if (teams.isNotEmpty()) cache[found.single().id] = teams
-                    message = if (teams.isEmpty()) "Confirmed original lineups are not available yet." else ""
-                } else message = "The original match could not be identified uniquely."
+                    message = if (teams.isEmpty()) notConfirmedText else ""
+                } else message = notUniqueText
             }
         }
     }
@@ -81,16 +83,16 @@ internal fun FootballLineupsPanel(modifier: Modifier, close: () -> Unit, session
             TextButton(onClick = close) { Text(closeLineupsText) }
         }
         if (selected == null) {
-            Text("Identifying the match automatically…")
+            Text(stringResource(Res.string.football_lineups_identifying))
             if (!busy) TextButton(onClick = { request {
                 PitchApiProvider(FootballKeyStore.read()).use { provider ->
                     val found = provider.resolve(session.initialTitle)
                     if (found.size == 1) {
                         selected = found.single()
                         teams = provider.lineups(found.single().id)
-                    } else message = "The original match could not be identified uniquely."
+                    } else message = notUniqueText
                 }
-            } }) { Text("Retry") }
+            } }) { Text(retryText) }
         } else {
             Text("${selected!!.home} — ${selected!!.away}", style = MaterialTheme.typography.titleLarge)
             if (!busy && teams.isEmpty()) TextButton(onClick = { request {

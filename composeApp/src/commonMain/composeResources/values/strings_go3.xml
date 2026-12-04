@@ -1,0 +1,24 @@
+<resources>
+    <!-- Go3 sign-in status (Settings), Discover filters and the Go3 event page -->
+    <string name="go3_status_sign_in">Sign in through the official Go3 window. Your session stays on this Mac.</string>
+    <string name="go3_status_reset_requested">Local Go3 session reset requested.</string>
+    <string name="go3_status_window_opened">Go3 window opened. Complete sign-in there if required.</string>
+    <string name="go3_status_unavailable">Go3 player unavailable. Check the desktop runtime configuration.</string>
+    <string name="go3_status_refresh_failed">Go3 refresh failed. Showing previously loaded listings. Availability may have changed.</string>
+    <string name="go3_status_updated">Listings updated.</string>
+    <string name="go3_settings_sign_in">Sign in / Open Go3</string>
+    <string name="go3_settings_sign_in_description">%1$s Sign in with your Go3 email or phone number and password.</string>
+    <string name="go3_settings_reset_description_legacy">Sign out on this Mac. Your Nuvio account is unaffected.</string>
+    <string name="go3_filter_all_events">All events</string>
+    <string name="go3_filter_live">Live</string>
+    <string name="go3_filter_upcoming">Upcoming</string>
+    <string name="go3_filter_replay">Replay</string>
+    <string name="go3_event_refresh_failed">Go3 programme could not refresh.</string>
+    <string name="go3_event_not_loaded">This listing is no longer loaded. Return to Discover.</string>
+    <string name="go3_event_checking">Checking Go3 availability…</string>
+    <string name="go3_event_retry">Retry</string>
+    <string name="go3_event_upcoming">Upcoming on Go3</string>
+    <string name="go3_event_watch">Watch on Go3</string>
+    <string name="go3_event_unavailable">Unavailable on Go3</string>
+    <string name="go3_event_player_failed">Go3 player could not open. Check Go3 settings.</string>
+</resources>

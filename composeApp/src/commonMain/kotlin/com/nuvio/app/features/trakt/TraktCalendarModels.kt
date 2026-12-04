@@ -1,5 +1,8 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calendar_episode_label
 import com.nuvio.app.core.time.*
 import com.nuvio.app.features.home.MetaPreview
 import kotlin.time.Instant
@@ -47,8 +50,8 @@ data class CalendarCard(
 ) {
     val episodeLabel: String? get() = episodes.takeIf { it.isNotEmpty() }?.let {
         val numbers = it.map(CalendarEpisode::number)
-        "S${it.first().season} · E${numbers.min()}" +
-            if (numbers.min() == numbers.max()) "" else "–${numbers.max()}"
+        val episodes = if (numbers.min() == numbers.max()) "${numbers.min()}" else "${numbers.min()}–${numbers.max()}"
+        localizedString(Res.string.calendar_episode_label, it.first().season, episodes)
     }
     val premiere: Boolean get() = episodes.any { it.episodeType in setOf("series_premiere", "season_premiere", "mid_season_premiere") }
     val finale: Boolean get() = episodes.any { it.episodeType in setOf("series_finale", "season_finale", "mid_season_finale") }

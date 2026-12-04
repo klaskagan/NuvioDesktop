@@ -1,0 +1,22 @@
+<resources>
+    <string name="controller_hint_home">Главная</string>
+    <string name="controller_hint_exit">Выход</string>
+    <string name="controller_hint_exit_player">Закрыть плеер</string>
+    <string name="controller_hint_close_keyboard">Скрыть клавиатуру</string>
+    <string name="controller_hint_tabs">Вкладки</string>
+    <string name="controller_hint_content">Контент</string>
+    <string name="controller_hint_search">Поиск</string>
+    <string name="controller_hint_navigation">Навигация</string>
+    <string name="controller_hint_clear_search">Очистить поиск</string>
+    <string name="controller_hint_focus_search">К поиску</string>
+    <string name="controller_hint_menu">Меню</string>
+    <string name="controller_hint_switch_folder">Сменить папку</string>
+    <string name="controller_hint_season">Сезон</string>
+    <string name="controller_hint_options">Опции</string>
+    <string name="controller_hint_reload">Обновить</string>
+    <string name="controller_hint_addon_filter">Фильтр аддонов</string>
+    <string name="controller_hint_seek">Перемотка 10 с</string>
+    <string name="controller_hint_audio">Аудио</string>
+    <string name="controller_hint_subtitles">Субтитры</string>
+    <string name="controller_hint_episodes_info">Эпизоды / Инфо</string>
+</resources>

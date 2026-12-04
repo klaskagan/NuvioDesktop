@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.i18n.UserFacingException
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -310,7 +311,7 @@ object LibraryRepository {
         ensureLoaded()
 
         activeLibraryProvider()?.let { provider ->
-            if (item.isServerItem) throw IllegalStateException(getString(Res.string.library_server_title_unsupported))
+            if (item.isServerItem) throw UserFacingException(getString(Res.string.library_server_title_unsupported))
             val providerMembership = provider.membership(item)
             val desiredMembership = provider.toggledDefaultMembership(providerMembership)
             log.i {
@@ -530,7 +531,7 @@ object LibraryRepository {
                 }
             }
         if (item.isServerItem && requestedChanges.any { (_, membership) -> membership.values.any { it } }) {
-            throw IllegalStateException(getString(Res.string.library_server_title_unsupported))
+            throw UserFacingException(getString(Res.string.library_server_title_unsupported))
         }
         val providerChanges = if (item.isServerItem) emptyList() else requestedChanges
         val requiredConfirmations = providerChanges.mapNotNull { (provider, providerMembership) ->

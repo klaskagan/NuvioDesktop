@@ -1,5 +1,6 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -150,7 +151,7 @@ class AppUpdaterController internal constructor(
                         showDialog = force && error !is NoChannelReleaseException,
                         showInstallPermissionDialog = false,
                         errorMessage = if (force && error !is NoChannelReleaseException) {
-                            error.message ?: getString(Res.string.updates_check_failed)
+                            error.userMessage() ?: getString(Res.string.updates_check_failed)
                         } else {
                             null
                         },
@@ -160,7 +161,7 @@ class AppUpdaterController internal constructor(
                 if (showNoUpdateFeedback) {
                     NuvioToastController.show(
                         if (error is NoChannelReleaseException) noUpdateMessage(channel)
-                        else error.message ?: getString(Res.string.updates_check_failed),
+                        else error.userMessage() ?: getString(Res.string.updates_check_failed),
                     )
                 }
             }
@@ -245,7 +246,7 @@ class AppUpdaterController internal constructor(
                         isDownloading = false,
                         downloadProgress = null,
                         downloadedUpdatePath = null,
-                        errorMessage = error.message ?: getString(Res.string.updates_download_failed),
+                        errorMessage = error.userMessage() ?: getString(Res.string.updates_download_failed),
                         showDialog = true,
                     )
                 }
@@ -264,7 +265,7 @@ class AppUpdaterController internal constructor(
             _uiState.update { state -> state.copy(showInstallPermissionDialog = false) }
         }.onFailure { error ->
             scope.launch {
-                val fallbackMessage = error.message ?: getString(Res.string.updates_install_failed)
+                val fallbackMessage = error.userMessage() ?: getString(Res.string.updates_install_failed)
                 _uiState.update { state ->
                     state.copy(
                         errorMessage = fallbackMessage,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.i18n.userMessage
 import com.nuvio.app.core.i18n.localizedBadgeEnterUrl
 import com.nuvio.app.core.i18n.localizedBadgeImportFailed
 import com.nuvio.app.core.i18n.localizedBadgeImportLimit
@@ -130,7 +131,7 @@ object StreamBadgeSettingsRepository {
             StreamBadgeImportResult.Success(streamBadgeRules)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            StreamBadgeImportResult.Error(error.message ?: localizedBadgeImportFailed())
+            StreamBadgeImportResult.Error(error.userMessage() ?: localizedBadgeImportFailed())
         }
     }
 

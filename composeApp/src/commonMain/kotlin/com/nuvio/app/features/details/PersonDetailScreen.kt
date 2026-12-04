@@ -1,5 +1,9 @@
 package com.nuvio.app.features.details
 
+import nuvio.composeapp.generated.resources.person_credit_summary_titles
+import nuvio.composeapp.generated.resources.person_credit_summary_since
+import nuvio.composeapp.generated.resources.person_birth_line_died
+import nuvio.composeapp.generated.resources.person_birth_line_age
 import androidx.compose.animation.AnimatedVisibilityScope
 import com.nuvio.app.core.ui.ProvideRedesignMenuSurface
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -659,9 +663,7 @@ internal fun PersonIdentitySidebar(
     val credits = remember(person.movieCredits, person.tvCredits) {
         (person.movieCredits + person.tvCredits).distinctBy { it.id }
     }
-    val creditSummary = remember(credits) {
-        buildCreditSummary(credits, person.careerFloorYear())
-    }
+    val creditSummary = creditSummaryText(remember(credits) { buildCreditSummary(credits, person.careerFloorYear()) })
     val scrollState = rememberScrollState()
 
     Box(modifier = modifier) {
@@ -1377,38 +1379,35 @@ private fun String.initials(): String {
         .ifBlank { firstOrNull()?.uppercase() ?: "?" }
 }
 
-internal fun buildCreditSummary(credits: List<MetaPreview>, notBeforeYear: Int? = null): String {
-    if (credits.isEmpty()) return ""
+/** "38 titles · since 1953": how many titles, and the first year at or after [notBeforeYear]. */
+internal data class CreditSummary(val titles: Int, val sinceYear: Int?)
+
+internal fun buildCreditSummary(credits: List<MetaPreview>, notBeforeYear: Int? = null): CreditSummary? {
+    if (credits.isEmpty()) return null
     val firstYear = credits
         .mapNotNull { it.rawReleaseDate?.take(4)?.toIntOrNull() }
         .filter { notBeforeYear == null || it >= notBeforeYear }
         .minOrNull()
-    return buildString {
-        append(credits.size)
-        append(if (credits.size == 1) " title" else " titles")
-        if (firstYear != null) {
-            append(" · since ")
-            append(firstYear)
-        }
-    }
+    return CreditSummary(credits.size, firstYear)
 }
 
+@Composable
+private fun creditSummaryText(summary: CreditSummary?): String {
+    summary ?: return ""
+    val titles = pluralStringResource(Res.plurals.person_credit_summary_titles, summary.titles, summary.titles)
+    return summary.sinceYear?.let { stringResource(Res.string.person_credit_summary_since, titles, it.toString()) } ?: titles
+}
+
+@Composable
 private fun personBirthLine(birthday: String, deathday: String?): String {
     val birthdayDisplay = formatDateForDisplay(birthday) ?: birthday
     val deathDisplay = deathday?.let { formatDateForDisplay(it) ?: it }
     val age = calculateAge(birthday, deathday)
-    return buildString {
-        append(birthdayDisplay)
-        if (deathDisplay != null) {
-            append(" · died ")
-            append(deathDisplay)
-        }
-        if (age != null) {
-            append(" · ")
-            append(age)
-            append(" years")
-        }
-    }
+    return listOfNotNull(
+        birthdayDisplay,
+        deathDisplay?.let { stringResource(Res.string.person_birth_line_died, it) },
+        age?.let { pluralStringResource(Res.plurals.person_birth_line_age, it, it) },
+    ).joinToString(" · ")
 }
 
 internal fun calculateAge(birthday: String, deathday: String?): Int? {
@@ -1511,7 +1510,7 @@ private fun PersonRedesignHeader(
     modifier: Modifier = Modifier,
 ) {
     val credits = remember(person.movieCredits, person.tvCredits) { (person.movieCredits + person.tvCredits).distinctBy { it.id } }
-    val creditSummary = remember(credits) { buildCreditSummary(credits, person.careerFloorYear()) }
+    val creditSummary = creditSummaryText(remember(credits) { buildCreditSummary(credits, person.careerFloorYear()) })
     PersonHeaderLayout(
         name = person.name,
         eyebrow = person.knownFor?.takeIf { it.isNotBlank() },

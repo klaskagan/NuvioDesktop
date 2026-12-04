@@ -1,0 +1,21 @@
+<resources>
+    <!-- Player status and error text that the desktop player shows (Kotlin side) -->
+    <string name="football_lineups_not_confirmed">Confirmed original lineups are not available yet.</string>
+    <string name="football_lineups_not_unique">The original match could not be identified uniquely.</string>
+    <string name="football_lineups_identifying">Identifying the match automatically…</string>
+    <string name="player_error_previous_shutting_down">Previous player is still shutting down. Please try again.</string>
+    <string name="player_error_previous_starting">Previous player is still starting. Please try again.</string>
+    <string name="player_error_controls_timeout">The player controls did not finish loading.</string>
+    <string name="player_error_native_shutting_down">Native player is still shutting down. Please retry or quit Nuvio.</string>
+    <string name="player_error_native_shutdown_failed">Native player shutdown failed. Quit Nuvio before removing the player.</string>
+    <string name="player_error_native_shutdown_timeout">Native player shutdown timed out. Please retry or quit Nuvio.</string>
+
+    <!-- Trailer player (YouTube embed) errors -->
+    <string name="youtube_error_attach">YouTube player could not attach to this window.</string>
+    <string name="youtube_error_not_started">YouTube did not start. Please retry.</string>
+    <string name="youtube_error_embed_blocked">This uploader does not allow embedded playback.</string>
+    <string name="youtube_error_unavailable">This video is private or unavailable.</string>
+    <string name="youtube_error_identify">YouTube could not identify this app.</string>
+    <string name="youtube_error_code">YouTube playback failed (%1$d).</string>
+    <string name="youtube_error_open">YouTube player could not open.</string>
+</resources>

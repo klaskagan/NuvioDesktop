@@ -1,5 +1,7 @@
 package com.nuvio.app.features.debrid
 
+import nuvio.composeapp.generated.resources.generic_unknown
+import nuvio.composeapp.generated.resources.Res
 import kotlinx.serialization.Serializable
 
 data class DebridSettings(
@@ -369,3 +371,12 @@ fun normalizeDebridInstantPlaybackPreparationLimit(value: Int): Int =
 
 fun normalizeDebridStreamMaxResults(value: Int): Int =
     if (value <= 0) 0 else value.coerceIn(1, 100)
+
+/** An option's name in the stream filter pickers: release and codec tags stay as written, Unknown is translated. */
+@androidx.compose.runtime.Composable
+internal fun debridOptionLabel(value: Enum<*>, label: String): String =
+    debridOptionLabel(value, label, org.jetbrains.compose.resources.stringResource(Res.string.generic_unknown))
+
+/** [debridOptionLabel] for a non-composable lambda, with "Unknown" resolved by the caller. */
+internal fun debridOptionLabel(value: Enum<*>, label: String, unknown: String): String =
+    if (value.name == "UNKNOWN") unknown else label

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.features.collection.SeasonalCollection
 import com.nuvio.app.features.trakt.TRAKT_CALENDAR_KEY
 
@@ -160,7 +161,7 @@ internal fun MetaPreview.upcomingDate(today: String): String? {
 internal fun MetaPreview.nextEpisodeLine(): String? {
     val match = description?.let { NEXT_EPISODE.find(it) } ?: return null
     val (season, episode, title) = match.destructured
-    return "S${season.toInt()} E${episode.toInt()}" + title.trim().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
+    return localizedSeasonEpisodeCode(season.toInt(), episode.toInt()).orEmpty() + title.trim().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
 }
 
 private val ISO_DATE = Regex("""\d{4}-\d{2}-\d{2}""")

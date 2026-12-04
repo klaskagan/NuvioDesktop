@@ -1,5 +1,6 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.core.i18n.userError
 import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -77,7 +78,7 @@ internal object AppUpdaterRepository {
         currentCoroutineContext().ensureActive()
         if (response.status == 404) throw NoChannelReleaseException()
         if (response.status !in 200..299) {
-            error(getString(Res.string.updates_github_api_error, response.status))
+            userError(getString(Res.string.updates_github_api_error, response.status))
         }
         selectUpdate(
             responseBody = response.body,

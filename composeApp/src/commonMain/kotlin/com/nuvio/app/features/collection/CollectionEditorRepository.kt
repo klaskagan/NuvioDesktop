@@ -1,5 +1,6 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.i18n.userError
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.trakt.TraktPublicListSearchResult
@@ -484,7 +485,7 @@ object CollectionEditorRepository {
             val results = if (query.isTraktListIdentifierInput()) {
                 runCatching {
                     val metadata = TraktPublicListSourceResolver.listImportMetadata(query)
-                    val id = metadata.traktListId ?: error(loadErrorMessage)
+                    val id = metadata.traktListId ?: userError(loadErrorMessage)
                     listOf(
                         TraktPublicListSearchResult(
                             traktListId = id,

@@ -1,0 +1,41 @@
+<resources>
+    <!-- Counts that used to pick a "_one" string in code. Russian and Lithuanian need one/few/many/other. -->
+    <plurals name="plural_debrid_prepare_links">
+        <item quantity="one">%1$d link</item>
+        <item quantity="other">%1$d links</item>
+    </plurals>
+    <plurals name="plural_duration_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="plural_duration_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="plural_overview_downloads">
+        <item quantity="one">%1$d download</item>
+        <item quantity="other">%1$d downloads</item>
+    </plurals>
+    <plurals name="plural_overview_profiles">
+        <item quantity="one">%1$d profile</item>
+        <item quantity="other">%1$d profiles</item>
+    </plurals>
+    <!-- %1$d streams from %2$d addons. The quantity is the addon count. -->
+    <plurals name="plural_streams_sheet_count">
+        <item quantity="one">%1$d from %2$d addon</item>
+        <item quantity="other">%1$d from %2$d addons</item>
+    </plurals>
+    <!-- %1$s is the title. The quantity is the number of lists. -->
+    <plurals name="plural_board_lists_in">
+        <item quantity="one">%1$s · in %2$d list</item>
+        <item quantity="other">%1$s · in %2$d lists</item>
+    </plurals>
+    <plurals name="plural_palette_more_titles">
+        <item quantity="one">%1$d more title in Search</item>
+        <item quantity="other">%1$d more titles in Search</item>
+    </plurals>
+    <!-- Compact vote counts under a rating, %1$s is the number: 1.2k, 3m, 1b -->
+    <string name="rating_votes_thousands">%1$sk</string>
+    <string name="rating_votes_millions">%1$sm</string>
+    <string name="rating_votes_billions">%1$sb</string>
+</resources>

@@ -50,6 +50,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
+      - name: Check translated strings
+        # English copy rules, and Russian and Lithuanian against English: duplicate keys,
+        # placeholders, %%, plural forms. Upstream-only locales are reported, not failed.
+        run: python3 scripts/i18n/check-locales.py --require-complete ru,lt
+
       - name: Fetch macOS player runtime
         run: git lfs pull --include="composeApp/src/desktopMain/native/macos/runtime/arm64/**" --exclude=""
 

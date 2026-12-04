@@ -1,5 +1,13 @@
 package com.nuvio.app.features.player.desktop
 
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_error_previous_shutting_down
+import nuvio.composeapp.generated.resources.player_error_previous_starting
+import nuvio.composeapp.generated.resources.player_error_controls_timeout
+import nuvio.composeapp.generated.resources.player_error_native_shutting_down
+import nuvio.composeapp.generated.resources.player_error_native_shutdown_failed
+import nuvio.composeapp.generated.resources.player_error_native_shutdown_timeout
 import com.nuvio.app.features.player.qualityCompatibility
 import com.nuvio.app.features.player.qualityTrackMatch
 import com.nuvio.app.features.player.readQualityTracks
@@ -260,7 +268,7 @@ internal class NativePlayerController(
                         } else {
                             log.w { "attach aborted because previous native teardown exceeded ${TEARDOWN_WAIT_MS}ms" }
                             if (!releaseRequested && pendingSource === pending) {
-                                pending.onError("Previous player is still shutting down. Please try again.")
+                                pending.onError(localizedString(Res.string.player_error_previous_shutting_down))
                             }
                         }
                     }
@@ -315,7 +323,7 @@ internal class NativePlayerController(
                     current == null -> Unit
                     !capturedCreatesRemain -> attachPending()
                     current !== pendingAtWaitStart -> attachPending()
-                    else -> current.onError("Previous player is still starting. Please try again.")
+                    else -> current.onError(localizedString(Res.string.player_error_previous_starting))
                 }
             }
         }, "nuvio-player-create-wait").apply { isDaemon = true }
@@ -645,7 +653,7 @@ internal class NativePlayerController(
             "resumeTvHandoff" -> com.nuvio.app.features.handoff.resumeTvHandoffPlayback()
             "cursorActivity" -> host.noteCursorActivity()
             "nativeOpeningPainted" -> host.onNativeOpeningPainted?.invoke()
-            "nativeOpeningTimedOut" -> pendingSource?.onError("The player controls did not finish loading.")
+            "nativeOpeningTimedOut" -> pendingSource?.onError(localizedString(Res.string.player_error_controls_timeout))
             "seekPreviewWarm" -> seekPreviewThumbnailerForEvent()?.let { thumbnailer ->
                 currentDurationMs()?.let { duration -> thumbnailer.warmUp(value.toLong(), duration) }
             }
@@ -951,7 +959,7 @@ internal class NativePlayerController(
                     active ?: Thread.currentThread()
                 }
                 active != null && releaseTimedOut -> {
-                    immediateFailure = "Native player is still shutting down. Please retry or quit Nuvio."
+                    immediateFailure = localizedString(Res.string.player_error_native_shutting_down)
                     active
                 }
                 else -> {
@@ -972,7 +980,7 @@ internal class NativePlayerController(
                         runCatching { nativeDispose(current) }
                             .onSuccess { log.d { "pre-navigation dispose completed handle=$current" } }
                             .onFailure { error ->
-                                failureMessage = "Native player shutdown failed. Quit Nuvio before removing the player."
+                                failureMessage = localizedString(Res.string.player_error_native_shutdown_failed)
                                 log.w(error) { "pre-navigation dispose failed handle=$current" }
                             }
                     }
@@ -1032,7 +1040,7 @@ internal class NativePlayerController(
             SwingUtilities.invokeLater {
                 callbacks.forEach { pending ->
                     runCatching {
-                        pending.onFailed("Native player shutdown timed out. Please retry or quit Nuvio.")
+                        pending.onFailed(localizedString(Res.string.player_error_native_shutdown_timeout))
                     }.onFailure { error -> log.w(error) { "release timeout callback failed" } }
                 }
             }
@@ -1136,7 +1144,7 @@ internal class NativePlayerController(
 
     private fun recordTerminalDisposeFailure(error: Throwable, operation: String, nativeHandle: Long) {
         synchronized(lifecycleLock) {
-            terminalReleaseFailure = "Native player shutdown failed. Quit Nuvio before removing the player."
+            terminalReleaseFailure = localizedString(Res.string.player_error_native_shutdown_failed)
         }
         log.w(error) { "$operation dispose failed handle=$nativeHandle" }
     }
@@ -2079,6 +2087,8 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         append(',')
         appendJsonField("nightModeLabel", nightModeLabel)
         append(',')
+        appendJsonField("uiText", uiText)
+        append(',')
         appendJsonField("nightModeErrorLabel", nightModeErrorLabel)
         append(',')
         appendJsonField("nightModeActive", nightModeActive)
@@ -2208,10 +2218,6 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         appendJsonField("resetLabel", resetLabel)
         append(',')
         appendJsonField("autoSyncLabel", autoSyncLabel)
-        append(',')
-        appendJsonField("reloadSmallLabel", reloadSmallLabel)
-        append(',')
-        appendJsonField("captureLineLabel", captureLineLabel)
         append(',')
         appendJsonField("selectAddonSubtitleFirstLabel", selectAddonSubtitleFirstLabel)
         append(',')
@@ -2578,6 +2584,15 @@ private fun PlayerControlsState.nativeControlsStructureKey(): PlayerControlsStat
 private fun StringBuilder.appendJsonField(name: String, value: String) {
     append('"').append(name).append("\":")
     append(value.toJsonString())
+}
+
+private fun StringBuilder.appendJsonField(name: String, value: Map<String, String>) {
+    append('"').append(name).append("\":{")
+    value.entries.forEachIndexed { index, (key, text) ->
+        if (index > 0) append(',')
+        append(key.toJsonString()).append(':').append(text.toJsonString())
+    }
+    append('}')
 }
 
 private fun StringBuilder.appendJsonField(name: String, value: Boolean) {

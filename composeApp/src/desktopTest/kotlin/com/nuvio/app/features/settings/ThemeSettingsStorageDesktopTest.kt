@@ -21,4 +21,12 @@ class ThemeSettingsStorageDesktopTest {
             resolveDesktopAppLocale("pt-BR", systemLocale),
         )
     }
+
+    @Test
+    fun `lithuanian is a selectable app language`() {
+        val systemLocale = Locale.forLanguageTag("en-US")
+
+        assertEquals(AppLanguage.LITHUANIAN, AppLanguage.fromCode("lt"))
+        assertEquals(Locale.forLanguageTag("lt"), resolveDesktopAppLocale(AppLanguage.LITHUANIAN.code, systemLocale))
+    }
 }

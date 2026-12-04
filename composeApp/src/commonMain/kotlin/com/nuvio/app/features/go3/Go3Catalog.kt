@@ -7,6 +7,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.nuvio.app.core.i18n.UiText
+import com.nuvio.app.core.i18n.uiText
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.go3_filter_live
+import nuvio.composeapp.generated.resources.go3_filter_replay
+import nuvio.composeapp.generated.resources.go3_filter_upcoming
+import nuvio.composeapp.generated.resources.go3_status_refresh_failed
+import nuvio.composeapp.generated.resources.go3_status_reset_requested
+import nuvio.composeapp.generated.resources.go3_status_sign_in
+import nuvio.composeapp.generated.resources.go3_status_unavailable
+import nuvio.composeapp.generated.resources.go3_status_updated
+import nuvio.composeapp.generated.resources.go3_status_window_opened
 
 internal enum class Go3CatalogSource(val key: String, val title: String, val categoryId: String? = null) {
     LIVE("live", "Go3 Live Events"),
@@ -41,11 +53,11 @@ object Go3Catalog {
     private val snapshots = MutableStateFlow<Map<String, Snapshot>>(emptyMap())
     private val cache get() = snapshots.value
     private val known = MutableStateFlow<Map<String, Go3Event>>(emptyMap())
-    private val _status = MutableStateFlow("Sign in through the official Go3 window. Your session stays on this Mac.")
+    private val _status = MutableStateFlow<UiText>(uiText(Res.string.go3_status_sign_in))
     val status = _status.asStateFlow()
     fun action(action: String) { _status.value = if(accountAction?.invoke(action)==true) {
-        if(action=="signout") "Local Go3 session reset requested." else "Go3 window opened. Complete sign-in there if required."
-    } else "Go3 player unavailable. Check the desktop runtime configuration." }
+        if(action=="signout") uiText(Res.string.go3_status_reset_requested) else uiText(Res.string.go3_status_window_opened)
+    } else uiText(Res.string.go3_status_unavailable) }
     fun sources(): List<DiscoverCatalogOption> = if (loader == null) emptyList() else
         Go3CatalogSource.entries.map { source ->
             DiscoverCatalogOption(
@@ -63,7 +75,7 @@ object Go3Catalog {
             catch(error: Exception) {
                 if(error is kotlinx.coroutines.CancellationException || cached==null) throw error
                 stale=true
-                _status.value="Go3 refresh failed. Showing previously loaded listings; availability may have changed."
+                _status.value=uiText(Res.string.go3_status_refresh_failed)
                 snapshots.value = cache + (kind to cached.copy(stale = true))
                 cached.events
             }
@@ -71,7 +83,7 @@ object Go3Catalog {
             known.value = known.value + loaded.associateBy { it.id }
             loaded
         }
-        if(!stale) _status.value="Listings updated."
+        if(!stale) _status.value=uiText(Res.string.go3_status_updated)
         rows.filter { filter==null || it.state.equals(filter,true) }.sortedBy { when(it.state){"live"->0;"upcoming"->1;"replay"->2;else->3} }.map { it.preview().let { preview -> if(stale)preview.copy(status="stale") else preview } }
     }
     fun isStale(kind: String): Boolean = cache[kind]?.let {
@@ -85,4 +97,12 @@ object Go3Catalog {
         rows.filter {filter==null || it.state.equals(filter,true)}.sortedBy {when(it.state){"live"->0;"upcoming"->1;else->2}}.map {if(isStale(kind))it.preview().copy(status="stale") else it.preview()}
     }
     fun find(id: String): Go3Event? = known.value[id]
+}
+
+/** The Discover filter keys stay English ([Go3Catalog.filters]), this is what the dropdown shows. */
+internal fun go3FilterLabelRes(key: String) = when (key.lowercase()) {
+    "live" -> Res.string.go3_filter_live
+    "upcoming" -> Res.string.go3_filter_upcoming
+    "replay" -> Res.string.go3_filter_replay
+    else -> null
 }

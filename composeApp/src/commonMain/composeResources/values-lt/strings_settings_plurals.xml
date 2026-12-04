@@ -1,0 +1,14 @@
+<resources>
+    <plurals name="settings_search_count_settings">
+        <item quantity="one">%1$d nustatymas</item>
+        <item quantity="few">%1$d nustatymai</item>
+        <item quantity="many">%1$d nustatymo</item>
+        <item quantity="other">%1$d nustatymų</item>
+    </plurals>
+    <plurals name="settings_search_count_addons">
+        <item quantity="one">%1$d priedas</item>
+        <item quantity="few">%1$d priedai</item>
+        <item quantity="many">%1$d priedo</item>
+        <item quantity="other">%1$d priedų</item>
+    </plurals>
+</resources>

@@ -1,5 +1,10 @@
 package com.nuvio.app.features.plugins
 
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.action_save
+import nuvio.composeapp.generated.resources.plugins_select_option
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,7 +121,7 @@ fun PluginSettingsDialog(
                                             it.jsonObject["value"]?.jsonPrimitive?.content == currentValue 
                                         }?.jsonObject?.get("label")?.jsonPrimitive?.content ?: currentValue
                                         
-                                        Text(text = selectedLabel.ifBlank { "Select option" })
+                                        Text(text = selectedLabel.ifBlank { stringResource(Res.string.plugins_select_option) })
                                         Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                                     }
                                 }
@@ -179,11 +184,11 @@ fun PluginSettingsDialog(
 
         DialogButtons {
             DialogButton(
-                text = "Cancel",
+                text = stringResource(Res.string.action_cancel),
                 onClick = onDismiss,
             )
             DialogButton(
-                text = "Save",
+                text = stringResource(Res.string.action_save),
                 onClick = {
                     val result = JsonObject(currentSettings.toMap())
                     PluginStorage.saveScraperSettings(scraperId, result.toString())

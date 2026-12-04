@@ -208,6 +208,10 @@ data class PlayerControlSecondSubtitle(
     val optionId: String = "",
 )
 
+/**
+ * At the JVM limit of 255 constructor parameter slots: one more field compiles, then throws
+ * `ClassFormatError` when the class loads. Put new control words in [uiText] instead.
+ */
 data class PlayerControlsState(
     val lineupsAvailable: Boolean = false,
     val lineupsActive: Boolean = false,
@@ -237,6 +241,8 @@ data class PlayerControlsState(
     val subtitlesLabel: String = "Subs",
     val audioLabel: String = "Audio",
     val nightModeLabel: String = "Night Mode",
+    /** Static control words, see [playerControlsUiText]. */
+    val uiText: Map<String, String> = emptyMap(),
     val nightModeErrorLabel: String = "Night Mode could not be applied.",
     val nightModeActive: Boolean = false,
     val nightModeErrorToken: Int = 0,
@@ -305,8 +311,6 @@ data class PlayerControlsState(
     val subtitleDelayLabel: String = "Subtitle Delay",
     val resetLabel: String = "Reset",
     val autoSyncLabel: String = "Auto Sync",
-    val reloadSmallLabel: String = "Reload",
-    val captureLineLabel: String = "Capture",
     val selectAddonSubtitleFirstLabel: String = "Select an addon subtitle first",
     val loadingSubtitleLinesLabel: String = "Loading subtitle lines...",
     val fontSizeLabel: String = "Font Size",

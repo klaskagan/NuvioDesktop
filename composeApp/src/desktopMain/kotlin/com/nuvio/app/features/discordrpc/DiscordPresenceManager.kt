@@ -1,6 +1,23 @@
 package com.nuvio.app.features.discordrpc
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.AppScreenTab
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calendar_screen_title
+import nuvio.composeapp.generated.resources.compose_nav_home
+import nuvio.composeapp.generated.resources.compose_nav_library
+import nuvio.composeapp.generated.resources.compose_nav_search
+import nuvio.composeapp.generated.resources.compose_nav_settings
+import nuvio.composeapp.generated.resources.discord_browsing_app
+import nuvio.composeapp.generated.resources.discord_browsing_tab
+import nuvio.composeapp.generated.resources.discord_episode
+import nuvio.composeapp.generated.resources.discord_episode_paused
+import nuvio.composeapp.generated.resources.discord_episode_titled
+import nuvio.composeapp.generated.resources.discord_paused
+import nuvio.composeapp.generated.resources.discord_viewing
+import nuvio.composeapp.generated.resources.favorites_title
+import nuvio.composeapp.generated.resources.history_title
 import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.PresenceSnapshot
 import com.nuvio.app.features.settings.DiscordRichPresenceRepository
@@ -54,7 +71,7 @@ internal object DiscordPresenceManager {
                     lastActivity = null
                     try {
                         AppPresenceState.current.collect { snapshot ->
-                            val activity = snapshot?.toDiscordActivity() ?: IdleActivity
+                            val activity = snapshot?.toDiscordActivity() ?: idleActivity()
                             if (activity == lastActivity) return@collect
                             if (client.setActivity(activity)) {
                                 lastActivity = activity
@@ -82,9 +99,9 @@ internal object DiscordPresenceManager {
 }
 
 // Shown when nothing has been published yet, so the profile still reads "Watching Nuvio".
-private val IdleActivity = DiscordActivity(
+private fun idleActivity() = DiscordActivity(
     type = WatchingActivityType,
-    details = "Browsing Nuvio",
+    details = localizedString(Res.string.discord_browsing_app),
 )
 
 private fun String.toDiscordEpisodeLabel(): String {
@@ -93,13 +110,17 @@ private fun String.toDiscordEpisodeLabel(): String {
     val season = match.groupValues[1]
     val episode = match.groupValues[2]
     val title = match.groupValues.getOrNull(3).orEmpty().trim()
-    return if (title.isBlank()) "S$season, E$episode" else "S$season, E$episode: $title"
+    return if (title.isBlank()) {
+        localizedString(Res.string.discord_episode, season, episode)
+    } else {
+        localizedString(Res.string.discord_episode_titled, season, episode, title)
+    }
 }
 
 
 private fun PresenceSnapshot.toDiscordActivity(): DiscordActivity = when (this) {
-    is PresenceSnapshot.Tab -> DiscordActivity(type = WatchingActivityType, details = "Browsing ${tab.name}")
-    is PresenceSnapshot.Details -> DiscordActivity(type = WatchingActivityType, details = "Viewing $title")
+    is PresenceSnapshot.Tab -> DiscordActivity(type = WatchingActivityType, details = localizedString(Res.string.discord_browsing_tab, localizedString(tab.labelRes())))
+    is PresenceSnapshot.Details -> DiscordActivity(type = WatchingActivityType, details = localizedString(Res.string.discord_viewing, title))
     is PresenceSnapshot.Player -> {
         val episode = episodeLabel?.toDiscordEpisodeLabel()
         // Discord expects Unix timestamps in seconds, not milliseconds.
@@ -108,7 +129,12 @@ private fun PresenceSnapshot.toDiscordActivity(): DiscordActivity = when (this) 
             type = WatchingActivityType,
             name = title, // Show the media title under the pseudo when the client honors it.
             details = title, // Always keep the title here as a fallback for clients that ignore `name`.
-            state = if (isPlaying) episode else episode?.let { "$it • Paused" } ?: "Paused",
+            state = if (isPlaying) {
+                episode
+            } else {
+                episode?.let { localizedString(Res.string.discord_episode_paused, it) }
+                    ?: localizedString(Res.string.discord_paused)
+            },
             timestamps = if (isPlaying) {
                 // start + end -> Discord renders a live progress bar with time remaining.
                 DiscordActivityTimestamps(
@@ -121,4 +147,14 @@ private fun PresenceSnapshot.toDiscordActivity(): DiscordActivity = when (this) 
             assets = posterUrl?.let { DiscordActivityAssets(largeImage = it, largeText = title) },
         )
     }
+}
+
+private fun AppScreenTab.labelRes() = when (this) {
+    AppScreenTab.Home -> Res.string.compose_nav_home
+    AppScreenTab.Search -> Res.string.compose_nav_search
+    AppScreenTab.Library -> Res.string.compose_nav_library
+    AppScreenTab.Calendar -> Res.string.calendar_screen_title
+    AppScreenTab.History -> Res.string.history_title
+    AppScreenTab.Favorites -> Res.string.favorites_title
+    AppScreenTab.Settings -> Res.string.compose_nav_settings
 }

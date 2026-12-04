@@ -1,0 +1,23 @@
+<resources>
+    <!-- Game controller hint bar (bottom right while a controller is in use) -->
+    <string name="controller_hint_home">Home</string>
+    <string name="controller_hint_exit">Exit</string>
+    <string name="controller_hint_exit_player">Exit player</string>
+    <string name="controller_hint_close_keyboard">Close keyboard</string>
+    <string name="controller_hint_tabs">Tabs</string>
+    <string name="controller_hint_content">Content</string>
+    <string name="controller_hint_search">Search</string>
+    <string name="controller_hint_navigation">Navigation</string>
+    <string name="controller_hint_clear_search">Clear search</string>
+    <string name="controller_hint_focus_search">Focus search</string>
+    <string name="controller_hint_menu">Menu</string>
+    <string name="controller_hint_switch_folder">Switch folder</string>
+    <string name="controller_hint_season">Season</string>
+    <string name="controller_hint_options">Options</string>
+    <string name="controller_hint_reload">Reload</string>
+    <string name="controller_hint_addon_filter">Addon filter</string>
+    <string name="controller_hint_seek">Seek 10s</string>
+    <string name="controller_hint_audio">Audio</string>
+    <string name="controller_hint_subtitles">Subtitles</string>
+    <string name="controller_hint_episodes_info">Episodes / Info</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.i18n.UserFacingException
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpRequestRaw
@@ -91,7 +92,7 @@ object TraktCommentsRepository {
             return TraktCommentsPage(emptyList(), page, 0, 0)
         }
         if (response.status !in 200..299) {
-            throw IllegalStateException(
+            throw UserFacingException(
                 getString(Res.string.details_comments_trakt_load_failed_with_code, response.status),
             )
         }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
@@ -256,7 +257,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                 },
                 onFailure = { error ->
                     log.w(error) { "Failed to fetch streams from ${addon.addonName}" }
-                    AddonStreamGroup(addon.addonName, addon.addonId, emptyList(), isLoading = false, error = error.message)
+                    AddonStreamGroup(addon.addonName, addon.addonId, emptyList(), isLoading = false, error = error.userMessage() ?: getString(Res.string.streams_failed_to_load_scraper, addon.addonName))
                 },
             )
             onCompletion(StreamLoadCompletion.Addon(group.withDebridAvailability()))
@@ -300,7 +301,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                         StreamLoadCompletion.PluginScraper(
                             addonId = providerGroup.addonId,
                             streams = emptyList(),
-                            error = error.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
+                            error = error.userMessage() ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
                         )
                     },
                 )

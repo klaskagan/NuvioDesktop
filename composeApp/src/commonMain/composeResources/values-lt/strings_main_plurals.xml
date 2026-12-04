@@ -1,0 +1,170 @@
+<resources>
+    <plurals name="downloads_episodes">
+        <item quantity="one">%1$d serija</item>
+        <item quantity="few">%1$d serijos</item>
+        <item quantity="many">%1$d serijos</item>
+        <item quantity="other">%1$d serijų</item>
+    </plurals>
+    <plurals name="downloads_titles">
+        <item quantity="one">%1$d pavadinimas</item>
+        <item quantity="few">%1$d pavadinimai</item>
+        <item quantity="many">%1$d pavadinimo</item>
+        <item quantity="other">%1$d pavadinimų</item>
+    </plurals>
+    <plurals name="detail_board_sources_ready">
+        <item quantity="one">Šaltiniai paruošti iš %1$d priedo</item>
+        <item quantity="few">Šaltiniai paruošti iš %1$d priedų</item>
+        <item quantity="many">Šaltiniai paruošti iš %1$d priedo</item>
+        <item quantity="other">Šaltiniai paruošti iš %1$d priedų</item>
+    </plurals>
+    <plurals name="detail_reviews_likes">
+        <item quantity="one">%1$d patiktukas</item>
+        <item quantity="few">%1$d patiktukai</item>
+        <item quantity="many">%1$d patiktuko</item>
+        <item quantity="other">%1$d patiktukų</item>
+    </plurals>
+    <plurals name="details_season_count">
+        <item quantity="one">%1$d sezonas</item>
+        <item quantity="few">%1$d sezonai</item>
+        <item quantity="many">%1$d sezono</item>
+        <item quantity="other">%1$d sezonų</item>
+    </plurals>
+    <plurals name="home_quick_look_seasons">
+        <item quantity="one">%1$d sezonas</item>
+        <item quantity="few">%1$d sezonai</item>
+        <item quantity="many">%1$d sezono</item>
+        <item quantity="other">%1$d sezonų</item>
+    </plurals>
+    <plurals name="person_career_title_count">
+        <item quantity="one">%1$d pavadinimas</item>
+        <item quantity="few">%1$d pavadinimai</item>
+        <item quantity="many">%1$d pavadinimo</item>
+        <item quantity="other">%1$d pavadinimų</item>
+    </plurals>
+    <plurals name="person_credit_episode_count">
+        <item quantity="one">%1$d serija</item>
+        <item quantity="few">%1$d serijos</item>
+        <item quantity="many">%1$d serijos</item>
+        <item quantity="other">%1$d serijų</item>
+    </plurals>
+    <plurals name="cw_airs_in_days">
+        <item quantity="one">Rodoma po %1$d dienos</item>
+        <item quantity="few">Rodoma po %1$d dienų</item>
+        <item quantity="many">Rodoma po %1$d dienos</item>
+        <item quantity="other">Rodoma po %1$d dienų</item>
+    </plurals>
+    <plurals name="cw_airs_in_days_short">
+        <item quantity="one">Po %1$d dienos</item>
+        <item quantity="few">Po %1$d dienų</item>
+        <item quantity="many">Po %1$d dienos</item>
+        <item quantity="other">Po %1$d dienų</item>
+    </plurals>
+    <plurals name="entity_browse_title_count">
+        <item quantity="one">%d pavadinimas</item>
+        <item quantity="few">%d pavadinimai</item>
+        <item quantity="many">%d pavadinimo</item>
+        <item quantity="other">%d pavadinimų</item>
+    </plurals>
+    <plurals name="calendar_release_count">
+        <item quantity="one">%1$d premjera</item>
+        <item quantity="few">%1$d premjeros</item>
+        <item quantity="many">%1$d premjeros</item>
+        <item quantity="other">%1$d premjerų</item>
+    </plurals>
+    <plurals name="history_watch_count">
+        <item quantity="one">%1$d peržiūra</item>
+        <item quantity="few">%1$d peržiūros</item>
+        <item quantity="many">%1$d peržiūros</item>
+        <item quantity="other">%1$d peržiūrų</item>
+    </plurals>
+    <plurals name="history_stat_episodes">
+        <item quantity="one">serija</item>
+        <item quantity="few">serijos</item>
+        <item quantity="many">serijos</item>
+        <item quantity="other">serijų</item>
+    </plurals>
+    <plurals name="history_stat_movies">
+        <item quantity="one">filmas</item>
+        <item quantity="few">filmai</item>
+        <item quantity="many">filmo</item>
+        <item quantity="other">filmų</item>
+    </plurals>
+    <plurals name="history_stat_days">
+        <item quantity="one">aktyvi diena</item>
+        <item quantity="few">aktyvios dienos</item>
+        <item quantity="many">aktyvios dienos</item>
+        <item quantity="other">aktyvių dienų</item>
+    </plurals>
+    <plurals name="library_title_count">
+        <item quantity="one">%1$d pavadinimas</item>
+        <item quantity="few">%1$d pavadinimai</item>
+        <item quantity="many">%1$d pavadinimo</item>
+        <item quantity="other">%1$d pavadinimų</item>
+    </plurals>
+    <plurals name="library_list_count">
+        <item quantity="one">%1$d sąrašas</item>
+        <item quantity="few">%1$d sąrašai</item>
+        <item quantity="many">%1$d sąrašo</item>
+        <item quantity="other">%1$d sąrašų</item>
+    </plurals>
+    <plurals name="library_cloud_item_count">
+        <item quantity="one">%1$d elementas</item>
+        <item quantity="few">%1$d elementai</item>
+        <item quantity="many">%1$d elemento</item>
+        <item quantity="other">%1$d elementų</item>
+    </plurals>
+    <plurals name="library_server_library_count">
+        <item quantity="one">%1$d biblioteka</item>
+        <item quantity="few">%1$d bibliotekos</item>
+        <item quantity="many">%1$d bibliotekos</item>
+        <item quantity="other">%1$d bibliotekų</item>
+    </plurals>
+    <plurals name="library_ago_days">
+        <item quantity="one">prieš %1$d dieną</item>
+        <item quantity="few">prieš %1$d dienas</item>
+        <item quantity="many">prieš %1$d dienos</item>
+        <item quantity="other">prieš %1$d dienų</item>
+    </plurals>
+    <plurals name="library_ago_weeks">
+        <item quantity="one">prieš %1$d savaitę</item>
+        <item quantity="few">prieš %1$d savaites</item>
+        <item quantity="many">prieš %1$d savaitės</item>
+        <item quantity="other">prieš %1$d savaičių</item>
+    </plurals>
+    <plurals name="library_ago_months">
+        <item quantity="one">prieš %1$d mėnesį</item>
+        <item quantity="few">prieš %1$d mėnesius</item>
+        <item quantity="many">prieš %1$d mėnesio</item>
+        <item quantity="other">prieš %1$d mėnesių</item>
+    </plurals>
+    <plurals name="library_file_count">
+        <item quantity="one">%1$d failas</item>
+        <item quantity="few">%1$d failai</item>
+        <item quantity="many">%1$d failo</item>
+        <item quantity="other">%1$d failų</item>
+    </plurals>
+    <plurals name="library_provider_count">
+        <item quantity="one">%1$d teikėjas</item>
+        <item quantity="few">%1$d teikėjai</item>
+        <item quantity="many">%1$d teikėjo</item>
+        <item quantity="other">%1$d teikėjų</item>
+    </plurals>
+    <plurals name="downloads_downloading_count">
+        <item quantity="one">Atsisiunčiama: %1$d</item>
+        <item quantity="few">Atsisiunčiama: %1$d</item>
+        <item quantity="many">Atsisiunčiama: %1$d</item>
+        <item quantity="other">Atsisiunčiama: %1$d</item>
+    </plurals>
+    <plurals name="downloads_paused_count">
+        <item quantity="one">Pristabdyta: %1$d</item>
+        <item quantity="few">Pristabdyta: %1$d</item>
+        <item quantity="many">Pristabdyta: %1$d</item>
+        <item quantity="other">Pristabdyta: %1$d</item>
+    </plurals>
+    <plurals name="downloads_failed_count">
+        <item quantity="one">Nepavyko: %1$d</item>
+        <item quantity="few">Nepavyko: %1$d</item>
+        <item quantity="many">Nepavyko: %1$d</item>
+        <item quantity="other">Nepavyko: %1$d</item>
+    </plurals>
+</resources>

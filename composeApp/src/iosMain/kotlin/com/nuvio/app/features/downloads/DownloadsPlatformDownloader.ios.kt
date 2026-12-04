@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.i18n.userError
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.convert
@@ -112,7 +113,7 @@ internal actual object DownloadsPlatformDownloader {
                 }
 
                 if (result.statusCode !in 200..299) {
-                    error(runBlocking { getString(Res.string.network_request_failed_http, result.statusCode) })
+                    userError(runBlocking { getString(Res.string.network_request_failed_http, result.statusCode) })
                 }
 
                 val isPartialResume = attemptedRangeRequest && result.statusCode == 206 && resumeFromBytes > 0L
@@ -131,7 +132,7 @@ internal actual object DownloadsPlatformDownloader {
                     error = null,
                 )
                 if (!moved) {
-                    error(runBlocking { getString(Res.string.downloads_error_finalize_file_failed) })
+                    userError(runBlocking { getString(Res.string.downloads_error_finalize_file_failed) })
                 }
 
                 val localFileUri = NSURL.fileURLWithPath(destinationPath).absoluteString ?: "file://$destinationPath"

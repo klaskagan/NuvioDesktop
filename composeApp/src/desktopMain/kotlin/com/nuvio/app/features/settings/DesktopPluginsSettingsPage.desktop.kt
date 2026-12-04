@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,7 +168,7 @@ internal actual fun DesktopPluginsSettingsPage(eyebrow: String, topInset: Dp, sc
                 .onSuccess { testResults[scraper.id] = it }
                 .onFailure { error ->
                     testResults[scraper.id] = listOf(
-                        PluginRuntimeResult(title = sTestErrorTitle, name = error.message ?: sTestFailed, url = "about:error"),
+                        PluginRuntimeResult(title = sTestErrorTitle, name = error.userMessage() ?: sTestFailed, url = "about:error"),
                     )
                 }
             testing = null

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -215,7 +216,7 @@ internal fun DesktopAccountSettingsPage(eyebrow: String, topInset: Dp, scrollToT
                 deleting = false
                 confirmDelete = false
                 deleteError = if (result.isSuccess) null
-                    else AuthRepository.error.value ?: result.exceptionOrNull()?.message ?: deleteFallback
+                    else AuthRepository.error.value ?: result.exceptionOrNull()?.userMessage() ?: deleteFallback
             }
         },
         onDismiss = { if (!deleting) confirmDelete = false },

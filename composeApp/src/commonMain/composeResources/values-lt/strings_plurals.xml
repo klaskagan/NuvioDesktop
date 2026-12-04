@@ -1,0 +1,53 @@
+<resources>
+    <plurals name="plural_debrid_prepare_links">
+        <item quantity="one">%1$d nuoroda</item>
+        <item quantity="few">%1$d nuorodos</item>
+        <item quantity="many">%1$d nuorodos</item>
+        <item quantity="other">%1$d nuorodų</item>
+    </plurals>
+    <plurals name="plural_duration_hours">
+        <item quantity="one">%1$d valanda</item>
+        <item quantity="few">%1$d valandos</item>
+        <item quantity="many">%1$d valandos</item>
+        <item quantity="other">%1$d valandų</item>
+    </plurals>
+    <plurals name="plural_duration_days">
+        <item quantity="one">%1$d diena</item>
+        <item quantity="few">%1$d dienos</item>
+        <item quantity="many">%1$d dienos</item>
+        <item quantity="other">%1$d dienų</item>
+    </plurals>
+    <plurals name="plural_overview_downloads">
+        <item quantity="one">%1$d atsisiuntimas</item>
+        <item quantity="few">%1$d atsisiuntimai</item>
+        <item quantity="many">%1$d atsisiuntimo</item>
+        <item quantity="other">%1$d atsisiuntimų</item>
+    </plurals>
+    <plurals name="plural_overview_profiles">
+        <item quantity="one">%1$d profilis</item>
+        <item quantity="few">%1$d profiliai</item>
+        <item quantity="many">%1$d profilio</item>
+        <item quantity="other">%1$d profilių</item>
+    </plurals>
+    <plurals name="plural_streams_sheet_count">
+        <item quantity="one">%1$d iš %2$d priedo</item>
+        <item quantity="few">%1$d iš %2$d priedų</item>
+        <item quantity="many">%1$d iš %2$d priedo</item>
+        <item quantity="other">%1$d iš %2$d priedų</item>
+    </plurals>
+    <plurals name="plural_board_lists_in">
+        <item quantity="one">%1$s · %2$d sąraše</item>
+        <item quantity="few">%1$s · %2$d sąrašuose</item>
+        <item quantity="many">%1$s · %2$d sąrašo</item>
+        <item quantity="other">%1$s · %2$d sąrašų</item>
+    </plurals>
+    <plurals name="plural_palette_more_titles">
+        <item quantity="one">Dar %1$d pavadinimas paieškoje</item>
+        <item quantity="few">Dar %1$d pavadinimai paieškoje</item>
+        <item quantity="many">Dar %1$d pavadinimo paieškoje</item>
+        <item quantity="other">Dar %1$d pavadinimų paieškoje</item>
+    </plurals>
+    <string name="rating_votes_thousands">%1$s tūkst.</string>
+    <string name="rating_votes_millions">%1$s mln.</string>
+    <string name="rating_votes_billions">%1$s mlrd.</string>
+</resources>

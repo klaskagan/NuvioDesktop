@@ -448,8 +448,10 @@ object TraktAuthRepository : TrackingAuthProvider {
                     publish(
                         isLoading = false,
                         statusMessage = null,
-                        errorMessage = result.message
-                            ?: localizedString(Res.string.trakt_sign_in_complete_failed),
+                        // Trakt's own description is English: it goes to the log, the screen shows ours.
+                        errorMessage = localizedString(Res.string.trakt_sign_in_complete_failed).also {
+                            result.message?.let { detail -> log.w { "Trakt sign-in failed: $detail" } }
+                        },
                     )
                     return
                 }

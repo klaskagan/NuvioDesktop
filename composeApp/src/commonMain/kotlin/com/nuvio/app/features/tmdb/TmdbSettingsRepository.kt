@@ -50,6 +50,7 @@ object TmdbSettingsRepository {
         enabled = value
         publish()
         TmdbSettingsStorage.saveEnabled(value)
+        refreshMetadata()
     }
 
     fun setApiKey(value: String) {
@@ -69,6 +70,7 @@ object TmdbSettingsRepository {
         language = normalized
         publish()
         TmdbSettingsStorage.saveLanguage(normalized)
+        refreshMetadata()
     }
 
     fun setUseTrailers(value: Boolean) = setBoolean(
@@ -159,11 +161,13 @@ object TmdbSettingsRepository {
         update(next)
         publish()
         persist(next)
+        refreshMetadata()
     }
 
     private fun loadFromDisk() {
         val wasLoaded = hasLoaded
         val previousApiKey = apiKey
+        val previousSettings = _uiState.value
         hasLoaded = true
         enabled = TmdbSettingsStorage.loadEnabled() ?: false
         apiKey = TmdbSettingsStorage.loadApiKey()?.trim().orEmpty()
@@ -183,6 +187,8 @@ object TmdbSettingsRepository {
         publish()
         if (wasLoaded && previousApiKey != apiKey) {
             invalidateMetadata()
+        } else if (wasLoaded && previousSettings != _uiState.value) {
+            refreshMetadata()
         }
     }
 
@@ -203,6 +209,15 @@ object TmdbSettingsRepository {
             useMoreLikeThis = useMoreLikeThis,
             useCollections = useCollections,
         )
+    }
+
+    /**
+     * Language, the on switch and the "Use TMDB for" groups change how every title is built:
+     * cached Details and Continue Watching entries were made with the old ones.
+     */
+    private fun refreshMetadata() {
+        MetaDetailsRepository.invalidateCachedMeta()
+        ContinueWatchingEnrichmentCache.clearAll(ProfileRepository.activeProfileId)
     }
 
     private fun invalidateMetadata() {

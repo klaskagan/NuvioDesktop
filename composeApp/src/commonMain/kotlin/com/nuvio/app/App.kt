@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.controller.ProvideControllerLabels
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -119,7 +120,7 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
             desktopUiScale = desktopUiScaleForWindow(maxWidth.value, maxHeight.value),
         ) {
             PlatformKeyboardNavigationHost()
-            content()
+            ProvideControllerLabels(content)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.features.addons.AddonCatalog
@@ -948,7 +949,7 @@ object SearchRepository {
                         isLoading = false,
                         nextSkip = null,
                         emptyStateReason = DiscoverEmptyStateReason.RequestFailed,
-                        errorMessage = error.message ?: getString(Res.string.discover_empty_load_failed_message),
+                        errorMessage = error.userMessage() ?: getString(Res.string.discover_empty_load_failed_message),
                     )
                 },
             )
@@ -994,7 +995,7 @@ private const val SEARCH_FIRST_PUBLISH_MS = 2_000L
  * A catalog answered but had nothing for the query. That is "no results", not a failed request:
  * counting it as a failure turned every empty search into "Search failed" with a Retry button.
  */
-internal class SearchCatalogEmptyException(message: String) : IllegalArgumentException(message)
+internal class SearchCatalogEmptyException(message: String) : com.nuvio.app.core.i18n.UserFacingException(message)
 
 /** Providers whose search really failed; an empty answer is not a failure. */
 internal fun countFailedSearchProviders(errors: List<Throwable?>): Int =
