@@ -883,6 +883,13 @@ scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle :composeApp:des
 Drop `--tests` to run the whole desktop suite: classes run in parallel JVMs (3 by default,
 `-Pnuvio.uiTests.forks=N`).
 
+CI (`.github/workflows/desktop-checks.yml`, every push to the working branches) runs the same
+command as two parallel jobs, unit tests and full-app UI tests, split by
+`scripts/ci-test-split.init.gradle` (`-Pnuvio.ci.tests=unit|ui`; a file that drives real Compose
+windows or scenes is a UI test). Locally, don't add the split script: one command runs both halves.
+A new UI test needs no CI change. A class that hangs fails after the 10-minute class watchdog,
+and each job has a `timeout-minutes`.
+
 Each test class runs in its own JVM, and `PerForkHomeAgent` gives that JVM its own home under
 `composeApp/build/tmp/desktopTest/isolated-homes/fork-<pid>`. The homes are wiped when a run
 starts, so a class that changes a stored setting can't change another class's layout (that

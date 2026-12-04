@@ -1,0 +1,48 @@
+// CI only: split desktopTest into the unit tests and the full-screen UI tests, so the
+// "Desktop checks" workflow runs them as two parallel jobs with separate results.
+//   -Pnuvio.ci.tests=unit (default)  everything except the UI test classes
+//   -Pnuvio.ci.tests=ui              only the UI test classes
+// A test file counts as a UI test when it drives real Compose windows or scenes.
+// Use together with desktop-ui-tests.init.gradle, which isolates the profile:
+// scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle -I scripts/ci-test-split.init.gradle -Pnuvio.ci.tests=ui :composeApp:desktopTest
+// Run locally without this script: one desktopTest command runs both halves.
+def uiMarkers = ~/runDesktopComposeUiTest|runComposeUiTest|createComposeRule|ComposeWindow|ComposePanel|ImageComposeScene/
+
+allprojects { p ->
+    tasks.withType(org.gradle.api.tasks.testing.Test).matching { it.name == 'desktopTest' }.configureEach { task ->
+        def mode = (p.findProperty('nuvio.ci.tests') ?: 'unit').toString()
+        if (!(mode in ['unit', 'ui'])) {
+            throw new GradleException("ci-test-split: nuvio.ci.tests must be unit or ui, got '$mode'")
+        }
+        def uiClasses = []
+        ['commonTest', 'desktopTest'].each { sourceSet ->
+            def dir = task.project.file("src/${sourceSet}/kotlin")
+            if (!dir.exists()) return
+            dir.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+                if (!file.name.endsWith('.kt')) return
+                def text = file.text
+                if (!(text =~ uiMarkers).find()) return
+                def pkg = (text =~ /(?m)^package\s+([\w.]+)/).with { it.find() ? it.group(1) + '.' : '' }
+                (text =~ /(?m)^\s*(?:(?:internal|private|public|open|abstract)\s+)*class\s+(\w+)/).each { match ->
+                    uiClasses << "${pkg}${match[1]}"
+                }
+            }
+        }
+        uiClasses = uiClasses.unique()
+        uiClasses.each { name ->
+            if (mode == 'ui') {
+                task.filter.includeTestsMatching(name)
+                task.filter.includeTestsMatching("${name}\$*")
+            } else {
+                task.filter.excludeTestsMatching(name)
+                task.filter.excludeTestsMatching("${name}\$*")
+            }
+        }
+        task.filter.failOnNoMatchingTests = false
+        task.doFirst {
+            logger.lifecycle(mode == 'ui'
+                ? "ci-test-split: running only the ${uiClasses.size()} UI test classes"
+                : "ci-test-split: skipping ${uiClasses.size()} UI test classes")
+        }
+    }
+}
