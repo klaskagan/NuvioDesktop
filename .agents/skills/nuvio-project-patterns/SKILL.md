@@ -634,8 +634,11 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 - **No sliding:** every lazy row, group heading, placeholder and Search everything takes `paletteItemFade()` (a
   140 ms fade in and out, no placement animation). Rows take their new place at once (owner, 2 Dec: sliding was
   "too annoying"). Don't add `animateItem` placement or `AnimatedContent` slides to results.
-- **Scopes:** All, Movies, Shows, Settings. ← → switch scope only in an empty field with no row highlighted and stop
-  at All and Settings (`PaletteScope.next/previous` clamp, no wrapping). No tabs or scope label in the field: the
+- **Scopes:** All, Movies, Shows, Settings. ← → switch scope in an empty field unless a row was highlighted with the
+  keys, and stop at All and Settings (`PaletteScope.next/previous` clamp, no wrapping). A row the pointer highlighted
+  leaves ← → to the scopes, and ← → walk the chips only when ↓ reached them. Hover counts only after the pointer
+  moves, measured in window coordinates (`localToRoot`): the panel scales in on open, so panel-local positions
+  change under a still pointer and once highlighted the chip under it (4 Dec, `aChipUnderThePointerLeavesTheArrowsToTheScopes`). No tabs or scope label in the field: the
   placeholder and the group heading show the scope. Movies and Shows ask only their type's catalogs, Settings sends
   no request. `>` first means actions only. Shuffle is not in v1.
 - **Keys:** the field has focus, so the AWT key dispatcher would move focus with ↑ ↓ and take Enter when keyboard
