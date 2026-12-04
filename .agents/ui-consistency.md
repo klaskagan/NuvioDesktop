@@ -44,7 +44,11 @@ Person Details opening with no transition). Apply these to every redesigned scre
 - **Web views share the app's colour handling.** On macOS the Compose layer and the video layer
   are tagged sRGB, and WebKit matches to its window's colour space. With AWT's default (the
   display profile), a picture in a web view showed darker shadows than the same picture in
-  Compose. Any native web view sets its window to sRGB first (`useSrgbWindowColorSpace`). To
+  Compose. Any native web view sets its window to sRGB first (`useSrgbWindowColorSpace`). A
+  picture that must match Compose also paints with its translucent overlays in one layer: a
+  compositing layer of its own (`will-change`, transform, filter, running animation) is blended
+  by macOS after colour matching, which darkens shadows under a scrim (the playback opening's
+  backdrop, NUVIO-BUG-5, `OpeningBackdropLayerTest`). To
   check, compare the same image in both per brightness level, not per region: a tone curve
   looks like a vignette.
 - **Lists move, they don't jump:** give list items `Modifier.animateItem()` (fade plus

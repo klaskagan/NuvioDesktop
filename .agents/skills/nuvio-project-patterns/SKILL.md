@@ -361,7 +361,15 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   display profile, so the page's shadows were darker (page/app 0.86 at luma 30). Every web view's
   window is set to sRGB (`useSrgbWindowColorSpace` in `player_bridge.mm`, player and trailers).
   Don't colour-convert Compose images instead: the owner keeps the app's look, and the app was
-  already the matched one. The opening's Back and fullscreen buttons use
+  already the matched one. The sRGB window is not enough on its own (NUVIO-BUG-5, 4 Dec 2026):
+  the backdrop and its vignette must also paint into one layer. `.opening-artwork` had
+  `will-change`, so it was its own compositing layer, macOS blended the vignette over it after
+  matching each layer to the display, and the page's shadows were darker than the app's (0.85 at
+  luma 25, equal above 85): the picture dimmed at the hand-off and stayed dim until the video.
+  Keep `will-change`, transforms, filters and animations off the backdrop, and any transition
+  off the first opening (`.instant`). Regression: `OpeningBackdropLayerTest`. To measure, compare
+  frames before and after the hand-off per brightness level (a tone curve, not a flat dim).
+  The opening's Back and fullscreen buttons use
   the page's glyphs (`PlayerOutlineIcons`) at the page's `--header-icon` size (22/24/26 px at
   <1024/<1440/≥1440 wide). Material's arrow showed as a different, smaller icon at the handoff.
   Check with a full-display recording at 30 fps (`ffmpeg -f avfoundation -i "3:none"`, crop out

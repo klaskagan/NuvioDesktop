@@ -5606,7 +5606,13 @@ button.tracks-step-value:disabled {
 /* Opening: the backdrop holds still under a vignette; the logo is the progress bar. It continues
    the app's own opening (OpeningOverlay.kt), which is static, so the picture stays identical from
    the press of play to the first video frame: no zoom, drift or blur-in (owner's rule, 28 Nov 2026;
-   a 20 s Ken Burns made it shrink and grow across the hand-over). */
+   a 20 s Ken Burns made it shrink and grow across the hand-over).
+   The backdrop and its vignette must paint into one layer (NUVIO-BUG-5): with will-change (or a
+   transform, filter or animation) the backdrop became its own compositing layer, macOS blended
+   the vignette over it after colour-matching each layer to the display, and the shadows came out
+   darker than in the app's opening, which blends first (0.85 at luma 25, equal above 85). So no
+   layer promotion at rest. The opacity fade promotes it only while it runs, and the first
+   opening has none (.instant below). */
 .opening-overlay .opening-artwork,
 .opening-overlay .opening-artwork.image-loaded,
 .opening-overlay.has-artwork .opening-artwork.image-loaded {
@@ -5614,6 +5620,7 @@ button.tracks-step-value:disabled {
   filter: none;
   transform: none;
   transition: opacity 260ms ease;
+  will-change: auto;
 }
 
 .opening-overlay .opening-scrim,
