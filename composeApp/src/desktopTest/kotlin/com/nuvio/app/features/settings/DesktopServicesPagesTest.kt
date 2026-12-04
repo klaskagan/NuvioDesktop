@@ -26,6 +26,7 @@ import com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopDebridSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopTrackingSettingsPage
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.details.MetaDetailsRepository
 import java.io.File
 import javax.imageio.ImageIO
 import kotlinx.coroutines.flow.emptyFlow
@@ -315,6 +316,27 @@ class DesktopServicesPagesTest {
             assertTrue(repo.uiState.value.streamPreferences.excludedResolutions.isEmpty())
             assertTrue(repo.uiState.value.streamPreferences.excludedEncodes.isEmpty())
             assertFalse(back)
+        }
+    }
+
+    /** Changing TMDB language or a "Use TMDB for" group rebuilds Details instead of reusing an English copy. */
+    @Test fun tmdbLanguageAndGroupChangesDropCachedDetails() {
+        requireIsolatedStorage()
+        val before = TmdbSettingsRepository.snapshot()
+        val meta = com.nuvio.app.features.details.MetaDetails("tt0055928", "movie", "Dr. No")
+        try {
+            MetaDetailsRepository.showCachedForTest(meta)
+            TmdbSettingsRepository.setLanguage(if (before.language == "ru") "lt" else "ru")
+            assertFalse(MetaDetailsRepository.isCachedForTest("movie", "tt0055928"))
+            assertEquals(meta, MetaDetailsRepository.uiState.value.meta, "The open page keeps its title while it reloads")
+
+            MetaDetailsRepository.showCachedForTest(meta)
+            TmdbSettingsRepository.setUseBasicInfo(!before.useBasicInfo)
+            assertFalse(MetaDetailsRepository.isCachedForTest("movie", "tt0055928"))
+        } finally {
+            TmdbSettingsRepository.setLanguage(before.language)
+            TmdbSettingsRepository.setUseBasicInfo(before.useBasicInfo)
+            MetaDetailsRepository.clear()
         }
     }
 }

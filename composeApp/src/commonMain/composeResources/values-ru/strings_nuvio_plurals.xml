@@ -1,0 +1,53 @@
+<resources>
+    <plurals name="plural_debrid_prepare_links">
+        <item quantity="one">%1$d ссылка</item>
+        <item quantity="few">%1$d ссылки</item>
+        <item quantity="many">%1$d ссылок</item>
+        <item quantity="other">%1$d ссылки</item>
+    </plurals>
+    <plurals name="plural_duration_hours">
+        <item quantity="one">%1$d час</item>
+        <item quantity="few">%1$d часа</item>
+        <item quantity="many">%1$d часов</item>
+        <item quantity="other">%1$d часа</item>
+    </plurals>
+    <plurals name="plural_duration_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <plurals name="plural_overview_downloads">
+        <item quantity="one">%1$d загрузка</item>
+        <item quantity="few">%1$d загрузки</item>
+        <item quantity="many">%1$d загрузок</item>
+        <item quantity="other">%1$d загрузки</item>
+    </plurals>
+    <plurals name="plural_overview_profiles">
+        <item quantity="one">%1$d профиль</item>
+        <item quantity="few">%1$d профиля</item>
+        <item quantity="many">%1$d профилей</item>
+        <item quantity="other">%1$d профиля</item>
+    </plurals>
+    <plurals name="plural_streams_sheet_count">
+        <item quantity="one">%1$d из %2$d аддона</item>
+        <item quantity="few">%1$d из %2$d аддонов</item>
+        <item quantity="many">%1$d из %2$d аддонов</item>
+        <item quantity="other">%1$d из %2$d аддона</item>
+    </plurals>
+    <plurals name="plural_board_lists_in">
+        <item quantity="one">%1$s · в %2$d списке</item>
+        <item quantity="few">%1$s · в %2$d списках</item>
+        <item quantity="many">%1$s · в %2$d списках</item>
+        <item quantity="other">%1$s · в %2$d списка</item>
+    </plurals>
+    <plurals name="plural_palette_more_titles">
+        <item quantity="one">Ещё %1$d тайтл в поиске</item>
+        <item quantity="few">Ещё %1$d тайтла в поиске</item>
+        <item quantity="many">Ещё %1$d тайтлов в поиске</item>
+        <item quantity="other">Ещё %1$d тайтла в поиске</item>
+    </plurals>
+    <string name="rating_votes_thousands">%1$s тыс.</string>
+    <string name="rating_votes_millions">%1$s млн</string>
+    <string name="rating_votes_billions">%1$s млрд</string>
+</resources>

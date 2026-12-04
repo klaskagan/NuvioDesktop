@@ -1,5 +1,9 @@
 package com.nuvio.app.features.membership
 
+import nuvio.composeapp.generated.resources.community_membership_unable_load
+import nuvio.composeapp.generated.resources.Res
+import com.nuvio.app.core.i18n.localizedString
+import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -74,7 +78,7 @@ object MembershipOverviewRepository {
             _state.value = MembershipOverviewState(
                 overview = previous,
                 isLoading = false,
-                errorMessage = error.message,
+                errorMessage = error.userMessage() ?: localizedString(Res.string.community_membership_unable_load),
             )
         }
     }

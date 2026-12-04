@@ -1,0 +1,34 @@
+<resources>
+    <string name="home_row_more">Параметры строки «%1$s»</string>
+    <string name="home_row_reorder">Изменить порядок</string>
+    <string name="home_row_hide">Скрыть с главной</string>
+    <string name="home_row_hidden">«%1$s» скрыта</string>
+    <string name="home_row_undo">Отменить</string>
+    <string name="home_row_move_up">Выше</string>
+    <string name="home_row_move_down">Ниже</string>
+    <string name="home_row_drag">Перетащите, чтобы изменить порядок</string>
+    <string name="home_row_hint_move">переместить или перетащить</string>
+    <string name="home_row_hint_done">готово</string>
+    <string name="home_row_hint_cancel">отмена</string>
+    <string name="home_state_no_sources_title">Добавьте каталог, чтобы начать</string>
+    <string name="home_state_no_sources_message">Главная показывает строки из ваших аддонов и сервисов. Добавьте аддон или подключите сервис.</string>
+    <string name="home_state_open_addons">Открыть аддоны</string>
+    <string name="home_state_load_failed_message">Не удалось загрузить строки.</string>
+    <string name="home_state_offline_title">Нет подключения</string>
+    <string name="home_state_offline_message">Открытые ранее строки доступны. Новые загрузятся, когда появится сеть.</string>
+    <string name="home_up_next_remove_from">Убрать из «%1$s»</string>
+    <string name="home_up_next_removed_from">«%1$s» убран из «%2$s»</string>
+    <string name="home_up_next_marked_watched">«%1$s» отмечен как просмотренный</string>
+    <string name="settings_playback_subtitle_auto_sync">Автосинхронизация субтитров</string>
+    <string name="settings_playback_subtitle_auto_sync_description">Подгонять выбранные субтитры из аддона под тайминг встроенных в видео субтитров.</string>
+    <string name="settings_playback_auto_sync_mode_aggressive">Поиск синхронизации: тщательный</string>
+    <string name="settings_playback_auto_sync_mode_aggressive_description">Дольше сравнивает другие субтитры и встроенные дорожки, чтобы найти лучшее совпадение. Применяются только надёжные совпадения.</string>
+    <string name="settings_playback_auto_sync_mode_passive">Поиск синхронизации: быстрый</string>
+    <string name="settings_playback_auto_sync_mode_passive_description">Берёт первое уверенное совпадение. Как и в тщательном режиме, применяются только надёжные совпадения.</string>
+    <string name="settings_playback_auto_sync_tolerance">Допуск синхронизации: %1$s</string>
+    <string name="settings_playback_auto_sync_tolerance_description">Оставлять исходный тайминг, если сдвиг не больше этого значения. Нажмите, чтобы изменить.</string>
+    <string name="settings_playback_auto_sync_tolerance_off">Выкл.</string>
+    <string name="settings_playback_auto_sync_tolerance_value">%1$d мс</string>
+    <string name="autosync_toast_no_fit">Синхронизация не удалась: эти субтитры не подходят к этой версии видео.</string>
+    <string name="autosync_label_synced">Синхронизировано</string>
+</resources>

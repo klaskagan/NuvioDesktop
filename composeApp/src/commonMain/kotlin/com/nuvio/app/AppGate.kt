@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.controller.ControllerFocusEngine
+import com.nuvio.app.controller.controllerLabels
 import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.ControllerScreenContext
 import com.nuvio.app.controller.ControllerScreenType
@@ -587,6 +588,7 @@ internal fun AppGate(
             Box(modifier = Modifier.fillMaxSize()) {
                 // The picker is a Compose-owned screen: keep the spatial engine out of it so its
                 // selection never activates items on the main content hidden underneath the gate.
+                val controllerLabels = controllerLabels()
                 DisposableEffect(Unit) {
                     ControllerFocusEngine.deferNavigationToCompose = true
                     ControllerFocusEngine.clearFocus()
@@ -596,7 +598,7 @@ internal fun AppGate(
                             screenType = ControllerScreenType.ProfileSelection,
                             canNavigateBack = !autoSkipProfileSelection,
                             selectLabel = "Select",
-                            backLabel = if (!autoSkipProfileSelection) "Back" else "Home",
+                            backLabel = if (!autoSkipProfileSelection) controllerLabels.back else controllerLabels.home,
                         ),
                     )
                     onDispose {

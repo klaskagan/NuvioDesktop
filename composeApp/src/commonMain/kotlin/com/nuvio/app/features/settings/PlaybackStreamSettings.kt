@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import org.jetbrains.compose.resources.pluralStringResource
 import com.nuvio.app.core.ui.Slider
 import com.nuvio.app.core.build.AppFeaturePolicy
 import androidx.compose.foundation.layout.Arrangement
@@ -346,14 +347,8 @@ internal fun PlaybackStreamSettings(
 
 @Composable
 internal fun formatReuseCacheDuration(hours: Int): String = when {
-    hours < 24 && hours == 1 -> stringResource(Res.string.settings_playback_duration_hour_one, hours)
-    hours < 24 -> stringResource(Res.string.settings_playback_duration_hours, hours)
-    hours % 24 == 0 -> {
-        val days = hours / 24
-        if (days == 1) stringResource(Res.string.settings_playback_duration_day_one, days)
-        else stringResource(Res.string.settings_playback_duration_days, days)
-    }
-    else -> stringResource(Res.string.settings_playback_duration_hours, hours)
+    hours >= 24 && hours % 24 == 0 -> (hours / 24).let { days -> pluralStringResource(Res.plurals.plural_duration_days, days, days) }
+    else -> pluralStringResource(Res.plurals.plural_duration_hours, hours, hours)
 }
 
 @Composable

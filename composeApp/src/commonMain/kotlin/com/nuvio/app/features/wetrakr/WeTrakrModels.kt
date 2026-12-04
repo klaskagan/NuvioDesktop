@@ -1,5 +1,11 @@
 package com.nuvio.app.features.wetrakr
 
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.wetrakr_error_plan_limit
+import nuvio.composeapp.generated.resources.wetrakr_error_rate_limit
+import nuvio.composeapp.generated.resources.wetrakr_error_revoked
+import nuvio.composeapp.generated.resources.wetrakr_error_unavailable
 import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -326,8 +332,8 @@ internal fun parseWeTrakrMedia(element: JsonElement?, fallbackType: String? = nu
 }
 
 internal fun weTrakrSyncErrorMessage(error: WeTrakrSyncError): String = when (error) {
-    WeTrakrSyncError.UNAVAILABLE -> "Could not sync with WeTrakr. Please try again."
-    WeTrakrSyncError.RATE_LIMIT -> "WeTrakr's request limit has been reached. Syncing will resume shortly."
-    WeTrakrSyncError.AUTHORIZATION_REVOKED -> "Your WeTrakr connection has expired or been revoked. Connect again to resume syncing."
-    WeTrakrSyncError.PLAN_LIMIT -> "This WeTrakr action needs a higher plan or is over your plan's limits."
+    WeTrakrSyncError.UNAVAILABLE -> localizedString(Res.string.wetrakr_error_unavailable)
+    WeTrakrSyncError.RATE_LIMIT -> localizedString(Res.string.wetrakr_error_rate_limit)
+    WeTrakrSyncError.AUTHORIZATION_REVOKED -> localizedString(Res.string.wetrakr_error_revoked)
+    WeTrakrSyncError.PLAN_LIMIT -> localizedString(Res.string.wetrakr_error_plan_limit)
 }

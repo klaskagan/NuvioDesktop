@@ -1,5 +1,8 @@
 package com.nuvio.app.features.collection
 
+import nuvio.composeapp.generated.resources.catalog_load_failed
+import com.nuvio.app.core.i18n.localizedString
+import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.catalog.CATALOG_PAGE_SIZE
@@ -333,7 +336,7 @@ object FolderDetailRepository {
             } catch (error: kotlinx.coroutines.CancellationException) { throw error
             } catch (error: Exception) {
                 if (generation != gridGeneration) return@launch
-                _uiState.update { it.copy(seasonalGrid = it.seasonalGrid?.copy(isLoading = false, error = error.message)) }
+                _uiState.update { it.copy(seasonalGrid = it.seasonalGrid?.copy(isLoading = false, error = error.userMessage() ?: localizedString(Res.string.catalog_load_failed))) }
             }
         }
     }
@@ -480,7 +483,7 @@ object FolderDetailRepository {
                         isLoading = false,
                         isLoadingMore = false,
                         nextSkip = if (reset) null else tab.nextSkip,
-                        error = error.message,
+                        error = error.userMessage() ?: localizedString(Res.string.catalog_load_failed),
                     )
                 }
                 rebuildAllTab()

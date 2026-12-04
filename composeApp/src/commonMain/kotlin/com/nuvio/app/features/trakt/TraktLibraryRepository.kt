@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.i18n.UserFacingException
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
@@ -624,10 +625,10 @@ object TraktLibraryRepository {
             followRedirects = true,
         )
         if (response.status !in 200..299) {
-            throw IllegalStateException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_request_failed)))
+            throw UserFacingException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_request_failed)))
         }
         if (response.body.isBlank()) {
-            throw IllegalStateException(localizedString(Res.string.trakt_error_empty_response))
+            throw UserFacingException(localizedString(Res.string.trakt_error_empty_response))
         }
         return response
     }
@@ -648,7 +649,7 @@ object TraktLibraryRepository {
             followRedirects = true,
         )
         if (response.status !in 200..299) {
-            throw IllegalStateException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_request_failed)))
+            throw UserFacingException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_request_failed)))
         }
         return response
     }
@@ -666,7 +667,7 @@ object TraktLibraryRepository {
             headers = headers,
         )
         if (!isSuccessfulAddResponse(response.body)) {
-            throw IllegalStateException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_add_watchlist_failed)))
+            throw UserFacingException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_add_watchlist_failed)))
         }
     }
 
@@ -687,7 +688,7 @@ object TraktLibraryRepository {
             headers = headers,
         )
         if (!isSuccessfulAddResponse(response.body)) {
-            throw IllegalStateException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_add_list_failed)))
+            throw UserFacingException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_add_list_failed)))
         }
     }
 
@@ -704,7 +705,7 @@ object TraktLibraryRepository {
         val type = normalizeType(item.type)
         val ids = resolveIds(item)
         if (!ids.hasAnyId()) {
-            throw IllegalStateException(localizedString(Res.string.trakt_error_missing_ids))
+            throw UserFacingException(localizedString(Res.string.trakt_error_missing_ids))
         }
 
         val request = if (type == "movie") {

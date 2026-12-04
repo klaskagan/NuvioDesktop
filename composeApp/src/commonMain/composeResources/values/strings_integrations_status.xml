@@ -1,0 +1,29 @@
+<resources>
+    <!-- Discord Rich Presence lines shown on the user's Discord profile -->
+    <string name="discord_browsing_app">Browsing Nuvio</string>
+    <string name="discord_browsing_tab">Browsing %1$s</string>
+    <string name="discord_viewing">Viewing %1$s</string>
+    <string name="discord_paused">Paused</string>
+    <string name="discord_episode_paused">%1$s • Paused</string>
+    <string name="discord_episode">S%1$s, E%2$s</string>
+    <string name="discord_episode_titled">S%1$s, E%2$s: %3$s</string>
+
+    <!-- WeTrakr sync errors and list names -->
+    <string name="wetrakr_error_unavailable">Could not sync with WeTrakr. Please try again.</string>
+    <string name="wetrakr_error_rate_limit">WeTrakr’s request limit has been reached. Syncing will resume shortly.</string>
+    <string name="wetrakr_error_revoked">Your WeTrakr connection has expired or been revoked. Connect again to resume syncing.</string>
+    <string name="wetrakr_error_plan_limit">This WeTrakr action needs a higher plan or is over your plan’s limits.</string>
+    <string name="library_status_planning">Planning</string>
+    <string name="library_status_waiting">Waiting</string>
+    <string name="library_status_watched">Watched</string>
+    <string name="library_status_paused">Paused</string>
+
+    <!-- Plugin (provider) settings -->
+    <string name="plugins_select_option">Select option</string>
+    <string name="plugins_provider_settings">Provider settings</string>
+
+    <!-- Supporter+ membership badge -->
+    <string name="member_badge_supporter_plus">Supporter+</string>
+    <!-- Desktop placeholder when no player engine is linked -->
+    <string name="player_desktop_unavailable">Desktop in-app playback is not available yet.</string>
+</resources>

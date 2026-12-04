@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.debrid.debridOptionLabel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -515,9 +516,10 @@ private fun rememberDebridFilterCategories(): List<DebridFilterCategory<*>> {
     val sEncodes = stringResource(Res.string.settings_debrid_filter_encodes)
     val sLanguages = stringResource(Res.string.settings_debrid_filter_languages)
     val languageLabels = DebridStreamLanguage.entries.associateWith { language ->
-        AvailableLanguageOptions.firstOrNull { it.code == language.code }?.let { stringResource(it.labelRes) } ?: language.label
+        AvailableLanguageOptions.firstOrNull { it.code == language.code }?.let { stringResource(it.labelRes) } ?: debridOptionLabel(language, language.label)
     }
-    return remember(sResolutions, languageLabels) {
+    val sUnknownOption = stringResource(Res.string.generic_unknown)
+    return remember(sResolutions, languageLabels, sUnknownOption) {
         fun <T> pick(mode: DebridFilterMode, preferred: T, required: T, excluded: T) = when (mode) {
             DebridFilterMode.Preferred -> preferred
             DebridFilterMode.Required -> required
@@ -525,37 +527,37 @@ private fun rememberDebridFilterCategories(): List<DebridFilterCategory<*>> {
         }
         listOf(
             DebridFilterCategory(
-                "resolutions", sResolutions, DebridStreamResolution.defaultOrder, { it.label }, true, DebridStreamResolution.defaultOrder,
+                "resolutions", sResolutions, DebridStreamResolution.defaultOrder, { debridOptionLabel(it, it.label, sUnknownOption) }, true, DebridStreamResolution.defaultOrder,
                 { p, m -> pick(m, p.preferredResolutions, p.requiredResolutions, p.excludedResolutions) },
                 { p, m, v -> pick(m, p.copy(preferredResolutions = v), p.copy(requiredResolutions = v), p.copy(excludedResolutions = v)) },
             ),
             DebridFilterCategory(
-                "qualities", sQualities, DebridStreamQuality.defaultOrder, { it.label }, false, DebridStreamQuality.defaultOrder,
+                "qualities", sQualities, DebridStreamQuality.defaultOrder, { debridOptionLabel(it, it.label, sUnknownOption) }, false, DebridStreamQuality.defaultOrder,
                 { p, m -> pick(m, p.preferredQualities, p.requiredQualities, p.excludedQualities) },
                 { p, m, v -> pick(m, p.copy(preferredQualities = v), p.copy(requiredQualities = v), p.copy(excludedQualities = v)) },
             ),
             DebridFilterCategory(
-                "visual_tags", sVisual, DebridStreamVisualTag.defaultOrder, { it.label }, true, DebridStreamVisualTag.defaultOrder,
+                "visual_tags", sVisual, DebridStreamVisualTag.defaultOrder, { debridOptionLabel(it, it.label, sUnknownOption) }, true, DebridStreamVisualTag.defaultOrder,
                 { p, m -> pick(m, p.preferredVisualTags, p.requiredVisualTags, p.excludedVisualTags) },
                 { p, m, v -> pick(m, p.copy(preferredVisualTags = v), p.copy(requiredVisualTags = v), p.copy(excludedVisualTags = v)) },
             ),
             DebridFilterCategory(
-                "audio", sAudio, DebridStreamAudioTag.defaultOrder, { it.label }, true, DebridStreamAudioTag.defaultOrder,
+                "audio", sAudio, DebridStreamAudioTag.defaultOrder, { debridOptionLabel(it, it.label, sUnknownOption) }, true, DebridStreamAudioTag.defaultOrder,
                 { p, m -> pick(m, p.preferredAudioTags, p.requiredAudioTags, p.excludedAudioTags) },
                 { p, m, v -> pick(m, p.copy(preferredAudioTags = v), p.copy(requiredAudioTags = v), p.copy(excludedAudioTags = v)) },
             ),
             DebridFilterCategory(
-                "channels", sChannels, DebridStreamAudioChannel.defaultOrder, { it.label }, false, DebridStreamAudioChannel.defaultOrder,
+                "channels", sChannels, DebridStreamAudioChannel.defaultOrder, { debridOptionLabel(it, it.label, sUnknownOption) }, false, DebridStreamAudioChannel.defaultOrder,
                 { p, m -> pick(m, p.preferredAudioChannels, p.requiredAudioChannels, p.excludedAudioChannels) },
                 { p, m, v -> pick(m, p.copy(preferredAudioChannels = v), p.copy(requiredAudioChannels = v), p.copy(excludedAudioChannels = v)) },
             ),
             DebridFilterCategory(
-                "encodes", sEncodes, DebridStreamEncode.defaultOrder, { it.label }, false, DebridStreamEncode.defaultOrder,
+                "encodes", sEncodes, DebridStreamEncode.defaultOrder, { debridOptionLabel(it, it.label, sUnknownOption) }, false, DebridStreamEncode.defaultOrder,
                 { p, m -> pick(m, p.preferredEncodes, p.requiredEncodes, p.excludedEncodes) },
                 { p, m, v -> pick(m, p.copy(preferredEncodes = v), p.copy(requiredEncodes = v), p.copy(excludedEncodes = v)) },
             ),
             DebridFilterCategory(
-                "languages", sLanguages, DebridStreamLanguage.entries.toList(), { languageLabels[it] ?: it.label }, true, null,
+                "languages", sLanguages, DebridStreamLanguage.entries.toList(), { languageLabels[it] ?: debridOptionLabel(it, it.label, sUnknownOption) }, true, null,
                 { p, m -> pick(m, p.preferredLanguages, p.requiredLanguages, p.excludedLanguages) },
                 { p, m, v -> pick(m, p.copy(preferredLanguages = v), p.copy(requiredLanguages = v), p.copy(excludedLanguages = v)) },
                 collapsedCount = COMMON_LANGUAGE_COUNT,

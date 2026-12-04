@@ -1,5 +1,8 @@
 package com.nuvio.app.features.details.components
 
+import nuvio.composeapp.generated.resources.plural_board_lists_in
+import org.jetbrains.compose.resources.pluralStringResource
+import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -137,7 +140,7 @@ internal fun BoardSaveToListPopover(meta: MetaDetails, dismiss: () -> Unit) {
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (failure: Throwable) {
-            error = failure.message ?: getString(Res.string.trakt_lists_load_failed)
+            error = failure.userMessage() ?: getString(Res.string.trakt_lists_load_failed)
         }
         loading = false
     }
@@ -158,7 +161,7 @@ internal fun BoardSaveToListPopover(meta: MetaDetails, dismiss: () -> Unit) {
                 onFailure = { failure ->
                     membership = previous
                     pendingRemoval = null
-                    error = failure.message ?: updateFailed
+                    error = failure.userMessage() ?: updateFailed
                 },
             )
             busyKey = null
@@ -180,8 +183,7 @@ internal fun BoardSaveToListPopover(meta: MetaDetails, dismiss: () -> Unit) {
         title = stringResource(Res.string.detail_board_lists_title),
         subtitle = when (saved) {
             0 -> stringResource(Res.string.detail_board_lists_none, meta.name)
-            1 -> stringResource(Res.string.detail_board_lists_in_one, meta.name)
-            else -> stringResource(Res.string.detail_board_lists_in, meta.name, saved)
+            else -> pluralStringResource(Res.plurals.plural_board_lists_in, saved, meta.name, saved)
         },
         onClose = dismiss,
         width = 400.dp,
@@ -262,7 +264,7 @@ internal fun BoardSaveToListPopover(meta: MetaDetails, dismiss: () -> Unit) {
                                 } catch (cancel: CancellationException) {
                                     throw cancel
                                 } catch (failure: Throwable) {
-                                    error = failure.message ?: updateFailed
+                                    error = failure.userMessage() ?: updateFailed
                                 }
                             }
                         },

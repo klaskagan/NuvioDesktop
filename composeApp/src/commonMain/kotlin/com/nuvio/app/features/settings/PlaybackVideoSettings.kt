@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.settings_playback_libmpv_output_gpu_next_description
+import nuvio.composeapp.generated.resources.settings_playback_libmpv_output_gpu_description
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -196,7 +198,14 @@ internal fun PlaybackVideoSettings(
             options = AndroidLibmpvVideoOutput.entries,
             selected = settings.androidLibmpvVideoOutput,
             label = { it.label },
-            description = { it.description },
+            description = {
+                stringResource(
+                    when (it) {
+                        AndroidLibmpvVideoOutput.GpuNext -> Res.string.settings_playback_libmpv_output_gpu_next_description
+                        AndroidLibmpvVideoOutput.Gpu -> Res.string.settings_playback_libmpv_output_gpu_description
+                    },
+                )
+            },
             onSelect = {
                 PlayerSettingsRepository.setAndroidLibmpvVideoOutput(it)
                 showLibmpvVideoOutputDialog = false

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.userError
+import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -156,8 +158,8 @@ private object SupportersContributorsRepository {
 
     suspend fun getContributors(): Result<List<CommunityContributor>> = runCatching {
         val contributionsUrl = CommunityConfig.CONTRIBUTIONS_URL.trim()
-        check(contributionsUrl.isNotBlank()) {
-            getString(Res.string.community_error_unable_load_contributors)
+        if (contributionsUrl.isBlank()) {
+            userError(getString(Res.string.community_error_unable_load_contributors))
         }
 
         val response = httpRequestRaw(
@@ -167,7 +169,7 @@ private object SupportersContributorsRepository {
             body = "",
         )
         if (response.status !in 200..299) {
-            error(getString(Res.string.community_error_contributors_request_failed))
+            userError(getString(Res.string.community_error_contributors_request_failed))
         }
 
         json.decodeFromString<ContributionsResponseDto>(response.body)
@@ -181,8 +183,8 @@ private object SupportersContributorsRepository {
 
     suspend fun getSupporters(): Result<SupportersResult> = runCatching {
         val wallUrl = CommunityConfig.SUPPORTERS_WALL_URL.trim()
-        check(wallUrl.isNotBlank()) {
-            getString(Res.string.community_supporters_not_configured)
+        if (wallUrl.isBlank()) {
+            userError(getString(Res.string.community_supporters_not_configured))
         }
 
         val response = httpRequestRaw(
@@ -192,7 +194,7 @@ private object SupportersContributorsRepository {
             body = "",
         )
         if (response.status !in 200..299) {
-            error(getString(Res.string.community_error_supporters_request_failed))
+            userError(getString(Res.string.community_error_supporters_request_failed))
         }
 
         val supporters = json.decodeFromString<SupportersWallResponseDto>(response.body)
@@ -330,7 +332,7 @@ private fun SupportersContributorsBody(
                         isContributorsLoading = false,
                         hasLoadedContributors = false,
                         contributors = emptyList(),
-                        contributorsErrorMessage = error.message ?: contributorsErrorFallback,
+                        contributorsErrorMessage = error.userMessage() ?: contributorsErrorFallback,
                     )
                 }
         }
@@ -360,7 +362,7 @@ private fun SupportersContributorsBody(
                         hasLoadedSupporters = false,
                         supporters = emptyList(),
                         donationProgress = null,
-                        supportersErrorMessage = error.message ?: supportersErrorFallback,
+                        supportersErrorMessage = error.userMessage() ?: supportersErrorFallback,
                     )
                 }
         }

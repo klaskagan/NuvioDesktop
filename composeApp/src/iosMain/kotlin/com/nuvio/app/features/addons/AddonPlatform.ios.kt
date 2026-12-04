@@ -1,5 +1,7 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.core.i18n.userError
+import com.nuvio.app.core.i18n.UserFacingException
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.darwin.Darwin
@@ -89,10 +91,10 @@ actual suspend fun httpGetText(url: String): String =
         .let { response ->
             val payload = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                error(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
+                userError(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
             }
             if (payload.isBlank()) {
-                throw IllegalStateException(runBlocking { getString(Res.string.network_empty_response_body) })
+                throw UserFacingException(runBlocking { getString(Res.string.network_empty_response_body) })
             }
             payload
         }
@@ -107,10 +109,10 @@ actual suspend fun httpPostJson(url: String, body: String): String =
         .let { response ->
             val payload = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                error(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
+                userError(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
             }
             if (payload.isBlank()) {
-                throw IllegalStateException(runBlocking { getString(Res.string.network_empty_response_body) })
+                throw UserFacingException(runBlocking { getString(Res.string.network_empty_response_body) })
             }
             payload
         }
@@ -129,10 +131,10 @@ actual suspend fun httpGetTextWithHeaders(
         .let { response ->
             val payload = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                error(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
+                userError(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
             }
             if (payload.isBlank()) {
-                throw IllegalStateException(runBlocking { getString(Res.string.network_empty_response_body) })
+                throw UserFacingException(runBlocking { getString(Res.string.network_empty_response_body) })
             }
             payload
         }
@@ -154,10 +156,10 @@ actual suspend fun httpPostJsonWithHeaders(
         .let { response ->
             val payload = response.bodyAsText()
             if (!response.status.isSuccess()) {
-                error(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
+                userError(runBlocking { getString(Res.string.network_request_failed_http, response.status.value) })
             }
             if (payload.isBlank()) {
-                throw IllegalStateException(runBlocking { getString(Res.string.network_empty_response_body) })
+                throw UserFacingException(runBlocking { getString(Res.string.network_empty_response_body) })
             }
             payload
         }

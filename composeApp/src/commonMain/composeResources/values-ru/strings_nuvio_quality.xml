@@ -1,0 +1,13 @@
+<resources>
+    <string name="player_quality_title">Качество</string>
+    <string name="player_quality_playing">Сейчас {quality}</string>
+    <string name="player_quality_none_torrent">Быстрая смена качества недоступна. Выберите поток в «Источниках».</string>
+    <string name="player_quality_sources_loading">Источники загружаются…</string>
+    <string name="player_quality_none_alternative">Других разрешений нет</string>
+    <string name="player_quality_switching">Переключение на %1$s…</string>
+    <string name="player_quality_loading_background">%1$s загружается в фоне…</string>
+    <string name="player_quality_buffer_failed">Не удалось буферизовать новое качество. Текущий поток сохранён.</string>
+    <string name="player_quality_switch_failed">Не удалось сменить качество. Прежний источник восстановлен. Выберите разрешение, чтобы повторить.</string>
+    <string name="player_quality_restore_failed">Не удалось восстановить воспроизведение. Откройте «Источники» или повторите.</string>
+    <string name="player_quality_requires_download">Нужна загрузка. Выберите релиз в «Источниках».</string>
+</resources>

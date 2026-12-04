@@ -1,0 +1,14 @@
+<resources>
+    <plurals name="settings_search_count_settings">
+        <item quantity="one">%1$d настройка</item>
+        <item quantity="few">%1$d настройки</item>
+        <item quantity="many">%1$d настроек</item>
+        <item quantity="other">%1$d настройки</item>
+    </plurals>
+    <plurals name="settings_search_count_addons">
+        <item quantity="one">%1$d аддон</item>
+        <item quantity="few">%1$d аддона</item>
+        <item quantity="many">%1$d аддонов</item>
+        <item quantity="other">%1$d аддона</item>
+    </plurals>
+</resources>

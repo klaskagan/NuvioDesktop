@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
@@ -134,8 +135,7 @@ internal fun DesktopDownloadsSettingsPage(eyebrow: String, topInset: Dp, scrollT
     val sChange = stringResource(Res.string.settings_overview_change)
     val sReset = stringResource(Res.string.downloads_folder_reset)
     val sSpace = stringResource(Res.string.settings_downloads_space)
-    val countLabel = if (done.size == 1) stringResource(Res.string.settings_overview_downloads_count_one)
-        else stringResource(Res.string.settings_overview_downloads_count, done.size)
+    val countLabel = pluralStringResource(Res.plurals.plural_overview_downloads, done.size, done.size)
     val sNone = stringResource(Res.string.settings_downloads_none)
 
     val sections = listOf(

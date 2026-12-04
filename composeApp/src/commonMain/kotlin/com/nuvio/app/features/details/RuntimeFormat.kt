@@ -2,9 +2,9 @@ package com.nuvio.app.features.details
 
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.details_runtime_hours_minutes
-import nuvio.composeapp.generated.resources.details_runtime_hours_only
-import nuvio.composeapp.generated.resources.details_runtime_minutes_only
+import nuvio.composeapp.generated.resources.runtime_hours_minutes
+import nuvio.composeapp.generated.resources.runtime_hours_only
+import nuvio.composeapp.generated.resources.runtime_minutes_only
 import org.jetbrains.compose.resources.getString
 
 private val hourTokenRegex = Regex("""(?i)(\d+)\s*h(?:ours?)?""")
@@ -25,9 +25,9 @@ internal fun formatRuntimeFromMinutes(totalMinutes: Int): String {
 
     return runBlocking {
         when {
-            hours > 0 && minutes > 0 -> getString(Res.string.details_runtime_hours_minutes, hours, minutes)
-            hours > 0 -> getString(Res.string.details_runtime_hours_only, hours)
-            else -> getString(Res.string.details_runtime_minutes_only, minutes)
+            hours > 0 && minutes > 0 -> getString(Res.string.runtime_hours_minutes, hours, minutes)
+            hours > 0 -> getString(Res.string.runtime_hours_only, hours)
+            else -> getString(Res.string.runtime_minutes_only, minutes)
         }
     }
 }

@@ -204,7 +204,7 @@ class PersonCreditsTest {
         val acting = credits.map { ActingCredit(it, emptyList()) }
         assertEquals(1984 to 2024, careerYearSpan(acting, today, person.careerFloorYear()))
         assertEquals(1948 to 2024, careerYearSpan(acting, today))
-        assertEquals("3 titles · since 1984", buildCreditSummary(credits, person.careerFloorYear()))
+        assertEquals(CreditSummary(titles = 3, sinceYear = 1984), buildCreditSummary(credits, person.careerFloorYear()))
     }
 
     @Test fun careerFallsBackToActingCreditsWhenNoDepartmentsWereMapped() {

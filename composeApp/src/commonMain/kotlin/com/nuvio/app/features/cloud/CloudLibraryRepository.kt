@@ -1,5 +1,7 @@
 package com.nuvio.app.features.cloud
 
+import nuvio.composeapp.generated.resources.cloud_library_load_failed
+import com.nuvio.app.core.i18n.userMessage
 import com.nuvio.app.features.debrid.DebridProviderCapability
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridServiceCredential
@@ -48,7 +50,7 @@ internal class CloudLibraryStore(
                     onFailure = { error ->
                         CloudLibraryProviderState(
                             provider = credential.provider,
-                            errorMessage = error.message,
+                            errorMessage = error.userMessage() ?: getString(Res.string.cloud_library_load_failed, credential.provider.displayName),
                         )
                     },
                 )

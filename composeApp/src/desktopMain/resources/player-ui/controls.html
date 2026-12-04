@@ -145,13 +145,13 @@
     <button class="pip-lock-badge" id="pipLockBadge" type="button" aria-label="Unlock player controls" hidden>
       <svg><use href="#icon-lock-open"></use></svg>
     </button>
-    <section class="opening-overlay" id="openingOverlay" aria-label="Opening player" aria-hidden="true">
+    <section class="opening-overlay" id="openingOverlay" aria-label="Opening player" aria-hidden="true" data-i18n-aria="player_ui_opening_player">
       <img class="opening-artwork" id="openingArtwork" alt="">
       <div class="opening-scrim"></div>
       <button class="opening-button opening-back" id="openingBackButton" data-command="back" aria-label="Back">
         <svg><use href="#icon-back"></use></svg>
       </button>
-      <nav class="opening-actions" aria-label="Player actions">
+      <nav class="opening-actions" aria-label="Player actions" data-i18n-aria="player_ui_player_actions">
         <button class="opening-button" id="openingFullscreenButton" data-command="toggleFullscreen" aria-label="Enter fullscreen">
           <svg><use id="openingFullscreenIcon" href="#icon-fullscreen"></use></svg>
         </button>
@@ -166,7 +166,7 @@
         <h1 class="opening-title" id="openingTitle" hidden></h1>
         <canvas class="opening-spinner" id="openingSpinner" aria-hidden="true"></canvas>
         <div class="opening-episode" id="openingEpisode" hidden></div>
-        <ol class="opening-steps" id="openingSteps" aria-label="Starting playback">
+        <ol class="opening-steps" id="openingSteps" aria-label="Starting playback" data-i18n-aria="player_ui_starting_playback">
           <li class="opening-step" data-step="find"><i aria-hidden="true"></i><span id="openingStepFind">Finding a source</span></li>
           <li class="opening-step" data-step="connect"><i aria-hidden="true"></i><span id="openingStepConnect">Connecting</span></li>
           <li class="opening-step" data-step="buffer"><i aria-hidden="true"></i><span id="openingStepBuffer">Buffering</span></li>
@@ -190,12 +190,12 @@
     <div class="content">
       <header class="header">
         <button class="header-button back-button" id="backButton" data-command="back" aria-label="Close player" data-tip-key="Esc"><svg><use href="#icon-back"></use></svg></button>
-        <nav class="header-actions" aria-label="Player actions">
-          <button class="header-button" id="partyButton" type="button" aria-label="Watch party" hidden><svg><use href="#icon-party"></use></svg></button>
+        <nav class="header-actions" aria-label="Player actions" data-i18n-aria="player_ui_player_actions">
+          <button class="header-button" id="partyButton" type="button" aria-label="Watch party" hidden data-i18n-aria="player_ui_watch_party"><svg><use href="#icon-party"></use></svg></button>
           <button class="header-button" id="tvHandoffButton" data-command="continueOnTv" style="display:none"><svg><use href="#icon-tv"></use></svg><span class="sr-only" id="tvHandoffLabel">Continue on TV</span></button>
           <button class="header-button" id="videoSettingsButton" data-command="videoSettings" aria-label="Video settings"><svg><use href="#icon-build"></use></svg></button>
           <button class="header-button pip-lock-button" id="pipLockButton" type="button" aria-pressed="false" aria-label="Lock player controls"><svg><use href="#icon-lock"></use></svg></button>
-          <button class="header-button" data-command="lineups" hidden aria-label="Lineups" title="Lineups">Lineups</button>
+          <button class="header-button" data-command="lineups" hidden aria-label="Lineups" title="Lineups" data-i18n-aria="player_ui_lineups" data-i18n-title="player_ui_lineups" data-i18n="player_ui_lineups">Lineups</button>
           <button class="header-button" id="pipButton" data-command="pictureInPicture" aria-label=""><svg><use id="pipIcon" href="#icon-pip"></use></svg></button>
           <button class="header-button pip-close-button" id="pipCloseButton" type="button" aria-label="Close"><svg><use href="#icon-close"></use></svg></button>
           <button class="header-button" id="fullscreenButton" data-command="toggleFullscreen" aria-label="Enter fullscreen" data-tip-key="F"><svg><use id="fullscreenIcon" href="#icon-fullscreen"></use></svg></button>
@@ -223,7 +223,7 @@
         <span class="party-pill-text" id="partyPillText"></span>
       </button>
 
-      <section class="parental-guide" id="parentalGuide" aria-label="Parental guide" aria-hidden="true">
+      <section class="parental-guide" id="parentalGuide" aria-label="Parental guide" aria-hidden="true" data-i18n-aria="player_ui_parental_guide">
         <div class="parental-guide-line" id="parentalGuideLine"></div>
         <div class="parental-guide-body">
           <span class="parental-guide-rating" id="parentalGuideRating" hidden></span>
@@ -231,7 +231,7 @@
         </div>
       </section>
 
-      <section class="center-status" id="bufferingStatus" aria-label="Buffering" aria-hidden="true">
+      <section class="center-status" id="bufferingStatus" aria-label="Buffering" aria-hidden="true" data-i18n-aria="player_ui_buffering">
         <canvas class="center-spinner" aria-hidden="true" hidden></canvas>
         <span class="buffer-ring" aria-hidden="true"></span>
         <span class="buffer-label" id="bufferingLabel">Buffering</span>
@@ -290,10 +290,10 @@
         </div>
         <div class="movie-recommendation-row">
           <div class="movie-recommendation-items" id="movieRecommendationItems"></div>
-          <button class="movie-recommendation-scroll previous" id="movieRecommendationPrevious" type="button" aria-label="Previous recommendations" hidden>
+          <button class="movie-recommendation-scroll previous" id="movieRecommendationPrevious" type="button" aria-label="Previous recommendations" hidden data-i18n-aria="player_ui_previous_recommendations">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
           </button>
-          <button class="movie-recommendation-scroll next" id="movieRecommendationNext" type="button" aria-label="Next recommendations" hidden>
+          <button class="movie-recommendation-scroll next" id="movieRecommendationNext" type="button" aria-label="Next recommendations" hidden data-i18n-aria="player_ui_next_recommendations">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
           </button>
         </div>
@@ -315,8 +315,8 @@
         </span>
       </aside>
 
-      <section class="progress" aria-label="Playback progress">
-        <section class="metadata" aria-label="Playback metadata">
+      <section class="progress" aria-label="Playback progress" data-i18n-aria="player_ui_playback_progress">
+        <section class="metadata" aria-label="Playback metadata" data-i18n-aria="player_ui_playback_metadata">
           <img class="title-logo" id="titleLogo" alt="" hidden>
           <div class="title" id="title"></div>
           <div class="episode" id="episode" hidden></div>
@@ -331,11 +331,11 @@
           <span class="time-text time-elapsed" id="position">00:00</span>
           <div class="seek-wrap" id="seekWrap">
             <div class="seek-track" aria-hidden="true"><span class="seek-buffer"></span><span class="seek-fill"></span></div>
-            <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
+            <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek" data-i18n-aria="player_ui_seek">
             <span class="seek-knob" aria-hidden="true"></span>
             <div class="chapter-marks" id="chapterMarks" aria-hidden="true" hidden></div>
           </div>
-          <button class="time-text time-label" id="timeLabel" type="button" aria-label="Toggle between total and remaining time">00:00</button>
+          <button class="time-text time-label" id="timeLabel" type="button" aria-label="Toggle between total and remaining time" data-i18n-aria="player_ui_toggle_between_total_and_remaining_time">00:00</button>
           <span id="duration" hidden>00:00</span>
         </div>
         <div class="seek-preview" id="seekPreview" aria-hidden="true">
@@ -349,13 +349,13 @@
             <button class="action playback-action" id="toggle" data-command="toggle" aria-label="Play" data-tip-key="Space">
               <svg><use id="toggleIcon" href="#icon-play"></use></svg><span id="toggleLabel">Play</span>
             </button>
-            <button class="action" data-command="seekBack" aria-label="Back 10 seconds" data-tip-key="←"><svg><use href="#icon-replay10"></use></svg><span>Back 10 seconds</span></button>
-            <button class="action" data-command="seekForward" aria-label="Forward 10 seconds" data-tip-key="→"><svg><use href="#icon-forward10"></use></svg><span>Forward 10 seconds</span></button>
+            <button class="action" data-command="seekBack" aria-label="Back 10 seconds" data-tip-key="←" data-i18n-aria="player_ui_back_10_seconds"><svg><use href="#icon-replay10"></use></svg><span data-i18n="player_ui_back_10_seconds">Back 10 seconds</span></button>
+            <button class="action" data-command="seekForward" aria-label="Forward 10 seconds" data-tip-key="→" data-i18n-aria="player_ui_forward_10_seconds"><svg><use href="#icon-forward10"></use></svg><span data-i18n="player_ui_forward_10_seconds">Forward 10 seconds</span></button>
             <button class="action optional" id="nextEpisodeButton" data-command="playNextEpisode" aria-label="Next episode" hidden>
               <svg><use href="#icon-skip-next"></use></svg><span id="nextEpisodeButtonLabel">Next episode</span>
             </button>
           </div>
-          <div class="volume-control" id="volumeControl" aria-label="Volume">
+          <div class="volume-control" id="volumeControl" aria-label="Volume" data-i18n-aria="player_ui_volume">
             <button class="volume-button" id="volumeButton" aria-label="Mute" type="button">
               <svg><use id="volumeIcon" href="#icon-volume"></use></svg>
             </button>
@@ -366,24 +366,24 @@
           </button>
           <div class="action-pill tools">
             <button class="action optional" id="episodesButton" data-command="episodes" data-tip-key="E"><svg><use href="#icon-episodes"></use></svg><span id="episodesLabel">Episodes</span></button>
-            <button class="action" id="subtitlesButton" data-command="subtitles" data-tip-label="Audio &amp; subtitles" data-tip-key="S"><svg><use href="#icon-subs"></use></svg><span id="subtitlesLabel">Subs</span></button>
+            <button class="action" id="subtitlesButton" data-command="subtitles" data-tip-label="Audio &amp; subtitles" data-tip-key="S" data-i18n-tip="player_ui_audio_amp_subtitles"><svg><use href="#icon-subs"></use></svg><span id="subtitlesLabel">Subs</span></button>
             <button class="action optional" id="sourcesButton" data-command="sources" data-tip-key="C"><svg><use href="#icon-source"></use></svg><span id="sourcesLabel">Sources</span></button>
-            <button class="action" id="settingsButton" data-command="settings" aria-label="Settings" aria-haspopup="menu" aria-expanded="false"><svg><use href="#icon-settings"></use></svg><span>Settings</span></button>
+            <button class="action" id="settingsButton" data-command="settings" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" data-i18n-aria="player_ui_settings"><svg><use href="#icon-settings"></use></svg><span data-i18n="player_ui_settings">Settings</span></button>
           </div>
         </div>
       </section>
       <div class="control-tip" id="controlTip" role="tooltip" aria-hidden="true"><span id="controlTipLabel"></span><span class="control-tip-key" id="controlTipKey" hidden></span></div>
-      <section class="modal-layer settings-layer" id="settingsModal" aria-label="Settings" hidden>
+      <section class="modal-layer settings-layer" id="settingsModal" aria-label="Settings" hidden data-i18n-aria="player_ui_settings">
         <div class="settings-menu" id="settingsMenu" role="menu">
           <div class="settings-page settings-root" id="settingsRoot">
-          <button class="settings-row" id="settingsQualityRow" data-settings-page="quality" role="menuitem" aria-haspopup="menu" aria-label="Playback quality"><svg class="settings-quality-icon" viewBox="0 0 40 24" aria-hidden="true"><rect x="1" y="1" width="38" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text id="qualityIconText" x="20" y="16" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">HD</text></svg><span class="settings-row-label" id="settingsQualityTitle">Quality</span><span class="settings-row-value" id="qualityLabel">Quality</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
-          <button class="settings-row" id="settingsSpeedRow" data-settings-page="speed" role="menuitem" aria-haspopup="menu" data-tip-key="`"><svg><use href="#icon-speed"></use></svg><span class="settings-row-label" id="settingsSpeedTitle">Speed</span><span class="settings-row-value" id="speedLabel">1x</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
-          <button class="settings-row" id="settingsPictureRow" data-settings-page="picture" role="menuitem" aria-haspopup="menu"><svg><use href="#icon-aspect"></use></svg><span class="settings-row-label" id="settingsPictureTitle">Picture</span><span class="settings-row-value" id="resizeLabel">Fit</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row" id="settingsQualityRow" data-settings-page="quality" role="menuitem" aria-haspopup="menu" aria-label="Playback quality" data-i18n-aria="player_ui_playback_quality"><svg class="settings-quality-icon" viewBox="0 0 40 24" aria-hidden="true"><rect x="1" y="1" width="38" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text id="qualityIconText" x="20" y="16" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">HD</text></svg><span class="settings-row-label" id="settingsQualityTitle" data-i18n="player_ui_quality">Quality</span><span class="settings-row-value" id="qualityLabel">Quality</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row" id="settingsSpeedRow" data-settings-page="speed" role="menuitem" aria-haspopup="menu" data-tip-key="`"><svg><use href="#icon-speed"></use></svg><span class="settings-row-label" id="settingsSpeedTitle" data-i18n="player_ui_speed">Speed</span><span class="settings-row-value" id="speedLabel">1x</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="settings-row" id="settingsPictureRow" data-settings-page="picture" role="menuitem" aria-haspopup="menu"><svg><use href="#icon-aspect"></use></svg><span class="settings-row-label" id="settingsPictureTitle" data-i18n="player_ui_picture">Picture</span><span class="settings-row-value" id="resizeLabel">Fit</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
           <div class="settings-row settings-slider-row" id="settingsBrightnessRow" tabindex="0" role="slider" aria-label="Brightness" aria-valuemin="20" aria-valuemax="150" aria-valuenow="100" aria-valuetext="100 %"><svg aria-hidden="true"><use href="#icon-sun"></use></svg><span class="settings-row-label" id="settingsBrightnessTitle">Brightness</span><span class="brightness-slider-wrap"><input class="brightness-slider" id="brightnessSlider" type="range" min="20" max="150" step="1" value="100" tabindex="-1" aria-hidden="true"></span><span class="settings-row-value brightness-value" id="brightnessValue">100 %</span></div>
-          <button class="settings-row settings-switch-row" id="nightModeButton" data-command="nightMode" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-moon"></use></svg><span class="settings-row-label"><span id="nightModeLabel">Night Mode</span><span class="settings-row-hint" id="nightModeHint">Quieter loud scenes, clearer dialogue</span></span><span class="settings-switch" aria-hidden="true"></span></button>
+          <button class="settings-row settings-switch-row" id="nightModeButton" data-command="nightMode" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-moon"></use></svg><span class="settings-row-label"><span id="nightModeLabel">Night Mode</span><span class="settings-row-hint" id="nightModeHint" data-i18n="player_ui_quieter_loud_scenes_clearer_dialogue">Quieter loud scenes, clearer dialogue</span></span><span class="settings-switch" aria-hidden="true"></span></button>
           <div class="settings-separator" role="separator"></div>
           <button class="settings-row settings-switch-row" id="streamInfoButton" data-command="streamInfo" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-info"></use></svg><span class="settings-row-label" id="streamInfoLabel">Stream info</span><span class="settings-switch" aria-hidden="true"></span></button>
-          <button class="settings-row" id="submitIntroButton" data-command="submitIntro" role="menuitem" hidden><svg><use href="#icon-flag"></use></svg><span class="settings-row-label" id="submitIntroRowLabel">Mark intro or recap</span></button>
+          <button class="settings-row" id="submitIntroButton" data-command="submitIntro" role="menuitem" hidden><svg><use href="#icon-flag"></use></svg><span class="settings-row-label" id="submitIntroRowLabel" data-i18n="player_ui_mark_intro_or_recap">Mark intro or recap</span></button>
           <button id="chaptersButton" data-command="chapters" hidden><span id="chaptersLabel">Chapters</span></button>
           </div>
           <div class="settings-page settings-subpage" id="settingsSubpage" hidden>
@@ -398,7 +398,7 @@
         <svg class="player-toast-icon" id="playerToastIcon" aria-hidden="true" hidden><use id="playerToastIconUse" href="#icon-speed"></use></svg>
         <span class="player-toast-text" id="playerToastText"></span>
       </section>
-      <section class="modal-layer popover-layer" id="tvHandoffModal" aria-label="Continue on TV" hidden>
+      <section class="modal-layer popover-layer" id="tvHandoffModal" aria-label="Continue on TV" hidden data-i18n-aria="player_ui_continue_on_tv">
         <div class="tv-popover" role="dialog" aria-labelledby="tvHandoffPanelTitle">
           <div class="pop-title" id="tvHandoffPanelTitle">Continue on TV</div>
           <div class="pop-context" id="tvHandoffContext"></div>
@@ -410,8 +410,8 @@
           </div>
         </div>
       </section>
-      <section class="modal-layer tracks-layer" id="subtitleModal" aria-label="Audio and subtitles" hidden>
-        <div class="tracks-popover" id="tracksPopover" role="dialog" aria-label="Audio and subtitles">
+      <section class="modal-layer tracks-layer" id="subtitleModal" aria-label="Audio and subtitles" hidden data-i18n-aria="player_ui_audio_and_subtitles">
+        <div class="tracks-popover" id="tracksPopover" role="dialog" aria-label="Audio and subtitles" data-i18n-aria="player_ui_audio_and_subtitles">
           <div class="tracks-columns">
             <section class="tracks-column tracks-audio">
               <div class="tracks-head"><svg aria-hidden="true"><use href="#icon-audio"></use></svg><span id="audioPanelTitle">Audio</span><small id="audioTrackCount"></small></div>
@@ -433,9 +433,9 @@
           <div class="tracks-footer">
             <span class="tracks-footer-label" id="subtitleDelayLabel">Subtitle delay</span>
             <div class="tracks-stepper" role="group" aria-labelledby="subtitleDelayLabel">
-              <button class="tracks-step" id="subtitleDelayMinus" type="button" aria-label="Show subtitles 0.1 s earlier"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
-              <button class="tracks-step-value" id="subtitleDelayReset" type="button" data-tip-label="Reset delay"><span id="subtitleDelayValue">+0.0 s</span></button>
-              <button class="tracks-step" id="subtitleDelayPlus" type="button" aria-label="Show subtitles 0.1 s later"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
+              <button class="tracks-step" id="subtitleDelayMinus" type="button" aria-label="Show subtitles 0.1 s earlier" data-i18n-aria="player_ui_show_subtitles_0_1_s_earlier"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
+              <button class="tracks-step-value" id="subtitleDelayReset" type="button" data-tip-label="Reset delay" data-i18n-tip="player_ui_reset_delay"><span id="subtitleDelayValue">+0.0 s</span></button>
+              <button class="tracks-step" id="subtitleDelayPlus" type="button" aria-label="Show subtitles 0.1 s later" data-i18n-aria="player_ui_show_subtitles_0_1_s_later"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
             </div>
             <button class="tracks-chip" id="autoSyncCapture" type="button" aria-expanded="false"><svg aria-hidden="true"><use href="#icon-sync"></use></svg><span id="autoSyncLabel">Sync automatically</span></button>
             <button class="tracks-chip" id="subtitleStyleOpen" type="button"><span id="subtitleStyleOpenLabel">Style</span><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
@@ -449,17 +449,17 @@
         </div>
         <aside class="subtitle-style-panel" id="subtitleStylePanel" aria-labelledby="subtitleStyleRailTitle">
           <div class="style-head">
-            <button class="style-round" id="subtitleStyleBack" type="button" aria-label="Back to audio and subtitles"><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
+            <button class="style-round" id="subtitleStyleBack" type="button" aria-label="Back to audio and subtitles" data-i18n-aria="player_ui_back_to_audio_and_subtitles"><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
             <h2 id="subtitleStyleRailTitle">Subtitle style</h2>
-            <button class="style-round" id="subtitleStyleClose" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
+            <button class="style-round" id="subtitleStyleClose" type="button" aria-label="Close" data-i18n-aria="player_ui_close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
           </div>
           <div class="style-body">
             <div class="style-row">
               <span class="style-label" id="fontSizeLabel">Size</span>
               <div class="tracks-stepper">
-                <button class="tracks-step" id="fontSizeMinus" type="button" aria-label="Smaller"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
+                <button class="tracks-step" id="fontSizeMinus" type="button" aria-label="Smaller" data-i18n-aria="player_ui_smaller"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
                 <span class="tracks-step-value" id="fontSizeValue">18</span>
-                <button class="tracks-step" id="fontSizePlus" type="button" aria-label="Larger"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
+                <button class="tracks-step" id="fontSizePlus" type="button" aria-label="Larger" data-i18n-aria="player_ui_larger"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
               </div>
             </div>
             <button class="style-row style-link" id="subtitleFontRow" type="button"><span class="style-label" id="subtitleFontLabel">Font</span><span class="style-value" id="subtitleFontName">Default</span><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
@@ -470,9 +470,9 @@
               <div class="style-row sub">
                 <span class="style-sublabel" id="textOpacityLabel">Opacity</span>
                 <div class="tracks-stepper">
-                  <button class="tracks-step" id="textOpacityMinus" type="button" aria-label="Less opaque"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
+                  <button class="tracks-step" id="textOpacityMinus" type="button" aria-label="Less opaque" data-i18n-aria="player_ui_less_opaque"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
                   <span class="tracks-step-value" id="textOpacityValue">100%</span>
-                  <button class="tracks-step" id="textOpacityPlus" type="button" aria-label="More opaque"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
+                  <button class="tracks-step" id="textOpacityPlus" type="button" aria-label="More opaque" data-i18n-aria="player_ui_more_opaque"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
                 </div>
               </div>
             </div>
@@ -483,9 +483,9 @@
                 <div class="style-row sub">
                   <span class="style-sublabel" id="backgroundOpacityLabel">Opacity</span>
                   <div class="tracks-stepper">
-                    <button class="tracks-step" id="backgroundOpacityMinus" type="button" aria-label="Less opaque"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
+                    <button class="tracks-step" id="backgroundOpacityMinus" type="button" aria-label="Less opaque" data-i18n-aria="player_ui_less_opaque"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
                     <span class="tracks-step-value" id="backgroundOpacityValue">0%</span>
-                    <button class="tracks-step" id="backgroundOpacityPlus" type="button" aria-label="More opaque"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
+                    <button class="tracks-step" id="backgroundOpacityPlus" type="button" aria-label="More opaque" data-i18n-aria="player_ui_more_opaque"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
                   </div>
                 </div>
               </div></div>
@@ -503,17 +503,17 @@
                 <div class="style-row sub">
                   <span class="style-sublabel" id="shadowOpacityLabel">Opacity</span>
                   <div class="tracks-stepper">
-                    <button class="tracks-step" id="shadowOpacityMinus" type="button" aria-label="Lighter shadow"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
+                    <button class="tracks-step" id="shadowOpacityMinus" type="button" aria-label="Lighter shadow" data-i18n-aria="player_ui_lighter_shadow"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
                     <span class="tracks-step-value" id="shadowOpacityValue">75%</span>
-                    <button class="tracks-step" id="shadowOpacityPlus" type="button" aria-label="Darker shadow"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
+                    <button class="tracks-step" id="shadowOpacityPlus" type="button" aria-label="Darker shadow" data-i18n-aria="player_ui_darker_shadow"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
                   </div>
                 </div>
                 <div class="style-row sub">
                   <span class="style-sublabel" id="shadowSizeLabel">Size</span>
                   <div class="tracks-stepper">
-                    <button class="tracks-step" id="shadowSizeMinus" type="button" aria-label="Smaller shadow"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
+                    <button class="tracks-step" id="shadowSizeMinus" type="button" aria-label="Smaller shadow" data-i18n-aria="player_ui_smaller_shadow"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
                     <span class="tracks-step-value" id="shadowSizeValue">2</span>
-                    <button class="tracks-step" id="shadowSizePlus" type="button" aria-label="Larger shadow"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
+                    <button class="tracks-step" id="shadowSizePlus" type="button" aria-label="Larger shadow" data-i18n-aria="player_ui_larger_shadow"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
                   </div>
                 </div>
               </div></div>
@@ -521,9 +521,9 @@
             <div class="style-row">
               <span class="style-label" id="bottomOffsetLabel">Position</span>
               <div class="tracks-stepper">
-                <button class="tracks-step" id="bottomOffsetMinus" type="button" aria-label="Lower"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
+                <button class="tracks-step" id="bottomOffsetMinus" type="button" aria-label="Lower" data-i18n-aria="player_ui_lower"><svg aria-hidden="true"><use href="#icon-minus"></use></svg></button>
                 <span class="tracks-step-value" id="bottomOffsetValue">20</span>
-                <button class="tracks-step" id="bottomOffsetPlus" type="button" aria-label="Higher"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
+                <button class="tracks-step" id="bottomOffsetPlus" type="button" aria-label="Higher" data-i18n-aria="player_ui_higher"><svg aria-hidden="true"><use href="#icon-add"></use></svg></button>
               </div>
             </div>
           </div>
@@ -531,7 +531,7 @@
         </aside>
         <div class="subtitle-sample" id="subtitleSample" aria-hidden="true"><span id="subtitleSampleText">This is how subtitles will look.</span></div>
       </section>
-      <section class="modal-layer side-layer" id="sourceModal" aria-label="Sources" hidden>
+      <section class="modal-layer side-layer" id="sourceModal" aria-label="Sources" hidden data-i18n-aria="player_ui_sources">
         <aside class="side-panel" aria-labelledby="sourcePanelTitle">
           <div class="side-head">
             <h2 id="sourcePanelTitle">Sources</h2>
@@ -543,7 +543,7 @@
           <div class="side-list" id="sourceList"></div>
         </aside>
       </section>
-      <section class="modal-layer" id="subtitleFontModal" aria-label="Font" hidden>
+      <section class="modal-layer" id="subtitleFontModal" aria-label="Font" hidden data-i18n-aria="player_ui_font">
         <div class="track-panel font-picker-panel">
           <div class="track-header-row">
             <div class="track-title" id="subtitleFontModalTitle">Font</div>
@@ -557,14 +557,14 @@
           </div>
         </div>
       </section>
-      <section class="modal-layer popover-layer" id="chaptersModal" aria-label="Chapters" hidden>
+      <section class="modal-layer popover-layer" id="chaptersModal" aria-label="Chapters" hidden data-i18n-aria="player_ui_chapters">
         <div class="chapters-popover" role="dialog" aria-labelledby="chaptersPanelTitle">
           <div class="pop-head"><span id="chaptersPanelTitle">Chapters</span><small id="chaptersCount"></small></div>
           <div class="chapters-list" id="chapterList"></div>
         </div>
       </section>
-      <section class="modal-layer side-layer" id="episodesModal" aria-label="Episodes" hidden>
-        <aside class="side-panel" aria-label="Episodes">
+      <section class="modal-layer side-layer" id="episodesModal" aria-label="Episodes" hidden data-i18n-aria="player_ui_episodes">
+        <aside class="side-panel" aria-label="Episodes" data-i18n-aria="player_ui_episodes">
           <div class="side-view" id="episodeListView">
             <div class="side-head">
               <h2 id="episodesPanelTitle">Episodes</h2>
@@ -586,7 +586,7 @@
           </div>
         </aside>
       </section>
-      <section class="modal-layer" id="submitIntroModal" aria-label="Submit timestamps" hidden>
+      <section class="modal-layer" id="submitIntroModal" aria-label="Submit timestamps" hidden data-i18n-aria="player_ui_submit_timestamps">
         <div class="track-panel submit">
           <div class="track-header-row">
             <div class="track-title" id="submitIntroPanelTitle">Submit Timestamps</div>
@@ -625,11 +625,11 @@
           </div>
         </div>
       </section>
-      <section class="modal-layer side-layer" id="partyModal" aria-label="Watch party" hidden>
+      <section class="modal-layer side-layer" id="partyModal" aria-label="Watch party" hidden data-i18n-aria="player_ui_watch_party">
         <div class="side-panel party-panel">
           <div class="side-head">
-            <h2 id="partyPanelTitle">Watch party</h2>
-            <button class="style-round side-head-first" id="partyCloseButton" type="button" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
+            <h2 id="partyPanelTitle" data-i18n="player_ui_watch_party">Watch party</h2>
+            <button class="style-round side-head-first" id="partyCloseButton" type="button" aria-label="Close" data-i18n-aria="player_ui_close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
           </div>
           <div class="party-tabs" id="partyTabs" hidden>
             <span class="party-tab-indicator" id="partyTabIndicator"></span>
@@ -658,7 +658,7 @@
             <div class="party-confirm-title" id="partyConfirmTitle"></div>
             <div class="party-confirm-message" id="partyConfirmMessage"></div>
             <div class="party-confirm-actions">
-              <button class="party-button" id="partyConfirmCancel" type="button">Cancel</button>
+              <button class="party-button" id="partyConfirmCancel" type="button" data-i18n="player_ui_cancel">Cancel</button>
               <button class="party-button danger" id="partyConfirmAccept" type="button"></button>
             </div>
           </div>

@@ -20,6 +20,9 @@ import java.io.File
 import javax.imageio.ImageIO
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.detail_board_tab_stats
+import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
 class SeriesAudienceDetailsUiTest {
@@ -32,6 +35,60 @@ class SeriesAudienceDetailsUiTest {
     /** The board has its own tabs, so the older tab grouping of sections does not change it. */
     @Test
     fun boardIgnoresTheOlderTabGrouping() = checkBoard(grouped = true)
+
+    /** Russian row names ("Обсуждения") are longer than English: the label column grows, nothing wraps. */
+    @Test
+    fun fingerprintRowLabelsStayOnOneLineInRussian() = runDesktopComposeUiTest(width = 1360, height = 1050) {
+        check(System.getProperty("nuvio.test.isolatedHome") == "true")
+        assumeTrue(TraktAudienceRepository.available)
+        val originalLocale = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ru"))
+        try {
+            val meta = MetaDetails(
+                "trakt:900001",
+                "series",
+                "Audience preview",
+                videos = (1..8).map { episode ->
+                    MetaVideo("preview:1:$episode", "Episode $episode", "2025-01-01", season = 1, episode = episode)
+                },
+            )
+            seedDetails(meta)
+            seedAudience()
+            setContent { AppEnvironment { MetaDetailsScreen("series", meta.id, onBack = {}) } }
+            val statsTab = kotlinx.coroutines.runBlocking {
+                getString(Res.string.detail_board_tab_stats)
+            }
+            assertEquals("Ваша статистика", statsTab, "Russian resources are active")
+            onNodeWithText(statsTab).performClick()
+            waitForIdle()
+            val list = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).onFirst()
+            list.performScrollToNode(hasTestTag("detail_fingerprint_row_label"))
+            waitUntil(timeoutMillis = 10_000) {
+                onAllNodesWithTag("detail_fingerprint_row_label", useUnmergedTree = true).fetchSemanticsNodes().size == 4
+            }
+            waitForIdle()
+            val labels = onAllNodesWithTag("detail_fingerprint_row_label", useUnmergedTree = true).fetchSemanticsNodes().map { node ->
+                val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+                layout.single()
+            }
+            File("build/reports/series-audience").apply { mkdirs() }.let { dir ->
+                ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "fingerprint-ru.png"))
+            }
+            // multiParagraph.width is the room the text was given; maxIntrinsicWidth is what it needs.
+            val report = labels.joinToString { r ->
+                "${r.layoutInput.text.text}: needs ${r.multiParagraph.intrinsics.maxIntrinsicWidth} px, has ${r.size.width} px"
+            }
+            labels.forEach { result ->
+                val text = result.layoutInput.text.text
+                assertEquals(1, result.lineCount, "'$text' wrapped. $report")
+                // 1 px for sub-pixel rounding, which didOverflowWidth does not allow.
+                assertTrue(result.multiParagraph.intrinsics.maxIntrinsicWidth <= result.size.width + 1f, "'$text' is cut off. $report")
+            }
+        } finally {
+            java.util.Locale.setDefault(originalLocale)
+        }
+    }
 
     @Test
     fun rendersAudienceCardsAndLinksTheSelectedEpisode() = runDesktopComposeUiTest(width = 1360, height = 1050) {
@@ -70,7 +127,7 @@ class SeriesAudienceDetailsUiTest {
         assertTrue(ratingsTile.left > retention.right && retention.width > ratingsTile.width, "Retention is the wider left tile")
         assertTrue(kotlin.math.abs(ratingsTile.top - retention.top) < 1f, "Both columns start together")
         assertTrue(kotlin.math.abs(lastRight.bottom - retention.bottom) < 1f, "The right column ends flush with Retention")
-        onNodeWithContentDescription("S1E2 · 8.2 out of 10", useUnmergedTree = true).performClick()
+        onNodeWithContentDescription("S1 E2 · 8.2 out of 10", useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithText("Fingerprint · E2").fetchSemanticsNodes().isNotEmpty()
         }
@@ -82,7 +139,7 @@ class SeriesAudienceDetailsUiTest {
         onNodeWithText("S31").assertDoesNotExist()
         onNodeWithText("E65").assertExists()
         onNodeWithContentDescription("S1E2 · 94.0% of E1 · 9,400 watchers", substring = true).assertExists()
-        onNodeWithContentDescription("S2E160 · 8.5 out of 10", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("S2 E160 · 8.5 out of 10", useUnmergedTree = true).assertDoesNotExist()
         // Wheel-scrolling Ratings reaches the last season without moving the page under it.
         val pageBefore = onNodeWithTag("detail_stats_retention").fetchSemanticsNode().boundsInRoot.top
         repeat(12) {

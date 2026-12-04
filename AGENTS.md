@@ -35,6 +35,9 @@ skill is not in the session catalog, read that file directly.
 - For Trakt API work (auth, sync, watch history, artwork), invoke the
   `trakt-api-guidance` skill if available, including when forking or
   delegating the task.
+- Every visible word is a string resource, translated in Russian and Lithuanian
+  (CI fails on a missing key). Errors shown to users use `userMessage()`, logs stay
+  English. See "Every visible word is a string resource" in `.agents/ui-consistency.md`.
 - For layout, loading, scrolling, gestures, and date presentation, read
   `.agents/ui-consistency.md`. Apply its shared invariants; keep feature-specific
   choices in the feature's documentation.

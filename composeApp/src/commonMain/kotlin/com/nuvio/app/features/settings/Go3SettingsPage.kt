@@ -4,6 +4,17 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
 import com.nuvio.app.features.go3.Go3Catalog
+import com.nuvio.app.core.i18n.resolve
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.go3_settings_reset_description_legacy
+import nuvio.composeapp.generated.resources.go3_settings_sign_in
+import nuvio.composeapp.generated.resources.go3_settings_sign_in_description
+import nuvio.composeapp.generated.resources.settings_integrations_go3_reset
+import nuvio.composeapp.generated.resources.settings_integrations_go3_reset_button
+import nuvio.composeapp.generated.resources.settings_integrations_go3_reset_message
+import nuvio.composeapp.generated.resources.settings_integrations_go3_reset_title
+import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.go3SettingsContent(isTablet: Boolean) {
     item {
@@ -11,14 +22,14 @@ internal fun LazyListScope.go3SettingsContent(isTablet: Boolean) {
         var confirmReset by remember {mutableStateOf(false)}
         SettingsSection(title="Go3",isTablet=isTablet) {
             SettingsGroup(isTablet=isTablet) {
-                SettingsNavigationRow(title="Sign in / Open Go3",description="$status Sign in with your Go3 email or phone number and password.",isTablet=isTablet,onClick={Go3Catalog.action("signin")})
+                SettingsNavigationRow(title=stringResource(Res.string.go3_settings_sign_in),description=stringResource(Res.string.go3_settings_sign_in_description,status.resolve()),isTablet=isTablet,onClick={Go3Catalog.action("signin")})
                 SettingsGroupDivider(isTablet=isTablet)
-                SettingsNavigationRow(title="Reset Go3 session",description="Sign out on this Mac. Your Nuvio account is unaffected.",isTablet=isTablet,onClick={confirmReset=true})
+                SettingsNavigationRow(title=stringResource(Res.string.settings_integrations_go3_reset),description=stringResource(Res.string.go3_settings_reset_description_legacy),isTablet=isTablet,onClick={confirmReset=true})
             }
         }
-        if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Reset Go3 session?")},
-            text={Text("This clears this player’s saved Go3 login. You will need to sign in again.")},
-            confirmButton={TextButton(onClick={confirmReset=false;Go3Catalog.action("signout")}){Text("Reset")}},
-            dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+        if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text(stringResource(Res.string.settings_integrations_go3_reset_title))},
+            text={Text(stringResource(Res.string.settings_integrations_go3_reset_message))},
+            confirmButton={TextButton(onClick={confirmReset=false;Go3Catalog.action("signout")}){Text(stringResource(Res.string.settings_integrations_go3_reset_button))}},
+            dismissButton={TextButton(onClick={confirmReset=false}){Text(stringResource(Res.string.action_cancel))}})
     }
 }

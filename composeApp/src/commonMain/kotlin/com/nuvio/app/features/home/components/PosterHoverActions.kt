@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -118,7 +119,7 @@ internal fun WithPosterLibraryToggle(
                 }
                 val complete: suspend (TrackingMembershipApplyResult) -> Unit = { showTrackingMembershipRewriteFeedback(it) }
                 val fail: suspend (Throwable) -> Unit = { error ->
-                    com.nuvio.app.core.ui.NuvioToastController.show(error.message ?: failedMessage)
+                    com.nuvio.app.core.ui.NuvioToastController.show(error.userMessage() ?: failedMessage)
                 }
                 executeTrackingMembershipOperation(
                     operation = { toggleMembership(emptySet()) },

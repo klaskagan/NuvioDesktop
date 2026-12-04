@@ -1,5 +1,6 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.i18n.userError
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.catalog.CatalogPage
@@ -121,7 +122,7 @@ object TmdbCollectionSourceResolver {
                         endpoint = "list/$id",
                         apiKey = apiKey,
                         query = mapOf("language" to language, "page" to "1"),
-                    ) ?: error(getString(Res.string.collections_tmdb_list_not_found))
+                    ) ?: userError(getString(Res.string.collections_tmdb_list_not_found))
                     TmdbSourceImportMetadata(title = body.name?.takeIf { it.isNotBlank() })
                 }
 
@@ -130,7 +131,7 @@ object TmdbCollectionSourceResolver {
                         endpoint = "collection/$id",
                         apiKey = apiKey,
                         query = mapOf("language" to language),
-                    ) ?: error(getString(Res.string.collections_tmdb_collection_not_found))
+                    ) ?: userError(getString(Res.string.collections_tmdb_collection_not_found))
                     TmdbSourceImportMetadata(
                         title = body.name?.takeIf { it.isNotBlank() },
                         coverImageUrl = imageUrl(body.posterPath, "w500") ?: imageUrl(body.backdropPath, "w1280"),
@@ -141,7 +142,7 @@ object TmdbCollectionSourceResolver {
                     val body = fetch<TmdbCompanyResponse>(
                         endpoint = "company/$id",
                         apiKey = apiKey,
-                    ) ?: error(getString(Res.string.collections_tmdb_company_not_found))
+                    ) ?: userError(getString(Res.string.collections_tmdb_company_not_found))
                     TmdbSourceImportMetadata(
                         title = body.name?.takeIf { it.isNotBlank() },
                         coverImageUrl = imageUrl(body.logoPath, "w500"),
@@ -152,7 +153,7 @@ object TmdbCollectionSourceResolver {
                     val body = fetch<TmdbNetworkResponse>(
                         endpoint = "network/$id",
                         apiKey = apiKey,
-                    ) ?: error(getString(Res.string.collections_tmdb_network_not_found))
+                    ) ?: userError(getString(Res.string.collections_tmdb_network_not_found))
                     TmdbSourceImportMetadata(
                         title = body.name?.takeIf { it.isNotBlank() },
                         coverImageUrl = imageUrl(body.logoPath, "w500"),
@@ -165,7 +166,7 @@ object TmdbCollectionSourceResolver {
                         endpoint = "person/$id",
                         apiKey = apiKey,
                         query = mapOf("language" to language),
-                    ) ?: error(getString(Res.string.collections_tmdb_person_not_found))
+                    ) ?: userError(getString(Res.string.collections_tmdb_person_not_found))
                     TmdbSourceImportMetadata(
                         title = body.name?.takeIf { it.isNotBlank() },
                         coverImageUrl = imageUrl(body.profilePath, "w500"),
@@ -266,12 +267,12 @@ object TmdbCollectionSourceResolver {
         language: String,
         page: Int,
     ): CatalogPage {
-        val id = source.tmdbId ?: error(getString(Res.string.collections_tmdb_missing_list_id))
+        val id = source.tmdbId ?: userError(getString(Res.string.collections_tmdb_missing_list_id))
         val body = fetch<TmdbListResponse>(
             endpoint = "list/$id",
             apiKey = apiKey,
             query = mapOf("language" to language, "page" to page.toString()),
-        ) ?: error(getString(Res.string.collections_tmdb_list_not_found))
+        ) ?: userError(getString(Res.string.collections_tmdb_list_not_found))
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }
             .sortedFor(source.sortBy)
@@ -289,12 +290,12 @@ object TmdbCollectionSourceResolver {
         apiKey: String,
         language: String,
     ): CatalogPage {
-        val id = source.tmdbId ?: error(getString(Res.string.collections_tmdb_missing_collection_id))
+        val id = source.tmdbId ?: userError(getString(Res.string.collections_tmdb_missing_collection_id))
         val body = fetch<TmdbCollectionResponse>(
             endpoint = "collection/$id",
             apiKey = apiKey,
             query = mapOf("language" to language),
-        ) ?: error(getString(Res.string.collections_tmdb_collection_not_found))
+        ) ?: userError(getString(Res.string.collections_tmdb_collection_not_found))
         val items = body.parts.orEmpty()
             .mapNotNull { it.toPreview(TmdbCollectionMediaType.MOVIE) }
             .sortedFor(source.sortBy)
@@ -307,13 +308,13 @@ object TmdbCollectionSourceResolver {
         apiKey: String,
         language: String,
     ): CatalogPage {
-        val id = source.tmdbId ?: error(getString(Res.string.collections_tmdb_missing_person_id))
+        val id = source.tmdbId ?: userError(getString(Res.string.collections_tmdb_missing_person_id))
         val mediaType = source.tmdbMediaType()
         val body = fetch<TmdbPersonCreditsResponse>(
             endpoint = "person/$id/combined_credits",
             apiKey = apiKey,
             query = mapOf("language" to language),
-        ) ?: error(getString(Res.string.collections_tmdb_person_credits_not_found))
+        ) ?: userError(getString(Res.string.collections_tmdb_person_credits_not_found))
         val items = when (source.tmdbType()) {
             TmdbCollectionSourceType.DIRECTOR -> body.crew.orEmpty()
                 .filter { it.job.equals("Director", ignoreCase = true) }
@@ -346,7 +347,7 @@ object TmdbCollectionSourceResolver {
             endpoint = endpoint,
             apiKey = apiKey,
             query = query,
-        ) ?: error(getString(Res.string.collections_tmdb_discover_no_data))
+        ) ?: userError(getString(Res.string.collections_tmdb_discover_no_data))
         val items = body.results.orEmpty()
             .mapNotNull { it.toPreview(mediaType) }
             .distinctBy { it.id }

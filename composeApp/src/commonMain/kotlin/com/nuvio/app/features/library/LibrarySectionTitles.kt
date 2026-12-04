@@ -5,6 +5,10 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_status_completed
 import nuvio.composeapp.generated.resources.library_status_dropped
 import nuvio.composeapp.generated.resources.library_status_on_hold
+import nuvio.composeapp.generated.resources.library_status_paused
+import nuvio.composeapp.generated.resources.library_status_planning
+import nuvio.composeapp.generated.resources.library_status_waiting
+import nuvio.composeapp.generated.resources.library_status_watched
 import nuvio.composeapp.generated.resources.library_status_plan_to_watch
 import nuvio.composeapp.generated.resources.library_status_watching
 import org.jetbrains.compose.resources.StringResource
@@ -16,6 +20,12 @@ private val librarySectionTitleResources: Map<String, StringResource> = mapOf(
     "simkl:status:hold" to Res.string.library_status_on_hold,
     "simkl:status:completed" to Res.string.library_status_completed,
     "simkl:status:dropped" to Res.string.library_status_dropped,
+    "wetrakr:status:planning" to Res.string.library_status_planning,
+    "wetrakr:status:watching" to Res.string.library_status_watching,
+    "wetrakr:status:waiting" to Res.string.library_status_waiting,
+    "wetrakr:status:watched" to Res.string.library_status_watched,
+    "wetrakr:status:paused" to Res.string.library_status_paused,
+    "wetrakr:status:dropped" to Res.string.library_status_dropped,
 )
 
 @Composable

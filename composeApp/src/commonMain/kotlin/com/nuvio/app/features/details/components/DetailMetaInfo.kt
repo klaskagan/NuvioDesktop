@@ -71,6 +71,8 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.platform.LocalLocale
+import com.nuvio.app.core.format.formatDecimalNumber
 import kotlinx.coroutines.runBlocking
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -293,7 +295,13 @@ private fun RatingScore(visuals: RatingVisuals, rating: MetaExternalRating, modi
 
 @Composable
 private fun RatingVotes(votes: Long?) {
-    formatRatingVotes(votes)?.let { label ->
+    formatRatingVotes(
+        votes,
+        thousands = stringResource(Res.string.rating_votes_thousands, "%1\$s"),
+        millions = stringResource(Res.string.rating_votes_millions, "%1\$s"),
+        billions = stringResource(Res.string.rating_votes_billions, "%1\$s"),
+        decimalSeparator = formatDecimalNumber(1.5, 1, LocalLocale.current.toLanguageTag()).firstOrNull { !it.isDigit() } ?: '.',
+    )?.let { label ->
         Text(
             label,
             style = MaterialTheme.typography.labelSmall.copy(

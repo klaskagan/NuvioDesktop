@@ -1,5 +1,6 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.i18n.userError
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
@@ -66,7 +67,7 @@ internal class SeasonalGridPager(
         val priorTurn = turn
         try {
         if (comparator != null && cursors.any { !supportsServerSort(it.source, query.sort) }) {
-            error(org.jetbrains.compose.resources.getString(nuvio.composeapp.generated.resources.Res.string.seasonal_sort_unavailable))
+            userError(org.jetbrains.compose.resources.getString(nuvio.composeapp.generated.resources.Res.string.seasonal_sort_unavailable))
         }
         val output = mutableListOf<MetaPreview>()
         while (output.size < size) {

@@ -24,6 +24,17 @@ import com.nuvio.app.features.details.components.DesktopDetailBackdrop
 import com.nuvio.app.features.details.components.DetailActionButtons
 import com.nuvio.app.navigation.LocalNativeNavigationBarHidden
 import kotlinx.coroutines.CancellationException
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.go3_event_checking
+import nuvio.composeapp.generated.resources.go3_event_not_loaded
+import nuvio.composeapp.generated.resources.go3_event_player_failed
+import nuvio.composeapp.generated.resources.go3_event_refresh_failed
+import nuvio.composeapp.generated.resources.go3_event_retry
+import nuvio.composeapp.generated.resources.go3_event_unavailable
+import nuvio.composeapp.generated.resources.go3_event_upcoming
+import nuvio.composeapp.generated.resources.go3_event_watch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Uses the same backdrop, primary action and circular back control as desktop details. */
 @Composable
@@ -34,7 +45,7 @@ fun Go3EventScreen(id: String, onBack: () -> Unit) {
     var loading by remember(id) { mutableStateOf(loader != null) }
     var refreshFailed by remember(id) { mutableStateOf(false) }
     var retry by remember(id) { mutableIntStateOf(0) }
-    var error by remember(id) { mutableStateOf<String?>(null) }
+    var error by remember(id) { mutableStateOf<StringResource?>(null) }
     LaunchedEffect(id, retry) {
         if (loader == null) return@LaunchedEffect
         try {
@@ -44,7 +55,7 @@ fun Go3EventScreen(id: String, onBack: () -> Unit) {
             throw cancelled
         } catch (_: Exception) {
             refreshFailed = true
-            error = "Go3 programme could not refresh."
+            error = Res.string.go3_event_refresh_failed
         } finally {
             loading = false
         }
@@ -60,15 +71,15 @@ fun Go3EventScreen(id: String, onBack: () -> Unit) {
                 fontSize=NuvioTokens.Type.displayMd,lineHeight=NuvioTokens.LineHeight.displayMd,
                 fontWeight=FontWeight.ExtraBold,letterSpacing=NuvioTokens.LetterSpacing.none),
                 color=MaterialTheme.colorScheme.onBackground)
-            Text(event?.schedule ?: "This listing is no longer loaded. Return to Discover.",
+            Text(event?.schedule ?: stringResource(Res.string.go3_event_not_loaded),
                 style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurface)
             DetailActionButtons(
                 playLabel = when {
-                    loading -> "Checking Go3 availability…"
-                    refreshFailed -> "Retry"
-                    event?.state == "upcoming" -> "Upcoming on Go3"
-                    event?.playable == true -> "Watch on Go3"
-                    else -> "Unavailable on Go3"
+                    loading -> stringResource(Res.string.go3_event_checking)
+                    refreshFailed -> stringResource(Res.string.go3_event_retry)
+                    event?.state == "upcoming" -> stringResource(Res.string.go3_event_upcoming)
+                    event?.playable == true -> stringResource(Res.string.go3_event_watch)
+                    else -> stringResource(Res.string.go3_event_unavailable)
                 },
                 playEnabled = !loading && (refreshFailed || event?.playable == true),
                 onPlayClick = {
@@ -80,13 +91,13 @@ fun Go3EventScreen(id: String, onBack: () -> Unit) {
                     } else {
                         event?.takeIf { it.playable }?.let {
                             if (Go3Playback.open?.invoke(Go3Playback.Request(it.url, it.title, fullscreen)) != true) {
-                                error = "Go3 player could not open. Check Go3 settings."
+                                error = Res.string.go3_event_player_failed
                             }
                         }
                     }
                 },
             )
-            error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+            error?.let {Text(stringResource(it),color=MaterialTheme.colorScheme.error)}
         }
         FullscreenActionButton(modifier=Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top=32.dp,end=inset),
             buttonSize=48.dp,iconSize=24.dp,containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.82f),

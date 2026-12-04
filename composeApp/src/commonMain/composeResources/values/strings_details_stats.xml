@@ -1,0 +1,111 @@
+<resources>
+    <!-- Details, Your stats tab (series): progress, Retention, Fingerprint, Ratings by episode, You, Next for you -->
+    <string name="details_stats_season">Season</string>
+    <string name="details_stats_season_n">Season %1$d</string>
+    <string name="details_stats_season_short">S%1$d</string>
+    <string name="details_stats_specials_short">SP</string>
+    <string name="details_stats_special_episode_code">SP E%1$d</string>
+    <string name="details_stats_watched_of_aired">%1$d/%2$d</string>
+    <string name="details_stats_your_progress">Your progress</string>
+    <string name="details_stats_loading_history">Loading watch history…</string>
+    <string name="details_stats_watched_count">%1$d of %2$d watched</string>
+    <string name="details_stats_no_aired">No aired episodes</string>
+    <string name="details_stats_open_season">Open %1$s</string>
+    <string name="details_stats_unavailable">Episode stats unavailable</string>
+    <string name="details_stats_loading">Loading episode stats…</string>
+    <string name="details_stats_partial">Some episode stats could not be loaded</string>
+    <plurals name="details_stats_plays">
+        <item quantity="one">%1$s play</item>
+        <item quantity="other">%1$s plays</item>
+    </plurals>
+    <plurals name="details_stats_trakt_watchers">
+        <item quantity="one">%1$s Trakt watcher</item>
+        <item quantity="other">%1$s Trakt watchers</item>
+    </plurals>
+    <string name="details_stats_seasons_failed">Could not load Trakt seasons</string>
+    <string name="details_stats_no_trakt_data">No episode data on Trakt</string>
+    <string name="details_stats_retention">Retention</string>
+    <string name="details_stats_percent">%1$s%</string>
+    <plurals name="details_stats_watchers_on_first">
+        <item quantity="one">%1$s Trakt watcher on E1</item>
+        <item quantity="other">%1$s Trakt watchers on E1</item>
+    </plurals>
+    <string name="details_stats_retention_summary">E%1$d had %2$d% as many Trakt watchers as E1</string>
+    <string name="details_stats_retention_counts">(%1$s of %2$s)</string>
+    <string name="details_stats_biggest_drop">Biggest drop: E%1$d → E%2$d, %3$s points.</string>
+    <plurals name="details_stats_retention_cell">
+        <item quantity="one">%1$s% of E1 · %2$s watcher</item>
+        <item quantity="other">%1$s% of E1 · %2$s watchers</item>
+    </plurals>
+    <string name="details_stats_retention_unavailable">Retention unavailable</string>
+    <string name="details_stats_fingerprint">Fingerprint</string>
+    <string name="details_stats_fingerprint_episode">Fingerprint · E%1$d</string>
+    <string name="details_stats_relative">Relative to this season</string>
+    <string name="details_stats_row_rating">Rating</string>
+    <string name="details_stats_row_retention">Retention</string>
+    <string name="details_stats_row_rewatch">Rewatch</string>
+    <string name="details_stats_row_talk">Talk</string>
+    <string name="details_stats_cell_rating">Rating %1$d%</string>
+    <string name="details_stats_cell_retention">Retention %1$s% of E1</string>
+    <string name="details_stats_cell_rewatch">%1$s plays per watcher</string>
+    <plurals name="details_stats_cell_talk">
+        <item quantity="one">%1$s comment or vote</item>
+        <item quantity="other">%1$s comments plus votes</item>
+    </plurals>
+    <string name="details_stats_no_stats">No stats yet</string>
+    <string name="details_stats_ratings_kicker">Trakt ratings out of 10</string>
+    <string name="details_stats_ratings_title">Ratings by episode</string>
+    <string name="details_stats_unaired">Unaired</string>
+    <string name="details_stats_unrated">Unrated</string>
+    <string name="details_stats_out_of_ten">%1$s out of 10</string>
+    <string name="details_stats_best_lowest">Best %1$s · %2$s   Lowest %3$s · %4$s</string>
+    <string name="details_stats_you_kicker">You</string>
+    <string name="details_stats_your_title">Your %1$s</string>
+    <string name="details_stats_episodes_watched">episodes watched</string>
+    <string name="details_stats_time_watched">watched</string>
+    <string name="details_stats_score">%1$s/10</string>
+    <string name="details_stats_rate">Rate</string>
+    <string name="details_stats_your_rating">your rating</string>
+    <string name="details_stats_not_rated">not rated yet</string>
+    <string name="details_stats_synced_with">Synced with %1$s</string>
+    <string name="details_stats_next_kicker">Next for you</string>
+    <string name="details_stats_trakt_rating">Trakt rating</string>
+    <string name="details_stats_minutes">%1$d min</string>
+    <string name="details_stats_hours_minutes">%1$d h %2$s</string>
+    <string name="details_stats_left_to_watch">left to watch</string>
+    <string name="details_stats_runtime">runtime</string>
+    <string name="details_stats_selected">Selected</string>
+    <string name="details_stats_preview">Preview</string>
+
+    <!-- Details tab, Awards line from Wikidata. %2$s is the award's own name, such as Oscar. -->
+    <plurals name="details_awards_family_wins">
+        <item quantity="one">%1$d %2$s</item>
+        <item quantity="other">%1$d %2$ss</item>
+    </plurals>
+    <plurals name="details_awards_other_wins">
+        <item quantity="one">%1$d other win</item>
+        <item quantity="other">%1$d other wins</item>
+    </plurals>
+    <plurals name="details_awards_nominations">
+        <item quantity="one">%1$d nomination</item>
+        <item quantity="other">%1$d nominations</item>
+    </plurals>
+
+    <!-- Person pages (the board meta line uses details_season_count in strings.xml) -->
+    <plurals name="person_credit_summary_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="person_credit_summary_since">%1$s · since %2$s</string>
+    <string name="person_birth_line_died">died %1$s</string>
+    <plurals name="person_birth_line_age">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
+
+    <!-- Runtime on Details and Home. Upstream's details_runtime_* keys are English in values-ru/strings.xml, which this fork does not edit. -->
+    <string name="runtime_hours_minutes">%1$dh %2$dm</string>
+    <string name="runtime_hours_only">%1$dh</string>
+    <string name="runtime_minutes_only">%1$dm</string>
+
+</resources>

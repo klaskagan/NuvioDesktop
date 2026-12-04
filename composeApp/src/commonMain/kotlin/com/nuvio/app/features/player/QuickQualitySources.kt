@@ -1,6 +1,9 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.features.streams.requiresDebridDownload
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_quality_requires_download
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.languageRank
@@ -52,7 +55,7 @@ internal fun quickQualityChoices(
             PlayerQualityChoice(index, height, stream.playableDirectUrl.orEmpty(),
                 sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream,
                 disabledReason = if (stream != current && quickQualityAvailability(stream) == 2)
-                    "Requires download — choose a release in Sources" else null)
+                    localizedString(Res.string.player_quality_requires_download) else null)
         }
 }
 

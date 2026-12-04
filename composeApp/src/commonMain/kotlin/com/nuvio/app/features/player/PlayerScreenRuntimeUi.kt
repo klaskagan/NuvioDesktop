@@ -126,7 +126,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
     LaunchedEffect(runtime.title, runtime.poster, seasonNumber, episodeNumber, episodeTitle, playbackSnapshot.isPlaying) {
         val episodeLabel = if (isEpisode) {
-            val base = "S${seasonNumber}E${episodeNumber}"
+            val base = "S${seasonNumber}E${episodeNumber}" // parsed by DiscordPresenceManager, which localizes it
             if (!episodeTitle.isNullOrBlank()) "$base - $episodeTitle" else base
         } else {
             null
@@ -420,6 +420,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         subtitlesLabel = stringResource(Res.string.compose_player_subs),
         audioLabel = stringResource(Res.string.compose_player_audio),
         nightModeLabel = stringResource(Res.string.compose_player_night_mode),
+        uiText = playerControlsUiText(),
         nightModeErrorLabel = stringResource(Res.string.compose_player_night_mode_error),
         sourcesLabel = stringResource(Res.string.compose_player_sources),
         episodesLabel = stringResource(Res.string.compose_player_episodes),
@@ -481,8 +482,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         subtitleDelayLabel = stringResource(Res.string.compose_player_subtitle_delay),
         resetLabel = stringResource(Res.string.compose_player_reset),
         autoSyncLabel = stringResource(Res.string.compose_player_auto_sync),
-        reloadSmallLabel = stringResource(Res.string.compose_player_reload),
-        captureLineLabel = stringResource(Res.string.compose_player_capture_line),
         selectAddonSubtitleFirstLabel = stringResource(Res.string.compose_player_select_addon_subtitle_first),
         loadingSubtitleLinesLabel = stringResource(Res.string.compose_player_loading_lines),
         fontSizeLabel = stringResource(Res.string.compose_player_font_size),

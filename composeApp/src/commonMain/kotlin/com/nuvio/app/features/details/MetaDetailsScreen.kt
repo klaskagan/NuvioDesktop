@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Replay
@@ -510,7 +511,7 @@ fun MetaDetailsScreen(
             commentsCurrentPage = result.currentPage
             commentsPageCount = result.pageCount
         } catch (e: Exception) {
-            commentsError = e.message ?: getString(Res.string.details_comments_load_failed)
+            commentsError = e.userMessage() ?: getString(Res.string.details_comments_load_failed)
         }
         isCommentsLoading = false
     }
@@ -777,7 +778,7 @@ fun MetaDetailsScreen(
                                     tab.key to (snapshot[tab.key] == true)
                                 }
                             }.onFailure { error ->
-                                pickerError = error.message ?: getString(Res.string.trakt_lists_load_failed)
+                                pickerError = error.userMessage() ?: getString(Res.string.trakt_lists_load_failed)
                             }
                             pickerPending = false
                         }
@@ -806,7 +807,7 @@ fun MetaDetailsScreen(
                                             onApplied = ::showTrackingMembershipRewriteFeedback,
                                             onFailure = { error ->
                                                 NuvioToastController.show(
-                                                    error.message ?: trackingListsUpdateFailedMessage,
+                                                    error.userMessage() ?: trackingListsUpdateFailedMessage,
                                                 )
                                             },
                                         )
@@ -816,7 +817,7 @@ fun MetaDetailsScreen(
                                 },
                                 onFailure = { error ->
                                     NuvioToastController.show(
-                                        error.message ?: trackingListsUpdateFailedMessage,
+                                        error.userMessage() ?: trackingListsUpdateFailedMessage,
                                     )
                                 },
                             )
@@ -1690,7 +1691,7 @@ fun MetaDetailsScreen(
                                 commentsCurrentPage = result.currentPage
                                 commentsPageCount = result.pageCount
                             } catch (e: Exception) {
-                                commentsError = e.message ?: getString(Res.string.details_comments_load_failed)
+                                commentsError = e.userMessage() ?: getString(Res.string.details_comments_load_failed)
                             }
                             isCommentsLoading = false
                         }
@@ -1984,7 +1985,7 @@ fun MetaDetailsScreen(
                     var pinnedPlayAnchor by remember { mutableStateOf<Rect?>(null) }
                     val quickPickRequest = remember(meta.id, meta.type, primaryVideoId, seriesAction, meta.name) {
                         val code = seriesAction?.takeIf { it.seasonNumber != null && it.episodeNumber != null }
-                            ?.let { "S${it.seasonNumber} E${it.episodeNumber}" }
+                            ?.let { localizedSeasonEpisodeCode(it.seasonNumber, it.episodeNumber) }
                         StreamQuickPickRequest(
                             type = meta.type,
                             videoId = primaryVideoId,
@@ -2030,7 +2031,7 @@ fun MetaDetailsScreen(
                             val videoId = video.id.takeIf { it.isNotBlank() } ?: buildPlaybackVideoId(meta.id, video.season, video.episode, video.id)
                             val entry = watchProgressUiState.progressForVideo(videoId = videoId, parentMetaId = meta.id, seasonNumber = video.season, episodeNumber = video.episode)
                                 ?.takeUnless { it.isCompleted }
-                            val code = if (video.season != null && video.episode != null) "S${video.season} E${video.episode}" else null
+                            val code = if (video.season != null && video.episode != null) localizedSeasonEpisodeCode(video.season, video.episode) else null
                             episodePick = EpisodeQuickPick(
                                 video = video,
                                 videoId = videoId,
@@ -2813,7 +2814,7 @@ fun MetaDetailsScreen(
                                             }
                                         },
                                         onFailure = { error ->
-                                            pickerError = error.message ?: trackingListsUpdateFailedMessage
+                                            pickerError = error.userMessage() ?: trackingListsUpdateFailedMessage
                                         },
                                     )
                                     pickerPending = false

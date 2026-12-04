@@ -1,5 +1,6 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.core.i18n.UserFacingArgumentException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -96,7 +97,7 @@ internal object AddonManifestParser {
 
     private fun JsonObject.requiredString(name: String): String =
         optionalString(name)?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException(
+            ?: throw UserFacingArgumentException(
                 runBlocking { getString(Res.string.addons_manifest_missing_field, name) },
             )
 

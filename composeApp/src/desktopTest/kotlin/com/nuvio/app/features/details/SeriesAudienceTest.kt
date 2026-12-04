@@ -136,9 +136,12 @@ class SeriesAudienceTest {
         )
         val counts = meta.seasonWatchedCounts("2025-01-01") { it.episode != 2 }
         assertEquals(listOf(SeasonWatchedCount(1, 2, 3, 50)), counts)
-        assertEquals("1 h 40", formatWatchedMinutes(100))
-        assertEquals("2 h", formatWatchedMinutes(120))
-        assertEquals("40 min", formatWatchedMinutes(40))
+        fun english(minutes: Int) = formatWatchedMinutes(minutes, "%1\$d min", "%1\$d h", "%1\$d h %2\$s")
+        assertEquals("1 h 40", english(100))
+        assertEquals("1 h 05", english(65))
+        assertEquals("2 h", english(120))
+        assertEquals("40 min", english(40))
+        assertEquals("1 ч 40", formatWatchedMinutes(100, "%1\$d мин", "%1\$d ч", "%1\$d ч %2\$s"))
     }
 
     @Test

@@ -227,13 +227,13 @@ private fun DiscoverFilterRow(
         val selectedCatalog = state.selectedCatalog
         val genreOptions = buildList {
             if (selectedCatalog?.genreRequired != true) {
-                add(NuvioDropdownOption(key = "", label = if(state.selectedCatalogKey?.startsWith("go3:")==true) "All events" else stringResource(Res.string.discover_all_genres)))
+                add(NuvioDropdownOption(key = "", label = if(state.selectedCatalogKey?.startsWith("go3:")==true) stringResource(Res.string.go3_filter_all_events) else stringResource(Res.string.discover_all_genres)))
             }
-            addAll(state.genreOptions.map { genre -> NuvioDropdownOption(key = genre, label = genre) })
+            addAll(state.genreOptions.map { genre -> NuvioDropdownOption(key = genre, label = com.nuvio.app.features.go3.go3FilterLabelRes(genre)?.takeIf { state.selectedCatalogKey?.startsWith("go3:") == true }?.let { stringResource(it) } ?: genre) })
         }
         Chip(
             title = stringResource(Res.string.discover_select_genre),
-            label = state.selectedGenre ?: if(state.selectedCatalogKey?.startsWith("go3:")==true) "All events" else stringResource(Res.string.discover_all_genres),
+            label = state.selectedGenre?.let { genre -> com.nuvio.app.features.go3.go3FilterLabelRes(genre)?.takeIf { state.selectedCatalogKey?.startsWith("go3:") == true }?.let { stringResource(it) } ?: genre } ?: if(state.selectedCatalogKey?.startsWith("go3:")==true) stringResource(Res.string.go3_filter_all_events) else stringResource(Res.string.discover_all_genres),
             selectedKey = state.selectedGenre ?: "",
             options = genreOptions,
             enabled = genreOptions.size > 1 || selectedCatalog?.genreRequired == true,

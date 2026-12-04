@@ -1,5 +1,6 @@
 package com.nuvio.app.core.auth
 
+import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
@@ -185,7 +186,7 @@ object AuthRepository {
             Result.success(Unit)
         } else {
             log.e(failure) { "Sign-out did not complete cleanly; all local cleanup steps were attempted" }
-            _error.value = failure.message ?: runCatching {
+            _error.value = failure.userMessage() ?: runCatching {
                 getString(Res.string.auth_sign_out_failed)
             }.getOrDefault("Sign out failed")
             Result.failure(failure)
@@ -272,7 +273,7 @@ object AuthRepository {
         }
     }.onFailure { e ->
         log.e(e) { "Account deletion failed" }
-        _error.value = e.message ?: getString(Res.string.auth_account_deletion_failed)
+        _error.value = e.userMessage() ?: getString(Res.string.auth_account_deletion_failed)
     }
 
     fun clearError() {

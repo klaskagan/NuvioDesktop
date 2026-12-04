@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import org.jetbrains.compose.resources.pluralStringResource
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.settings.DiscordRichPresenceRepository
@@ -570,8 +571,7 @@ private fun profileTile(
     val auth by AuthRepository.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { runCatching { AvatarRepository.fetchAvatars() } }
     val count = profiles.profiles.size
-    val countLabel = if (count == 1) stringResource(Res.string.settings_overview_profile_count_one)
-        else stringResource(Res.string.settings_overview_profile_count, count)
+    val countLabel = pluralStringResource(Res.plurals.plural_overview_profiles, count, count)
     val signedIn = (auth as? AuthState.Authenticated)?.isAnonymous == false
     val account = if (signedIn) stringResource(Res.string.settings_overview_profile_signed_in, countLabel)
         else stringResource(Res.string.settings_overview_profile_signed_out, countLabel)
@@ -635,8 +635,7 @@ private fun downloadsTile(): OverviewTileContent.Summary {
     val line = if (done.isEmpty()) {
         stringResource(Res.string.settings_overview_downloads_none, folder.displayPath)
     } else {
-        val count = if (done.size == 1) stringResource(Res.string.settings_overview_downloads_count_one)
-            else stringResource(Res.string.settings_overview_downloads_count, done.size)
+        val count = pluralStringResource(Res.plurals.plural_overview_downloads, done.size, done.size)
         stringResource(Res.string.settings_overview_downloads_summary, folder.displayPath, count, formatBytes(done.sumOf { it.sizeOnDiskBytes }))
     }
     return OverviewTileContent.Summary(line, OverviewControl.Action(stringResource(Res.string.settings_overview_change), folder.change))

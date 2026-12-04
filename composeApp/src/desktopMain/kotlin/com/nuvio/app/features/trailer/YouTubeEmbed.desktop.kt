@@ -1,5 +1,14 @@
 package com.nuvio.app.features.trailer
 
+import nuvio.composeapp.generated.resources.youtube_error_unavailable
+import nuvio.composeapp.generated.resources.youtube_error_open
+import nuvio.composeapp.generated.resources.youtube_error_not_started
+import nuvio.composeapp.generated.resources.youtube_error_identify
+import nuvio.composeapp.generated.resources.youtube_error_embed_blocked
+import nuvio.composeapp.generated.resources.youtube_error_code
+import nuvio.composeapp.generated.resources.youtube_error_attach
+import nuvio.composeapp.generated.resources.Res
+import com.nuvio.app.core.i18n.localizedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -134,12 +143,12 @@ internal fun YouTubeSurface(session: YouTubeSession, modifier: Modifier, cornerR
             host.updateEmbeddedBounds()
             runCatching { AwtNativeViewResolver.resolveNativeViewPointer(host) }
                 .onSuccess { session.attach(host, it) }
-                .onFailure { session.fail("YouTube player could not attach to this window.") }
+                .onFailure { session.fail(localizedString(Res.string.youtube_error_attach)) }
         }
     }
     LaunchedEffect(session, session.currentVideoId) {
         delay(25_000)
-        if (!session.ready && !session.autoplayBlocked && session.error == null) session.fail("YouTube did not start. Please retry.")
+        if (!session.ready && !session.autoplayBlocked && session.error == null) session.fail(localizedString(Res.string.youtube_error_not_started))
     }
 }
 
@@ -201,10 +210,10 @@ internal class YouTubeSession(
                 "state" -> { isPlaying = value == 1.0; if (isPlaying || value == 2.0) ready = true }
                 "time" -> positionMs = (value * 1_000).toLong()
                 "error" -> fail(when (value.toInt()) {
-                    101, 150 -> "This uploader does not allow embedded playback."
-                    100 -> "This video is private or unavailable."
-                    153 -> "YouTube could not identify this app."
-                    else -> "YouTube playback failed (${value.toInt()})."
+                    101, 150 -> localizedString(Res.string.youtube_error_embed_blocked)
+                    100 -> localizedString(Res.string.youtube_error_unavailable)
+                    153 -> localizedString(Res.string.youtube_error_identify)
+                    else -> localizedString(Res.string.youtube_error_code, value.toInt())
                 })
                 "escape" -> onEscape()
                 "toggleFullscreen" -> onToggleFullscreen()
@@ -239,7 +248,10 @@ internal class YouTubeSession(
             if (!active) YouTubeNativeBridge.close(created)
             else { handle = created; host?.let(::layout); sendConfiguration() }
             }
-        } catch (failure: Exception) { fail("YouTube player could not open (${failure.javaClass.simpleName}).") }
+        } catch (failure: Exception) {
+            co.touchlab.kermit.Logger.withTag("YouTubeEmbed").w(failure) { "YouTube player could not open" }
+            fail(localizedString(Res.string.youtube_error_open))
+        }
         finally { creating = false }
     }
     internal fun navigate(url: String, mode: Int = 0) {

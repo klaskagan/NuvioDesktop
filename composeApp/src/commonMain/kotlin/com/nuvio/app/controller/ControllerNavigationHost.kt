@@ -48,7 +48,8 @@ fun ControllerNavigationHost(
         else -> currentRoute::class.simpleName ?: ""
     }
 
-    LaunchedEffect(currentRoute, selectedTab) {
+    val labels = controllerLabels()
+    LaunchedEffect(currentRoute, selectedTab, labels) {
         ControllerFocusEngine.isHomeTabActive =
             currentRoute is TabsRoute && selectedTab == AppScreenTab.Home
         ControllerFocusEngine.deferNavigationToCompose = when (currentRoute) {
@@ -64,55 +65,55 @@ fun ControllerNavigationHost(
                 currentRoute is PlayerRoute -> ControllerScreenContext(
                     screenType = ControllerScreenType.Player,
                     selectLabel = "Play / Pause",
-                    backLabel = "Exit Player",
+                    backLabel = labels.exitPlayer,
                 )
                 currentRoute is DetailRoute -> ControllerScreenContext(
                     screenType = ControllerScreenType.Details,
                     selectLabel = "Select",
-                    backLabel = "Back",
+                    backLabel = labels.back,
                     rightStickLabel = "Scroll",
                 )
                 currentRoute is StreamRoute -> ControllerScreenContext(
                     screenType = ControllerScreenType.Streams,
                     selectLabel = "Play Stream",
-                    backLabel = "Back",
+                    backLabel = labels.back,
                 )
                 currentRoute is FolderDetailRoute || currentRoute is StreamingProviderRoute ||
                     currentRoute is CatalogRoute || currentRoute is EntityBrowseRoute ->
                     ControllerScreenContext(
                         screenType = ControllerScreenType.Catalog,
                         selectLabel = "Open",
-                        backLabel = "Back",
+                        backLabel = labels.back,
                         rightStickLabel = "Scroll",
                     )
                 currentRoute != null && currentRoute !is TabsRoute -> ControllerScreenContext(
                     screenType = ControllerScreenType.Settings,
                     selectLabel = "Select",
-                    backLabel = "Back",
+                    backLabel = labels.back,
                     rightStickLabel = "Scroll",
                 )
                 selectedTab == AppScreenTab.Home -> ControllerScreenContext(
                     screenType = ControllerScreenType.Home,
                     selectLabel = "Open",
-                    backLabel = "Exit",
+                    backLabel = labels.exit,
                     rightStickLabel = "Scroll",
                 )
                 selectedTab == AppScreenTab.Search -> ControllerScreenContext(
                     screenType = ControllerScreenType.Search,
                     selectLabel = "Select",
-                    backLabel = "Home",
+                    backLabel = labels.home,
                     rightStickLabel = "Scroll",
                 )
                 selectedTab == AppScreenTab.Library -> ControllerScreenContext(
                     screenType = ControllerScreenType.Library,
                     selectLabel = "Open",
-                    backLabel = "Home",
+                    backLabel = labels.home,
                     rightStickLabel = "Scroll",
                 )
                 selectedTab == AppScreenTab.Settings -> ControllerScreenContext(
                     screenType = ControllerScreenType.Settings,
                     selectLabel = "Select",
-                    backLabel = "Home",
+                    backLabel = labels.home,
                     rightStickLabel = "Scroll",
                 )
                 else -> ControllerScreenContext()

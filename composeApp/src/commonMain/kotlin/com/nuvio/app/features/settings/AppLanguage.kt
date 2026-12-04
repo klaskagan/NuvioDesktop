@@ -29,6 +29,7 @@ import nuvio.composeapp.generated.resources.lang_ukrainian
 import nuvio.composeapp.generated.resources.lang_urdu
 import nuvio.composeapp.generated.resources.lang_norwegian
 import nuvio.composeapp.generated.resources.lang_japanese
+import nuvio.composeapp.generated.resources.lang_lithuanian
 import nuvio.composeapp.generated.resources.lang_vietnamese
 import nuvio.composeapp.generated.resources.lang_chinese
 import nuvio.composeapp.generated.resources.settings_appearance_app_language_device
@@ -53,6 +54,7 @@ enum class AppLanguage(
     HUNGARIAN("hu", Res.string.lang_hungarian),
     INDONESIAN("id", Res.string.lang_indonesian),
     ITALIAN("it", Res.string.lang_italian),
+    LITHUANIAN("lt", Res.string.lang_lithuanian),
     POLISH("pl", Res.string.lang_polish),
     PORTUGUESE_BRAZIL("pt-BR", Res.string.lang_portuguese_brazil),
     PORTUGUESE("pt", Res.string.lang_portuguese_portugal),

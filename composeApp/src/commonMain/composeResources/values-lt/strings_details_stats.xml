@@ -1,0 +1,126 @@
+<resources>
+    <string name="details_stats_season">Sezonas</string>
+    <string name="details_stats_season_n">%1$d sezonas</string>
+    <string name="details_stats_season_short">S%1$d</string>
+    <string name="details_stats_specials_short">SP</string>
+    <string name="details_stats_special_episode_code">SP E%1$d</string>
+    <string name="details_stats_watched_of_aired">%1$d/%2$d</string>
+    <string name="details_stats_your_progress">Jūsų progresas</string>
+    <string name="details_stats_loading_history">Įkeliama peržiūrų istorija…</string>
+    <string name="details_stats_watched_count">Peržiūrėta %1$d iš %2$d</string>
+    <string name="details_stats_no_aired">Parodytų serijų nėra</string>
+    <string name="details_stats_open_season">Atidaryti: %1$s</string>
+    <string name="details_stats_unavailable">Serijų statistika nepasiekiama</string>
+    <string name="details_stats_loading">Įkeliama serijų statistika…</string>
+    <string name="details_stats_partial">Dalies serijų statistikos įkelti nepavyko</string>
+    <plurals name="details_stats_plays">
+        <item quantity="one">%1$s peržiūra</item>
+        <item quantity="few">%1$s peržiūros</item>
+        <item quantity="many">%1$s peržiūros</item>
+        <item quantity="other">%1$s peržiūrų</item>
+    </plurals>
+    <plurals name="details_stats_trakt_watchers">
+        <item quantity="one">%1$s Trakt žiūrovas</item>
+        <item quantity="few">%1$s Trakt žiūrovai</item>
+        <item quantity="many">%1$s Trakt žiūrovo</item>
+        <item quantity="other">%1$s Trakt žiūrovų</item>
+    </plurals>
+    <string name="details_stats_seasons_failed">Nepavyko įkelti Trakt sezonų</string>
+    <string name="details_stats_no_trakt_data">Trakt neturi serijų duomenų</string>
+    <string name="details_stats_retention">Išlaikymas</string>
+    <string name="details_stats_percent">%1$s%</string>
+    <plurals name="details_stats_watchers_on_first">
+        <item quantity="one">%1$s Trakt žiūrovas E1</item>
+        <item quantity="few">%1$s Trakt žiūrovai E1</item>
+        <item quantity="many">%1$s Trakt žiūrovo E1</item>
+        <item quantity="other">%1$s Trakt žiūrovų E1</item>
+    </plurals>
+    <string name="details_stats_retention_summary">E%1$d turėjo %2$d% E1 Trakt žiūrovų</string>
+    <string name="details_stats_retention_counts">(%1$s iš %2$s)</string>
+    <string name="details_stats_biggest_drop">Didžiausias kritimas: E%1$d → E%2$d, %3$s p.</string>
+    <plurals name="details_stats_retention_cell">
+        <item quantity="one">%1$s% nuo E1 · %2$s žiūrovas</item>
+        <item quantity="few">%1$s% nuo E1 · %2$s žiūrovai</item>
+        <item quantity="many">%1$s% nuo E1 · %2$s žiūrovo</item>
+        <item quantity="other">%1$s% nuo E1 · %2$s žiūrovų</item>
+    </plurals>
+    <string name="details_stats_retention_unavailable">Išlaikymas nepasiekiamas</string>
+    <string name="details_stats_fingerprint">Pėdsakas</string>
+    <string name="details_stats_fingerprint_episode">Pėdsakas · E%1$d</string>
+    <string name="details_stats_relative">Palyginti su šiuo sezonu</string>
+    <string name="details_stats_row_rating">Įvertinimas</string>
+    <string name="details_stats_row_retention">Išlaikymas</string>
+    <string name="details_stats_row_rewatch">Pakartotinės</string>
+    <string name="details_stats_row_talk">Aptarimai</string>
+    <string name="details_stats_cell_rating">Įvertinimas %1$d%</string>
+    <string name="details_stats_cell_retention">Išlaikymas %1$s% nuo E1</string>
+    <string name="details_stats_cell_rewatch">%1$s peržiūros žiūrovui</string>
+    <plurals name="details_stats_cell_talk">
+        <item quantity="one">%1$s komentaras ar balsas</item>
+        <item quantity="few">%1$s komentarai ir balsai</item>
+        <item quantity="many">%1$s komentaro ir balso</item>
+        <item quantity="other">%1$s komentarų ir balsų</item>
+    </plurals>
+    <string name="details_stats_no_stats">Statistikos dar nėra</string>
+    <string name="details_stats_ratings_kicker">Trakt įvertinimai iš 10</string>
+    <string name="details_stats_ratings_title">Įvertinimai pagal serijas</string>
+    <string name="details_stats_unaired">Dar nerodyta</string>
+    <string name="details_stats_unrated">Neįvertinta</string>
+    <string name="details_stats_out_of_ten">%1$s iš 10</string>
+    <string name="details_stats_best_lowest">Geriausia %1$s · %2$s   Prasčiausia %3$s · %4$s</string>
+    <string name="details_stats_you_kicker">Jūs</string>
+    <string name="details_stats_your_title">Jūsų %1$s</string>
+    <string name="details_stats_episodes_watched">serijų peržiūrėta</string>
+    <string name="details_stats_time_watched">peržiūrėta</string>
+    <string name="details_stats_score">%1$s/10</string>
+    <string name="details_stats_rate">Įvertinti</string>
+    <string name="details_stats_your_rating">jūsų įvertinimas</string>
+    <string name="details_stats_not_rated">dar neįvertinta</string>
+    <string name="details_stats_synced_with">Sinchronizuota su %1$s</string>
+    <string name="details_stats_next_kicker">Toliau jums</string>
+    <string name="details_stats_trakt_rating">Trakt įvertinimas</string>
+    <string name="details_stats_minutes">%1$d min.</string>
+    <string name="details_stats_hours_minutes">%1$d val. %2$s</string>
+    <string name="details_stats_left_to_watch">liko žiūrėti</string>
+    <string name="details_stats_runtime">trukmė</string>
+    <string name="details_stats_selected">Pasirinkta</string>
+    <string name="details_stats_preview">Peržiūra</string>
+    <plurals name="details_awards_family_wins">
+        <item quantity="one">%2$s: %1$d</item>
+        <item quantity="few">%2$s: %1$d</item>
+        <item quantity="many">%2$s: %1$d</item>
+        <item quantity="other">%2$s: %1$d</item>
+    </plurals>
+    <plurals name="details_awards_other_wins">
+        <item quantity="one">dar %1$d apdovanojimas</item>
+        <item quantity="few">dar %1$d apdovanojimai</item>
+        <item quantity="many">dar %1$d apdovanojimo</item>
+        <item quantity="other">dar %1$d apdovanojimų</item>
+    </plurals>
+    <plurals name="details_awards_nominations">
+        <item quantity="one">%1$d nominacija</item>
+        <item quantity="few">%1$d nominacijos</item>
+        <item quantity="many">%1$d nominacijos</item>
+        <item quantity="other">%1$d nominacijų</item>
+    </plurals>
+    <plurals name="person_credit_summary_titles">
+        <item quantity="one">%1$d pavadinimas</item>
+        <item quantity="few">%1$d pavadinimai</item>
+        <item quantity="many">%1$d pavadinimo</item>
+        <item quantity="other">%1$d pavadinimų</item>
+    </plurals>
+    <string name="person_credit_summary_since">%1$s · nuo %2$s</string>
+    <string name="person_birth_line_died">mirė %1$s</string>
+    <plurals name="person_birth_line_age">
+        <item quantity="one">%1$d metai</item>
+        <item quantity="few">%1$d metai</item>
+        <item quantity="many">%1$d metų</item>
+        <item quantity="other">%1$d metų</item>
+    </plurals>
+
+
+    <string name="runtime_hours_minutes">%1$d val. %2$d min.</string>
+    <string name="runtime_hours_only">%1$d val.</string>
+    <string name="runtime_minutes_only">%1$d min.</string>
+
+</resources>

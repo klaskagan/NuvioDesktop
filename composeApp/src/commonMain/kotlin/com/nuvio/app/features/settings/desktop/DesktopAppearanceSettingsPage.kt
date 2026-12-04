@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandVertically
@@ -354,7 +355,7 @@ internal fun HomeLivePreview(
             cards = entries.distinctBy { it.parentMetaId }.take(5).map { entry ->
                 PreviewCard(
                     title = entry.title,
-                    episode = if (entry.seasonNumber != null && entry.episodeNumber != null) "S${entry.seasonNumber} E${entry.episodeNumber}" else null,
+                    episode = localizedSeasonEpisodeCode(entry.seasonNumber, entry.episodeNumber).takeIf { entry.seasonNumber != null },
                     poster = entry.poster?.takeIf { it.isNotBlank() },
                     backdrop = entry.background?.takeIf { it.isNotBlank() },
                     still = entry.episodeThumbnail?.takeIf { it.isNotBlank() },

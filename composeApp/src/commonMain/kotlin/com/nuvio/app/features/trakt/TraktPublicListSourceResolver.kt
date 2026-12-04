@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.i18n.userError
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
@@ -61,7 +62,7 @@ object TraktPublicListSourceResolver {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun resolve(source: CollectionSource, page: Int = 1, requireAppliedSort: Boolean = false): CatalogPage = withContext(Dispatchers.Default) {
-        val listId = source.traktListId?.takeIf { it > 0L } ?: error(getString(Res.string.collections_trakt_missing_list_id))
+        val listId = source.traktListId?.takeIf { it > 0L } ?: userError(getString(Res.string.collections_trakt_missing_list_id))
         val mediaType = TmdbCollectionMediaType.fromString(source.mediaType)
         val type = mediaType.toTraktType()
         val sortBy = TraktListSort.normalize(source.sortBy)
@@ -77,13 +78,13 @@ object TraktPublicListSourceResolver {
             ),
         )
         if (response.status !in 200..299) {
-            error(errorMessageFor(response.status, getString(Res.string.collections_editor_trakt_load_failed)))
+            userError(errorMessageFor(response.status, getString(Res.string.collections_editor_trakt_load_failed)))
         }
 
         if (requireAppliedSort) {
             fun header(name: String) = response.headers.entries.firstOrNull { it.key.equals(name, true) }?.value?.trim()?.lowercase()
-            check(header("X-Applied-Sort-By") == sortBy && header("X-Applied-Sort-How") == sortHow) {
-                getString(nuvio.composeapp.generated.resources.Res.string.seasonal_sort_unavailable)
+            if (header("X-Applied-Sort-By") != sortBy || header("X-Applied-Sort-How") != sortHow) {
+                userError(getString(nuvio.composeapp.generated.resources.Res.string.seasonal_sort_unavailable))
             }
         }
 
@@ -101,12 +102,12 @@ object TraktPublicListSourceResolver {
     }
 
     suspend fun listImportMetadata(input: String): TraktPublicListImportMetadata = withContext(Dispatchers.Default) {
-        val idPath = parseTraktListPath(input) ?: error(getString(Res.string.collections_trakt_invalid_list_id_or_url))
+        val idPath = parseTraktListPath(input) ?: userError(getString(Res.string.collections_trakt_invalid_list_id_or_url))
         val list = requestJson<PublicTraktListSummaryDto>(
             endpoint = "lists/$idPath",
             query = mapOf("extended" to "full,images"),
         )
-        val id = list.ids?.trakt ?: idPath.toLongOrNull() ?: error(getString(Res.string.collections_trakt_missing_numeric_id))
+        val id = list.ids?.trakt ?: idPath.toLongOrNull() ?: userError(getString(Res.string.collections_trakt_missing_numeric_id))
         TraktPublicListImportMetadata(
             title = list.name?.takeIf { it.isNotBlank() },
             coverImageUrl = list.images?.posters.firstTraktImageUrl(),
@@ -157,7 +158,7 @@ object TraktPublicListSourceResolver {
     ): T {
         val response = requestRaw(endpoint = endpoint, query = query)
         if (response.status !in 200..299) {
-            error(errorMessageFor(response.status, getString(Res.string.collections_trakt_request_failed)))
+            userError(errorMessageFor(response.status, getString(Res.string.collections_trakt_request_failed)))
         }
         return runCatching { json.decodeFromString<T>(response.body) }
             .onFailure { error -> log.w(error) { "Failed to parse Trakt response for $endpoint" } }
@@ -169,7 +170,7 @@ object TraktPublicListSourceResolver {
         query: Map<String, String> = emptyMap(),
     ): RawHttpResponse {
         if (TraktConfig.CLIENT_ID.isBlank()) {
-            error(getString(Res.string.collections_trakt_credentials_missing))
+            userError(getString(Res.string.collections_trakt_credentials_missing))
         }
         val url = buildTraktUrl(endpoint, query)
         return httpRequestRaw(

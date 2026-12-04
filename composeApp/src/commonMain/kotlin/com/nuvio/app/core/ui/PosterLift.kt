@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.controller.controllerLabels
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -171,7 +172,7 @@ internal fun Modifier.posterCardClickable(
                     cornerRadius = zoomCornerRadius,
                     focusScale = 1.07f,
                     selectLabel = "Open",
-                    secondaryActionLabel = if (handleLongClick != null) "Options" else null,
+                    secondaryActionLabel = if (handleLongClick != null) controllerLabels().options else null,
                     onSecondaryAction = handleLongClick,
                     onSelect = handleClick,
                 )

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.core.i18n.userError
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.storage.DesktopStorage
 import kotlinx.coroutines.Dispatchers
@@ -104,7 +105,7 @@ actual object AppUpdaterPlatform {
                 .build()
             val response = desktopUpdaterHttpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
             if (response.statusCode() !in 200..299) {
-                error(runBlocking { getString(Res.string.updates_download_failed_http, response.statusCode()) })
+                userError(runBlocking { getString(Res.string.updates_download_failed_http, response.statusCode()) })
             }
 
             val totalBytes = response.headers().firstValue("Content-Length").orElse(null)
@@ -124,10 +125,10 @@ actual object AppUpdaterPlatform {
                         }
                         output.flush()
                     }
-                } ?: error(runBlocking { getString(Res.string.updates_empty_download_body) })
+                } ?: userError(runBlocking { getString(Res.string.updates_empty_download_body) })
 
                 if (totalBytes != null && downloadedBytes != totalBytes) {
-                    error(runBlocking { getString(Res.string.updates_download_failed) })
+                    userError(runBlocking { getString(Res.string.updates_download_failed) })
                 }
 
                 if (!tempFile.renameTo(destination)) {
@@ -148,7 +149,7 @@ actual object AppUpdaterPlatform {
 
     actual fun installDownloadedUpdate(path: String): Result<Unit> = runCatching {
         val updateFile = File(path)
-        check(updateFile.exists()) { runBlocking { getString(Res.string.updates_downloaded_file_missing) } }
+        if (!updateFile.exists()) userError(runBlocking { getString(Res.string.updates_downloaded_file_missing) })
 
         launchInstaller(updateFile)
         scheduleAppExit()

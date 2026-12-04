@@ -1,5 +1,8 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -80,6 +83,80 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalLocale
+import com.nuvio.app.core.format.formatDecimalNumber
+import com.nuvio.app.core.format.formatGroupedNumber
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_retry
+import nuvio.composeapp.generated.resources.compose_player_episode_code_episode_only
+import nuvio.composeapp.generated.resources.compose_player_episode_code_full
+import nuvio.composeapp.generated.resources.details_stats_best_lowest
+import nuvio.composeapp.generated.resources.details_stats_biggest_drop
+import nuvio.composeapp.generated.resources.details_stats_cell_rating
+import nuvio.composeapp.generated.resources.details_stats_cell_retention
+import nuvio.composeapp.generated.resources.details_stats_cell_rewatch
+import nuvio.composeapp.generated.resources.details_stats_cell_talk
+import nuvio.composeapp.generated.resources.details_stats_episodes_watched
+import nuvio.composeapp.generated.resources.detail_facts_runtime_hours
+import nuvio.composeapp.generated.resources.detail_facts_runtime_minutes
+import nuvio.composeapp.generated.resources.details_stats_hours_minutes
+import nuvio.composeapp.generated.resources.details_stats_fingerprint
+import nuvio.composeapp.generated.resources.details_stats_fingerprint_episode
+import nuvio.composeapp.generated.resources.details_stats_left_to_watch
+import nuvio.composeapp.generated.resources.details_stats_loading
+import nuvio.composeapp.generated.resources.details_stats_loading_history
+import nuvio.composeapp.generated.resources.details_stats_minutes
+import nuvio.composeapp.generated.resources.details_stats_next_kicker
+import nuvio.composeapp.generated.resources.details_stats_no_aired
+import nuvio.composeapp.generated.resources.details_stats_no_stats
+import nuvio.composeapp.generated.resources.details_stats_no_trakt_data
+import nuvio.composeapp.generated.resources.details_stats_not_rated
+import nuvio.composeapp.generated.resources.details_stats_open_season
+import nuvio.composeapp.generated.resources.detail_board_progress_count
+import nuvio.composeapp.generated.resources.details_stats_out_of_ten
+import nuvio.composeapp.generated.resources.details_stats_partial
+import nuvio.composeapp.generated.resources.details_stats_percent
+import nuvio.composeapp.generated.resources.details_stats_plays
+import nuvio.composeapp.generated.resources.details_stats_preview
+import nuvio.composeapp.generated.resources.details_stats_rate
+import nuvio.composeapp.generated.resources.details_stats_ratings_kicker
+import nuvio.composeapp.generated.resources.details_stats_ratings_title
+import nuvio.composeapp.generated.resources.details_stats_relative
+import nuvio.composeapp.generated.resources.details_stats_retention
+import nuvio.composeapp.generated.resources.details_stats_retention_cell
+import nuvio.composeapp.generated.resources.details_stats_retention_counts
+import nuvio.composeapp.generated.resources.details_stats_retention_summary
+import nuvio.composeapp.generated.resources.details_stats_retention_unavailable
+import nuvio.composeapp.generated.resources.details_stats_row_rating
+import nuvio.composeapp.generated.resources.details_stats_row_retention
+import nuvio.composeapp.generated.resources.details_stats_row_rewatch
+import nuvio.composeapp.generated.resources.details_stats_row_talk
+import nuvio.composeapp.generated.resources.details_stats_runtime
+import nuvio.composeapp.generated.resources.details_stats_score
+import nuvio.composeapp.generated.resources.details_stats_season
+import nuvio.composeapp.generated.resources.details_stats_season_n
+import nuvio.composeapp.generated.resources.details_stats_season_short
+import nuvio.composeapp.generated.resources.details_stats_seasons_failed
+import nuvio.composeapp.generated.resources.details_stats_selected
+import nuvio.composeapp.generated.resources.details_stats_special_episode_code
+import nuvio.composeapp.generated.resources.details_stats_specials_short
+import nuvio.composeapp.generated.resources.details_stats_synced_with
+import nuvio.composeapp.generated.resources.details_stats_time_watched
+import nuvio.composeapp.generated.resources.details_stats_trakt_rating
+import nuvio.composeapp.generated.resources.details_stats_trakt_watchers
+import nuvio.composeapp.generated.resources.details_stats_unaired
+import nuvio.composeapp.generated.resources.details_stats_unavailable
+import nuvio.composeapp.generated.resources.details_stats_unrated
+import nuvio.composeapp.generated.resources.details_stats_watched_count
+import nuvio.composeapp.generated.resources.details_stats_watched_of_aired
+import nuvio.composeapp.generated.resources.details_stats_watchers_on_first
+import nuvio.composeapp.generated.resources.details_stats_you_kicker
+import nuvio.composeapp.generated.resources.details_stats_your_progress
+import nuvio.composeapp.generated.resources.details_stats_your_rating
+import nuvio.composeapp.generated.resources.details_stats_your_title
+import nuvio.composeapp.generated.resources.episodes_specials
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 // Your stats palette (Details design, "Your stats" frame).
 private val retentionColor = Color(0xff7be0b0)
@@ -95,9 +172,21 @@ private val LeftTileMinHeight = 520.dp
 private val RatingsTileMinHeight = 190.dp
 private const val StatsWideMinWidthDp = 880
 
-private fun seasonLabel(season: Int): String = if (season == 0) "Specials" else "Season $season"
+@Composable
+private fun seasonLabel(season: Int): String =
+    if (season == 0) stringResource(Res.string.episodes_specials) else stringResource(Res.string.details_stats_season_n, season)
 
-private fun episodeCode(key: AudienceEpisodeKey): String = if (key.season == 0) "SP E${key.episode}" else "S${key.season} E${key.episode}"
+@Composable
+private fun seasonShort(season: Int): String =
+    if (season == 0) stringResource(Res.string.details_stats_specials_short) else stringResource(Res.string.details_stats_season_short, season)
+
+@Composable
+private fun episodeCode(key: AudienceEpisodeKey): String =
+    if (key.season == 0) stringResource(Res.string.details_stats_special_episode_code, key.episode)
+    else stringResource(Res.string.compose_player_episode_code_full, key.season, key.episode)
+
+@Composable
+private fun episodeShort(episode: Int): String = stringResource(Res.string.compose_player_episode_code_episode_only, episode)
 
 internal class SeriesAudienceState {
     var show by mutableStateOf<Int?>(null)
@@ -162,17 +251,17 @@ internal fun SeriesAudienceSection(
 private fun ProgressCard(counts: List<SeasonWatchedCount>?, season: Int, onOpenSeason: (Int) -> Unit) {
     if (counts?.isEmpty() == true) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Your progress", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+        Text(stringResource(Res.string.details_stats_your_progress), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
         Column(Modifier.fillMaxWidth().boardTile().padding(horizontal = 20.dp, vertical = 18.dp)) {
             val selected = counts?.firstOrNull { it.season == season }
             BoxWithConstraints {
                 val wide = maxWidth >= 670.dp
                 val summary: @Composable () -> Unit = {
                     Column(Modifier.widthIn(min = 140.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(selected?.let { "${it.watched}/${it.aired}" } ?: "—", style = redesignText(26.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking))
+                        Text(selected?.let { stringResource(Res.string.details_stats_watched_of_aired, it.watched, it.aired) } ?: "—", style = redesignText(26.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking))
                         Text(seasonLabel(season), style = redesignText(13.sp, FontWeight.SemiBold, RedesignColors.textSecondary))
-                        Text(if (counts == null) "Loading watch history…" else selected?.let { "${it.watched} of ${it.aired} watched" }
-                            ?: "No aired episodes", style = redesignText(12.sp, color = RedesignColors.textMuted))
+                        Text(if (counts == null) stringResource(Res.string.details_stats_loading_history) else selected?.let { stringResource(Res.string.details_stats_watched_count, it.watched, it.aired) }
+                            ?: stringResource(Res.string.details_stats_no_aired), style = redesignText(12.sp, color = RedesignColors.textMuted))
                     }
                 }
                 val rows: @Composable () -> Unit = {
@@ -182,23 +271,24 @@ private fun ProgressCard(counts: List<SeasonWatchedCount>?, season: Int, onOpenS
                                 pair.forEach { count ->
                                     val shape = RoundedCornerShape(8.dp)
                                     val active = count.season == season
+                                    val openLabel = stringResource(Res.string.details_stats_open_season, seasonLabel(count.season))
                                     Row(
                                         Modifier.weight(1f).clip(shape)
                                             .background(if (active) RedesignColors.fillStrong else Color.Transparent)
                                             .semantics { this.selected = active }
-                                            .clickable(onClickLabel = "Open ${seasonLabel(count.season)}") { onOpenSeason(count.season) }
+                                            .clickable(onClickLabel = openLabel) { onOpenSeason(count.season) }
                                             .padding(horizontal = 8.dp, vertical = 9.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(if (count.season == 0) "Specials" else "S${count.season}", style = redesignText(12.5.sp, FontWeight.SemiBold, RedesignColors.textSecondary))
+                                        Text(if (count.season == 0) stringResource(Res.string.episodes_specials) else seasonShort(count.season), style = redesignText(12.5.sp, FontWeight.SemiBold, RedesignColors.textSecondary))
                                         LinearProgressIndicator(
                                             progress = { count.watched.toFloat() / count.aired },
                                             modifier = Modifier.weight(1f).height(3.dp),
                                             color = RedesignColors.textPrimary,
                                             trackColor = Color.White.copy(alpha = 0.28f),
                                         )
-                                        Text("${count.watched}/${count.aired}", style = redesignText(12.sp, FontWeight.Medium, RedesignColors.textMuted))
+                                        Text(stringResource(Res.string.details_stats_watched_of_aired, count.watched, count.aired), style = redesignText(12.sp, FontWeight.Medium, RedesignColors.textMuted))
                                     }
                                 }
                                 if (wide && pair.size == 1) Spacer(Modifier.weight(1f))
@@ -328,20 +418,21 @@ private fun AudienceCards(
 
     val catalogLoading = state.episodes == null && !catalogFailed
     val pending = airedKeys.toSet() - completed.keys
-    val status = when {
-        catalogFailed -> "Episode stats unavailable"
-        state.episodes == null || statsLoading -> "Loading episode stats…"
-        statsFailed -> "Some episode stats could not be loaded"
-        else -> "Episode stats unavailable"
-    }
+    val status = stringResource(when {
+        catalogFailed -> Res.string.details_stats_unavailable
+        state.episodes == null || statsLoading -> Res.string.details_stats_loading
+        statsFailed -> Res.string.details_stats_partial
+        else -> Res.string.details_stats_unavailable
+    })
     val phase = rememberAudienceLoadingPhase(nearViewport && (catalogLoading || statsLoading))
     // The season's own totals: plays over its episodes, and the most watchers any episode had.
-    val eyebrow = remember(season, stats) {
-        val label = season?.let(::seasonLabel) ?: "Season"
-        val plays = stats.values.mapNotNull { it.plays }.takeIf { it.isNotEmpty() }?.sum()
-        val watchers = stats.values.mapNotNull { it.watchers }.maxOrNull()
-        listOfNotNull(label, plays?.let { "${groupedCount(it)} plays" }, watchers?.let { "${groupedCount(it)} Trakt watchers" }).joinToString(" · ")
-    }
+    val plays = remember(stats) { stats.values.mapNotNull { it.plays }.takeIf { it.isNotEmpty() }?.sum() }
+    val watchers = remember(stats) { stats.values.mapNotNull { it.watchers }.maxOrNull() }
+    val eyebrow = listOfNotNull(
+        season?.let { seasonLabel(it) } ?: stringResource(Res.string.details_stats_season),
+        plays?.let { pluralStringResource(Res.plurals.details_stats_plays, it.pluralCount(), groupedCount(it)) },
+        watchers?.let { pluralStringResource(Res.plurals.details_stats_trakt_watchers, it.pluralCount(), groupedCount(it)) },
+    ).joinToString(" · ")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints {
             val wide = maxWidth >= StatsWideMinWidthDp.dp
@@ -392,11 +483,11 @@ private fun AudienceCards(
                 }
             }
         }
-        if (catalogFailed) StatusWithRetry("Could not load Trakt seasons") { reload++ }
+        if (catalogFailed) StatusWithRetry(stringResource(Res.string.details_stats_seasons_failed)) { reload++ }
         if (state.episodes?.isEmpty() == true) {
-            Text("No episode data on Trakt", style = redesignText(13.sp, color = RedesignColors.textSecondary))
+            Text(stringResource(Res.string.details_stats_no_trakt_data), style = redesignText(13.sp, color = RedesignColors.textSecondary))
         }
-        if (statsFailed) StatusWithRetry("Some episode stats could not be loaded") { episodeReload++ }
+        if (statsFailed) StatusWithRetry(stringResource(Res.string.details_stats_partial)) { episodeReload++ }
     }
 }
 
@@ -404,7 +495,7 @@ private fun AudienceCards(
 private fun StatusWithRetry(message: String, retry: () -> Unit) {
     Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
         Text(message, modifier = Modifier.weight(1f), style = redesignText(13.sp, color = RedesignColors.textSecondary))
-        TextButton(onClick = retry) { Text("Retry", style = redesignText(13.sp, FontWeight.SemiBold)) }
+        TextButton(onClick = retry) { Text(stringResource(Res.string.action_retry), style = redesignText(13.sp, FontWeight.SemiBold)) }
     }
 }
 
@@ -418,13 +509,14 @@ private fun TileSub(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, style = redesignText(13.sp, color = RedesignColors.textSecondary, lineHeight = 18.sp))
 }
 
-private fun groupedCount(count: Long): String =
-    count.toString().reversed().chunked(3).joinToString(",").reversed()
+@Composable
+private fun groupedCount(count: Long): String = formatGroupedNumber(count, LocalLocale.current.toLanguageTag())
 
-private fun decimal(number: Double): String {
-    val tenth = (number * 10).roundToInt()
-    return "${tenth / 10}.${kotlin.math.abs(tenth % 10)}"
-}
+@Composable
+private fun decimal(number: Double): String = formatDecimalNumber(number, 1, LocalLocale.current.toLanguageTag())
+
+/** Plural forms only need the size class, so a count past Int range picks "many"/"other" like a big Int. */
+private fun Long.pluralCount(): Int = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 /** Retention: the share of E1's Trakt watchers each episode kept, then the season's fingerprint. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -453,10 +545,11 @@ private fun RetentionTile(
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             BoardKicker(eyebrow)
-            TileTitle("Retention")
+            TileTitle(stringResource(Res.string.details_stats_retention))
         }
+        val totalText = ratio?.takeIf { last != first }?.let { stringResource(Res.string.details_stats_percent, it.roundToInt().toString()) }
         AnimatedContent(
-            targetState = ratio?.takeIf { last != first }?.let { "${it.roundToInt()}%" },
+            targetState = totalText,
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
             label = "retention_total",
         ) { total ->
@@ -465,14 +558,15 @@ private fun RetentionTile(
     }
     val summary = when {
         last == null -> status
-        last == first -> "${baseline?.let(::groupedCount)} Trakt watchers on E1"
-        else -> buildString {
-            append("E${last.episode} had ${(ratio ?: 0.0).roundToInt()}% as many Trakt watchers as E1")
-            if (baseline != null && endCount != null) append(" (${groupedCount(endCount)} of ${groupedCount(baseline)})")
-            append('.')
-            drop?.let { (index, amount) ->
-                append(" Biggest drop: E${keys[index].episode} → E${keys[index + 1].episode}, ${decimal(amount)} points.")
-            }
+        last == first -> pluralStringResource(Res.plurals.details_stats_watchers_on_first, (baseline ?: 0L).pluralCount(), baseline?.let { groupedCount(it) } ?: "")
+        else -> {
+            val counts = if (baseline != null && endCount != null) {
+                " " + stringResource(Res.string.details_stats_retention_counts, groupedCount(endCount), groupedCount(baseline))
+            } else ""
+            val biggestDrop = drop?.let { (index, amount) ->
+                " " + stringResource(Res.string.details_stats_biggest_drop, keys[index].episode, keys[index + 1].episode, decimal(amount))
+            }.orEmpty()
+            stringResource(Res.string.details_stats_retention_summary, last.episode, (ratio ?: 0.0).roundToInt()) + counts + "." + biggestDrop
         }
     }
     Crossfade(summary, animationSpec = tween(200), label = "retention_summary") { TileSub(it, Modifier.heightIn(min = 36.dp)) }
@@ -526,10 +620,14 @@ private fun RetentionChart(
     selected: AudienceEpisodeKey?,
     pick: (AudienceEpisodeKey) -> Unit,
 ) {
-    EpisodeExplorer(listOf(keys), selected, pick, { key ->
+    val unavailable = stringResource(Res.string.details_stats_retention_unavailable)
+    val descriptions = keys.associateWith { key ->
         val ratio = ratios[keys.indexOf(key)]
-        ratio?.let { "${decimal(it)}% of E1 · ${stats[key]?.watchers?.let(::groupedCount)} watchers" } ?: "Retention unavailable"
-    }, modifier = Modifier.fillMaxSize()) { selectedTarget, cell, previewEpisode, hovered ->
+        val watchers = stats[key]?.watchers
+        ratio?.let { pluralStringResource(Res.plurals.details_stats_retention_cell, (watchers ?: 0L).pluralCount(), decimal(it), watchers?.let { count -> groupedCount(count) } ?: "") }
+            ?: unavailable
+    }
+    EpisodeExplorer(listOf(keys), selected, pick, { key -> descriptions[key].orEmpty() }, modifier = Modifier.fillMaxSize()) { selectedTarget, cell, previewEpisode, hovered ->
         val target = hovered ?: selectedTarget
         Column(Modifier.fillMaxWidth().weight(1f)) {
             Canvas(
@@ -587,7 +685,8 @@ private fun RetentionEpisodeAxis(
 ) {
     val style = redesignText(11.sp, color = RedesignColors.textMuted)
     val measurer = rememberTextMeasurer()
-    val labels = remember(keys) { keys.map { "E${it.episode}" } }
+    val episodePattern = stringResource(Res.string.compose_player_episode_code_episode_only)
+    val labels = remember(keys, episodePattern) { keys.map { episodePattern.replace("%1\$d", it.episode.toString()) } }
     val widths = remember(labels, style, measurer) {
         labels.map { measurer.measure(it, style = style, softWrap = false, maxLines = 1).size.width }
     }
@@ -627,12 +726,13 @@ private fun Fingerprint(
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Text(
-            "Fingerprint" + (selected?.let { " · E${it.episode}" } ?: ""),
+            selected?.let { stringResource(Res.string.details_stats_fingerprint_episode, it.episode) }
+                ?: stringResource(Res.string.details_stats_fingerprint),
             style = redesignText(19.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking),
             modifier = Modifier.weight(1f),
             maxLines = 1,
         )
-        Text("Relative to this season", style = redesignText(13.sp, color = RedesignColors.textSecondary), maxLines = 1)
+        Text(stringResource(Res.string.details_stats_relative), style = redesignText(13.sp, color = RedesignColors.textSecondary), maxLines = 1)
     }
     Spacer(Modifier.height(14.dp))
     if (keys.isEmpty()) {
@@ -652,21 +752,35 @@ private fun Fingerprint(
     }
     val values = listOf(ratings, relativeAudienceValues(rawRetention), relativeAudienceValues(rawRewatch), relativeAudienceValues(rawTalk))
     val tints = listOf(fingerprintRatingColor, retentionColor, rewatchColor, talkColor)
-    EpisodeExplorer(listOf(keys), selected, pick, { key ->
-        val i = keys.indexOf(key)
+    val noStats = stringResource(Res.string.details_stats_no_stats)
+    val descriptions = keys.indices.map { i ->
         listOfNotNull(
-            ratings[i]?.let { "Rating $it%" },
-            rawRetention[i]?.let { "Retention ${decimal(it)}% of E1" },
-            rawRewatch[i]?.let { "${decimal(it)} plays per watcher" },
-            rawTalk[i]?.let { "${groupedCount(it.toLong())} comments plus votes" },
-        ).joinToString(" · ").ifEmpty { "No stats yet" }
-    }) { target, cell, _, hovered ->
+            ratings[i]?.let { stringResource(Res.string.details_stats_cell_rating, it) },
+            rawRetention[i]?.let { stringResource(Res.string.details_stats_cell_retention, decimal(it)) },
+            rawRewatch[i]?.let { stringResource(Res.string.details_stats_cell_rewatch, decimal(it)) },
+            rawTalk[i]?.let { pluralStringResource(Res.plurals.details_stats_cell_talk, it.toLong().pluralCount(), groupedCount(it.toLong())) },
+        ).joinToString(" · ").ifEmpty { noStats }
+    }
+    val rowLabels = listOf(
+        stringResource(Res.string.details_stats_row_rating),
+        stringResource(Res.string.details_stats_row_retention),
+        stringResource(Res.string.details_stats_row_rewatch),
+        stringResource(Res.string.details_stats_row_talk),
+    )
+    EpisodeExplorer(listOf(keys), selected, pick, { key -> descriptions.getOrNull(keys.indexOf(key)).orEmpty() }) { target, cell, _, hovered ->
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(Modifier.width(70.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // As wide as the longest label (Russian "Обсуждения" needs more than English), never wrapped.
+            Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 70.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Spacer(Modifier.height(20.dp))
-                listOf("Rating", "Retention", "Rewatch", "Talk").forEach { label ->
+                rowLabels.forEach { label ->
                     Box(Modifier.height(24.dp), contentAlignment = Alignment.CenterStart) {
-                        Text(label, style = redesignText(12.sp, FontWeight.SemiBold, RedesignColors.textMuted))
+                        Text(
+                            label,
+                            style = redesignText(12.sp, FontWeight.SemiBold, RedesignColors.textMuted),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(end = 8.dp).testTag("detail_fingerprint_row_label"),
+                        )
                     }
                 }
             }
@@ -677,17 +791,18 @@ private fun Fingerprint(
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         columns.forEach { index ->
                             val key = keys[index]
-                            Column(cell(key, "E${key.episode}"), horizontalAlignment = Alignment.CenterHorizontally,
+                            val episodeLabel = episodeShort(key.episode)
+                            Column(cell(key, episodeLabel), horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-                                    Text("E${key.episode}", style = redesignText(11.5.sp, FontWeight.Bold, RedesignColors.textMuted))
+                                    Text(episodeLabel, style = redesignText(11.5.sp, FontWeight.Bold, RedesignColors.textMuted))
                                 }
                                 values.forEachIndexed { row, numbers ->
                                     val value = numbers[index]
                                     if (value == null && key in pending && row != 0) {
                                         RippleGrid(phase, 1, Modifier.width(cellWidth.dp).height(24.dp), cellWidth, index + row, cellHeight = 24)
                                     } else MetricTile(
-                                        value?.let { "$it%" } ?: "—",
+                                        value?.let { stringResource(Res.string.details_stats_percent, it.toString()) } ?: "—",
                                         value?.let { tints[row].copy(alpha = fingerprintAlpha(it)) },
                                         key == (hovered ?: target), cellWidth, 24, 11f,
                                     )
@@ -713,8 +828,8 @@ private fun RatingsTile(
     pick: (AudienceEpisodeKey) -> Unit,
     modifier: Modifier,
 ) = Column(modifier.boardTile().testTag("detail_stats_ratings").padding(horizontal = 20.dp, vertical = 18.dp)) {
-    BoardKicker("Trakt ratings out of 10")
-    TileTitle("Ratings by episode")
+    BoardKicker(stringResource(Res.string.details_stats_ratings_kicker))
+    TileTitle(stringResource(Res.string.details_stats_ratings_title))
     Spacer(Modifier.height(12.dp))
     val rows = remember(episodes) {
         episodes.keys.groupBy { it.season }.toList().sortedBy { seasonSortKey(it.first) }.map { it.second }
@@ -729,11 +844,13 @@ private fun RatingsTile(
         else TileSub(status, Modifier.heightIn(min = 60.dp))
         return@Column
     }
+    val unaired = stringResource(Res.string.details_stats_unaired)
+    val unrated = stringResource(Res.string.details_stats_unrated)
+    val outOfTen = ratings.mapValues { (_, value) -> value?.let { stringResource(Res.string.details_stats_out_of_ten, decimal(it)) } }
     EpisodeExplorer(rows, selected, pick, { key ->
         when {
-            episodes[key]?.firstAired?.take(10)?.let { it > today } == true -> "Unaired"
-            ratings[key] == null -> "Unrated"
-            else -> "${decimal(ratings.getValue(key) ?: 0.0)} out of 10"
+            episodes[key]?.firstAired?.take(10)?.let { it > today } == true -> unaired
+            else -> outOfTen[key] ?: unrated
         }
     }, modifier = Modifier.weight(1f, fill = false)) { target, cell, _, hovered ->
         val gridHeight = Modifier.weight(1f, fill = false).then(if (fill) Modifier else Modifier.heightIn(max = 392.dp))
@@ -777,7 +894,7 @@ private fun RatingsTile(
                         visibleRows.forEach { index ->
                             val season = rows[index].first().season
                             Box(Modifier.height(28.dp), contentAlignment = Alignment.CenterStart) {
-                                Text(if (season == 0) "SP" else "S$season", style = redesignText(12.sp, FontWeight.SemiBold, RedesignColors.textMuted))
+                                Text(seasonShort(season), style = redesignText(12.sp, FontWeight.SemiBold, RedesignColors.textMuted))
                             }
                         }
                     }
@@ -789,8 +906,8 @@ private fun RatingsTile(
                                     columns.forEach cells@{ column ->
                                         val key = row.getOrNull(column) ?: return@cells
                                         val rating = ratings[key]
-                                        Box(cell(key, key.toString())) {
-                                            MetricTile(rating?.let(::decimal) ?: "—", rating?.let(::audienceRatingColor), key == (hovered ?: target), 38, 28, 11.5f)
+                                        Box(cell(key, episodeCode(key))) {
+                                            MetricTile(rating?.let { decimal(it) } ?: "—", rating?.let(::audienceRatingColor), key == (hovered ?: target), 38, 28, 11.5f)
                                         }
                                     }
                                 }
@@ -809,7 +926,7 @@ private fun RatingsTile(
     val worst = rated.minByOrNull { it.value ?: 0.0 }
     if (best != null && worst != null) {
         Spacer(Modifier.height(10.dp))
-        TileSub("Best ${episodeCode(best.key)} · ${decimal(best.value ?: 0.0)}   Lowest ${episodeCode(worst.key)} · ${decimal(worst.value ?: 0.0)}")
+        TileSub(stringResource(Res.string.details_stats_best_lowest, episodeCode(best.key), decimal(best.value ?: 0.0), episodeCode(worst.key), decimal(worst.value ?: 0.0)))
     }
 }
 
@@ -824,23 +941,30 @@ private fun YouTile(meta: MetaDetails, progress: List<SeasonWatchedCount>?, modi
     val rating by remember(reference) { TrackingRatings.observe(reference) }
         .collectAsState(remember(reference) { TrackingRatings.current(reference) })
     Column(modifier.boardTile().testTag("detail_stats_you").padding(horizontal = 20.dp, vertical = 18.dp)) {
-        BoardKicker("You")
-        TileTitle("Your ${meta.name}")
+        BoardKicker(stringResource(Res.string.details_stats_you_kicker))
+        TileTitle(stringResource(Res.string.details_stats_your_title, meta.name))
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            YouStat(totals?.let { "${it.watched} of ${it.aired}" } ?: "–", "episodes watched")
-            if (minutes > 0) YouStat(formatWatchedMinutes(minutes), "watched")
+            YouStat(totals?.let { stringResource(Res.string.detail_board_progress_count, it.watched, it.aired) } ?: "–", stringResource(Res.string.details_stats_episodes_watched))
+            if (minutes > 0) YouStat(
+                formatWatchedMinutes(
+                    minutes,
+                    stringResource(Res.string.detail_facts_runtime_minutes),
+                    stringResource(Res.string.detail_facts_runtime_hours),
+                    stringResource(Res.string.details_stats_hours_minutes),
+                ), stringResource(Res.string.details_stats_time_watched))
             if (rating.isAvailable) {
                 val score = rating.rating
                 YouStat(
-                    score?.let { if (it % 1.0 == 0.0) "${it.toInt()}/10" else "${decimal(it)}/10" } ?: "Rate",
-                    if (score != null) "your rating" else "not rated yet",
+                    score?.let { stringResource(Res.string.details_stats_score, if (it % 1.0 == 0.0) it.toInt().toString() else decimal(it)) }
+                        ?: stringResource(Res.string.details_stats_rate),
+                    stringResource(if (score != null) Res.string.details_stats_your_rating else Res.string.details_stats_not_rated),
                 )
             }
         }
         rating.provider?.let { provider ->
             Spacer(Modifier.height(10.dp))
-            TileSub("Synced with ${provider.displayName}")
+            TileSub(stringResource(Res.string.details_stats_synced_with, provider.displayName))
         }
     }
 }
@@ -876,8 +1000,8 @@ private fun NextTile(next: StatsNextEpisode, state: SeriesAudienceState, modifie
             .then(if (onPlay == null) Modifier else Modifier.hoverable(interaction).clickable(interaction, indication = null, onClickLabel = upNext.actionLabel, onClick = onPlay))
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-        BoardKicker("Next for you")
-        TileTitle(listOfNotNull(episode?.let { (s, e) -> "S$s E$e" }, upNext.title).joinToString(" · "))
+        BoardKicker(stringResource(Res.string.details_stats_next_kicker))
+        TileTitle(listOfNotNull(episode?.let { (s, e) -> stringResource(Res.string.compose_player_episode_code_full, s, e) }, upNext.title).joinToString(" · "))
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             NuvioAsyncImage(
@@ -887,10 +1011,10 @@ private fun NextTile(next: StatsNextEpisode, state: SeriesAudienceState, modifie
                 contentScale = ContentScale.Crop,
             )
             Column {
-                rating?.let { NextFact("★ ${decimal(it)}", "Trakt rating") }
+                rating?.let { NextFact("★ ${decimal(it)}", stringResource(Res.string.details_stats_trakt_rating)) }
                 when {
-                    upNext.minutesLeft != null -> NextFact("${upNext.minutesLeft} min", "left to watch")
-                    upNext.runtimeMinutes != null -> NextFact("${upNext.runtimeMinutes} min", "runtime")
+                    upNext.minutesLeft != null -> NextFact(stringResource(Res.string.details_stats_minutes, upNext.minutesLeft), stringResource(Res.string.details_stats_left_to_watch))
+                    upNext.runtimeMinutes != null -> NextFact(stringResource(Res.string.details_stats_minutes, upNext.runtimeMinutes), stringResource(Res.string.details_stats_runtime))
                 }
             }
         }
@@ -978,6 +1102,8 @@ private fun EpisodeExplorer(
     ) -> Unit,
 ) {
     val onPick by rememberUpdatedState(pick)
+    val selectedState = stringResource(Res.string.details_stats_selected)
+    val previewState = stringResource(Res.string.details_stats_preview)
     var focused by remember { mutableStateOf(false) }
     var cursor by remember(rows, selected) { mutableStateOf(selected?.takeIf { key -> rows.any { key in it } } ?: rows.first().first()) }
     var hover by remember(rows) { mutableStateOf<AudienceEpisodeKey?>(null) }
@@ -1009,7 +1135,7 @@ private fun EpisodeExplorer(
             }
             .semantics {
                 contentDescription = "$preview · ${description(preview)}"
-                stateDescription = if (preview == selected) "Selected" else "Preview"
+                stateDescription = if (preview == selected) selectedState else previewState
             }
             .focusRequester(focus)
             .focusable(),

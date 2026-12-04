@@ -1603,7 +1603,7 @@
     <string name="settings_playback_auto_show_subtitles_on_rewind">Auto-Show Subtitles on Rewind</string>
     <string name="settings_playback_auto_show_subtitles_on_rewind_description">When subtitles are off or only forced subtitles are showing, show regular subtitles until playback catches up to where you rewound.</string>
     <string name="settings_playback_subtitle_use_forced">Use Forced Subtitles</string>
-    <string name="settings_playback_subtitle_use_forced_description">Prefer forced subtitles when audio matches the subtitle language; if unavailable, select nothing.</string>
+    <string name="settings_playback_subtitle_use_forced_description">Prefer forced subtitles when audio matches the subtitle language. If there are none, select nothing.</string>
     <string name="settings_playback_subtitle_vertical_offset">Vertical Offset</string>
     <string name="settings_playback_skip_intro_outro_recap">Skip Intro</string>
     <string name="settings_playback_skip_intro_outro_recap_description">Use introdb.app to detect intros and recaps.</string>
@@ -2936,7 +2936,7 @@
     <string name="settings_p2p_cache_10_gb">10 GB</string>
     <string name="settings_p2p_clear_cache_title">Clear torrent cache</string>
     <string name="settings_p2p_clear_cache_usage">%1$s currently used</string>
-    <string name="settings_p2p_clear_cache_usage_pending">Usage is measured after P2P starts; tap to clear cached torrent data</string>
+    <string name="settings_p2p_clear_cache_usage_pending">Usage is measured after P2P starts. Tap to clear cached torrent data</string>
     <string name="settings_p2p_clear_cache_clearing">Clearing inactive torrent data…</string>
     <string name="settings_p2p_clear_cache_playback_active">Stop P2P playback before clearing the cache</string>
     <string name="settings_p2p_clear_cache_done">Cleared %1$s of inactive torrent data</string>
@@ -3392,7 +3392,7 @@
     <string name="favorites_no_tracker_message">Favorites are kept by a tracker such as Trakt or WeTrakr. Connect one in Settings → Tracking to see and save them.</string>
     <string name="favorites_no_tracker_action">Open Tracking</string>
     <string name="favorites_error_title">Couldn’t load favorites</string>
-    <string name="favorites_error_message">%1$s didn’t answer. Your favorites are safe; try again in a moment.</string>
+    <string name="favorites_error_message">%1$s didn’t answer. Your favorites are safe. Try again in a moment.</string>
     <string name="favorites_retry">Retry</string>
     <string name="favorites_filtered_empty">Nothing here yet</string>
     <string name="favorites_people_unavailable">Favorite people are kept by a tracker that supports them (WeTrakr today). Connect one in Settings → Tracking.</string>

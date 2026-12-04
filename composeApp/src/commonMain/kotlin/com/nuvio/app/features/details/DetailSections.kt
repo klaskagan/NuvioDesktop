@@ -778,7 +778,7 @@ internal fun ConfiguredMetaSections(
                     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         if (boardStyle) {
                             val isSeries = meta.type == "series" || hasEpisodes
-                            val wikidataAwards = behindTheFilm?.let { summarizeAwards(it.awardsWon, it.awardsNominated) }
+                            val wikidataAwards = behindTheFilm?.let { summarizeAwards(it.awardsWon, it.awardsNominated) }?.let { awardsSummaryText(it) }
                             BoardDetailsFacts(meta = meta, isSeries = isSeries, fallbackAwards = wikidataAwards) {
                                 // Under About / More / Links and above the overview, once Wikidata has answered.
                                 AnimatedVisibility(visible = behindTheFilm?.hasTile == true, enter = fadeIn(tween(220)) + expandVertically(tween(220))) {

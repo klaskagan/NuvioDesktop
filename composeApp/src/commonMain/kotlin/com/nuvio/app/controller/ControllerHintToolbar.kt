@@ -75,9 +75,10 @@ fun ControllerHintToolbar(
     val isControllerActive by ControllerManager.isControllerActive.collectAsState()
     val screenContext by ControllerManager.screenContext.collectAsState()
     val focusedSnapshot by ControllerFocusEngine.focusedNodeSnapshot.collectAsState()
+    val labels = controllerLabels()
 
-    val hints = remember(screenContext, focusedSnapshot) {
-        buildContextHints(screenContext, focusedSnapshot)
+    val hints = remember(screenContext, focusedSnapshot, labels) {
+        buildContextHints(screenContext, focusedSnapshot, labels)
             .filter { it.glyph != XboxGlyph.A && it.glyph != XboxGlyph.DPad && it.glyph != XboxGlyph.LS }
     }
 
@@ -131,6 +132,7 @@ fun ControllerHintToolbar(
 internal fun buildContextHints(
     context: ControllerScreenContext,
     focused: ControllerFocusNodeSnapshot?,
+    labels: ControllerLabels,
 ): List<ControllerHintItem> {
     if (context.customHints != null && context.customHints.isNotEmpty()) {
         return context.customHints.filter { it.glyph != XboxGlyph.A && it.glyph != XboxGlyph.DPad && it.glyph != XboxGlyph.LS }
@@ -141,18 +143,18 @@ internal fun buildContextHints(
         context.screenType == ControllerScreenType.Modal ||
         context.screenType == ControllerScreenType.ModalOverlay
     ) {
-        val isPinModal = focused?.id?.startsWith("pin_key_") == true || context.customHints?.any { it.actionLabel == "Enter Digit" } == true
+        val isPinModal = focused?.id?.startsWith("pin_key_") == true
         if (isPinModal) {
             return listOf(
-                ControllerHintItem(XboxGlyph.X, "Delete"),
-                ControllerHintItem(XboxGlyph.B, "Cancel"),
+                ControllerHintItem(XboxGlyph.X, labels.delete),
+                ControllerHintItem(XboxGlyph.B, labels.cancel),
             )
         }
         return buildList {
             if (focused?.hasSecondaryAction == true && !focused.secondaryActionLabel.isNullOrBlank()) {
                 add(ControllerHintItem(XboxGlyph.X, focused.secondaryActionLabel))
             }
-            add(ControllerHintItem(XboxGlyph.B, context.backLabel ?: "Close"))
+            add(ControllerHintItem(XboxGlyph.B, context.backLabel ?: labels.close))
         }
     }
 
@@ -163,15 +165,15 @@ internal fun buildContextHints(
             if (focused.hasSecondaryAction && !focused.secondaryActionLabel.isNullOrBlank()) {
                 add(ControllerHintItem(XboxGlyph.X, focused.secondaryActionLabel))
             }
-            add(ControllerHintItem(XboxGlyph.B, if (keyboardOpen) "Close Keyboard" else (context.backLabel ?: "Home")))
+            add(ControllerHintItem(XboxGlyph.B, if (keyboardOpen) labels.closeKeyboard else (context.backLabel ?: labels.home)))
         }
     }
 
     // 3. Navigation Zone (Sidebar / TopBar)
     if (focused?.zone == ControllerFocusZone.Navigation) {
         return listOf(
-            ControllerHintItem(XboxGlyph.LB_RB, "Tabs"),
-            ControllerHintItem(XboxGlyph.B, "Content"),
+            ControllerHintItem(XboxGlyph.LB_RB, labels.tabs),
+            ControllerHintItem(XboxGlyph.B, labels.content),
         )
     }
 
@@ -182,49 +184,49 @@ internal fun buildContextHints(
     return when (context.screenType) {
         ControllerScreenType.ProfileSelection -> buildList {
             if (xLabel != null) add(ControllerHintItem(XboxGlyph.X, xLabel))
-            if (context.canNavigateBack) add(ControllerHintItem(XboxGlyph.B, "Back"))
+            if (context.canNavigateBack) add(ControllerHintItem(XboxGlyph.B, labels.back))
         }
 
         ControllerScreenType.Home -> buildList {
             if (xLabel != null) {
                 add(ControllerHintItem(XboxGlyph.X, xLabel))
             }
-            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: "Search"))
-            add(ControllerHintItem(XboxGlyph.LB_RB, "Tabs"))
-            add(ControllerHintItem(XboxGlyph.Menu, "Navigation"))
+            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: labels.search))
+            add(ControllerHintItem(XboxGlyph.LB_RB, labels.tabs))
+            add(ControllerHintItem(XboxGlyph.Menu, labels.navigation))
         }
 
         ControllerScreenType.Search -> buildList {
-            add(ControllerHintItem(XboxGlyph.X, xLabel ?: "Clear Search"))
-            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: "Focus Search"))
-            add(ControllerHintItem(XboxGlyph.LB_RB, "Tabs"))
-            add(ControllerHintItem(XboxGlyph.Menu, "Navigation"))
-            add(ControllerHintItem(XboxGlyph.B, "Back"))
+            add(ControllerHintItem(XboxGlyph.X, xLabel ?: labels.clearSearch))
+            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: labels.focusSearch))
+            add(ControllerHintItem(XboxGlyph.LB_RB, labels.tabs))
+            add(ControllerHintItem(XboxGlyph.Menu, labels.navigation))
+            add(ControllerHintItem(XboxGlyph.B, labels.back))
         }
 
         ControllerScreenType.Library -> buildList {
             if (xLabel != null) {
                 add(ControllerHintItem(XboxGlyph.X, xLabel))
             }
-            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: "Search"))
-            add(ControllerHintItem(XboxGlyph.LB_RB, context.seasonsOrTabsLabel ?: "Tabs"))
-            add(ControllerHintItem(XboxGlyph.Menu, "Navigation"))
+            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: labels.search))
+            add(ControllerHintItem(XboxGlyph.LB_RB, context.seasonsOrTabsLabel ?: labels.tabs))
+            add(ControllerHintItem(XboxGlyph.Menu, labels.navigation))
         }
 
         ControllerScreenType.Settings -> buildList {
             if (xLabel != null) add(ControllerHintItem(XboxGlyph.X, xLabel))
-            add(ControllerHintItem(XboxGlyph.LB_RB, "Tabs"))
-            add(ControllerHintItem(XboxGlyph.Menu, "Navigation"))
-            add(ControllerHintItem(XboxGlyph.B, if (context.canNavigateBack) "Back" else "Menu"))
+            add(ControllerHintItem(XboxGlyph.LB_RB, labels.tabs))
+            add(ControllerHintItem(XboxGlyph.Menu, labels.navigation))
+            add(ControllerHintItem(XboxGlyph.B, if (context.canNavigateBack) labels.back else labels.menu))
         }
 
         ControllerScreenType.Catalog -> buildList {
             if (xLabel != null) add(ControllerHintItem(XboxGlyph.X, xLabel))
             if (context.hasSeasonsOrTabs) {
-                add(ControllerHintItem(XboxGlyph.LB_RB, context.seasonsOrTabsLabel ?: "Switch Folder"))
+                add(ControllerHintItem(XboxGlyph.LB_RB, context.seasonsOrTabsLabel ?: labels.switchFolder))
             }
-            add(ControllerHintItem(XboxGlyph.Menu, "Navigation"))
-            add(ControllerHintItem(XboxGlyph.B, "Back"))
+            add(ControllerHintItem(XboxGlyph.Menu, labels.navigation))
+            add(ControllerHintItem(XboxGlyph.B, labels.back))
         }
 
         ControllerScreenType.Details -> buildList {
@@ -235,31 +237,31 @@ internal fun buildContextHints(
                 add(ControllerHintItem(XboxGlyph.Y, yLabel))
             }
             if (context.hasSeasonsOrTabs) {
-                add(ControllerHintItem(XboxGlyph.LB_RB, context.seasonsOrTabsLabel ?: "Season"))
+                add(ControllerHintItem(XboxGlyph.LB_RB, context.seasonsOrTabsLabel ?: labels.season))
             }
-            add(ControllerHintItem(XboxGlyph.B, "Back"))
+            add(ControllerHintItem(XboxGlyph.B, labels.back))
         }
 
         ControllerScreenType.Streams -> buildList {
-            add(ControllerHintItem(XboxGlyph.X, xLabel ?: "Options"))
-            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: "Reload"))
+            add(ControllerHintItem(XboxGlyph.X, xLabel ?: labels.options))
+            add(ControllerHintItem(XboxGlyph.Y, yLabel ?: labels.reload))
             if (context.hasSeasonsOrTabs) {
-                add(ControllerHintItem(XboxGlyph.LB_RB, "Addon Filter"))
+                add(ControllerHintItem(XboxGlyph.LB_RB, labels.addonFilter))
             }
-            add(ControllerHintItem(XboxGlyph.B, "Back"))
+            add(ControllerHintItem(XboxGlyph.B, labels.back))
         }
 
         ControllerScreenType.Player -> listOf(
-            ControllerHintItem(XboxGlyph.LB_RB, "Seek 10s"),
-            ControllerHintItem(XboxGlyph.X, "Audio"),
-            ControllerHintItem(XboxGlyph.Y, "Subtitles"),
-            ControllerHintItem(XboxGlyph.Menu, "Episodes / Info"),
-            ControllerHintItem(XboxGlyph.B, "Back"),
+            ControllerHintItem(XboxGlyph.LB_RB, labels.seek),
+            ControllerHintItem(XboxGlyph.X, labels.audio),
+            ControllerHintItem(XboxGlyph.Y, labels.subtitles),
+            ControllerHintItem(XboxGlyph.Menu, labels.episodesInfo),
+            ControllerHintItem(XboxGlyph.B, labels.back),
         )
 
         ControllerScreenType.Modal,
         ControllerScreenType.ModalOverlay -> listOf(
-            ControllerHintItem(XboxGlyph.B, "Close"),
+            ControllerHintItem(XboxGlyph.B, labels.close),
         )
     }
 }

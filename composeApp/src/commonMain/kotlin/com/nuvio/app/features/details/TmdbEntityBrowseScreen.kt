@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -488,11 +489,7 @@ private fun EntityIdentitySidebar(
                 if (catalogueCount > 0) {
                     EntitySidebarFact(
                         label = stringResource(Res.string.entity_browse_catalogue),
-                        value = if (catalogueCount == 1) {
-                            stringResource(Res.string.entity_browse_title_count_one, catalogueCount)
-                        } else {
-                            stringResource(Res.string.entity_browse_title_count_other, catalogueCount)
-                        },
+                        value = pluralStringResource(Res.plurals.entity_browse_title_count, catalogueCount, catalogueCount),
                     )
                 }
             }

@@ -48,9 +48,9 @@ class BehindTheFilmParserTest {
             "Academy Award for Best Writing, Original Screenplay", "Black Reel Award for Best Screenplay, Adapted or Original",
             "Hugo Award for Best Dramatic Presentation, Long Form",
         )
-        assertEquals("4 Oscars · 3 Black Reel Awards · 1 other win · 1 nomination", summarizeAwards(sinners, listOf("FIPRESCI Grand Prix")))
-        assertEquals("1 Primetime Emmy · 1 nomination", summarizeAwards(listOf("Primetime Emmy Award for Outstanding Main Title Design"), listOf("Golden Globe Award for Best Television Series – Drama")))
-        assertEquals("2 nominations", summarizeAwards(emptyList(), listOf("A", "B")))
+        assertEquals(AwardsSummary(listOf("Oscar" to 4, "Black Reel Award" to 3), otherWins = 1, nominations = 1), summarizeAwards(sinners, listOf("FIPRESCI Grand Prix")))
+        assertEquals(AwardsSummary(listOf("Primetime Emmy" to 1), otherWins = 0, nominations = 1), summarizeAwards(listOf("Primetime Emmy Award for Outstanding Main Title Design"), listOf("Golden Globe Award for Best Television Series – Drama")))
+        assertEquals(AwardsSummary(emptyList(), otherWins = 0, nominations = 2), summarizeAwards(emptyList(), listOf("A", "B")))
         assertNull(summarizeAwards(emptyList(), emptyList()))
     }
 

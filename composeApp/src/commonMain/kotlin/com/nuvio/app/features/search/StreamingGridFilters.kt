@@ -1,5 +1,32 @@
 package com.nuvio.app.features.search
 
+import nuvio.composeapp.generated.resources.tmdb_genre_action
+import nuvio.composeapp.generated.resources.tmdb_genre_adventure
+import nuvio.composeapp.generated.resources.tmdb_genre_animation
+import nuvio.composeapp.generated.resources.tmdb_genre_comedy
+import nuvio.composeapp.generated.resources.tmdb_genre_crime
+import nuvio.composeapp.generated.resources.tmdb_genre_documentary
+import nuvio.composeapp.generated.resources.tmdb_genre_drama
+import nuvio.composeapp.generated.resources.tmdb_genre_family
+import nuvio.composeapp.generated.resources.tmdb_genre_fantasy
+import nuvio.composeapp.generated.resources.tmdb_genre_history
+import nuvio.composeapp.generated.resources.tmdb_genre_horror
+import nuvio.composeapp.generated.resources.tmdb_genre_music
+import nuvio.composeapp.generated.resources.tmdb_genre_mystery
+import nuvio.composeapp.generated.resources.tmdb_genre_romance
+import nuvio.composeapp.generated.resources.tmdb_genre_science_fiction
+import nuvio.composeapp.generated.resources.tmdb_genre_tv_movie
+import nuvio.composeapp.generated.resources.tmdb_genre_thriller
+import nuvio.composeapp.generated.resources.tmdb_genre_war
+import nuvio.composeapp.generated.resources.tmdb_genre_western
+import nuvio.composeapp.generated.resources.tmdb_genre_action_adventure
+import nuvio.composeapp.generated.resources.tmdb_genre_kids
+import nuvio.composeapp.generated.resources.tmdb_genre_news
+import nuvio.composeapp.generated.resources.tmdb_genre_reality
+import nuvio.composeapp.generated.resources.tmdb_genre_sci_fi_fantasy
+import nuvio.composeapp.generated.resources.tmdb_genre_soap
+import nuvio.composeapp.generated.resources.tmdb_genre_talk
+import nuvio.composeapp.generated.resources.tmdb_genre_war_politics
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
@@ -159,9 +186,9 @@ internal fun decadeOf(year: Int): Int = year / 10 * 10
  * Genres on the loaded titles, named from TMDB's fixed genre list, A–Z: the list stays in place
  * while more pages load under an open menu (most-common-first reordered it as you looked).
  */
-internal fun gridGenreOptions(items: List<MetaPreview>): List<Pair<Int, String>> =
+internal fun gridGenreOptions(items: List<MetaPreview>, genreNames: Map<Int, String>): List<Pair<Int, String>> =
     items.flatMap { it.tmdbGenreIds }.distinct()
-        .mapNotNull { id -> tmdbGenreName(id)?.let { id to it } }
+        .mapNotNull { id -> genreNames[id]?.let { id to it } }
         .distinctBy { it.second }
         .sortedBy { it.second.lowercase() }
 
@@ -171,37 +198,40 @@ internal fun gridDecadeOptions(items: List<MetaPreview>): List<Int> =
 
 internal val GridRatingOptions = listOf(9, 8, 7, 6, 5)
 
-/** TMDB's movie and TV genre ids (both lists; the ids never change). */
-internal fun tmdbGenreName(id: Int): String? = when (id) {
-    28 -> "Action"
-    12 -> "Adventure"
-    16 -> "Animation"
-    35 -> "Comedy"
-    80 -> "Crime"
-    99 -> "Documentary"
-    18 -> "Drama"
-    10751 -> "Family"
-    14 -> "Fantasy"
-    36 -> "History"
-    27 -> "Horror"
-    10402 -> "Music"
-    9648 -> "Mystery"
-    10749 -> "Romance"
-    878 -> "Science Fiction"
-    10770 -> "TV Movie"
-    53 -> "Thriller"
-    10752 -> "War"
-    37 -> "Western"
-    10759 -> "Action & Adventure"
-    10762 -> "Kids"
-    10763 -> "News"
-    10764 -> "Reality"
-    10765 -> "Sci-Fi & Fantasy"
-    10766 -> "Soap"
-    10767 -> "Talk"
-    10768 -> "War & Politics"
-    else -> null
-}
+/** TMDB's movie and TV genre ids (both lists, the ids never change) with their names. */
+internal val TmdbGenres: List<Pair<Int, StringResource>> = listOf(
+    28 to Res.string.tmdb_genre_action,
+    12 to Res.string.tmdb_genre_adventure,
+    16 to Res.string.tmdb_genre_animation,
+    35 to Res.string.tmdb_genre_comedy,
+    80 to Res.string.tmdb_genre_crime,
+    99 to Res.string.tmdb_genre_documentary,
+    18 to Res.string.tmdb_genre_drama,
+    10751 to Res.string.tmdb_genre_family,
+    14 to Res.string.tmdb_genre_fantasy,
+    36 to Res.string.tmdb_genre_history,
+    27 to Res.string.tmdb_genre_horror,
+    10402 to Res.string.tmdb_genre_music,
+    9648 to Res.string.tmdb_genre_mystery,
+    10749 to Res.string.tmdb_genre_romance,
+    878 to Res.string.tmdb_genre_science_fiction,
+    10770 to Res.string.tmdb_genre_tv_movie,
+    53 to Res.string.tmdb_genre_thriller,
+    10752 to Res.string.tmdb_genre_war,
+    37 to Res.string.tmdb_genre_western,
+    10759 to Res.string.tmdb_genre_action_adventure,
+    10762 to Res.string.tmdb_genre_kids,
+    10763 to Res.string.tmdb_genre_news,
+    10764 to Res.string.tmdb_genre_reality,
+    10765 to Res.string.tmdb_genre_sci_fi_fantasy,
+    10766 to Res.string.tmdb_genre_soap,
+    10767 to Res.string.tmdb_genre_talk,
+    10768 to Res.string.tmdb_genre_war_politics,
+)
+
+/** The genre names in the app's language, resolved once in composition. */
+@Composable
+internal fun rememberTmdbGenreNames(): Map<Int, String> = TmdbGenres.associate { (id, res) -> id to stringResource(res) }
 
 /** One choice in a filter menu; [selected] draws its tick. */
 internal class GridMenuOption(val label: String, val selected: Boolean, val onClick: () -> Unit)
@@ -328,7 +358,8 @@ internal fun StreamingGridMenus(
             options = GridSort.entries.map { sort -> GridMenuOption(stringResource(sort.label), filters.sort == sort) { onChange(filters.copy(sort = sort)) } },
             tag = "grid_menu_sort",
         )
-        val genres = remember(items) { gridGenreOptions(items) }
+        val genreNames = rememberTmdbGenreNames()
+        val genres = remember(items, genreNames) { gridGenreOptions(items, genreNames) }
         GridFilterMenu(
             name = stringResource(Res.string.seasonal_genre_filter),
             badge = filters.genres.size,

@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.userMessage
 import com.nuvio.app.features.wetrakr.rememberWeTrakrDropConfirmation
 import com.nuvio.app.features.wetrakr.weTrakrDropAction
 import com.nuvio.app.features.wetrakr.weTrakrDropReference
@@ -2512,7 +2513,7 @@ internal fun MainAppContent(
                                                     },
                                                     onFailure = { error ->
                                                         NuvioToastController.show(
-                                                            error.message ?: trackingListsUpdateFailedMessage,
+                                                            error.userMessage() ?: trackingListsUpdateFailedMessage,
                                                         )
                                                     },
                                                 )
@@ -2543,7 +2544,7 @@ internal fun MainAppContent(
                                                         tab.key to (snapshot[tab.key] == true)
                                                     }
                                                 }.onFailure { error ->
-                                                    pickerError = error.message ?: getString(Res.string.trakt_lists_load_failed)
+                                                    pickerError = error.userMessage() ?: getString(Res.string.trakt_lists_load_failed)
                                                 }
                                                 pickerPending = false
                                             }
@@ -2845,7 +2846,7 @@ internal fun MainAppContent(
                                         retry = applyMembership,
                                         onApplied = completeMembershipUpdate,
                                         onFailure = { error ->
-                                            pickerError = error.message ?: trackingListsUpdateFailedMessage
+                                            pickerError = error.userMessage() ?: trackingListsUpdateFailedMessage
                                         },
                                     )
                                 } else {
@@ -2853,7 +2854,7 @@ internal fun MainAppContent(
                                 }
                             },
                             onFailure = { error ->
-                                pickerError = error.message ?: trackingListsUpdateFailedMessage
+                                pickerError = error.userMessage() ?: trackingListsUpdateFailedMessage
                             },
                         )
                         pickerPending = false

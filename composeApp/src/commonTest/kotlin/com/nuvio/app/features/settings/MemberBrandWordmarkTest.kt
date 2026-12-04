@@ -2,6 +2,9 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.features.membership.MemberTier
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.community_membership_tier_supporter
+import nuvio.composeapp.generated.resources.member_badge_supporter_plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -10,7 +13,7 @@ class MemberBrandWordmarkTest {
     fun supporterBadgeMatchesWebsiteWarmGradient() {
         val style = MemberTier.SUPPORTER.badgeStyle()
 
-        assertEquals("Supporter", style.label)
+        assertEquals(Res.string.community_membership_tier_supporter, style.label)
         assertEquals(
             listOf(
                 0f to Color(0xFFD4843D),
@@ -25,7 +28,7 @@ class MemberBrandWordmarkTest {
     fun supporterPlusBadgeMatchesWebsiteCoolGradient() {
         val style = MemberTier.SUPPORTER_PLUS.badgeStyle()
 
-        assertEquals("Supporter+", style.label)
+        assertEquals(Res.string.member_badge_supporter_plus, style.label)
         assertEquals(
             listOf(
                 0f to Color(0xFF91A8FF),

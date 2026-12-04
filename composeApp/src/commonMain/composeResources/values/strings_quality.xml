@@ -1,4 +1,13 @@
 <resources>
     <string name="player_quality_title">Quality</string>
     <string name="player_quality_playing">Playing {quality}</string>
+    <string name="player_quality_none_torrent">No quick qualities available. Choose a stream in Sources.</string>
+    <string name="player_quality_sources_loading">Sources are loading…</string>
+    <string name="player_quality_none_alternative">No alternative resolutions available</string>
+    <string name="player_quality_switching">Switching to %1$s…</string>
+    <string name="player_quality_loading_background">Loading %1$s in the background…</string>
+    <string name="player_quality_buffer_failed">Could not buffer the new quality. Current stream kept.</string>
+    <string name="player_quality_switch_failed">Quality switch failed. Previous source restored. Choose a resolution to retry.</string>
+    <string name="player_quality_restore_failed">Could not restore playback. Use Sources or retry playback.</string>
+    <string name="player_quality_requires_download">Requires download. Choose a release in Sources.</string>
 </resources>

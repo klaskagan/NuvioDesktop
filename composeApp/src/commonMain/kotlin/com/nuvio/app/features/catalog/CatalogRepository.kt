@@ -1,5 +1,7 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.core.i18n.userError
+import com.nuvio.app.core.i18n.userMessage
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.collection.CollectionRepository
@@ -119,7 +121,7 @@ object CatalogRepository {
             } catch (error: Exception) {
                 if (activeRequest != request) return@launch
                 _uiState.value = CatalogUiState(
-                    errorMessage = error.serverMessage() ?: error.message ?: getString(Res.string.catalog_load_failed),
+                    errorMessage = error.serverMessage() ?: error.userMessage() ?: getString(Res.string.catalog_load_failed),
                 )
             }
         }
@@ -185,7 +187,7 @@ object CatalogRepository {
                         items = if (reset) emptyList() else current.items,
                         isLoading = false,
                         nextSkip = null,
-                        errorMessage = error.serverMessage() ?: error.message ?: getString(Res.string.catalog_load_failed),
+                        errorMessage = error.serverMessage() ?: error.userMessage() ?: getString(Res.string.catalog_load_failed),
                     )
                 },
             )
@@ -219,7 +221,7 @@ internal suspend fun fetchCatalogTargetPage(
         page = skip.takeIf { it > 0 } ?: 1,
     )
     is CatalogTarget.Server -> ServerCatalog.page(target, skip = skip)
-    is CatalogTarget.Library -> error(getString(Res.string.catalog_load_failed))
+    is CatalogTarget.Library -> userError(getString(Res.string.catalog_load_failed))
 }
 
 internal fun CatalogPage.withUnreleasedFilter(hideUnreleasedContent: Boolean): CatalogPage {
@@ -244,15 +246,15 @@ private suspend fun fetchCollectionSourcePage(
     skip: Int,
     forceRefresh: Boolean,
 ): CatalogPage {
-    val source = resolveCollectionSource(target) ?: error(getString(Res.string.catalog_load_failed))
+    val source = resolveCollectionSource(target) ?: userError(getString(Res.string.catalog_load_failed))
 
     return when {
         source.isTmdb -> TmdbCollectionSourceResolver.resolve(source = source, page = skip.coerceAtLeast(1))
         source.isTrakt -> TraktPublicListSourceResolver.resolve(source = source, page = skip.coerceAtLeast(1))
         else -> {
-            val catalogSource = source.addonCatalogSource() ?: error(getString(Res.string.catalog_load_failed))
+            val catalogSource = source.addonCatalogSource() ?: userError(getString(Res.string.catalog_load_failed))
             val resolved = AddonRepository.uiState.value.addons.findCollectionCatalog(catalogSource)
-                ?: error(getString(Res.string.catalog_load_failed))
+                ?: userError(getString(Res.string.catalog_load_failed))
             fetchCatalogPage(resolved.addon.manifestUrl, catalogSource.type, catalogSource.catalogId,
                 genre = catalogSource.genre, skip = skip.takeIf { it > 0 }, forceRefresh = forceRefresh)
         }

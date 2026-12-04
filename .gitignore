@@ -41,6 +41,8 @@ scripts/*
 !scripts/desktop-ui-tests.init.gradle
 !scripts/ci-test-split.init.gradle
 !scripts/gradle-locked.sh
+!scripts/i18n/
+!scripts/i18n/check-locales.py
 !scripts/create-quality-test-fixtures.sh
 !scripts/tv-handoff/
 !scripts/tv-handoff/**
@@ -74,3 +76,5 @@ iosApp/Configuration/DeviceSigning.local.json
 # Local agent artifacts
 .codex/
 .junie/plans/
+!docs/i18n/
+!docs/i18n/glossary-ru-lt.md

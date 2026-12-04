@@ -1,5 +1,6 @@
 package com.nuvio.app.features.palette
 
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
@@ -551,8 +552,7 @@ private fun PaletteResults(
         query.trim(),
     )
     val everythingSub = when {
-        moreTitles == 1 -> stringResource(Res.string.palette_more_title_one)
-        moreTitles > 1 -> stringResource(Res.string.palette_more_titles, moreTitles)
+        moreTitles > 0 -> pluralStringResource(Res.plurals.plural_palette_more_titles, moreTitles, moreTitles)
         else -> stringResource(Res.string.palette_search_everything_sub)
     }
     LazyColumn(

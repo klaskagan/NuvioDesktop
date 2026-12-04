@@ -5,6 +5,17 @@ import com.nuvio.app.features.streams.isSelectableForPlayback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_quality_buffer_failed
+import nuvio.composeapp.generated.resources.player_quality_loading_background
+import nuvio.composeapp.generated.resources.player_quality_none_alternative
+import nuvio.composeapp.generated.resources.player_quality_none_torrent
+import nuvio.composeapp.generated.resources.player_quality_restore_failed
+import nuvio.composeapp.generated.resources.player_quality_sources_loading
+import nuvio.composeapp.generated.resources.player_quality_switch_failed
+import nuvio.composeapp.generated.resources.player_quality_switching
+import org.jetbrains.compose.resources.getString
 
 internal fun PlayerScreenRuntime.cancelPlayerQuality() {
     qualityGeneration++
@@ -28,7 +39,7 @@ internal fun PlayerScreenRuntime.discoverPlayerQuality() {
     if (qualitySwitching) return
     if (activeTorrentInfoHash != null || activeSourceAudioUrl != null) {
         qualityChoices = emptyList()
-        qualityStatus = "No quick qualities available. Choose a stream in Sources."
+        qualityStatus = localizedString(Res.string.player_quality_none_torrent)
         return
     }
     val decodedHeight = standardQualityHeight(playbackSnapshot.videoWidth, playbackSnapshot.videoHeight)
@@ -36,7 +47,7 @@ internal fun PlayerScreenRuntime.discoverPlayerQuality() {
     val prefix = "${contentType ?: parentMetaType}::$activeVideoId::$activeSeasonNumber::$activeEpisodeNumber::"
     if (sourceStreamsState.requestToken?.startsWith(prefix) != true) {
         qualityChoices = quickQualityChoices(emptyList(), current, decodedHeight)
-        qualityStatus = if (qualityChoices.isEmpty()) "Sources are loading…" else ""
+        qualityStatus = if (qualityChoices.isEmpty()) localizedString(Res.string.player_quality_sources_loading) else ""
         return
     }
     val debridEnabled = DebridSettingsRepository.uiState.value.canResolvePlayableLinks
@@ -51,7 +62,7 @@ internal fun PlayerScreenRuntime.discoverPlayerQuality() {
         currentHeight = decodedHeight,
         preferredAudioLanguages = preferredAudioLanguageTargets,
     )
-    qualityStatus = if (qualityChoices.isEmpty()) "No alternative resolutions available" else ""
+    qualityStatus = if (qualityChoices.isEmpty()) localizedString(Res.string.player_quality_none_alternative) else ""
 }
 
 private data class RuntimeQualityCheckpoint(
@@ -78,7 +89,7 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
         qualitySwitching = true
         qualityLoadingHeight = height
         qualityBusy = true
-        qualityStatus = "Switching to ${height}p…"
+        qualityStatus = getString(Res.string.player_quality_switching, "${height}p")
         var preparedChoice = choice
         var staged: BufferedPlayerQuality? = null
         var handoverCheckpoint: PlayerQualityCheckpoint? = null
@@ -99,7 +110,7 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
                 preparedChoice = if (stream != null) candidate.copy(url = stream.playableDirectUrl ?: error("Source unavailable"),
                     headers = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream = stream) else candidate
                 check(preparedChoice.url.isNotBlank())
-                qualityStatus = "Loading ${if (height == 2160) "4K" else "${height}p"} in the background…"
+                qualityStatus = getString(Res.string.player_quality_loading_background, if (height == 2160) "4K" else "${height}p")
                 staged = playerController?.prepareBufferedQuality(preparedChoice, checkpoint.playback)
                 if (generation != qualityGeneration || activeVideoId != checkpoint.videoId || qualityDisposed) throw CancellationException()
                 flushWatchProgress(if (staged == null) com.nuvio.app.features.tracking.TrackingScrobbleAction.PAUSE else com.nuvio.app.features.tracking.TrackingScrobbleAction.START)
@@ -177,10 +188,10 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
                 is QualitySwitchResult.Rejected -> qualityStatus = result.reason
                 is QualitySwitchResult.Failed -> {
                     qualityStatus = if (!qualityReplacing)
-                        "Could not buffer the new quality. Current stream kept."
+                        getString(Res.string.player_quality_buffer_failed)
                     else if (result.rollbackFailure == null)
-                        "Quality switch failed. Previous source restored; choose a resolution to retry."
-                    else "Could not restore playback. Use Sources or retry playback."
+                        getString(Res.string.player_quality_switch_failed)
+                    else getString(Res.string.player_quality_restore_failed)
                     com.nuvio.app.core.ui.NuvioToastController.show(qualityStatus)
                 }
             }

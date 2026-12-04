@@ -545,16 +545,64 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 
 Never use a semicolon in user-facing text: strings, labels, descriptions, errors,
 toasts, or design-doc copy. Split the sentence, or use a comma or "and" (owner's
-rule, 28 Nov 2026). Three existing strings still have one:
-`settings_playback_subtitle_use_forced_description`,
-`settings_p2p_clear_cache_usage_pending` and `favorites_error_message`. Fix them
-when you next touch those strings. To check, grep the `composeResources/values`
-strings for `;` outside entities.
+rule, 28 Nov 2026). `scripts/i18n/check-locales.py` fails on any `;` in the English
+strings (CI runs it), and the edit hook catches new ones.
 
 Write a percent sign as a single `%` in `composeResources` strings, never the Android
 escape `%%`: Compose resources replace only the numbered arguments and show `%%` as typed
 ("74%% watched" on the Details board, `detail_board_percent_watched`, 2 Dec 2026). Other
 existing `%%` strings are listed in the Nuvio Bugs page for that bug.
+
+### Every visible word is a string resource (Russian and Lithuanian ship complete)
+
+The app ships English, Russian and Lithuanian complete, and CI fails if either
+translation misses a key (`check-locales.py --require-complete ru,lt`). Trigger: the
+Dec 2026 localization pass found ~400 English labels typed straight into Kotlin, player
+HTML text Kotlin never saw, `exception.message` shown as UI text, and `if (n == 1)`
+plurals that are wrong in both languages.
+
+- No literal visible text in Kotlin or the player HTML. Composables use `stringResource`
+  / `pluralStringResource`. Enums and models carry a `labelRes: StringResource`.
+  State that is built outside composition holds a `UiText` (`core/i18n/UiText.kt`), and
+  the screen resolves it. Blocking code that must return a `String` uses
+  `localizedString(res, args)`. Brand and codec names stay as written.
+- Logs and exception messages stay English. Only a `UserFacingException` (or
+  `userError(getString(...))`) carries text meant for the UI. Show an error as
+  `error.userMessage() ?: getString(Res.string.<feature_fallback>)`
+  (`core/i18n/UserFacingError.kt`): `userMessage()` logs any other throwable and
+  returns null, so a server or library message never reaches the screen. Throw localized
+  text only that way: `error(getString(...))`, `check(...) { getString(...) }` or a plain
+  `IllegalStateException(getString(...))` now shows the generic fallback instead (it hid
+  Seasonal's "server-side sorting" message, caught by `SeasonalCollectionNavigationTest`).
+  Input checks that callers catch as `IllegalArgumentException` use `userArgumentError`.
+  `check-locales.py` fails on a localized message thrown any other way.
+- Counts use `<plurals>`, never `if (n == 1)`. Russian and Lithuanian need `one`, `few`,
+  `many` and `other`. Decimals and compact numbers follow the locale
+  (`formatRatingVotes` takes the localized k/M/B words and separator).
+- Lazy rows that need many labels read them once from a CompositionLocal
+  (`controller/ControllerLabels.kt`), so a scrolled-in item does no blocking load.
+- The HTML player controls get their text from Kotlin: `playerControlsUiText()` fills
+  `PlayerControlsState.uiText`, and `controls.js` applies it to `data-i18n`,
+  `data-i18n-aria`, `data-i18n-title` and `data-i18n-tip` attributes and through
+  `t(key, fallback)`. A new label in `controls.html` needs both a `player_ui_*` key and
+  the attribute. Add new player words to that map, never as a new `PlayerControlsState`
+  field: the class is at the JVM limit of 255 constructor parameter slots, and one more
+  field compiles but throws `ClassFormatError` when the class loads, failing every player
+  test (`NativePlayerControlsJsonTest` catches it).
+- New English keys go in the matching `values/strings_*.xml`. New Russian keys go in
+  the fork's `values-ru/strings_nuvio_*.xml` files, never upstream's
+  `values-ru/strings.xml`. Lithuanian mirrors the English file split in `values-lt/`.
+  `check-locales.py` counts a key as translated when it exists, so an upstream Russian
+  string that is still English (`details_runtime_*` was "%1$dh %2$dm") passes it. Since that
+  file is not edited, add a fork key the code uses instead (`runtime_*`, guarded by
+  `RuntimeFormatLocaleTest`). Codes stay Latin in every language: "S1 E2", "E1", "SP".
+- A setting that changes how metadata is built (TMDB language, its on switch, the "Use TMDB for"
+  groups) calls `MetaDetailsRepository.invalidateCachedMeta()`, never only saves: Details kept
+  its English copy until a restart (`DesktopServicesPagesTest.tmdbLanguageAndGroupChangesDropCachedDetails`).
+  Use the terms in `docs/i18n/glossary-ru-lt.md`.
+- Check: `python3 scripts/i18n/check-locales.py --require-complete ru,lt` (duplicates,
+  placeholders, `%%`, `;`, plural forms, missing keys). `--export lt --out <dir>` writes
+  the missing keys as a worklist.
 
 A redrawn input keeps the old input's privacy: API keys, tokens, PINs and passwords
 show as dots with a reveal eye, never clear text. Before replacing a field, check
