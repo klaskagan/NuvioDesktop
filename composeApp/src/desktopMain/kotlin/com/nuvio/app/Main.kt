@@ -174,6 +174,7 @@ fun main(args: Array<String>) {
             MacosAppMenuBar(
                 onCloseRequest = closeApplication,
                 onMinimizeRequest = { windowState.isMinimized = true },
+                onCommandPaletteRequest = AppKeyboardShortcuts::toggleCommandPalette,
             )
             SideEffect {
                 window.background = NuvioDesktopNativeBackground

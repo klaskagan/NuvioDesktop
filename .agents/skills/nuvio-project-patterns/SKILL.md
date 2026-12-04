@@ -615,24 +615,42 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 
 - **Source of truth:** the Command palette design, https://claude.ai/artifact/3rhoCagjMPftqFKW4oWKNL, and its
   tracker, https://claude.ai/artifact/WGi3g8emmCPTn6rAV38UpC. Sources: `~/Documents/Nuvio/design/command-palette/`
-  (`STATUS`, `NEXT_UP`, `CHANGELOG` in `gen_palette.py`; README has the publish routine).
-- **Code:** `features/palette/` (`CommandPaletteModels.kt` ranking and groups, `CommandPalette.kt` the panel and
-  keys, `CommandPaletteHost.kt` builds Go to and Settings rows). MainAppContent hosts it above the shell
-  (desktop only) and routes `PaletteTarget`s. Main.kt's ⌘K calls `AppKeyboardShortcuts.toggleCommandPalette()`;
-  it is ignored on `PlayerRoute` and the palette closes when the player opens.
-- **Never a second list:** settings rows come from `settingsSearchEntries` filtered by `desktopSettingsSearch`,
-  and rail pages from `desktopSettingsDestinations` (shared with Settings' rail).
-- **Keys:** the palette's field has focus, so the AWT key dispatcher would move focus with ↑ ↓ and take Enter
-  when keyboard navigation is on. The palette claims ↑ ↓ ← → Enter Tab ⌘⌫ through
-  `AppKeyboardShortcuts.claimModalKeys` (checked first in `PlatformKeyboardNavigation.desktop.kt`) and the
-  field's `onPreviewKeyEvent` (the path UI tests use). Esc goes through `OverlayEscapeHandler`: clear, then close.
-- **Empty field and actions (step 3):** Continue watching rows come from `HomeContinueWatchingSnapshot`, which
-  HomeScreen publishes (Home's own list, never recomputed); Resume runs MainAppContent's `openContinueWatching`.
-  Recent picks are per profile in `PaletteRecentsRepository` (bound to the profile it loaded, last 5). Recent
-  searches are Search's `SearchHistoryRepository` plus the palette's last query as the first chip. Actions run
-  the app's own handlers (profile switcher, updater, `toggleFullscreenAction`). Only Continue watching items get
-  Resume. `-Pnuvio.desktop.start=palette` opens the palette at launch.
-- **Tests:** `CommandPaletteModelsTest`, `CommandPaletteStep3ModelsTest`, `CommandPaletteTest` (no isolation needed).
+  (`STATUS`, `NEXT_UP`, `CHANGELOG` in `gen_palette.py`, README has the publish routine). Follow `nuvio-design-doc`.
+- **Code:** `composeApp/src/commonMain/kotlin/com/nuvio/app/features/palette/`: `CommandPaletteModels.kt` (scopes,
+  ranking, groups), `CommandPalette.kt` (the panel, keys, motion), `CommandPaletteHost.kt` (builds Go to, Settings,
+  Titles and Actions rows and runs the app's own handlers), `PaletteRecents.kt` (recent picks, with
+  `PalettePlatform.<platform>.kt` actuals in android/ios/desktop: any new expect needs all three), `DevStartScreen.kt`.
+  MainAppContent hosts it above the shell (desktop only) and routes `PaletteTarget`s.
+- **One ⌘K path:** Main.kt's window `onPreviewKeyEvent` calls `AppKeyboardShortcuts.toggleCommandPalette()`. The macOS
+  File menu's Command Palette… item (`DesktopAppMenuBar.kt`) shows ⌘K and calls the same function on click. The
+  handler consumes the key, so Swing skips the menu accelerator and a press toggles once.
+  `CommandPaletteMenuShortcutLiveTest` (opt-in, `NUVIO_PALETTE_MENU_LIVE_TEST=1`) checks that. Never add another
+  key listener for ⌘K. The toggle is ignored on `PlayerRoute`, and the palette closes when the player opens.
+- **Never a second list:** settings rows come from `settingsSearchEntries` filtered by `desktopSettingsSearch`, and
+  rail pages from `desktopSettingsDestinations` (shared with Settings' rail). A setting the palette can't find is
+  missing from that registry: add it there, so Settings search finds it too. Settings hits open the page.
+  Titles come from `SearchRepository.searchTitles` (Search's own search), Continue watching from
+  `HomeContinueWatchingSnapshot` (Home's list, never recomputed), recent searches from `SearchHistoryRepository`.
+- **No sliding:** every lazy row, group heading, placeholder and Search everything takes `paletteItemFade()` (a
+  140 ms fade in and out, no placement animation). Rows take their new place at once (owner, 2 Dec: sliding was
+  "too annoying"). Don't add `animateItem` placement or `AnimatedContent` slides to results.
+- **Scopes:** All, Movies, Shows, Settings. ← → switch scope only in an empty field with no row highlighted and stop
+  at All and Settings (`PaletteScope.next/previous` clamp, no wrapping). No tabs or scope label in the field: the
+  placeholder and the group heading show the scope. Movies and Shows ask only their type's catalogs, Settings sends
+  no request. `>` first means actions only. Shuffle is not in v1.
+- **Keys:** the field has focus, so the AWT key dispatcher would move focus with ↑ ↓ and take Enter when keyboard
+  navigation is on. The palette claims ↑ ↓ ← → Enter Tab ⌘⌫ through `AppKeyboardShortcuts.claimModalKeys` (checked
+  first in `PlatformKeyboardNavigation.desktop.kt`) and the field's `onPreviewKeyEvent` (the path UI tests use).
+  Esc goes through `OverlayEscapeHandler`: clear, then close. A click outside keeps the query for 10 s.
+- **Empty field and actions:** Continue watching top 3 with Resume (MainAppContent's `openContinueWatching`), recent
+  picks per profile in `PaletteRecentsRepository` (bound to the profile it loaded, last 5), recent search chips led
+  by the palette's last query. Actions run the app's own handlers (profile switcher, updater,
+  `toggleFullscreenAction`). Only Continue watching items get Resume.
+- **Review launch:** `-Pnuvio.desktop.start=palette` opens the palette at launch.
+- **Tests:** `CommandPaletteModelsTest` (ranking, scopes), `CommandPaletteStep3ModelsTest` (empty field, actions,
+  recents), `CommandPaletteTest` (the panel: keys, scopes, Esc, titles, empty field, actions), `DevStartScreenTest`, and the
+  opt-in `CommandPaletteMenuShortcutLiveTest`. Run them with
+  `scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest --tests 'com.nuvio.app.features.palette.*'`.
 
 ## Integrate state and behavior
 
