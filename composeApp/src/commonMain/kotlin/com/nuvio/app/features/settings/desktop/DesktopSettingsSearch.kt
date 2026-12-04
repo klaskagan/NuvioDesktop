@@ -57,6 +57,7 @@ import nuvio.composeapp.generated.resources.settings_search_eyebrow
 import nuvio.composeapp.generated.resources.settings_search_hand_off
 import nuvio.composeapp.generated.resources.settings_search_hand_off_again
 import nuvio.composeapp.generated.resources.settings_search_hint
+import nuvio.composeapp.generated.resources.settings_search_needs
 import nuvio.composeapp.generated.resources.settings_search_match_title
 import nuvio.composeapp.generated.resources.settings_search_match_title_both
 import nuvio.composeapp.generated.resources.settings_search_no_match_title
@@ -104,6 +105,7 @@ internal fun DesktopSettingsSearchResults(
     val handOff = stringResource(Res.string.settings_search_hand_off, quoted)
     val again = stringResource(Res.string.settings_search_hand_off_again)
     val didYouMean = stringResource(Res.string.settings_search_did_you_mean)
+    val needsPattern = stringResource(Res.string.settings_search_needs, "\u0000")
     fun crumb(destination: DesktopSettingsDestination): String =
         listOfNotNull(destination.group?.let(groupLabels::get), railTitles[destination]).joinToString(" › ")
     val crumbs = (results.groups.map { it.destination } + DesktopSettingsDestination.Addons).associateWith(::crumb)
@@ -122,7 +124,9 @@ internal fun DesktopSettingsSearchResults(
                         group.entries.forEachIndexed { index, entry ->
                             SettingsRow(
                                 title = entry.title,
-                                description = entry.description.ifBlank { entry.section }.ifBlank { null },
+                                // A row a switch hides says which switch shows it.
+                                description = entry.needs?.let { needsPattern.replace("\u0000", it) }
+                                    ?: entry.description.ifBlank { entry.section }.ifBlank { null },
                                 first = index == 0,
                                 onClick = { onOpenEntry(entry) },
                                 role = Role.Button,

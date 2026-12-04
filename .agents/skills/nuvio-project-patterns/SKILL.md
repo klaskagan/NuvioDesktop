@@ -629,6 +629,9 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 - **Never a second list:** settings rows come from `settingsSearchEntries` filtered by `desktopSettingsSearch`, and
   rail pages from `desktopSettingsDestinations` (shared with Settings' rail). A setting the palette can't find is
   missing from that registry: add it there, so Settings search finds it too. Settings hits open the page.
+  A row a desktop page shows only behind a switch (`SettingsDependentRows`) goes in `desktopHiddenRows`
+  (SettingsSearch.kt) with its switch, so both searches say "Turn on <switch> to see it" while it is off
+  (4 Dec: "Top sheen" opened a page without that row). `SettingsHiddenRowsTest` checks the keys exist.
   Titles come from `SearchRepository.searchTitles` (Search's own search), Continue watching from
   `HomeContinueWatchingSnapshot` (Home's list, never recomputed), recent searches from `SearchHistoryRepository`.
 - **No sliding:** every lazy row, group heading, placeholder and Search everything takes `paletteItemFade()` (a

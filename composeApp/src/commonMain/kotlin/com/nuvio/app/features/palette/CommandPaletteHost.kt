@@ -168,7 +168,8 @@ internal fun CommandPaletteHost(
                     switchProfileAvailable = true,
                     checkForUpdatesAvailable = AppFeaturePolicy.inAppUpdaterEnabled,
                 )
-                remember(query, entries, destinations, railTitles) {
+                val needsPattern = stringResource(Res.string.settings_search_needs, "\u0000")
+                remember(query, entries, destinations, railTitles, needsPattern) {
                     val pages = railItems.filter { paletteMatchScore(it.label, query, it.keywords) != null }
                     val rows = desktopSettingsSearch(query, entries, destinations, railTitles).groups.flatMap { group ->
                         val page = railTitles.getValue(group.destination)
@@ -182,7 +183,8 @@ internal fun CommandPaletteHost(
                                     label = entry.title,
                                     group = PaletteGroup.Settings,
                                     target = PaletteTarget.Setting(entry.target),
-                                    subtitle = crumb,
+                                    // A row a switch hides says which switch shows it.
+                                    subtitle = listOfNotNull(crumb, entry.needs?.let { needsPattern.replace("\u0000", it) }).joinToString(" · "),
                                     icon = entry.icon,
                                     keywords = entry.searchableText,
                                 )
