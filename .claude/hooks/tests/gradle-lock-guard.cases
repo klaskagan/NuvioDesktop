@@ -1,0 +1,23 @@
+deny	./gradlew :composeApp:desktopTest
+deny	cd composeApp && ../gradlew build
+deny	lockf /tmp/nuvio-gradle.lock ./gradlew :composeApp:run
+deny	nohup ./gradlew :composeApp:run > x.log 2>&1 &
+deny	sh gradlew tasks
+deny	git status && ./gradlew --stop
+deny	bash -c './gradlew build'
+deny	zsh -c "cd x && ./gradlew test"
+deny	echo "$(./gradlew -q properties)"
+deny	bash <<EOF\n./gradlew build\nEOF
+deny	cat <<'EOF' > x.md\ndoc ./gradlew\nEOF\n./gradlew build
+allow	scripts/gradle-locked.sh :composeApp:desktopTest -I scripts/desktop-ui-tests.init.gradle
+allow	grep -n gradlew .github/workflows/desktop-checks.yml
+allow	git diff -- gradlew gradlew.bat
+allow	NUVIO_RAW_GRADLE=1 ./gradlew --version
+allow	echo ok
+allow	cat > CLAUDE.md <<'EOF'\nRun ./gradlew :composeApp:run -Pnuvio.desktop.devName="x"\nEOF
+allow	python3 - <<'EOF'\np.replace('./gradlew :composeApp:run', 'x')\nEOF
+allow	git commit -q -F - <<EOF\nDocs: say ./gradlew is never run directly\nEOF
+allow	git commit -m "Docs: never run ./gradlew directly"
+allow	grep -rn './gradlew' AGENTS.md CLAUDE.md
+allow	echo 'use ./gradlew via the lock'
+allow	ls # ./gradlew is in the root

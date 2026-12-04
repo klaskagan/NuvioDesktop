@@ -20,3 +20,6 @@ Project hooks (`.claude/settings.json`, scripts in `.claude/hooks/`) enforce thr
 raw `./gradlew` is refused (use `scripts/gradle-locked.sh`), added `composeResources` strings are
 checked for `;` (English) and `%%` (all languages), and worktrees under `.claude/worktrees` get the
 main checkout's `local.properties`. Fix the rule, not the hook, when a convention changes.
+The Gradle guard ignores quoted text, heredoc bodies and comments. Add a case to
+`.claude/hooks/tests/gradle-lock-guard.cases` for any wrong call, then run
+`.claude/hooks/tests/run-gradle-lock-guard-tests.sh`.
