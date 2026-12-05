@@ -583,6 +583,12 @@ plurals that are wrong in both languages.
 - Counts use `<plurals>`, never `if (n == 1)`. Russian and Lithuanian need `one`, `few`,
   `many` and `other`. Decimals and compact numbers follow the locale
   (`formatRatingVotes` takes the localized k/M/B words and separator).
+- Placeholders carry a position: `%1$d`, never `%d`. Compose resources only fill numbered
+  ones, so the company page showed "%d названия" in every language (Dec 2026).
+  `check-locales.py` fails on a placeholder without one.
+- A text button's slot is a minimum width, with `maxLines = 1` and `softWrap = false` on
+  the label: a 64 dp slot sized for "Clear" broke "Очистить" in two (`SearchTextAction`
+  in the row grid's filter bar).
 - Lazy rows that need many labels read them once from a CompositionLocal
   (`controller/ControllerLabels.kt`), so a scrolled-in item does no blocking load.
 - The HTML player controls get their text from Kotlin: `playerControlsUiText()` fills

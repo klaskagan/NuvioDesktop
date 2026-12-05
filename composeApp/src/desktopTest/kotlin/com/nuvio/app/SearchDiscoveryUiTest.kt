@@ -204,4 +204,37 @@ class SearchDiscoveryUiTest {
         onNodeWithText("Topic: Time travel").assertDoesNotExist()
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", captures.resolve("subgenres.png"))
     }
+
+    /** With Wi-Fi off the requests hang until their connect timeout: the page must not sit on placeholders. */
+    @Test
+    fun railsThatNeverAnswerEndInTheRetryState() = runDesktopComposeUiTest {
+        val comedy = searchDiscoverySuggestions("comedy").first()
+        val session = SearchDiscoverySession().apply { select(comedy) }
+        val never = CompletableDeferred<Unit>()
+        var answers = false
+        lateinit var shelves: SearchDiscoveryShelvesUi
+        setContent {
+            CompositionLocalProvider(LocalSearchDiscoverySession provides session) {
+                shelves = rememberSearchDiscoveryShelves(
+                    selection = session.selection,
+                    active = true,
+                    hideUnplayable = false,
+                    hideUnreleased = false,
+                    loadRail = { key, _, _, _ ->
+                        if (!answers) never.await()
+                        TmdbEntityRailPageResult(listOf(MetaPreview("tmdb:${key.sort}-${key.television}", "movie", "Back online")), hasMore = false)
+                    },
+                    filterResults = { it },
+                    loadDeadlineMillis = 200,
+                )
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { shelves.failed && !shelves.loading }
+        assertEquals(true, shelves.isEmpty)
+        // "Try again" loads the page once the network answers.
+        answers = true
+        runOnIdle { shelves.retry() }
+        waitUntil(timeoutMillis = 10_000) { !shelves.loading && !shelves.failed }
+        assertEquals(false, shelves.isEmpty)
+    }
 }

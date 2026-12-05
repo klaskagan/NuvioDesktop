@@ -189,5 +189,6 @@ private fun ProductionChip(
     }
 }
 
-private val ProductionChipBackground = androidx.compose.ui.graphics.Color(0xE6F5F5F5)
+/** The light chip a company or network logo sits on: TMDB draws these logos for a light page. */
+internal val ProductionChipBackground =androidx.compose.ui.graphics.Color(0xE6F5F5F5)
 private val ProductionTextColor = androidx.compose.ui.graphics.Color(0xFF333333)

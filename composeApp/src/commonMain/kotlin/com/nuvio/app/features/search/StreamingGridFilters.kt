@@ -456,7 +456,9 @@ internal fun StreamingGridBar(
             StreamingGridMenus(filters, loadedItems, onFiltersChange)
         }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
+        // At least the English width, wider for a longer translation ("Очистить"): the menus sit
+        // before the weighted spacer, so the label's width never moves them.
+        Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
             androidx.compose.animation.AnimatedVisibility(visible = filters?.isActive == true, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
                 SearchTextAction(stringResource(Res.string.action_clear), onClick = { filters?.let { onFiltersChange(it.cleared()) } })
             }
