@@ -65,6 +65,17 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
     return true
 }
 
+/**
+ * Shows the controls once, when playback reaches the end. The engine keeps reporting the ended
+ * state, and showing them on every report fought the controls' idle timer: at the end of an
+ * episode the controls and the pause screen flickered in turn until the reports settled.
+ */
+internal fun PlayerScreenRuntime.handlePlaybackEnded(wasEnded: Boolean) {
+    if (!playbackSnapshot.isEnded) return
+    shouldPlay = false
+    if (!wasEnded) controlsVisible = !playerControlsLocked
+}
+
 internal val PlayerScreenRuntime.activePlaybackIdentity: String
     get() = activeTorrentInfoHash
         ?.let { hash -> "torrent:$hash:${activeTorrentFileIdx ?: -1}" }

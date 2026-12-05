@@ -2060,7 +2060,8 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         appendJsonField("tryNextSourceLabel", moments.tryNextSourceLabel); append(',')
         appendJsonField("tryNextSourceIndex", moments.tryNextSourceIndex.toLong()); append(',')
         appendJsonField("bufferingPercentTemplate", moments.bufferingPercentTemplate); append(',')
-        appendJsonField("rating", moments.rating)
+        appendJsonField("rating", moments.rating); append(',')
+        appendJsonField("nextEpisodeCountdown", moments.nextEpisodeCountdown.toLong())
         append('}')
         moments.secondSubtitle.let { second ->
             append(",\"secondSubtitle\":{")

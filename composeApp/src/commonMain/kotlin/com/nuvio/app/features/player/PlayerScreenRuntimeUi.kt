@@ -407,6 +407,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             tryNextSourceIndex = tryNextSource?.first ?: -1,
             bufferingPercentTemplate = stringResource(Res.string.compose_player_buffering_percent, "{percent}"),
             rating = playerMeta?.ageRating?.trim().orEmpty(),
+            nextEpisodeCountdown = nextEpisodeAutoPlayCountdown?.takeIf { nextEpisodeForControls != null } ?: 0,
             secondSubtitle = PlayerControlSecondSubtitle(
                 supported = PlayerPlatformFeatures.secondSubtitle,
                 label = stringResource(Res.string.compose_player_second_subtitle),
@@ -766,13 +767,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     playerControllerSourceUrl = surfaceSource?.sourceUrl
                 },
                 onSnapshot = { snapshot ->
+                    val wasEnded = playbackSnapshot.isEnded
                     if (!updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
                     refreshAudioTracksIfChanged()
                     if (!snapshot.isLoading) initialLoadCompleted = true
-                    if (snapshot.isEnded) {
-                        shouldPlay = false
-                        controlsVisible = !playerControlsLocked
-                    }
+                    handlePlaybackEnded(wasEnded)
                 },
                 onError = { message ->
                     if (message != null) clearRewindSubtitles()

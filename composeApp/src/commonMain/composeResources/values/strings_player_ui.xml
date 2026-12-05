@@ -32,6 +32,7 @@
     <string name="player_ui_show_subtitles_0_1_s_later">Show subtitles 0.1 s later</string>
     <string name="player_ui_back_to_audio_and_subtitles">Back to audio and subtitles</string>
     <string name="player_ui_close">Close</string>
+    <string name="player_ui_hide">Hide</string>
     <string name="player_ui_smaller">Smaller</string>
     <string name="player_ui_larger">Larger</string>
     <string name="player_ui_less_opaque">Less opaque</string>
@@ -56,4 +57,29 @@
     <string name="player_ui_track_n">Track %1$s</string>
     <string name="player_ui_loading_quality">Loading %1$s</string>
     <string name="player_ui_check_intro_times">Check the start and end times.</string>
+    <string name="player_ui_audio_title">Audio</string>
+    <string name="player_ui_addon_tag">Addon</string>
+    <string name="player_ui_loading_subtitles">Loading subtitles…</string>
+    <string name="player_ui_sync_automatically">Sync automatically</string>
+    <string name="player_ui_pick_heard_line">Pick the line you just heard</string>
+    <string name="player_ui_subtitle_sample">This is how subtitles will look.</string>
+    <string name="player_ui_subtitle_style">Subtitle style</string>
+    <string name="player_ui_size">Size</string>
+    <string name="player_ui_text_colour">Text colour</string>
+    <string name="player_ui_opacity">Opacity</string>
+    <string name="player_ui_background">Background</string>
+    <string name="player_ui_outline_colour">Outline colour</string>
+    <string name="player_ui_shadow">Shadow</string>
+    <string name="player_ui_position">Position</string>
+    <string name="player_ui_reset_to_default">Reset to default</string>
+    <string name="player_ui_subtitles">Subtitles</string>
+    <string name="player_ui_subtitle_delay">Subtitle delay</string>
+    <string name="player_ui_other_quality">Other</string>
+    <string name="player_ui_chapter">Chapter</string>
+    <string name="player_ui_up_next_for_you">Up next for you</string>
+    <string name="player_ui_tv_from_time">from {time}</string>
+    <string name="player_ui_tv_no_devices">Add a TV in Settings → Advanced → Paired TVs.</string>
+    <string name="player_ui_tv_send_to">Send to {name}</string>
+    <string name="player_ui_tv_send">Send</string>
+    <string name="player_ui_tv_resume_here">Resume here</string>
 </resources>

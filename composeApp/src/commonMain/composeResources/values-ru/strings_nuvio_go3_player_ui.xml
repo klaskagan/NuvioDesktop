@@ -51,6 +51,7 @@
     <string name="player_ui_show_subtitles_0_1_s_later">Показывать субтитры на 0,1 с позже</string>
     <string name="player_ui_back_to_audio_and_subtitles">Назад к аудио и субтитрам</string>
     <string name="player_ui_close">Закрыть</string>
+    <string name="player_ui_hide">Скрыть</string>
     <string name="player_ui_smaller">Меньше</string>
     <string name="player_ui_larger">Больше</string>
     <string name="player_ui_less_opaque">Прозрачнее</string>
@@ -99,4 +100,29 @@
     <string name="seasonal_christmas">Рождество вместе</string>
     <string name="seasonal_christmas_description">Праздничная классика для капельки новогоднего волшебства.</string>
     <string name="seasonal_next_movies">Следующие фильмы</string>
+    <string name="player_ui_audio_title">Аудио</string>
+    <string name="player_ui_addon_tag">Аддон</string>
+    <string name="player_ui_loading_subtitles">Загрузка субтитров…</string>
+    <string name="player_ui_sync_automatically">Синхронизировать автоматически</string>
+    <string name="player_ui_pick_heard_line">Выберите строку, которую только что услышали</string>
+    <string name="player_ui_subtitle_sample">Так будут выглядеть субтитры.</string>
+    <string name="player_ui_subtitle_style">Стиль субтитров</string>
+    <string name="player_ui_size">Размер</string>
+    <string name="player_ui_text_colour">Цвет текста</string>
+    <string name="player_ui_opacity">Непрозрачность</string>
+    <string name="player_ui_background">Фон</string>
+    <string name="player_ui_outline_colour">Цвет обводки</string>
+    <string name="player_ui_shadow">Тень</string>
+    <string name="player_ui_position">Положение</string>
+    <string name="player_ui_reset_to_default">Сбросить по умолчанию</string>
+    <string name="player_ui_subtitles">Субтитры</string>
+    <string name="player_ui_subtitle_delay">Задержка субтитров</string>
+    <string name="player_ui_other_quality">Другое</string>
+    <string name="player_ui_chapter">Глава</string>
+    <string name="player_ui_up_next_for_you">Далее для вас</string>
+    <string name="player_ui_tv_from_time">с {time}</string>
+    <string name="player_ui_tv_no_devices">Добавьте ТВ в Настройки → Дополнительно → Связанные ТВ.</string>
+    <string name="player_ui_tv_send_to">Отправить на {name}</string>
+    <string name="player_ui_tv_send">Отправить</string>
+    <string name="player_ui_tv_resume_here">Продолжить здесь</string>
 </resources>

@@ -19,6 +19,35 @@ import nuvio.composeapp.generated.resources.player_ui_episodes
 import nuvio.composeapp.generated.resources.player_ui_exit_fullscreen
 import nuvio.composeapp.generated.resources.player_ui_font
 import nuvio.composeapp.generated.resources.player_ui_forward_10_seconds
+import nuvio.composeapp.generated.resources.player_ui_hide
+import nuvio.composeapp.generated.resources.player_opening_step_find
+import nuvio.composeapp.generated.resources.player_opening_step_connect
+import nuvio.composeapp.generated.resources.player_opening_step_buffer
+import nuvio.composeapp.generated.resources.player_ui_audio_title
+import nuvio.composeapp.generated.resources.player_ui_addon_tag
+import nuvio.composeapp.generated.resources.player_ui_loading_subtitles
+import nuvio.composeapp.generated.resources.player_ui_sync_automatically
+import nuvio.composeapp.generated.resources.player_ui_pick_heard_line
+import nuvio.composeapp.generated.resources.player_ui_subtitle_sample
+import nuvio.composeapp.generated.resources.player_ui_subtitle_style
+import nuvio.composeapp.generated.resources.player_ui_size
+import nuvio.composeapp.generated.resources.player_ui_text_colour
+import nuvio.composeapp.generated.resources.player_ui_opacity
+import nuvio.composeapp.generated.resources.player_ui_background
+import nuvio.composeapp.generated.resources.player_ui_outline_colour
+import nuvio.composeapp.generated.resources.player_ui_shadow
+import nuvio.composeapp.generated.resources.player_ui_position
+import nuvio.composeapp.generated.resources.player_ui_reset_to_default
+import nuvio.composeapp.generated.resources.player_ui_subtitles
+import nuvio.composeapp.generated.resources.player_ui_subtitle_delay
+import nuvio.composeapp.generated.resources.player_ui_other_quality
+import nuvio.composeapp.generated.resources.player_ui_chapter
+import nuvio.composeapp.generated.resources.player_ui_up_next_for_you
+import nuvio.composeapp.generated.resources.player_ui_tv_from_time
+import nuvio.composeapp.generated.resources.player_ui_tv_no_devices
+import nuvio.composeapp.generated.resources.player_ui_tv_send_to
+import nuvio.composeapp.generated.resources.player_ui_tv_send
+import nuvio.composeapp.generated.resources.player_ui_tv_resume_here
 import nuvio.composeapp.generated.resources.player_ui_higher
 import nuvio.composeapp.generated.resources.player_ui_larger
 import nuvio.composeapp.generated.resources.player_ui_larger_shadow
@@ -100,6 +129,35 @@ internal fun playerControlsUiText(): Map<String, String> = mapOf(
     "player_ui_show_subtitles_0_1_s_later" to stringResource(Res.string.player_ui_show_subtitles_0_1_s_later),
     "player_ui_back_to_audio_and_subtitles" to stringResource(Res.string.player_ui_back_to_audio_and_subtitles),
     "player_ui_close" to stringResource(Res.string.player_ui_close),
+    "player_ui_hide" to stringResource(Res.string.player_ui_hide),
+    "player_opening_step_find" to stringResource(Res.string.player_opening_step_find),
+    "player_opening_step_connect" to stringResource(Res.string.player_opening_step_connect),
+    "player_opening_step_buffer" to stringResource(Res.string.player_opening_step_buffer),
+    "player_ui_audio_title" to stringResource(Res.string.player_ui_audio_title),
+    "player_ui_addon_tag" to stringResource(Res.string.player_ui_addon_tag),
+    "player_ui_loading_subtitles" to stringResource(Res.string.player_ui_loading_subtitles),
+    "player_ui_sync_automatically" to stringResource(Res.string.player_ui_sync_automatically),
+    "player_ui_pick_heard_line" to stringResource(Res.string.player_ui_pick_heard_line),
+    "player_ui_subtitle_sample" to stringResource(Res.string.player_ui_subtitle_sample),
+    "player_ui_subtitle_style" to stringResource(Res.string.player_ui_subtitle_style),
+    "player_ui_size" to stringResource(Res.string.player_ui_size),
+    "player_ui_text_colour" to stringResource(Res.string.player_ui_text_colour),
+    "player_ui_opacity" to stringResource(Res.string.player_ui_opacity),
+    "player_ui_background" to stringResource(Res.string.player_ui_background),
+    "player_ui_outline_colour" to stringResource(Res.string.player_ui_outline_colour),
+    "player_ui_shadow" to stringResource(Res.string.player_ui_shadow),
+    "player_ui_position" to stringResource(Res.string.player_ui_position),
+    "player_ui_reset_to_default" to stringResource(Res.string.player_ui_reset_to_default),
+    "player_ui_subtitles" to stringResource(Res.string.player_ui_subtitles),
+    "player_ui_subtitle_delay" to stringResource(Res.string.player_ui_subtitle_delay),
+    "player_ui_other_quality" to stringResource(Res.string.player_ui_other_quality),
+    "player_ui_chapter" to stringResource(Res.string.player_ui_chapter),
+    "player_ui_up_next_for_you" to stringResource(Res.string.player_ui_up_next_for_you),
+    "player_ui_tv_from_time" to stringResource(Res.string.player_ui_tv_from_time),
+    "player_ui_tv_no_devices" to stringResource(Res.string.player_ui_tv_no_devices),
+    "player_ui_tv_send_to" to stringResource(Res.string.player_ui_tv_send_to),
+    "player_ui_tv_send" to stringResource(Res.string.player_ui_tv_send),
+    "player_ui_tv_resume_here" to stringResource(Res.string.player_ui_tv_resume_here),
     "player_ui_smaller" to stringResource(Res.string.player_ui_smaller),
     "player_ui_larger" to stringResource(Res.string.player_ui_larger),
     "player_ui_less_opaque" to stringResource(Res.string.player_ui_less_opaque),

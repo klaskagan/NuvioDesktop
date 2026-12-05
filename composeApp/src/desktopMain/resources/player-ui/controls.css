@@ -5937,18 +5937,49 @@ button.tracks-step-value:disabled {
   margin: -31px;
   display: grid;
   place-items: center;
-  border: 3px solid rgba(255, 255, 255, .25);
-  border-top-color: #fff;
-  border-right-color: #fff;
   border-radius: 50%;
   background: rgba(10, 10, 12, .55);
   color: #fff;
 }
 
-.next-episode-ring svg {
+.next-episode-card.playable .next-episode-thumb {
+  cursor: pointer;
+}
+
+.next-episode-ring .next-episode-play {
   width: 24px;
   height: 24px;
   fill: currentColor;
+}
+
+/* Player design "Up next": the ring fills while the auto-play countdown runs. Without a
+   countdown (auto-play off, still finding a source) it stays a plain, even ring. */
+.next-episode-countdown {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 3;
+}
+
+.next-episode-countdown-track {
+  stroke: rgba(255, 255, 255, .25);
+}
+
+.next-episode-countdown-arc {
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+
+.next-episode-card.counting-down .next-episode-countdown-arc {
+  opacity: 1;
 }
 
 .next-episode-card .next-episode-header {

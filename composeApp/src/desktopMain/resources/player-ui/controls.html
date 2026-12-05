@@ -302,7 +302,10 @@
       <aside class="next-episode-card" id="nextEpisodeCard" aria-hidden="true" aria-labelledby="nextEpisodeHeader">
         <span class="next-episode-thumb">
           <img id="nextEpisodeThumb" alt="">
-          <span class="next-episode-ring" aria-hidden="true"><svg><use href="#icon-play"></use></svg></span>
+          <span class="next-episode-ring" aria-hidden="true">
+            <svg class="next-episode-countdown" viewBox="0 0 62 62"><circle class="next-episode-countdown-track" cx="31" cy="31" r="29.5"></circle><circle class="next-episode-countdown-arc" id="nextEpisodeCountdownArc" cx="31" cy="31" r="29.5" pathLength="1"></circle></svg>
+            <svg class="next-episode-play"><use href="#icon-play"></use></svg>
+          </span>
           <span class="next-episode-header" id="nextEpisodeHeader">Next episode</span>
         </span>
         <span class="next-episode-copy">
@@ -310,7 +313,7 @@
           <span class="next-episode-status" id="nextEpisodeStatus"></span>
           <span class="next-episode-buttons">
             <button class="pop-button primary next-episode-action" id="nextEpisodePlay" type="button"><span id="nextEpisodeAction">Play now</span></button>
-            <button class="pop-button" id="nextEpisodeHide" type="button">Hide</button>
+            <button class="pop-button" id="nextEpisodeHide" type="button" data-i18n="player_ui_hide">Hide</button>
           </span>
         </span>
       </aside>

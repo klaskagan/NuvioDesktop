@@ -1408,7 +1408,7 @@ const renderTvHandoffList = () => {
   tvHandoffPanelTitle.textContent = state.tvHandoffLabel || "Continue on TV";
   const position = formatChapterClock(Math.max(0, Number(state.positionMs) || 0));
   const what = state.episodeText || state.title || "";
-  tvHandoffContext.textContent = [what, (state.tvHandoffFromTemplate || "from {time}").replace("{time}", position)]
+  tvHandoffContext.textContent = [what, t("player_ui_tv_from_time", "from {time}").replace("{time}", position)]
     .filter(Boolean).join(" · ");
   tvHandoffDeviceList.textContent = "";
   const devices = normalizeItems(state.tvHandoffDevices);
@@ -1416,7 +1416,7 @@ const renderTvHandoffList = () => {
   if (tvHandoffPickedIndex < 0 && devices.length) tvHandoffPickedIndex = 0;
   const busy = !state.tvHandoffReady || Boolean(state.tvHandoffBusy);
   if (!devices.length) {
-    appendTracksNote(tvHandoffDeviceList, state.tvHandoffNoDevicesLabel || "Add a TV in Settings → Advanced → Paired TVs.");
+    appendTracksNote(tvHandoffDeviceList, t("player_ui_tv_no_devices", "Add a TV in Settings → Advanced → Paired TVs."));
   }
   devices.forEach((device, index) => {
     const picked = index === tvHandoffPickedIndex;
@@ -1449,10 +1449,10 @@ const renderTvHandoffList = () => {
   tvHandoffSend.hidden = !devices.length;
   tvHandoffSend.disabled = busy || !picked;
   tvHandoffSend.textContent = picked
-    ? (state.tvHandoffSendTemplate || "Send to {name}").replace("{name}", picked.name)
-    : (state.tvHandoffSendLabel || "Send");
+    ? t("player_ui_tv_send_to", "Send to {name}").replace("{name}", picked.name)
+    : t("player_ui_tv_send", "Send");
   tvHandoffResume.hidden = !state.tvHandoffCanResume;
-  tvHandoffResume.textContent = state.tvHandoffResumeLabel || "Resume here";
+  tvHandoffResume.textContent = t("player_ui_tv_resume_here", "Resume here");
   const status = String(state.tvHandoffStatus || "");
   tvHandoffStatus.textContent = status;
   tvHandoffStatus.hidden = !status;
@@ -1525,7 +1525,7 @@ const markTrackRowSelected = (container, row) => {
 
 const renderAudioTrackList = () => {
   const focusedIndex = Array.from(audioTrackList.children).indexOf(document.activeElement);
-  audioPanelTitle.textContent = state.audioTitleLabel || "Audio";
+  audioPanelTitle.textContent = t("player_ui_audio_title", "Audio");
   audioTrackList.textContent = "";
   const tracks = normalizeTracks(state.audioTracks);
   audioTrackCount.textContent = tracks.length > 1 ? `${tracks.length} tracks` : "";
@@ -1698,7 +1698,7 @@ const renderSecondSubtitlePicker = options => {
     extraClass: "compact",
     onSelect: () => selectSecondSubtitleOption(null),
   }));
-  const addonChip = state.addonTagLabel || "Addon";
+  const addonChip = t("player_ui_addon_tag", "Addon");
   const kindOrder = option => (option.kind === "builtIn" ? 0 : 1);
   subtitleLanguages().filter(language => language.key !== "__off__").forEach(language => {
     const group = options
@@ -1734,7 +1734,7 @@ const renderSecondSubtitlePicker = options => {
   });
   const hasAddon = options.some(option => option.kind === "addon");
   if (state.isLoadingAddonSubtitles) {
-    appendTracksNote(subtitleTrackList, state.loadingSubtitlesLabel || "Loading subtitles…");
+    appendTracksNote(subtitleTrackList, t("player_ui_loading_subtitles", "Loading subtitles…"));
   } else if (!hasAddon) {
     appendTracksNote(subtitleTrackList, state.fetchSubtitlesLabel || "Find addon subtitles", () => send("fetchAddonSubtitles", 0));
   }
@@ -1765,7 +1765,7 @@ const renderSubtitleSelectionRails = () => {
     extraClass: "compact",
     onSelect: event => selectSubtitleOption(null, event.currentTarget),
   }));
-  const addonChip = state.addonTagLabel || "Addon";
+  const addonChip = t("player_ui_addon_tag", "Addon");
   const kindOrder = option => (option.kind === "builtIn" ? 0 : 1);
   languages.filter(language => language.key !== "__off__").forEach(language => {
     const group = options
@@ -1796,7 +1796,7 @@ const renderSubtitleSelectionRails = () => {
   });
   const hasAddon = options.some(option => option.kind === "addon");
   if (state.isLoadingAddonSubtitles) {
-    appendTracksNote(subtitleTrackList, state.loadingSubtitlesLabel || "Loading subtitles…");
+    appendTracksNote(subtitleTrackList, t("player_ui_loading_subtitles", "Loading subtitles…"));
   } else if (!hasAddon) {
     appendTracksNote(subtitleTrackList, state.fetchSubtitlesLabel || "Find addon subtitles", () => send("fetchAddonSubtitles", 0));
   }
@@ -1861,7 +1861,7 @@ const setAutoSyncOpen = open => {
 
 const renderAutoSyncCues = () => {
   autoSyncCueList.textContent = "";
-  autoSyncLabel.textContent = state.syncAutomaticallyLabel || "Sync automatically";
+  autoSyncLabel.textContent = t("player_ui_sync_automatically", "Sync automatically");
   autoSyncReload.textContent = t("compose_player_reload", "Reload");
   autoSyncCapture.disabled = !state.hasSelectedAddonSubtitle;
   autoSyncCapture.title = state.hasSelectedAddonSubtitle ? "" : (state.selectAddonSubtitleFirstLabel || "Select an addon subtitle first");
@@ -1879,7 +1879,7 @@ const renderAutoSyncCues = () => {
   } else if (Number(state.subtitleAutoSyncCapturedPositionMs) >= 0 && cues.length === 0) {
     autoSyncStatus.textContent = state.noSubtitleLinesFoundLabel || "No subtitle lines found";
   } else {
-    autoSyncStatus.textContent = state.pickHeardLineLabel || "Pick the line you just heard";
+    autoSyncStatus.textContent = t("player_ui_pick_heard_line", "Pick the line you just heard");
   }
   cues.forEach(cue => {
     const row = document.createElement("button");
@@ -1933,14 +1933,14 @@ const renderSubtitleSample = () => {
   subtitleSample.style.setProperty("--sample-shadow", shadows.length ? shadows.join(", ") : "none");
   subtitleSample.style.setProperty("--sample-background", background.alpha > 0 ? background.css : "transparent");
   subtitleSample.style.setProperty("--sample-family", fontSampleFamily(style.fontId || "default"));
-  subtitleSampleText.textContent = state.subtitleSampleLabel || "This is how subtitles will look.";
+  subtitleSampleText.textContent = t("player_ui_subtitle_sample", "This is how subtitles will look.");
 };
 
 const renderSubtitleStylePanel = () => {
   const style = state.subtitleStyle || {};
-  subtitleStyleRailTitle.textContent = state.subtitleStyleTitleLabel || "Subtitle style";
+  subtitleStyleRailTitle.textContent = t("player_ui_subtitle_style", "Subtitle style");
   subtitleStyleOpenLabel.textContent = state.subtitleStyleTabLabel || "Style";
-  fontSizeLabel.textContent = state.sizeLabel || "Size";
+  fontSizeLabel.textContent = t("player_ui_size", "Size");
   fontSizeValue.textContent = String(Number(style.fontSizeSp) || 18);
   subtitleFontLabel.textContent = state.fontLabel || "Font";
   const activeFont = (state.subtitleFonts || []).find(font => font.id === (style.fontId || "default"));
@@ -1948,32 +1948,32 @@ const renderSubtitleStylePanel = () => {
   renderFontPicker();
   boldLabel.textContent = state.boldLabel || "Bold";
   setSwitch(boldToggle, style.bold);
-  subtitleColorLabel.textContent = state.textColourLabel || "Text colour";
-  textOpacityLabel.textContent = state.opacityLabel || "Opacity";
+  subtitleColorLabel.textContent = t("player_ui_text_colour", "Text colour");
+  textOpacityLabel.textContent = t("player_ui_opacity", "Opacity");
   textOpacityValue.textContent = `${Math.round((parseArgb(style.textColor).alpha / 255) * 100)}%`;
   renderSwatches(subtitleColorSwatches, state.subtitleColorSwatches, style.textColor, "subtitleTextColor");
   const backgroundAlpha = Math.round((parseArgb(style.backgroundColor).alpha / 255) * 100);
-  backgroundColorLabel.textContent = state.backgroundLabel || "Background";
+  backgroundColorLabel.textContent = t("player_ui_background", "Background");
   setSwitch(backgroundToggle, backgroundAlpha > 0);
   backgroundSection.classList.toggle("open", backgroundAlpha > 0);
-  backgroundOpacityLabel.textContent = state.opacityLabel || "Opacity";
+  backgroundOpacityLabel.textContent = t("player_ui_opacity", "Opacity");
   backgroundOpacityValue.textContent = `${backgroundAlpha}%`;
   renderSwatches(backgroundColorSwatches, state.subtitleColorSwatches, style.backgroundColor, "subtitleBackgroundColor");
   outlineLabel.textContent = state.outlineLabel || "Outline";
   setSwitch(outlineToggle, style.outlineEnabled);
   outlineColorSection.classList.toggle("open", Boolean(style.outlineEnabled));
-  outlineColorLabel.textContent = state.outlineColourLabel || "Outline colour";
+  outlineColorLabel.textContent = t("player_ui_outline_colour", "Outline colour");
   renderSwatches(outlineColorSwatches, state.subtitleColorSwatches, style.outlineColor, "subtitleOutlineColor");
-  shadowLabel.textContent = state.shadowTitleLabel || "Shadow";
+  shadowLabel.textContent = t("player_ui_shadow", "Shadow");
   setSwitch(shadowToggle, style.shadowEnabled);
   shadowSection.classList.toggle("open", Boolean(style.shadowEnabled));
-  shadowOpacityLabel.textContent = state.opacityLabel || "Opacity";
+  shadowOpacityLabel.textContent = t("player_ui_opacity", "Opacity");
   shadowOpacityValue.textContent = `${Number(style.shadowOpacity) || 0}%`;
-  shadowSizeLabel.textContent = state.sizeLabel || "Size";
+  shadowSizeLabel.textContent = t("player_ui_size", "Size");
   shadowSizeValue.textContent = String(Number(style.shadowSize) || 1);
-  bottomOffsetLabel.textContent = state.positionLabel || "Position";
+  bottomOffsetLabel.textContent = t("player_ui_position", "Position");
   bottomOffsetValue.textContent = String(Number(style.bottomOffset) || 0);
-  subtitleStyleReset.textContent = state.resetToDefaultLabel || "Reset to default";
+  subtitleStyleReset.textContent = t("player_ui_reset_to_default", "Reset to default");
   renderSubtitleSample();
 };
 
@@ -2068,8 +2068,8 @@ const focusTracksColumn = column => {
 };
 
 const renderSubtitleModal = () => {
-  subtitlePanelTitle.textContent = state.subtitlesTitleLabel || "Subtitles";
-  subtitleDelayLabel.textContent = state.subtitleDelaySentenceLabel || "Subtitle delay";
+  subtitlePanelTitle.textContent = t("player_ui_subtitles", "Subtitles");
+  subtitleDelayLabel.textContent = t("player_ui_subtitle_delay", "Subtitle delay");
   subtitleDelayValue.textContent = formatDelay(state.subtitleDelayMs);
   subtitleDelayReset.disabled = !(Number(state.subtitleDelayMs) || 0);
   subtitleStyleOpenLabel.textContent = state.subtitleStyleTabLabel || "Style";
@@ -2340,7 +2340,7 @@ const groupSourceEntries = items => {
   Array.from(groups.entries())
     .sort((left, right) => right[1].rank - left[1].rank)
     .forEach(([label, group]) => {
-      entries.push({ header: label || (state.otherQualityLabel || "Other") });
+      entries.push({ header: label || t("player_ui_other_quality", "Other") });
       group.items.forEach(item => entries.push({ item }));
     });
   return entries;
@@ -2854,7 +2854,7 @@ const renderChaptersModal = (modalOpened = false) => {
       top.className = "chapter-row-top";
       const name = document.createElement("span");
       name.className = "chapter-row-name";
-      name.textContent = chapter.title || `${state.chapterLabel || "Chapter"} ${index + 1}`;
+      name.textContent = chapter.title || `${t("player_ui_chapter", "Chapter")} ${index + 1}`;
       const remaining = document.createElement("span");
       remaining.className = "chapter-row-remaining";
       top.append(name, remaining);
@@ -3411,10 +3411,10 @@ const renderOpeningOverlay = suppress => {
     step.classList.toggle("done", value === "done");
     step.classList.toggle("now", value === "now");
   });
-  document.getElementById("openingStepFind").textContent = state.openingStepFindLabel || "Finding a source";
-  document.getElementById("openingStepConnect").textContent = state.openingStepConnectLabel || "Connecting";
+  document.getElementById("openingStepFind").textContent = t("player_opening_step_find", "Finding a source");
+  document.getElementById("openingStepConnect").textContent = t("player_opening_step_connect", "Connecting");
   // No percent here: the logo fill shows progress, and a growing label re-centred the row.
-  document.getElementById("openingStepBuffer").textContent = state.openingStepBufferLabel || "Buffering";
+  document.getElementById("openingStepBuffer").textContent = t("player_opening_step_buffer", "Buffering");
   // Player design: "Opening · resuming and switching sources".
   const sourceStatus = String(moments().sourceStatus || "").trim();
   const statusText = sourceStatus || messageText;
@@ -3619,7 +3619,7 @@ const renderMovieRecommendations = () => {
     });
     if (focusedKey && !movieRecommendationItems.contains(document.activeElement)) focusShortcutRoot();
   }
-  movieRecommendationLabel.textContent = state.movieRecommendationUpNextLabel || "Up next for you";
+  movieRecommendationLabel.textContent = t("player_ui_up_next_for_you", "Up next for you");
   movieRecommendationEyebrow.textContent = state.movieRecommendationLabel || "More like this";
   movieRecommendationClose.setAttribute("aria-label", state.movieRecommendationCloseLabel || "Close");
   const visible = stage > 0 && items.length > 0 && !state.isInPip && !state.lineupsActive &&
@@ -3695,7 +3695,7 @@ const renderNativePlaybackPrompts = () => {
   if (nextEpisodeHiddenFor && nextEpisodeHiddenFor !== nextEpisodeKey) nextEpisodeHiddenFor = "";
   const showNextEpisode = Boolean(state.nextEpisodeVisible) && nextEpisodeHiddenFor !== nextEpisodeKey;
   root.classList.toggle("next-episode-showing", showNextEpisode);
-  nextEpisodeHide.textContent = state.hideLabel || "Hide";
+  syncNextEpisodeCountdown(showNextEpisode ? Number(moments().nextEpisodeCountdown) || 0 : 0);
   nextEpisodePlay.disabled = !state.nextEpisodePlayable;
   const nextThumbUrl = setImageSource(nextEpisodeThumb, state.nextEpisodeThumbnail);
   const blurNextThumb = Boolean(nextThumbUrl) && Boolean(state.nextEpisodeThumbnailBlurred);
@@ -3712,6 +3712,29 @@ const renderNativePlaybackPrompts = () => {
 };
 
 let nextEpisodeHiddenFor = "";
+
+// The app sends the whole seconds left (3, 2, 1, then 0). The ring starts filling at the first
+// one and runs smoothly to full over the time left, so later ticks don't restart it.
+let nextEpisodeCountdownRunning = false;
+const syncNextEpisodeCountdown = secondsLeft => {
+  const arc = document.getElementById("nextEpisodeCountdownArc");
+  const counting = secondsLeft > 0;
+  nextEpisodeCard.classList.toggle("counting-down", counting);
+  if (!arc || counting === nextEpisodeCountdownRunning) return;
+  nextEpisodeCountdownRunning = counting;
+  if (!counting) {
+    // Freeze the arc where it is and let it fade out with the class.
+    const offset = getComputedStyle(arc).strokeDashoffset;
+    arc.style.transition = "opacity .2s ease";
+    arc.style.strokeDashoffset = offset;
+    return;
+  }
+  arc.style.transition = "none";
+  arc.style.strokeDashoffset = "1";
+  void arc.getBoundingClientRect();
+  arc.style.transition = `stroke-dashoffset ${secondsLeft}s linear, opacity .2s ease`;
+  arc.style.strokeDashoffset = "0";
+};
 
 const isOpeningOverlayActive = () =>
   Boolean(openingHeld || (!openingDoneForLoad && (!hasReceivedPlayerControls || state.showOpeningOverlay) && state.isLoading));
@@ -3956,7 +3979,7 @@ const renderChrome = () => {
   const bufferPercent = Number(bufferingInfo.percent);
   bufferingLabel.textContent = bufferPercent >= 0
     ? String(moments().bufferingPercentTemplate || "Buffering {percent} %").replace("{percent}", String(Math.round(bufferPercent)))
-    : (state.bufferingLabel || "Buffering");
+    : t("player_ui_buffering", "Buffering");
   const speedText = formatTransferSpeed(bufferingInfo.bytesPerSecond);
   // The speed line fades and collapses instead of popping; the last text stays while it fades out.
   if (speedText) bufferingDetail.textContent = speedText;
@@ -4826,7 +4849,12 @@ skipPrompt.addEventListener("click", event => {
   send("skipInterval", 0);
 });
 
-nextEpisodeCard.addEventListener("click", event => event.stopPropagation());
+// The still and its play ring are the card's main action, like Play now. Hide has its own handler.
+nextEpisodeCard.addEventListener("click", event => {
+  event.stopPropagation();
+  if (event.target.closest("#nextEpisodeHide")) return;
+  if (state.nextEpisodePlayable) send("playNextEpisode", 0);
+});
 nextEpisodePlay.addEventListener("click", event => {
   event.stopPropagation();
   if (state.nextEpisodePlayable) send("playNextEpisode", 0);

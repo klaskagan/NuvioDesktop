@@ -47,6 +47,29 @@ class PlayerScreenRuntimeStateTest {
     }
 
     @Test
+    fun endedPlaybackShowsTheControlsOnceSoTheIdleTimerCanHideThem() {
+        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, durationMs = 30_000L))
+        runtime.controlsVisible = false
+
+        fun report(snapshot: PlayerPlaybackSnapshot) {
+            val wasEnded = runtime.playbackSnapshot.isEnded
+            runtime.updatePlaybackSnapshot(snapshot)
+            runtime.handlePlaybackEnded(wasEnded)
+        }
+        val ended = PlayerPlaybackSnapshot(isLoading = false, isEnded = true, positionMs = 30_000L, durationMs = 30_000L)
+
+        report(ended)
+        assertTrue(runtime.controlsVisible)
+        assertFalse(runtime.shouldPlay)
+
+        // The page's idle timer hides them, and the engine keeps reporting the end.
+        runtime.controlsVisible = false
+        repeat(3) { report(ended) }
+        assertFalse(runtime.controlsVisible)
+    }
+
+    @Test
     fun shortErrorClipsDoNotStartOrCompleteScrobbling() = runTest {
         val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply { scope = backgroundScope }
         runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(

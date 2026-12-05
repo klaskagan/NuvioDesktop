@@ -392,6 +392,19 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   pending start. Carry the automatic-selection flag into the player so the configured fallback
   can skip the failed hash across add-ons and keep the pending resume point. Verify timeout,
   cancellation, successful startup and replacement with `PlayerP2pStartupTest`.
+- **The page owns the controls' idle timer, so Kotlin shows them only on a change.** The engine
+  repeats its snapshot, and setting `controlsVisible` on every ended snapshot fought the page's
+  `hideChrome`: at the end of an episode the controls and the pause screen flickered in turn
+  (5 Dec 2026). React to transitions (`handlePlaybackEnded(wasEnded)`), never to a repeated state.
+  Regression: `PlayerScreenRuntimeStateTest.endedPlaybackShowsTheControlsOnceSoTheIdleTimerCanHideThem`.
+- **Up next ring:** `moments.nextEpisodeCountdown` (seconds left, 0 for none) fills the SVG arc
+  once over the time left. With no countdown it is a plain even ring. A click anywhere on a playable
+  card plays the next episode (Hide excepted); it used to swallow the click, so only Play now worked.
+- **Static player words come from `uiText`:** `t("key", "English")` or `data-i18n`, with the key in
+  `playerControlsUiText()`. A `state.fooLabel || "English"` fallback that Kotlin never sends stays
+  English in every language: 29 such labels (opening steps, subtitle style, audio, TV handoff, Hide)
+  were found on 5 Dec 2026. To check, list `state.*Label || "` fields in `controls.js` that
+  `NativePlayerController` never writes.
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
   because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and

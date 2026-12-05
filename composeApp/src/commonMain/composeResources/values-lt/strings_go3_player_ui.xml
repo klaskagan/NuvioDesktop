@@ -51,6 +51,7 @@
     <string name="player_ui_show_subtitles_0_1_s_later">Rodyti subtitrus 0,1 s vėliau</string>
     <string name="player_ui_back_to_audio_and_subtitles">Atgal į garsą ir subtitrus</string>
     <string name="player_ui_close">Uždaryti</string>
+    <string name="player_ui_hide">Slėpti</string>
     <string name="player_ui_smaller">Mažiau</string>
     <string name="player_ui_larger">Daugiau</string>
     <string name="player_ui_less_opaque">Skaidriau</string>
@@ -99,4 +100,29 @@
     <string name="seasonal_christmas">Kalėdos kartu</string>
     <string name="seasonal_christmas_description">Mėgstamiausi šventiniai filmai truputėliui švenčių magijos.</string>
     <string name="seasonal_next_movies">Kiti filmai</string>
+    <string name="player_ui_audio_title">Garsas</string>
+    <string name="player_ui_addon_tag">Priedas</string>
+    <string name="player_ui_loading_subtitles">Įkeliami subtitrai…</string>
+    <string name="player_ui_sync_automatically">Sinchronizuoti automatiškai</string>
+    <string name="player_ui_pick_heard_line">Pasirinkite ką tik išgirstą eilutę</string>
+    <string name="player_ui_subtitle_sample">Taip atrodys subtitrai.</string>
+    <string name="player_ui_subtitle_style">Subtitrų stilius</string>
+    <string name="player_ui_size">Dydis</string>
+    <string name="player_ui_text_colour">Teksto spalva</string>
+    <string name="player_ui_opacity">Neskaidrumas</string>
+    <string name="player_ui_background">Fonas</string>
+    <string name="player_ui_outline_colour">Kontūro spalva</string>
+    <string name="player_ui_shadow">Šešėlis</string>
+    <string name="player_ui_position">Padėtis</string>
+    <string name="player_ui_reset_to_default">Atkurti numatytuosius</string>
+    <string name="player_ui_subtitles">Subtitrai</string>
+    <string name="player_ui_subtitle_delay">Subtitrų vėlavimas</string>
+    <string name="player_ui_other_quality">Kita</string>
+    <string name="player_ui_chapter">Skyrius</string>
+    <string name="player_ui_up_next_for_you">Toliau jums</string>
+    <string name="player_ui_tv_from_time">nuo {time}</string>
+    <string name="player_ui_tv_no_devices">Pridėkite televizorių: Nustatymai → Išplėstiniai → Susieti televizoriai.</string>
+    <string name="player_ui_tv_send_to">Siųsti į {name}</string>
+    <string name="player_ui_tv_send">Siųsti</string>
+    <string name="player_ui_tv_resume_here">Tęsti čia</string>
 </resources>

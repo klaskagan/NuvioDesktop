@@ -186,6 +186,8 @@ data class PlayerControlMoments(
     val awaitingInitialSeek: Boolean = false,
     /** Two subtitles (Audio & subtitles popover). Kept here because of the constructor limit. */
     val secondSubtitle: PlayerControlSecondSubtitle = PlayerControlSecondSubtitle(),
+    /** Seconds left before the next episode auto-plays (the Up next ring), or 0 for no countdown. */
+    val nextEpisodeCountdown: Int = 0,
 )
 
 /** Where the engine reads the second subtitle from. */
