@@ -41,6 +41,7 @@ import com.nuvio.app.features.player.skip.SkipIntroRepository
 import com.nuvio.app.features.player.skip.SkipIntervalLookup
 import com.nuvio.app.features.player.skip.autoSkipKey
 import com.nuvio.app.features.player.skip.autoSkipKeysCompletedBy
+import com.nuvio.app.features.player.skip.openingAutoSkipLanding
 import com.nuvio.app.features.player.skip.resolveSkipIntervalLookup
 import com.nuvio.app.features.player.skip.segmentCategory
 import com.nuvio.app.features.player.skip.shouldAutoSkip
@@ -739,6 +740,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         activeSkipInterval = null
         skipIntervalDismissed = false
         autoSkippedIntervalKeys.clear()
+        openingAutoSkipStartMs = 0L
         playerNotificationMessage = ""
         showNextEpisodeCard = false
         nextEpisodeCardDismissed = false
@@ -791,6 +793,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             }
             apiSkipIntervals = intervals ?: return@launch
             recomputeMergedSkipIntervals()
+            startPastOpeningAutoSkips()
         }
     }
 
@@ -879,11 +882,23 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             ) {
                 val durationMs = playbackSnapshot.durationMs
                 val rawMs = current.internalSkipAction(skipIntervals, durationMs)?.targetMs ?: return@LaunchedEffect
-                val seekPositionMs = if (durationMs > 0L) rawMs.coerceAtMost(durationMs - 1) else rawMs
-                val notification = current.autoSkipNotificationMessage(seekPositionMs)
+                // A recap that runs into the intro (or the reverse) is one jump, not two.
+                val chained = skipIntervals.openingAutoSkipLanding(
+                    positionMs = rawMs,
+                    selectedTypes = playerSettingsUiState.autoSkipSegmentTypes,
+                    durationMs = durationMs,
+                    skippedKeys = autoSkippedIntervalKeys + intervalKey,
+                )
+                val landingMs = chained?.positionMs ?: rawMs
+                val seekPositionMs = if (durationMs > 0L) landingMs.coerceAtMost(durationMs - 1) else landingMs
+                val notification = (chained?.skipped?.lastOrNull() ?: current).autoSkipNotificationMessage(seekPositionMs)
                 if (!controller.trySeekTo(seekPositionMs)) return@LaunchedEffect
                 autoSkippedIntervalKeys.add(intervalKey)
                 autoSkippedIntervals.add(current)
+                chained?.skipped?.forEach { interval ->
+                    autoSkippedIntervalKeys.add(interval.autoSkipKey())
+                    autoSkippedIntervals.add(interval)
+                }
                 scheduleProgressSyncAfterSeek()
                 publishPartyPlayback(positionMs = seekPositionMs)
                 skipIntervalDismissed = true

@@ -43,6 +43,25 @@ object SkipIntroRepository {
         return data.movieSkipIntervals().also { cache[cacheKey] = it }
     }
 
+    /**
+     * Fetches an episode's segments while its sources are still being found, so the player knows
+     * them before it loads and can start past an auto-skipped recap and intro.
+     */
+    suspend fun prefetch(videoId: String?, season: Int?, episode: Int?) {
+        val settings = PlayerSettingsRepository.uiState.value
+        if (!settings.skipIntroEnabled) return
+        if (AutoSkipSegmentType.INTRO !in settings.autoSkipSegmentTypes &&
+            AutoSkipSegmentType.RECAP !in settings.autoSkipSegmentTypes
+        ) return
+        val lookup = resolveSkipIntervalLookup(videoId, season, episode) as? SkipIntervalLookup.Imdb ?: return
+        try {
+            getSkipIntervals(lookup.imdbId, lookup.season, lookup.episode)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+        }
+    }
+
     suspend fun getSkipIntervals(
         imdbId: String?,
         season: Int,

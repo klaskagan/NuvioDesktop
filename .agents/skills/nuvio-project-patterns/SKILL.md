@@ -387,6 +387,22 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   page covers it (open, see known bugs). The logo fill only moves forward
   across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
   rest with P2P progress or mpv's buffer percent; full once mpv is ready.
+- **The two openings must load the same logo file** (NUVIO-BUG-51, 5 Dec 2026). The Compose opening
+  loads the logo with the app's image loader and the page with WebKit. TMDB keeps some logos as SVG
+  (the Russian WandaVision one), which WebKit drew and the app's loader did not, so the plain title
+  showed first and the logo crossfaded over it. TMDB serves a PNG copy at every size but `original`:
+  `buildImageUrl` asks for it (`tmdbRasterImageUrl`), and `TmdbSvgLogoInterceptor` does the same for
+  links saved earlier. Regression: `TmdbImageUrlsTest`. A title that shows text where a logo is
+  expected: check the logo's file type first.
+- **Auto-skip at the start is part of where playback starts** (5 Dec 2026). With Recap and Intro on
+  auto-skip an episode started at 0:00, jumped past the recap, played a few seconds, rebuffered and
+  jumped again. The stream screen now fetches the segments while sources are found
+  (`SkipIntroRepository.prefetch`), and when they are known before the engine loads,
+  `startPastOpeningAutoSkips` moves `activeInitialPositionMs` past them (no "Resuming from" pill,
+  `openingAutoSkipStartMs`). Known later, the usual auto-skip chains a recap and intro within 5 s of
+  each other into one jump (`openingAutoSkipLanding`). A start from 0:00 also reaches a first
+  segment marked up to 10 s in (a studio logo plays before it, From S1 E2). Never hold the load or the opening to wait
+  for segment times: the owner wants no added start time. Regression: `AutoSkipSegmentTypeTest`.
 - **Torrent startup:** metadata or route preparation can remain suspended when no peers are
   reachable. Keep the startup deadline around the engine call so cancellation releases the
   pending start. Carry the automatic-selection flag into the player so the configured fallback

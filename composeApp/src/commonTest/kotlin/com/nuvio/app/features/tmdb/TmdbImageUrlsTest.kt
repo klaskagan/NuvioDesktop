@@ -32,4 +32,30 @@ class TmdbImageUrlsTest {
     fun `null image url remains null`() {
         assertNull(originalTmdbImageUrl(null))
     }
+
+    @Test
+    fun `sized svg logo is requested as tmdb's png copy`() {
+        // The Russian WandaVision logo: the app's opening showed the plain title because it could not draw the SVG.
+        assertEquals(
+            "https://image.tmdb.org/t/p/w500/rhvf8ybj3Ni3jITvbeUDfJSQHeY.png",
+            tmdbRasterImageUrl("https://image.tmdb.org/t/p/w500/rhvf8ybj3Ni3jITvbeUDfJSQHeY.svg"),
+        )
+        assertEquals(
+            "https://image.tmdb.org/t/p/w300/logo.png?language=ru",
+            tmdbRasterImageUrl("https://image.tmdb.org/t/p/w300/logo.svg?language=ru"),
+        )
+        assertEquals("https://image.tmdb.org/t/p/w500/logo.png", buildImageUrl("/logo.svg", "w500"))
+    }
+
+    @Test
+    fun `original svg, other formats and other hosts keep their url`() {
+        // TMDB has no png copy at the original size.
+        val original = "https://image.tmdb.org/t/p/original/logo.svg"
+        val png = "https://image.tmdb.org/t/p/w500/logo.png"
+        val other = "https://example.com/t/p/w500/logo.svg"
+
+        assertEquals(original, tmdbRasterImageUrl(original))
+        assertEquals(png, tmdbRasterImageUrl(png))
+        assertEquals(other, tmdbRasterImageUrl(other))
+    }
 }

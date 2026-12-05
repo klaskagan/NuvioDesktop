@@ -90,6 +90,7 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
                     add(CustomPosterFallbackInterceptor())
                     add(PlexArtworkInterceptor())
                     add(SiloArtworkInterceptor())
+                    add(com.nuvio.app.features.tmdb.TmdbSvgLogoInterceptor())
                     addPlatformDecoders()
                     add(SvgDecoder.Factory())
                     add(

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.player.skip.openingAutoSkipLanding
 import kotlinx.coroutines.delay
 
 private const val CHAPTER_RETRIES = 8
@@ -84,4 +85,24 @@ internal fun PlayerScreenRuntime.clearChapterSkipState() {
 internal fun PlayerScreenRuntime.recomputeMergedSkipIntervals() {
     val isMovie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
     skipIntervals = mergeSkipIntervals(apiSkipIntervals, chapterSkipIntervals, isMovie = isMovie)
+}
+
+/**
+ * With auto-skip on, an episode used to start at 0:00, jump past the recap, play a few seconds
+ * and jump again past the intro. When the segments are known before the engine has loaded the
+ * source, playback starts past them instead: no jump, and nothing extra to wait for. Known later,
+ * the usual auto-skip takes over (one chained jump).
+ */
+internal fun PlayerScreenRuntime.startPastOpeningAutoSkips() {
+    if (playerController != null || initialLoadCompleted || isPartySynced) return
+    // A resume kept only as a share of the duration has no position until the source has loaded.
+    if (activeInitialPositionMs <= 0L && (activeInitialProgressFraction ?: 0f) > 0f) return
+    val landing = skipIntervals.openingAutoSkipLanding(
+        positionMs = activeInitialPositionMs.coerceAtLeast(0L),
+        selectedTypes = playerSettingsUiState.autoSkipSegmentTypes,
+    ) ?: return
+    openingAutoSkipStartMs = landing.positionMs
+    activeInitialPositionMs = landing.positionMs
+    activeInitialProgressFraction = null
+    initialSeekApplied = false
 }

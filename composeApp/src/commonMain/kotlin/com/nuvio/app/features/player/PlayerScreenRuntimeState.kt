@@ -278,6 +278,8 @@ internal class PlayerScreenRuntime(
     var activeSkipInterval by mutableStateOf<SkipInterval?>(null)
     var skipIntervalDismissed by mutableStateOf(false)
     val autoSkippedIntervalKeys = mutableSetOf<String>()
+    /** Where a start was moved to so it begins past the recap and intro; 0 for none. */
+    var openingAutoSkipStartMs by mutableStateOf(0L)
     var parentalWarnings by mutableStateOf<List<ParentalWarning>>(emptyList())
     var showParentalGuide by mutableStateOf(false)
     var parentalGuideHasShown by mutableStateOf(false)

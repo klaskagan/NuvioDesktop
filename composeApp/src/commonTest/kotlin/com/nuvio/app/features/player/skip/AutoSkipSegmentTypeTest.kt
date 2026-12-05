@@ -66,4 +66,63 @@ class AutoSkipSegmentTypeTest {
         assertEquals(listOf(credits), listOf(credits, scene).intervalsAtSeekPositions(980_000L, 930_000L))
         assertTrue(listOf(credits, scene).intervalsAtSeekPositions(980_000L, 990_000L).isEmpty())
     }
+
+    @Test
+    fun recapThatRunsIntoTheIntroIsOneLandingPastBoth() {
+        // WandaVision S1 E3: the recap ends at 0:38, the intro runs from 0:41 to 1:05.
+        val recap = SkipInterval(0.0, 38.0, "recap", "introdb")
+        val intro = SkipInterval(41.0, 65.0, "intro", "introdb")
+        val outro = SkipInterval(1_500.0, 1_800.0, "outro", "introdb")
+        val intervals = listOf(intro, outro, recap)
+        val all = AutoSkipSegmentType.entries.toSet()
+
+        assertEquals(
+            AutoSkipLanding(65_000L, listOf(recap, intro)),
+            intervals.openingAutoSkipLanding(positionMs = 0L, selectedTypes = all),
+        )
+        // After the recap's own skip to 0:38, the chain carries on through the intro.
+        assertEquals(
+            AutoSkipLanding(65_000L, listOf(intro)),
+            intervals.openingAutoSkipLanding(38_000L, all, skippedKeys = setOf(recap.autoSkipKey())),
+        )
+        assertEquals(
+            AutoSkipLanding(38_000L, listOf(recap)),
+            intervals.openingAutoSkipLanding(0L, setOf(AutoSkipSegmentType.RECAP)),
+        )
+    }
+
+    @Test
+    fun startFromZeroReachesASegmentMarkedAfterTheStudioLogo() {
+        // From S1 E2: a logo until 0:07, the recap to 1:05, the intro only at 2:40.
+        val recap = SkipInterval(7.0, 65.0, "recap", "introdb")
+        val intro = SkipInterval(160.161, 202.752, "intro", "introdb")
+        val intervals = listOf(intro, recap)
+        val all = AutoSkipSegmentType.entries.toSet()
+
+        assertEquals(AutoSkipLanding(65_000L, listOf(recap)), intervals.openingAutoSkipLanding(0L, all))
+        // A resume keeps the tighter reach: 0:01 is 6 s before the recap.
+        assertNull(intervals.openingAutoSkipLanding(1_000L, all))
+        // Later than 10 s is a scene, not a logo.
+        assertNull(listOf(SkipInterval(11.0, 65.0, "recap", "introdb")).openingAutoSkipLanding(0L, all))
+    }
+
+    @Test
+    fun openingLandingLeavesDistantAndEndSegmentsAlone() {
+        val recap = SkipInterval(0.0, 38.0, "recap", "introdb")
+        val lateIntro = SkipInterval(120.0, 180.0, "intro", "introdb")
+        val outro = SkipInterval(1_500.0, 1_800.0, "outro", "introdb")
+        val all = AutoSkipSegmentType.entries.toSet()
+
+        // The intro after a cold open is not in reach of the recap: it keeps its own skip.
+        assertEquals(
+            AutoSkipLanding(38_000L, listOf(recap)),
+            listOf(recap, lateIntro, outro).openingAutoSkipLanding(0L, all),
+        )
+        assertNull(listOf(lateIntro, outro).openingAutoSkipLanding(0L, all))
+        // A resume inside the credits never starts past them.
+        assertNull(listOf(outro).openingAutoSkipLanding(1_600_000L, all))
+        // A resume past the opening has nothing to skip.
+        assertNull(listOf(recap).openingAutoSkipLanding(40_000L, all))
+        assertNull(listOf(recap).openingAutoSkipLanding(0L, emptySet()))
+    }
 }

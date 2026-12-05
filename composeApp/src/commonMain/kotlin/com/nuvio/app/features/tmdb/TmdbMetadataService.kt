@@ -1973,7 +1973,7 @@ private fun List<MetaPerson>.dedupePeople(): List<MetaPerson> {
 
 internal fun buildImageUrl(path: String?, size: String): String? {
     val clean = path?.trim()?.takeIf(String::isNotBlank) ?: return null
-    return "https://image.tmdb.org/t/p/$size$clean"
+    return tmdbRasterImageUrl("https://image.tmdb.org/t/p/$size$clean")
 }
 
 private fun Double.formatRating(): String =

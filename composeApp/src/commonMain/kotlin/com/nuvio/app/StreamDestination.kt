@@ -159,6 +159,15 @@ internal fun StreamDestination(
         hasResolvedVideoId = true
     }
 
+    LaunchedEffect(effectiveVideoId, hasResolvedVideoId, launch.seasonNumber, launch.episodeNumber) {
+        if (!hasResolvedVideoId || launch.downloadMode) return@LaunchedEffect
+        com.nuvio.app.features.player.skip.SkipIntroRepository.prefetch(
+            effectiveVideoId,
+            launch.seasonNumber,
+            launch.episodeNumber,
+        )
+    }
+
     val playerSettings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
 
     fun p2pSentinelUrl(infoHash: String, fileIdx: Int?): String =

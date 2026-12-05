@@ -1928,6 +1928,8 @@ private fun formatStreamVideoSize(bytes: Long?): String {
  */
 private fun PlayerScreenRuntime.openingResumePositionMs(): Long {
     if (initialLoadCompleted) return 0L
+    // A start moved past the recap and intro is not a resume: no "Resuming from" pill.
+    if (activeInitialPositionMs > 0L && activeInitialPositionMs == openingAutoSkipStartMs) return 0L
     if (activeInitialPositionMs > 0L) return activeInitialPositionMs
     val fraction = activeInitialProgressFraction?.takeIf { it > 0f }?.coerceAtMost(1f) ?: return 0L
     playbackSnapshot.durationMs.takeIf { it > 0L }?.let { return (it * fraction.toDouble()).toLong() }
