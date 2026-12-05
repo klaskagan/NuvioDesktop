@@ -15,6 +15,8 @@ Add `-Pnuvio.desktop.start=<screen>` to open the changed screen at launch instea
 
 Run Gradle through `scripts/gradle-locked.sh` (shared build lock; never lock `:run` yourself).
 Run full-app desktop UI tests with `-I scripts/desktop-ui-tests.init.gradle`; the whole suite runs in parallel in one command.
+`scripts/gradle-locked.sh` adds that init script to any `desktopTest` run that lacks it, and the task fails after 40 min
+(`-Pnuvio.tests.timeoutMin`), so a hung test can't hold the shared lock.
 
 Project hooks (`.claude/settings.json`, scripts in `.claude/hooks/`) enforce three of these rules:
 raw `./gradlew` is refused (use `scripts/gradle-locked.sh`), added `composeResources` strings are

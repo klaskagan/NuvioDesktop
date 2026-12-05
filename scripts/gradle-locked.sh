@@ -20,6 +20,10 @@
 #   of waiting silently.
 # - Each holder's pid, task and checkout are written next to its slot file.
 # - Adds --max-workers=4 unless the caller passes its own.
+# - Adds -I scripts/desktop-ui-tests.init.gradle to a desktopTest run that lacks it: one JVM per
+#   test class, an isolated home, and a class that hangs past 10 minutes fails with its stacks.
+#   A plain desktopTest ran every class in one JVM, a class left plugin search paused, and the next
+#   waited forever, holding the lock for 45 minutes (2026-12-04).
 set -u
 
 LOCK=${NUVIO_GRADLE_LOCK:-/tmp/nuvio-gradle.lock}
@@ -61,6 +65,10 @@ fi
 
 args=("$@")
 case " ${args[*]} " in *" --max-workers"*) ;; *) args+=(--max-workers=4) ;; esac
+case " ${args[*]} " in
+    *"desktop-ui-tests.init.gradle"*) ;;
+    *"desktopTest"*) args=(-I scripts/desktop-ui-tests.init.gradle "${args[@]}") ;;
+esac
 
 # Seconds since a process started, from ps etime ([[dd-]hh:]mm:ss).
 elapsed_sec() {

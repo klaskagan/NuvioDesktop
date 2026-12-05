@@ -1,3 +1,4 @@
+import java.time.Duration
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -1097,6 +1098,14 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "deskt
     // Native player tests load the bridge from build/native (NativePlayerBridge.findLocalBuildLibrary).
     // Build it and its mpv runtime first, or a fresh checkout or CI runner fails them with "Missing native player resource".
     if (isMacHost) dependsOn(buildMacosPlayerBridge, prepareMacosPlayerRuntime)
+    // A hung test must not hold the shared build lock (scripts/gradle-locked.sh) for ever: the task
+    // fails after this many minutes (-Pnuvio.tests.timeoutMin=N). The per-class watchdog in
+    // desktop-ui-tests.init.gradle normally catches a hang first, with its thread stacks.
+    timeout.set(
+        Duration.ofMinutes(
+            providers.gradleProperty("nuvio.tests.timeoutMin").orNull?.toLongOrNull() ?: 40L,
+        ),
+    )
 }
 
 kotlin {

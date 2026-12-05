@@ -6,10 +6,18 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PluginRuntimeDesktopTest {
+    // Search pause is process-wide: a Streams or Player test in the same JVM can leave it on, and
+    // a paused search waits for ever (a plain desktopTest hung 45 min on 2026-12-04).
+    @BeforeTest
+    fun resumeSearch() {
+        PluginRuntime.setSearchPaused(false)
+    }
+
     @Test
     fun `desktop runtime executes scraper code`() = runBlocking {
         val results = PluginRuntime.executePlugin(

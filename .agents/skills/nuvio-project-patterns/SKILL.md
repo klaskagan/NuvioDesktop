@@ -972,6 +972,11 @@ user (2026-12-03, worse with one JVM per class). Keep it. Check: during a run,
 `lsappinfo list | grep -A8 GradleWorkerMain` shows `type="UIElement"`. Tests that open a real
 window (`*LiveTest`) stay opt-in behind their environment variable. A class running longer than
 10 minutes prints its thread stacks and fails (`-Pnuvio.uiTests.classTimeoutMin=N`, 0 = off).
+`scripts/gradle-locked.sh` adds the init script to every `desktopTest` run, and `desktopTest`
+itself fails after 40 minutes (`-Pnuvio.tests.timeoutMin=N`). A plain run put every class in one
+JVM: a Streams/Player class left plugin search paused (`PluginRuntime.setSearchPaused`, process
+wide), `PluginRuntimeDesktopTest` waited for ever and held the build lock 45 min (2026-12-04).
+A test that depends on process-wide state resets it in `@BeforeTest`.
 
 Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
 - The app's own update check is off under the isolation flag (`AppUpdaterPlatform.isSupported`
