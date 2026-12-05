@@ -3245,6 +3245,18 @@ let firstPaintReported = false;
 let firstPaintTimer = 0;
 let firstControlsAt = 0;
 const OPENING_CONFIRM_ADVANCE_MS = 250;
+// Held start (macOS bridge, startHeld in window.playerUpdate): mpv waits paused on the first frame
+// until the opening leaves, then "startPlayback" starts sound and picture together. Without it the
+// sound ran for the whole confirmation and fade under the opaque opening.
+let nativeStartHeld = false;
+// How long after "startPlayback" the sound really starts (the audio output's start-up), so the request can go out that much before the opening is gone.
+let nativeAudioStartLeadMs = 0;
+let startPlaybackRequested = false;
+let startPlaybackTimer = 0;
+// The opening's fade (controls.css, .opening-overlay opacity). Playback starts when it ends: the
+// still first frame shows through the fade, then picture and sound move together. Started at the
+// beginning of the fade, the sound still led the picture (owner's QA, 4 Dec 2026).
+const OPENING_FADE_MS = 180;
 const FIRST_PAINT_ARTWORK_WAIT_MS = 1500;
 
 const resetOpeningPlayback = () => {
@@ -3259,6 +3271,11 @@ const trackOpeningPlayback = (positionMs, isLoading, isPlaying) => {
   // The resume point is still to come: whatever plays now is the start, not where we resume.
   if (isLoading || moments().awaitingInitialSeek) {
     resetOpeningPlayback();
+    return;
+  }
+  // A held start's first frame is up: nothing is moving yet, so let the opening go now.
+  if (nativeStartHeld) {
+    openingPlaybackConfirmed = true;
     return;
   }
   if (!isPlaying) {
@@ -3346,6 +3363,21 @@ const renderOpeningOverlay = suppress => {
     resetOpeningPlayback();
   }
   const showOpening = Boolean(!suppress && (loadingOpening || openingHeld));
+  // Sound and picture start once the opening has faded out, never under it.
+  if (nativeStartHeld && !showOpening && !state.isLoading && !startPlaybackRequested) {
+    startPlaybackRequested = true;
+    const fadeMs = openingOverlay.hidden || !firstPaintReported ? 0 : Math.max(0, OPENING_FADE_MS - nativeAudioStartLeadMs);
+    window.clearTimeout(startPlaybackTimer);
+    startPlaybackTimer = window.setTimeout(() => {
+      startPlaybackTimer = 0;
+      if (nativeStartHeld && startPlaybackRequested) send("startPlayback");
+    }, fadeMs);
+  } else if (showOpening && startPlaybackRequested) {
+    // The opening came back (a seek while held): wait for it to leave again.
+    window.clearTimeout(startPlaybackTimer);
+    startPlaybackTimer = 0;
+    startPlaybackRequested = false;
+  }
   // Until the native view has faded in, the opening appears at once (no fade from black).
   if (!firstPaintReported && showOpening) openingOverlay.classList.add("instant");
   const titleText = String(state.openingTitle || state.title || "").trim();
@@ -5044,6 +5076,15 @@ window.playerUpdate = update => {
   }
   const nextIsPlaying = pendingIsPlaying === null ? nativeIsPlaying : pendingIsPlaying;
   const nextIsLoading = Boolean(update.loading || update.isLoading);
+  const nextStartHeld = Boolean(update.startHeld);
+  const startHeldChanged = nextStartHeld !== nativeStartHeld;
+  nativeStartHeld = nextStartHeld;
+  nativeAudioStartLeadMs = Math.max(0, Number(update.audioStartLeadMs) || 0);
+  if (!nativeStartHeld) {
+    startPlaybackRequested = false;
+    window.clearTimeout(startPlaybackTimer);
+    startPlaybackTimer = 0;
+  }
   if (!nextIsLoading) bufferingInfo = { percent: -1, bytesPerSecond: 0 };
   const unchanged = state.durationMs === durationMs &&
     Math.floor(state.positionMs / 1000) === Math.floor(positionMs / 1000) &&
@@ -5051,6 +5092,7 @@ window.playerUpdate = update => {
     state.isPlaying === nextIsPlaying &&
     state.isLoading === nextIsLoading &&
     state.volumeLevel === volumeLevel &&
+    !startHeldChanged &&
     !audioTracksChanged &&
     !subtitleTracksChanged;
   state = {

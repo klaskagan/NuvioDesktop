@@ -154,6 +154,11 @@ internal class NativePlayerController(
     private var controlsState = PlayerControlsState()
     private val nightModeProfileId = ProfileRepository.activeProfileId
     private var nightModeRestorePending = false
+    // A held start (macOS) waits under the opening until this controller has set up its audio.
+    private var startConfiguredHandle = 0L
+    private var startAudioPreferenceHandle = 0L
+    private var startReadyHandle = 0L
+    private var startReadySinceNanos = 0L
     private var nightModeActive = false
     private var nightModeErrorToken = 0
     private var brightnessLevel = loadDesktopBrightness()
@@ -892,6 +897,7 @@ internal class NativePlayerController(
                     if (handle == current && !releaseRequested) updateControls(controlsState)
                 }
             }
+            if (!isLoading) markStartConfiguredIfReady(current)
             publishBufferingProgress(current, isLoading)
             val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
             PlayerPlaybackSnapshot(
@@ -1255,6 +1261,25 @@ internal class NativePlayerController(
         }
     }
 
+    /**
+     * Tells the bridge that the start's audio setup is done, so a held start may begin: Night mode
+     * is restored and the preferred audio track is chosen (or was not within
+     * [START_AUDIO_PREFERENCE_WAIT_NANOS], when there is nothing to choose). Done later, either one
+     * rebuilds the audio chain a moment into playback: sound is skipped and the picture stutters.
+     */
+    private fun markStartConfiguredIfReady(current: Long) = synchronized(lifecycleLock) {
+        if (current == 0L || current != handle || releaseRequested || startConfiguredHandle == current) return@synchronized
+        if (startReadyHandle != current) {
+            startReadyHandle = current
+            startReadySinceNanos = System.nanoTime()
+        }
+        if (nightModeRestorePending) return@synchronized
+        val waited = System.nanoTime() - startReadySinceNanos >= START_AUDIO_PREFERENCE_WAIT_NANOS
+        if (startAudioPreferenceHandle != current && !waited) return@synchronized
+        startConfiguredHandle = current
+        qualitySet(START_CONFIGURED_PROPERTY, "yes")
+    }
+
     private fun finishNightModeRestore(current: Long): Boolean = synchronized(lifecycleLock) {
         if (!nightModeRestorePending || current == 0L || current != handle || releaseRequested ||
             qualityGet("audio-out-params/channel-count").isBlank()
@@ -1589,6 +1614,16 @@ internal class NativePlayerController(
         handle.takeIf { it != 0L }?.let { NativePlayerBridge.setAudioLanguages(it, languages.joinToString(",")) }
         val trackIndex = findPreferredAudioTrackIndex(getAudioTracks(), languages)
         if (trackIndex >= 0) selectAudioTrack(trackIndex)
+        noteStartAudioPreference()
+    }
+
+    /** The player screen has chosen the audio track of a loaded file: a held start need not wait for it any longer. */
+    private fun noteStartAudioPreference() {
+        val current = handle
+        if (current != 0L && runCatching { !NativePlayerBridge.isLoading(current) }.getOrDefault(false)) {
+            synchronized(lifecycleLock) { startAudioPreferenceHandle = current }
+            markStartConfiguredIfReady(current)
+        }
     }
 
     override fun selectAudioTrack(index: Int) {
@@ -1600,6 +1635,7 @@ internal class NativePlayerController(
         }
         log.d { "selectAudioTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
         NativePlayerBridge.selectAudioTrack(current, trackId)
+        noteStartAudioPreference()
     }
 
     override fun selectSubtitleTrack(index: Int) {
@@ -2895,3 +2931,9 @@ internal fun desktopSecondarySubtitleScript(text: String, mainLines: Int): Strin
     }
     return "window.playerSecondSubtitle&&window.playerSecondSubtitle({text:\"$escaped\",mainLines:$mainLines})"
 }
+
+/** Set to "yes" on mpv once the start's audio setup is done. The macOS bridge holds the start for it. */
+private const val START_CONFIGURED_PROPERTY = "user-data/nuvio/start-configured"
+
+/** How long a ready start waits for the player screen to choose the audio track before it begins anyway. */
+private const val START_AUDIO_PREFERENCE_WAIT_NANOS = 1_200_000_000L

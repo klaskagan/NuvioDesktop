@@ -1,3 +1,4 @@
+#import <AVFoundation/AVFoundation.h>
 #import <Cocoa/Cocoa.h>
 #import <IOKit/IOKitLib.h>
 #import <IOKit/hidsystem/ev_keymap.h>
@@ -7,6 +8,7 @@
 #import <OpenGL/gl3.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
+#import <objc/runtime.h>
 
 #include <jni.h>
 #include <mpv/client.h>
@@ -48,6 +50,14 @@
 
 static constexpr double kMaxVolumePercent = 200.0;
 static constexpr double kControlsFirstPaintTimeoutSeconds = 12.0;
+// A held start plays anyway this long after its first frame if the page never released it.
+static constexpr double kStartHoldReleaseTimeoutSeconds = 3.0;
+// A held start also waits for the app to finish the start's audio setup (Night mode, preferred
+// audio track): it says so by setting this mpv property to "yes". Applied after the release, that
+// setup rebuilt the audio chain a moment into playback: 1.6 s of sound was skipped and the picture
+// dropped frames to catch up (NUVIO-BUG-50, The Hobbit, 5 Dec 2026).
+static const char *const kStartConfiguredProperty = "user-data/nuvio/start-configured";
+static constexpr double kStartConfigureTimeoutSeconds = 2.5;
 
 @class PlayerMetalView;
 @class MpvWebPlayer;
@@ -137,6 +147,8 @@ static constexpr double kControlsFirstPaintTimeoutSeconds = 12.0;
 - (void)shutdown;
 - (void)setStaging:(BOOL)staging;
 - (void)revealAfterFirstPaintAnimated:(BOOL)animated;
+- (void)releaseStartHold;
+- (void)releasePendingStartHoldAfterReveal;
 - (void)failIfControlsHaveNotPainted;
 - (void)adoptEmbeddedContainer:(NSView *)container;
 - (void)updateEmbeddedBounds:(const double *)bounds visible:(BOOL)visible;
@@ -1109,6 +1121,108 @@ static NSString *javaScriptStringLiteral(NSString *value) {
     return [jsonArray substringWithRange:NSMakeRange(1, jsonArray.length - 2)];
 }
 
+// --- A held start with mpv's avfoundation audio output (NUVIO-BUG-50) ---
+//
+// That output starts its clock (AVSampleBufferRenderSynchronizer setRate:1) and stamps its first
+// samples "now". The renderer needs about 0.2 s before anything is audible and drops the samples
+// whose time has passed, so the first quarter second of sound was cut off (measured with a stepped
+// tone and the microphone, see HeldStartLiveTest). mpv has no option for it. So for the start of a
+// held playback:
+//  - the clock stays stopped for kAudioStartQueueSeconds while the first samples queue up. With
+//    samples already queued the renderer drops nothing: it starts the clock's time late instead,
+//    by about kAudioStartOutputSeconds (measured 175 ms on the built-in speakers).
+//  - the clock itself only shows that late start about half a second after it happened, and mpv
+//    then froze the picture for it. So until the clock has caught up with it (or
+//    kAudioStartSettleSeconds have passed) currentTime reports the time the sound is really at:
+//    mpv knows how late the sound is and keeps the picture on its first frame until then.
+static constexpr double kAudioStartQueueSeconds = 0.06;
+static constexpr double kAudioStartOutputSeconds = 0.15;
+static constexpr double kAudioStartSettleSeconds = 1.5;
+static constexpr double kAudioStartLeadSeconds = kAudioStartQueueSeconds + kAudioStartOutputSeconds;
+static std::atomic_bool gAudioStartLeadArmed{false};
+
+@interface NuvioAudioStartLead : NSObject {
+@public
+    double startAt;  // CACurrentMediaTime() at which the clock really starts, 0 once the start has settled.
+    double base;     // The stopped clock's time, the first sample's timestamp.
+    BOOL firstRead;  // The first read stamps the first sample: it gets the real (stopped) time.
+    int generation;
+}
+@end
+@implementation NuvioAudioStartLead
+@end
+
+static NuvioAudioStartLead *audioStartLeadFor(id synchronizer, BOOL create) {
+    static char key;
+    NuvioAudioStartLead *lead = objc_getAssociatedObject(synchronizer, &key);
+    if (!lead && create) {
+        lead = [NuvioAudioStartLead new];
+        objc_setAssociatedObject(synchronizer, &key, lead, OBJC_ASSOCIATION_RETAIN);
+    }
+    return lead;
+}
+
+static void installAudioStartLead() {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Class cls = [AVSampleBufferRenderSynchronizer class];
+        SEL rateSel = @selector(setRate:);
+        SEL timeSel = @selector(currentTime);
+        Method rateMethod = class_getInstanceMethod(cls, rateSel);
+        Method timeMethod = class_getInstanceMethod(cls, timeSel);
+        if (!rateMethod || !timeMethod) return;
+        void (*setRate)(id, SEL, float) = (void (*)(id, SEL, float))method_getImplementation(rateMethod);
+        CMTime (*currentTime)(id, SEL) = (CMTime (*)(id, SEL))method_getImplementation(timeMethod);
+        method_setImplementation(rateMethod, imp_implementationWithBlock(^(AVSampleBufferRenderSynchronizer *me, float rate) {
+            BOOL armed = rate > 0 && gAudioStartLeadArmed.exchange(false);
+            NuvioAudioStartLead *lead = audioStartLeadFor(me, armed);
+            if (!lead) {
+                setRate(me, rateSel, rate);
+                return;
+            }
+            @synchronized (lead) {
+                int mine = ++lead->generation;
+                if (!armed || me.rate > 0) {
+                    lead->startAt = 0;
+                    setRate(me, rateSel, rate);
+                    return;
+                }
+                lead->base = CMTimeGetSeconds(currentTime(me, timeSel));
+                lead->firstRead = YES;
+                lead->startAt = CACurrentMediaTime() + kAudioStartQueueSeconds;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kAudioStartQueueSeconds * NSEC_PER_SEC)),
+                               dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+                    @synchronized (lead) {
+                        if (lead->generation != mine) return;
+                        setRate(me, rateSel, rate);
+                    }
+                });
+            }
+        }));
+        method_setImplementation(timeMethod, imp_implementationWithBlock(^CMTime(AVSampleBufferRenderSynchronizer *me) {
+            NuvioAudioStartLead *lead = audioStartLeadFor(me, NO);
+            if (lead) {
+                @synchronized (lead) {
+                    if (lead->firstRead) {
+                        lead->firstRead = NO;
+                    } else if (lead->startAt > 0) {
+                        double now = CACurrentMediaTime();
+                        // Where the sound really is: the first sample is heard at startAt + the output's start-up.
+                        double heard = lead->base + (now - lead->startAt - kAudioStartOutputSeconds);
+                        double clock = CMTimeGetSeconds(currentTime(me, timeSel));
+                        if (now >= lead->startAt && (clock <= heard + 0.005 || now - lead->startAt > kAudioStartSettleSeconds)) {
+                            lead->startAt = 0;
+                        } else {
+                            return CMTimeMakeWithSeconds(heard, 1000000000);
+                        }
+                    }
+                }
+            }
+            return currentTime(me, timeSel);
+        }));
+    });
+}
+
 static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *value) {
     mpv_set_option_string(mpv, name, value);
 }
@@ -1182,6 +1296,14 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     std::atomic_bool _cachedPaused;
     std::atomic_bool _cachedLoading;
     std::atomic_bool _cachedEnded;
+    // Held start: a fresh load that should play stays paused on its first frame until the controls
+    // page lets its opening go ("startPlayback"), so no sound plays under the opaque opening.
+    // Reported as playing (loading until the first frame is up) so the app sees a normal start.
+    std::atomic_bool _startHeld;
+    std::atomic_bool _startFrameReady;
+    std::atomic_bool _startConfigured;
+    std::atomic<double> _startFrameReadyAt;
+    BOOL _startReleaseAfterReveal;
     BOOL _hasAppliedSubtitleStyle;
     BOOL _appliedSubtitleUseLibass;
     NSString *_appliedSubtitleTextColor;
@@ -1219,6 +1341,11 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     _cachedPaused.store(!playWhenReady);
     _cachedLoading.store(true);
     _cachedEnded.store(false);
+    _startHeld.store(false);
+    _startFrameReady.store(false);
+    _startConfigured.store(false);
+    _startFrameReadyAt.store(0.0);
+    _startReleaseAfterReveal = NO;
     _mpvEventQueue = dispatch_queue_create("com.nuvio.desktop.mpv-events", DISPATCH_QUEUE_SERIAL);
     _mpvDrainQueue = dispatch_queue_create("com.nuvio.desktop.mpv-drain", DISPATCH_QUEUE_SERIAL);
     _mpvDrainStopped.store(false);
@@ -1867,6 +1994,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "keep-open", "yes");
     setMpvOptionString(_mpv, "volume-max", "200");
     setMpvOptionString(_mpv, "vo", "libmpv");
+    installAudioStartLead();
     setMpvOptionString(_mpv, "ao", "avfoundation,coreaudio,");
     setMpvOptionString(_mpv, "audio-channels", "auto");
     setMpvOptionString(_mpv, "hwdec", "auto");
@@ -1931,6 +2059,16 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
         @throw [NSException exceptionWithName:@"PlayerBridgeError" reason:reason userInfo:nil];
     }
 
+    BOOL holdStart = playWhenReady && !_isStaging;
+    if (holdStart) {
+        // Paused before the load: mpv decodes and shows the first frame, then waits for the page.
+        _startFrameReady.store(false);
+        _startHeld.store(true);
+        int pauseFlag = 1;
+        mpv_set_property(_mpv, "pause", MPV_FORMAT_FLAG, &pauseFlag);
+        _cachedPaused.store(false);
+    }
+
     std::vector<const char *> command = {"loadfile", sourceUrl.UTF8String};
     std::string loadOptions;
     if (initialPositionMs > 0) {
@@ -1948,7 +2086,30 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
         @throw [NSException exceptionWithName:@"PlayerBridgeError" reason:reason userInfo:nil];
     }
 
-    [self setPaused:!playWhenReady];
+    if (!holdStart) [self setPaused:!playWhenReady];
+}
+
+// The page has let its opening go (or the hold timed out): start sound and picture together.
+// Waits for the video view to be revealed, so the first frame is never behind a transparent view.
+- (void)releaseStartHold {
+    if (!_startHeld.load()) return;
+    if (_videoView && _videoView.alphaValue < 1.0) {
+        _startReleaseAfterReveal = YES;
+        return;
+    }
+    _startReleaseAfterReveal = NO;
+    _startHeld.store(false);
+    if (!_mpv) return;
+    // The audio output starts with this unpause: let its first samples queue before its clock runs.
+    gAudioStartLeadArmed.store(_aoIsAvfoundation.load());
+    int flag = 0;
+    mpv_set_property(_mpv, "pause", MPV_FORMAT_FLAG, &flag);
+    _cachedPaused.store(false);
+    [self syncControls];
+}
+
+- (void)releasePendingStartHoldAfterReveal {
+    if (_startReleaseAfterReveal) [self releaseStartHold];
 }
 
 - (void)syncControls {
@@ -1979,9 +2140,18 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
             double volumeLevel = [self volume];
             double cacheAhead = [self cacheAheadSecondsForPosition:position];
             double bufferedPosition = (double)([self bufferedPositionMs] / 1000.0);
-            BOOL paused = [self rawIsPaused];
+            BOOL startHeld = self->_startHeld.load();
+            // mpv's own pause holds the start; the app and page still see a starting player.
+            BOOL paused = startHeld ? NO : [self rawIsPaused];
             BOOL ended = [self rawIsEnded];
             BOOL loading = [self rawLoadingWithPaused:paused ended:ended duration:duration];
+            // The app sees the held start as ready and sets up its audio. The page keeps its opening until that is done.
+            if (startHeld && !self->_startConfigured.load()
+                && [[self stringProperty:kStartConfiguredProperty fallback:@""] containsString:@"yes"]) { // mpv returns user-data as JSON: "yes" in quotes
+                self->_startConfigured.store(true);
+            }
+            BOOL startSetupPending = startHeld && !loading && !self->_startConfigured.load()
+                && CACurrentMediaTime() - self->_startFrameReadyAt.load() < kStartConfigureTimeoutSeconds;
             double speed = [self rawSpeed];
             NSString *audioTracks = [self audioTracksJson] ?: @"[]";
             NSString *subtitleTracks = [self subtitleTracksJson] ?: @"[]";
@@ -1998,10 +2168,16 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
                                    ended:ended
                                    speed:speed];
 
+            BOOL startHoldTimedOut = startHeld && self->_startFrameReady.load()
+                && CACurrentMediaTime() - self->_startFrameReadyAt.load() >= kStartHoldReleaseTimeoutSeconds;
+
             dispatch_async(dispatch_get_main_queue(), ^{
                 self->_controlsSyncInFlight = NO;
                 if (!self->_webView || self->_mpv != mpv) {
                     return;
+                }
+                if (startHoldTimedOut) {
+                    [self releaseStartHold];
                 }
                 [self applyHdrForPolledGamma:gamma primaries:primaries reason:@"sync" force:NO];
                 [self updateNowPlayingWithTitle:mediaTitle
@@ -2010,13 +2186,15 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
                                          paused:paused
                                           speed:speed];
                 NSString *script = [NSString stringWithFormat:
-                    @"window.playerUpdate({duration:%0.3f,position:%0.3f,bufferedPosition:%0.3f,volumeLevel:%0.3f,paused:%@,loading:%@,audioTracks:%@,subtitleTracks:%@})",
+                    @"window.playerUpdate({duration:%0.3f,position:%0.3f,bufferedPosition:%0.3f,volumeLevel:%0.3f,paused:%@,loading:%@,startHeld:%@,audioStartLeadMs:%d,audioTracks:%@,subtitleTracks:%@})",
                     duration,
                     position,
                     bufferedPosition,
                     volumeLevel,
                     paused ? @"true" : @"false",
-                    loading ? @"true" : @"false",
+                    loading || startSetupPending ? @"true" : @"false",
+                    startHeld && self->_startHeld.load() ? @"true" : @"false",
+                    self->_aoIsAvfoundation.load() ? (int)llround(kAudioStartLeadSeconds * 1000.0) : 0,
                     audioTracks,
                     subtitleTracks];
                 [self->_webView evaluateJavaScript:script completionHandler:nil];
@@ -2236,6 +2414,8 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     _awaitingFirstPaint = NO;
     // Keep the host small so Compose can show its playback error. A late firstPaint must not
     // expand the native surface over that error or expose an unpainted controls page.
+    _startHeld.store(false);
+    _startReleaseAfterReveal = NO;
     if (_mpv) {
         int pause = 1;
         mpv_set_property_async(_mpv, 0, "pause", MPV_FORMAT_FLAG, &pause);
@@ -2252,6 +2432,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     if (!animated) {
         videoView.alphaValue = 1.0;
         webView.alphaValue = 1.0;
+        [self releasePendingStartHoldAfterReveal];
         return;
     }
     // Only the page fades: its opening is opaque, and fading the black video view in with it
@@ -2268,6 +2449,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     } completionHandler:^{
         videoView.alphaValue = 1.0;
         [weakSelf sendPlayerEvent:@"nativeOpeningPainted" value:0];
+        [weakSelf releasePendingStartHoldAfterReveal];
     }];
 }
 
@@ -2336,6 +2518,13 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
 
 - (void)setPaused:(BOOL)paused {
     if (!_mpv) return;
+    if (_startHeld.load()) {
+        // A held start is already going to play: a play request (the app repeats its intent when
+        // its state changes) must not start the sound under the opening. Only a pause ends the hold.
+        if (!paused) return;
+        _startHeld.store(false);
+        _startReleaseAfterReveal = NO;
+    }
     int flag = paused ? 1 : 0;
     mpv_set_property(_mpv, "pause", MPV_FORMAT_FLAG, &flag);
     [self storeCachedPosition:[self estimatedPositionSeconds] at:CACurrentMediaTime()];
@@ -2356,6 +2545,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
 - (void)seekToMilliseconds:(long long)positionMs {
     if (!_mpv) return;
     std::string seconds = std::to_string((double)positionMs / 1000.0);
+    if (_startHeld.load()) _startFrameReady.store(false);
     const char *command[] = {"seek", seconds.c_str(), "absolute+exact", NULL};
     mpv_command(_mpv, command);
     [self storeCachedPosition:(double)positionMs / 1000.0 at:CACurrentMediaTime()];
@@ -2364,6 +2554,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
 - (void)seekByMilliseconds:(long long)offsetMs {
     if (!_mpv) return;
     std::string seconds = std::to_string((double)offsetMs / 1000.0);
+    if (_startHeld.load()) _startFrameReady.store(false);
     const char *command[] = {"seek", seconds.c_str(), "relative+exact", NULL};
     mpv_command(_mpv, command);
     [self storeCachedPosition:[self estimatedPositionSeconds] + ((double)offsetMs / 1000.0) at:CACurrentMediaTime()];
@@ -2395,6 +2586,7 @@ static void nuvioMpvWakeup(void *ctx) {
     if (!mpv) return;
     _mpvDrainStopped.store(false);
     mpv_observe_property(mpv, 2, "current-ao", MPV_FORMAT_STRING);
+    mpv_observe_property(mpv, 3, kStartConfiguredProperty, MPV_FORMAT_NONE);
     mpv_set_wakeup_callback(mpv, nuvioMpvWakeup, (__bridge void *)self);
 }
 
@@ -2417,6 +2609,13 @@ static void nuvioMpvWakeup(void *ctx) {
         switch (event->event_id) {
             case MPV_EVENT_PROPERTY_CHANGE: {
                 mpv_event_property *prop = (mpv_event_property *)event->data;
+                if (event->reply_userdata == 3 && _startHeld.load() && !_startConfigured.load()) {
+                    // The app may have finished the start's setup: tell the page now, not at the next tick.
+                    __weak MpvWebPlayer *weakSelf = self;
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [weakSelf syncControls];
+                    });
+                }
                 if (event->reply_userdata == 2 && prop && prop->format == MPV_FORMAT_STRING) {
                     const char *ao = prop->data ? *(const char **)prop->data : NULL;
                     BOOL isAvf = ao && strcmp(ao, "avfoundation") == 0;
@@ -2428,6 +2627,18 @@ static void nuvioMpvWakeup(void *ctx) {
                         // old softvol drained out of the renderer's queue).
                         [self applyVolumeSplit:_requestedVolumePercent.load()];
                     }
+                }
+                break;
+            }
+            case MPV_EVENT_PLAYBACK_RESTART: {
+                // The first frame of a held start (or of a seek made while held) is on screen.
+                if (_startHeld.load() && !_startFrameReady.load()) {
+                    _startFrameReadyAt.store(CACurrentMediaTime());
+                    _startFrameReady.store(true);
+                    __weak MpvWebPlayer *weakSelf = self;
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [weakSelf syncControls];
+                    });
                 }
                 break;
             }
@@ -2573,7 +2784,8 @@ static void nuvioMpvWakeup(void *ctx) {
         position = _cachedPositionSeconds.load();
         stamp = _cachedPositionStamp;
     }
-    if (!_cachedPaused.load() && !_cachedLoading.load() && !_cachedEnded.load()) {
+    // A held start reports as playing but mpv waits on its first frame: nothing to extrapolate.
+    if (!_startHeld.load() && !_cachedPaused.load() && !_cachedLoading.load() && !_cachedEnded.load()) {
         position += fmin(fmax(CACurrentMediaTime() - stamp, 0.0), 1.0) * _cachedSpeed.load();
     }
     double duration = _cachedDurationSeconds.load();
@@ -2633,6 +2845,8 @@ static void nuvioMpvWakeup(void *ctx) {
     BOOL bufferingCache = [self flagProperty:"paused-for-cache" fallback:NO];
     BOOL fileReady = duration > 0.0
         || [self int64Property:"track-list/count" fallback:0] > 0;
+    // Held: mpv's pause is not a stall, and the start is ready only once its first frame is up.
+    if (_startHeld.load()) return !fileReady || !_startFrameReady.load() || bufferingCache;
     return !fileReady || (idle && !paused && !eofReached) || bufferingCache;
 }
 
@@ -3079,6 +3293,10 @@ static id qualityNodeObject(const mpv_node &node) {
     NSNumber *value = [rawValue isKindOfClass:[NSNumber class]] ? rawValue : nil;
     if ([type isEqualToString:@"firstPaint"]) {
         [self revealAfterFirstPaintAnimated:YES];
+        return;
+    }
+    if ([type isEqualToString:@"startPlayback"]) {
+        [self releaseStartHold];
         return;
     }
     if ([type isEqualToString:@"controlsReady"]) {

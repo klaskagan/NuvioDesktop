@@ -352,7 +352,43 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   image loader crossfades by default, and the half-black backdrop dimmed Home for ~150 ms. The
   stream page's frame hides its top bar while it shows the opening
   (`DetailNavigationFrame(topBarHidden)`), so the bar neither covers the opening's Back button
-  nor drops out when the player takes over. The picture stays identical from the press of play to
+  nor drops out when the player takes over. The opening never covers running sound (4 Dec 2026):
+  the page holds its opening until playback is confirmed and then fades, so a video with sound at
+  0:00 was heard ~1 s before it was seen. On macOS a fresh start is held (`holdStart` in
+  `player_bridge.mm`): mpv loads paused, `MPV_EVENT_PLAYBACK_RESTART` marks the first frame, the
+  bridge reports `startHeld` (playing, loading until that frame) and the page sends
+  `startPlayback` once its opening has faded out (`OPENING_FADE_MS`, equal to the CSS fade): the
+  still first frame shows through the fade, then picture and sound move together. Sent at the
+  start of the fade, the sound still led the picture (NUVIO-BUG-50 QA, 4 Dec 2026). A pause or
+  the 3 s timeout ends the hold. A play request does not (the app repeats its play intent), and a
+  held start reports no progress (the bridge's position estimate ran on while mpv waited, which
+  read as "playing under the opening"). Staging (quality switch) players are never held.
+  A held start also waits for the app's audio setup (owner's QA, 5 Dec 2026: "sound cropped, start
+  not smooth"). Night mode (`af`, 5.1 to stereo) and the preferred audio track (`alang`, `aid`) are
+  applied by `NativePlayerController` once the file is ready, which was 0.2 to 0.5 s after the
+  release: mpv rebuilt the audio chain mid-playback, 1.6 s of sound was skipped and 48 frames were
+  dropped to catch up. Now the controller sets mpv's `user-data/nuvio/start-configured` to "yes"
+  when both are done (`markStartConfiguredIfReady`, 1.2 s wait when the screen chooses no track)
+  and the bridge keeps reporting `loading` to the page until then (2.5 s limit). Anything else
+  that changes the audio chain at start (a filter, a track, the output) belongs before that
+  signal. Find such things with mpv's own log (`log-file`, `msg-level=all=v`) on a real 5.1
+  title, not the stereo fixture: look for "Trying audio driver" or "Track switched" after
+  "Set property: pause=false". Continue watching resumes by a seek after the load, still held:
+  `HeldStartLiveTest.httpStreamResumedByProgress`.
+  The first sound must not be cut off either (measured, ~0.25 s lost on a cold start). mpv's avfoundation output (kept for spatial audio) starts its clock and stamps the first
+  samples "now", and the renderer drops what is due before it is audible, on every cold start. No
+  mpv option helps (`audio-stream-silence`, `audio-wait-open` measured, no change). So
+  `installAudioStartLead` in the bridge wraps `AVSampleBufferRenderSynchronizer` for the release
+  of a held start: the clock starts 60 ms late so samples are queued first (then nothing is
+  dropped, the device starts ~175 ms late instead), and until the clock shows that delay
+  `currentTime` reports where the sound really is, so mpv keeps the picture on its first frame
+  for it (without that the picture ran ahead and froze 0.2 s a second later). The bridge reports
+  the lead (`audioStartLeadMs`) and the page asks for playback that much before its fade ends.
+  Seeks are not covered (still the stock start). What is audible cannot be seen in mpv's
+  properties: measure it with `scripts/tests/held-start-sound.sh` (stepped tone, microphone),
+  which must print "first sound is step 0" and two start times within ~80 ms.
+  Regression: `HeldStartAudioTest`, and the opt-in `HeldStartLiveTest`, which plays a local file
+  and samples mpv's `pause` and `time-pos`. Windows and Linux bridges don't hold yet. The picture stays identical from the press of play to
   the first video frame (owner's rule, 28 Nov 2026): only the logo fill, the steps and the Resuming
   pill change. So the page's `.opening-artwork` is static like the Compose copy (no Ken Burns,
   drift or blur-in). Its 20 s zoom made the backdrop shrink ~0.4% at the handoff and then grow.
