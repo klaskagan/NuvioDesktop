@@ -184,8 +184,22 @@ internal fun PersonDestination(
 internal fun EntityDestination(
     route: EntityBrowseRoute,
     navController: NuvioNavigator,
+    onPosterLongClick: (PosterActionTarget) -> Unit = {},
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
+    if (isDesktop) {
+        com.nuvio.app.features.details.TmdbEntityBrowseDesktopScreen(
+            entityKind = TmdbEntityKind.fromRouteValue(route.entityKind),
+            entityId = route.entityId,
+            entityName = route.entityName,
+            isTopRoute = navController.currentRoute == route,
+            onBack = onBack,
+            onOpenMeta = rememberOpenMeta(navController),
+            onPosterLongClick = { onPosterLongClick(PosterActionTarget(preview = it)) },
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
     TmdbEntityBrowseScreen(
         entityKind = TmdbEntityKind.fromRouteValue(route.entityKind),
         entityId = route.entityId,

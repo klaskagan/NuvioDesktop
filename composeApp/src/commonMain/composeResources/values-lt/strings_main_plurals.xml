@@ -60,10 +60,10 @@
         <item quantity="other">Po %1$d dienų</item>
     </plurals>
     <plurals name="entity_browse_title_count">
-        <item quantity="one">%d pavadinimas</item>
-        <item quantity="few">%d pavadinimai</item>
-        <item quantity="many">%d pavadinimo</item>
-        <item quantity="other">%d pavadinimų</item>
+        <item quantity="one">%1$d pavadinimas</item>
+        <item quantity="few">%1$d pavadinimai</item>
+        <item quantity="many">%1$d pavadinimo</item>
+        <item quantity="other">%1$d pavadinimų</item>
     </plurals>
     <plurals name="calendar_release_count">
         <item quantity="one">%1$d premjera</item>

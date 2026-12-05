@@ -150,6 +150,58 @@ internal fun StreamingProviderScreen(
     }
     val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
     val folder = collections.firstOrNull { it.id == collectionId }?.folders?.firstOrNull { it.id == folderId }
+    val serviceName = title.ifBlank { selection.name }
+    val logoUrl = folder?.titleLogoUrl
+    TagBrandPage(
+        selection = selection,
+        session = session,
+        name = serviceName,
+        testTag = "streaming_provider_${selection.name}",
+        fallbackBackdropUrl = folder?.heroBackdropUrl,
+        isTopRoute = isTopRoute,
+        onBack = onBack,
+        onPosterClick = onPosterClick,
+        onPosterLongClick = onPosterLongClick,
+        onCatalogClick = onCatalogClick,
+        logo = { compact ->
+            if (compact) StreamingServiceLogo(logoUrl, serviceName, height = 20.dp, maxWidth = 130.dp, textSize = 18.sp)
+            else StreamingServiceLogo(logoUrl, serviceName, height = 28.dp, maxWidth = 220.dp, textSize = 26.sp)
+        },
+        modifier = modifier,
+    )
+}
+
+/**
+ * The page of one brand's titles: a streaming service, and a production company or TV network
+ * opened from Details. The brand's [logo] sits above Home's hero tile (with [bandDetails] beside it),
+ * Back is in the hero's corner, and the tabs row under the hero pins with Back and the compact logo.
+ * Rows, their ⋯ menu, a row's grid and its filters are the same on every such page.
+ */
+@Composable
+internal fun TagBrandPage(
+    selection: SearchDiscovery,
+    session: SearchDiscoverySession,
+    /** The brand's name: the eyebrow over every row title. */
+    name: String,
+    testTag: String,
+    /** The backdrop until the hero's first title is known. */
+    fallbackBackdropUrl: String?,
+    /** False while another page (a title's details) is open on top of this one. */
+    isTopRoute: Boolean,
+    onBack: () -> Unit,
+    onPosterClick: (MetaPreview) -> Unit,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
+    onCatalogClick: (HomeCatalogSection) -> Unit,
+    /** The brand's mark: full size above the hero, compact in the pinned row and a grid's bar. */
+    logo: @Composable (compact: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    /** The tabs the brand has; a single one draws no tabs (a network has shows only). */
+    scopes: List<SearchScope> = TagScopes,
+    /** Keeps the page's saved tab apart from another brand of the same name. */
+    stateKey: String = selection.name,
+    /** Beside the logo above the hero: the brand's name and facts. */
+    bandDetails: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+) {
     val active = LocalScreenActive.current
 
     LaunchedEffect(Unit) {
@@ -172,7 +224,7 @@ internal fun StreamingProviderScreen(
         StreamingRowLayoutRepository.layout
     }.collectAsStateWithLifecycle()
 
-    var scope by rememberSaveable(selection.name) { mutableStateOf(SearchScope.All) }
+    var scope by rememberSaveable(stateKey) { mutableStateOf(scopes.first()) }
     val listState = rememberLazyListState()
     val shelfView = session.view
     // Home's row menu on every row (⋯: Reorder row, Row style, Hide); a tab or a row's grid saves a move.
@@ -263,7 +315,7 @@ internal fun StreamingProviderScreen(
             if (backdropMode != ShellBackdropMode.Solid) BackdropFocusController() else null
         }
         val heroArt = tagHeroItems(topTen, shelves, scope).firstOrNull()?.let { it.banner ?: it.poster }
-        val backdropArt = heroArt ?: folder?.heroBackdropUrl
+        val backdropArt = heroArt ?: fallbackBackdropUrl
         LaunchedEffect(backdrop, backdropArt) { backdrop?.base = backdropArt }
 
         val headerScrolled by remember(listState) {
@@ -272,7 +324,7 @@ internal fun StreamingProviderScreen(
         // The tabs row under the hero is pinned once it reaches the top of the list (Details' tabs row).
         // The tabs row under the hero pins like Details' tabs row, and stays pinned through a switch to a
         // short tab (see TagTabsPinState).
-        val tabsPin = rememberTagTabsPinState(listState, selection.name)
+        val tabsPin = rememberTagTabsPinState(listState, stateKey)
         TagTabsSettleEffect(tabsPin, scope)
         val tabsPinned = tabsPin.pinned
         val hazeState = rememberHazeState()
@@ -291,7 +343,7 @@ internal fun StreamingProviderScreen(
         Box(
             modifier.fillMaxSize()
                 .then(if (backdrop == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
-                .testTag("streaming_provider_${selection.name}"),
+                .testTag(testTag),
         ) {
             if (backdrop != null) {
                 Box(Modifier.fillMaxSize().navTransitionLayer(NavLayer.Background, NavSide.Above)) {
@@ -319,8 +371,7 @@ internal fun StreamingProviderScreen(
                 // it runs from the window's top, so nothing scrolls past bare above it.
                 val surfaceTop = if (topBarLayout) headerTop else 0.dp
                 // Rows draw Home's editorial header (the service as the eyebrow), as on Home.
-                val serviceName = title.ifBlank { selection.name }
-                val logoUrl = folder?.titleLogoUrl
+                val serviceName = name
                 val onScopeChange: (SearchScope) -> Unit = { next ->
                     // A tab picked from the pinned row keeps it pinned while the new rows settle.
                     if (next != scope) tabsPin.beforeTabChange()
@@ -350,11 +401,12 @@ internal fun StreamingProviderScreen(
                     if (shelfView == null) {
                         // The service's logo alone, top-left above the hero, in the gap under the top bar.
                         item(key = "streaming-logo") {
-                            Box(
+                            Row(
                                 itemModifier().fillMaxWidth().height(StreamingLogoBand).padding(horizontal = gutter),
-                                contentAlignment = Alignment.CenterStart,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                StreamingServiceLogo(logoUrl, serviceName, height = 28.dp, maxWidth = 220.dp, textSize = 26.sp)
+                                logo(false)
+                                bandDetails?.invoke(this)
                             }
                         }
                         streamingProviderPage(
@@ -387,8 +439,8 @@ internal fun StreamingProviderScreen(
                                     pinned = tabsPinned,
                                     scope = scope,
                                     onScopeChange = onScopeChange,
-                                    logoUrl = logoUrl,
-                                    serviceName = serviceName,
+                                    scopes = scopes,
+                                    logo = { logo(true) },
                                     fallbackCountry = shelves.fallbackCountry,
                                     onBack = goBack,
                                     horizontalPadding = gutter,
@@ -443,7 +495,7 @@ internal fun StreamingProviderScreen(
                                 loadedItems = discoveryUi.items,
                                 onFiltersChange = { gridFilters = it },
                                 onBack = goBack,
-                                logo = { StreamingServiceLogo(logoUrl, serviceName, height = 20.dp, maxWidth = 130.dp, textSize = 18.sp) },
+                                logo = { logo(true) },
                                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(StreamingHeaderHeight)
                                     .padding(horizontal = gutter),
                             )
@@ -504,8 +556,8 @@ private fun StreamingTabsBar(
     pinned: Boolean,
     scope: SearchScope,
     onScopeChange: (SearchScope) -> Unit,
-    logoUrl: String?,
-    serviceName: String,
+    scopes: List<SearchScope>,
+    logo: @Composable () -> Unit,
     fallbackCountry: String?,
     onBack: () -> Unit,
     horizontalPadding: Dp,
@@ -536,11 +588,11 @@ private fun StreamingTabsBar(
                         modifier = Modifier.testTag("streaming_pinned_back"),
                     )
                     Spacer(Modifier.width(16.dp))
-                    StreamingServiceLogo(logoUrl, serviceName, height = 20.dp, maxWidth = 130.dp, textSize = 18.sp)
+                    logo()
                     Box(Modifier.padding(horizontal = 18.dp).width(1.dp).height(24.dp).background(RedesignColors.hairline))
                 }
             }
-            TagScopeTabs(scope, onScopeChange, Modifier.align(Alignment.Bottom))
+            if (scopes.size > 1) TagScopeTabs(scope, onScopeChange, Modifier.align(Alignment.Bottom), scopes)
             Spacer(Modifier.weight(1f))
             TagFallbackNote(fallbackCountry)
             TagRowsCustomizeButton()

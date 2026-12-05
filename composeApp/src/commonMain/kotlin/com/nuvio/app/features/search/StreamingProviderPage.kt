@@ -792,7 +792,7 @@ internal fun TagPageControls(
     }
 }
 
-private val TagScopes = listOf(SearchScope.All, SearchScope.Movies, SearchScope.Shows)
+internal val TagScopes = listOf(SearchScope.All, SearchScope.Movies, SearchScope.Shows)
 
 @Composable
 private fun tagScopeLabel(scope: SearchScope): String = stringResource(
@@ -808,9 +808,14 @@ private fun tagScopeLabel(scope: SearchScope): String = stringResource(
  * [com.nuvio.app.core.ui.RedesignTabs] as Home's tab strip, underline sliding between them.
  */
 @Composable
-internal fun TagScopeTabs(scope: SearchScope, onScopeChange: (SearchScope) -> Unit, modifier: Modifier = Modifier) {
+internal fun TagScopeTabs(
+    scope: SearchScope,
+    onScopeChange: (SearchScope) -> Unit,
+    modifier: Modifier = Modifier,
+    scopes: List<SearchScope> = TagScopes,
+) {
     com.nuvio.app.core.ui.RedesignTabs(
-        items = TagScopes,
+        items = scopes,
         selected = scope,
         label = { tagScopeLabel(it) },
         onSelect = onScopeChange,

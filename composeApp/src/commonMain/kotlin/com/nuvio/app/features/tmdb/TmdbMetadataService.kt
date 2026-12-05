@@ -60,6 +60,7 @@ object TmdbMetadataService {
     private val entityBrowseCache = mutableMapOf<String, TmdbEntityBrowseData>()
     private val entityHeaderCache = mutableMapOf<String, TmdbEntityHeader>()
     private val entityRailCache = mutableMapOf<String, List<MetaPreview>>()
+    private val entityTitleCountCache = mutableMapOf<String, Int>()
     private val backdropCache = linkedMapOf<String, String?>()
     private val backdropCacheMutex = Mutex()
     private val backdropRequests = Semaphore(4)
@@ -557,6 +558,45 @@ object TmdbMetadataService {
             entityRailCache[cacheKey] = result.items
         }
         return result
+    }
+
+    /** The header alone (logo, country, headquarters, description), for the desktop page that loads its rows itself. */
+    internal suspend fun entityHeader(
+        entityKind: TmdbEntityKind,
+        entityId: Int,
+        fallbackName: String?,
+    ): TmdbEntityHeader? = withContext(Dispatchers.Default) {
+        val settings = TmdbSettingsRepository.snapshot()
+        if (!settings.enabled) return@withContext null
+        fetchEntityHeader(entityKind, entityId, fallbackName, normalizeTmdbLanguage(settings.language))
+    }
+
+    /**
+     * How many films and shows TMDB lists for a company or network, from the discover totals. Null
+     * when neither request answered. The loaded rows can't say: they hold 20 titles each and overlap.
+     */
+    internal suspend fun entityTitleCount(entityKind: TmdbEntityKind, entityId: Int): Int? = withContext(Dispatchers.Default) {
+        if (!TmdbSettingsRepository.snapshot().enabled) return@withContext null
+        val cacheKey = "${entityKind.routeValue}:$entityId"
+        entityTitleCountCache[cacheKey]?.let { return@withContext it }
+        val totals = coroutineScope {
+            TmdbEntityMediaType.entries.map { mediaType ->
+                async {
+                    val filter = when {
+                        entityKind == TmdbEntityKind.COMPANY -> "with_companies"
+                        mediaType == TmdbEntityMediaType.TV -> "with_networks"
+                        // A network has no films.
+                        else -> return@async 0
+                    }
+                    fetch<TmdbDiscoverResponse>(
+                        endpoint = "discover/${mediaType.value}",
+                        query = mapOf(filter to entityId.toString(), "page" to "1", "include_adult" to "false"),
+                    )?.totalResults
+                }
+            }.awaitAll()
+        }
+        if (totals.all { it == null }) return@withContext null
+        totals.filterNotNull().sum().also { entityTitleCountCache[cacheKey] = it }
     }
 
     private suspend fun fetchEntityHeader(

@@ -1200,6 +1200,9 @@ internal fun SearchTextAction(label: String, onClick: () -> Unit, accessibleLabe
     Text(
         label,
         style = redesignText(13.sp, FontWeight.Medium, color),
+        // One line in every language: a slot sized for English broke "Очистить" in two.
+        maxLines = 1,
+        softWrap = false,
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             // A short visible label can carry a fuller accessible name (e.g. "Clear all recent searches").

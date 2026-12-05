@@ -290,6 +290,8 @@ internal fun rememberSearchDiscoveryShelves(
     loadRail: suspend (SearchShelfKey, SearchDiscovery, String?, LocalDate) -> TmdbEntityRailPageResult? =
         { key, chip, country, today -> loadSearchDiscoveryMedium(key.television, 1, chip, country, today, key.sort) },
     filterResults: suspend (List<MetaPreview>) -> List<MetaPreview> = SearchRepository::filterDiscoveryResults,
+    /** How long the placeholders may stand before the page gives up and offers "Try again". */
+    loadDeadlineMillis: Long = 10_000,
 ): SearchDiscoveryShelvesUi {
     val countryOverride by SearchStreamingCountry.override.collectAsStateWithLifecycle()
     val deviceRegion = SearchPreferencesStorage.deviceRegion()
@@ -301,38 +303,40 @@ internal fun rememberSearchDiscoveryShelves(
     LaunchedEffect(selection, active, countryOverride, deviceRegion, day, hideUnplayable, hideUnreleased, request) {
         if (selection == null || !active || shelves.completedRequest == request) return@LaunchedEffect
         shelves.state = shelves.state.copy(loading = true, failed = false)
-        // The region list comes from TMDB too: offline, the page shows its retry state instead of throwing.
-        val discoveryRegion = try {
-            resolveDiscoveryRegion(selection, countryOverride, deviceRegion)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            shelves.completedRequest = request
-            shelves.state = SearchDiscoveryShelvesUi(failed = true)
-            return@LaunchedEffect
-        }
-        val resolved = when (discoveryRegion) {
-            DiscoveryRegion.Missing -> {
-                shelves.completedRequest = request
-                shelves.state = SearchDiscoveryShelvesUi(needsCountry = true)
-                return@LaunchedEffect
+        // Offline, a request only gives up at its connect timeout, and the region and the rails
+        // wait one after the other: the page sat on its placeholders for half a minute. Known
+        // offline fails at once, and the whole load has a deadline, so "Try again" shows instead.
+        val knownOffline = com.nuvio.app.core.network.NetworkStatusRepository.uiState.value.condition ==
+            com.nuvio.app.core.network.NetworkCondition.NoInternet
+        val outcome = if (knownOffline) null else kotlinx.coroutines.withTimeoutOrNull(loadDeadlineMillis) {
+            // The region list comes from TMDB too: offline, the page shows its retry state instead of throwing.
+            val discoveryRegion = try {
+                resolveDiscoveryRegion(selection, countryOverride, deviceRegion)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@withTimeoutOrNull SearchDiscoveryShelvesUi(failed = true)
             }
-            is DiscoveryRegion.Resolved -> discoveryRegion
+            val resolved = when (discoveryRegion) {
+                DiscoveryRegion.Missing -> return@withTimeoutOrNull SearchDiscoveryShelvesUi(needsCountry = true)
+                is DiscoveryRegion.Resolved -> discoveryRegion
+            }
+            shelves.state = shelves.state.copy(rowsRegion = resolved.code)
+            val loaded = loadTagShelves(selection, resolved.code, day, loadRail, filterResults)
+            if (selection.kind == DiscoveryKind.Provider && loaded.region != null) StreamingCatalogRegion.record(selection.name, loaded.region)
+            SearchDiscoveryShelvesUi(
+                rails = loaded.rails,
+                failed = loaded.failed,
+                hidResults = loaded.hidResults,
+                region = loaded.region,
+                rowsRegion = loaded.region,
+                fallbackCountry = if (!loaded.usedFallback) null else {
+                    runCatching { SearchStreamingCountry.regions()[STREAMING_FALLBACK_REGION] }.getOrNull() ?: STREAMING_FALLBACK_REGION
+                },
+            )
         }
-        shelves.state = shelves.state.copy(rowsRegion = resolved.code)
-        val loaded = loadTagShelves(selection, resolved.code, day, loadRail, filterResults)
-        if (selection.kind == DiscoveryKind.Provider && loaded.region != null) StreamingCatalogRegion.record(selection.name, loaded.region)
         shelves.completedRequest = request
-        shelves.state = SearchDiscoveryShelvesUi(
-            rails = loaded.rails,
-            failed = loaded.failed,
-            hidResults = loaded.hidResults,
-            region = loaded.region,
-            rowsRegion = loaded.region,
-            fallbackCountry = if (!loaded.usedFallback) null else {
-                runCatching { SearchStreamingCountry.regions()[STREAMING_FALLBACK_REGION] }.getOrNull() ?: STREAMING_FALLBACK_REGION
-            },
-        )
+        shelves.state = outcome ?: SearchDiscoveryShelvesUi(failed = true)
     }
     if (selection == null) return SearchDiscoveryShelvesUi()
     return shelves.state.copy(retry = { if (!shelves.state.loading) shelves.request++ })
@@ -439,7 +443,7 @@ internal fun SearchDiscoveryChips(
 
 @Composable
 internal fun discoveryChipLabel(suggestion: SearchDiscovery): String = when (suggestion.kind) {
-    DiscoveryKind.Provider, DiscoveryKind.Genre, DiscoveryKind.Subgenre -> suggestion.name
+    DiscoveryKind.Provider, DiscoveryKind.Genre, DiscoveryKind.Subgenre, DiscoveryKind.Network -> suggestion.name
     DiscoveryKind.Mood -> stringResource(Res.string.search_chip_mood, suggestion.name)
     DiscoveryKind.Decade -> stringResource(Res.string.search_chip_decade, suggestion.name)
     DiscoveryKind.Language -> stringResource(Res.string.search_chip_language, suggestion.name)

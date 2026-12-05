@@ -8,7 +8,8 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
-internal enum class DiscoveryKind { Provider, Genre, Subgenre, Mood, Decade, Language, Studio, Recent }
+/** [Network] is a TV network's page (Details' network logos): shows only, there is no film query for it. */
+internal enum class DiscoveryKind { Provider, Genre, Subgenre, Mood, Decade, Language, Studio, Network, Recent }
 
 internal data class SearchDiscovery(
     val kind: DiscoveryKind,
@@ -46,6 +47,7 @@ internal data class SearchDiscovery(
             DiscoveryKind.Decade -> mapOf("$startDate.gte" to "$value-01-01", "$startDate.lte" to "${value.toInt() + 9}-12-31")
             DiscoveryKind.Language -> mapOf("with_original_language" to value)
             DiscoveryKind.Studio -> mapOf("with_companies" to value)
+            DiscoveryKind.Network -> if (television) mapOf("with_networks" to value) else null
             DiscoveryKind.Recent -> mapOf(
                 "$startDate.gte" to recentDiscoveryStart(today).toString(),
                 "$startDate.lte" to today.toString(),

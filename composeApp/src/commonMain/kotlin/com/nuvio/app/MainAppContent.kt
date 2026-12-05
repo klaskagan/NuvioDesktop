@@ -2092,15 +2092,32 @@ internal fun MainAppContent(
                     }
                     }
                 }
-                entry<EntityBrowseRoute> { route ->
-                    DetailNavigationFrame(
-                        route = route,
-                        selectedTab = selectedTab,
-                        onTabSelected = ::selectDetailNavigationTab,
-                        onProfileSelected = selectNavigationProfile,
-                        onAddProfileRequested = onSwitchProfile,
+                entry<EntityBrowseRoute>(
+                    // On desktop this is the streaming service page's layout, hosted the same way:
+                    // the entry switches instantly and the page animates its own layers.
+                    metadata = if (isDesktop) {
+                        NavDisplay.transitionSpec { EnterTransition.None togetherWith ExitTransition.None } +
+                            NavDisplay.popTransitionSpec { EnterTransition.None togetherWith ExitTransition.None }
+                    } else {
+                        emptyMap()
+                    },
+                ) { route ->
+                    CompositionLocalProvider(
+                        com.nuvio.app.core.ui.LocalNavLayerScope provides LocalNavAnimatedContentScope.current,
+                        com.nuvio.app.core.ui.LocalNavTransitionStyle provides pageTransitionStyle,
+                        com.nuvio.app.core.ui.LocalShellBackdropMode provides shellBackdropMode,
                     ) {
-                        EntityDestination(route = route, navController = navController)
+                        DetailNavigationFrame(
+                            route = route,
+                            selectedTab = selectedTab,
+                            onTabSelected = ::selectDetailNavigationTab,
+                            onProfileSelected = selectNavigationProfile,
+                            onAddProfileRequested = onSwitchProfile,
+                            frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
+                            highlightHomeTab = false,
+                        ) {
+                            EntityDestination(route = route, navController = navController, onPosterLongClick = openPosterActions)
+                        }
                     }
                 }
                 entry<StreamRoute>(
