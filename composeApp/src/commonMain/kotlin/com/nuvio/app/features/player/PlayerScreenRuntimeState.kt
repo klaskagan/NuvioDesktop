@@ -369,6 +369,8 @@ internal class PlayerScreenRuntime(
     var secondarySubtitleRestoreApplied = false
     /** What the engine was last told to show as the second subtitle. */
     var appliedSecondarySubtitleSource: SecondarySubtitleSource? = null
+    /** True once subtitles were taken off a short debrid status clip, until a real file plays. */
+    var statusClipSubtitlesHeld = false
     var preferredAudioSelectionApplied by mutableStateOf(false)
     var appliedAudioPreferences: AppliedAudioPreferences? = null
     var preferredSubtitleSelectionApplied by mutableStateOf(false)

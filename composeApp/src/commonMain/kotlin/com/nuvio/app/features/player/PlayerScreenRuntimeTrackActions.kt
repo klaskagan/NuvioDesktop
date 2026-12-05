@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
+
 internal val PlayerScreenRuntime.subtitleStyle: SubtitleStyleState
     get() = playerSettingsUiState.subtitleStyle
 
@@ -205,6 +207,13 @@ internal fun PlayerScreenRuntime.refreshTracks() {
     }
 
     if (qualityReplacing) return
+    // A debrid "downloading" clip is not the title. Its 30 s end on a still frame, so a subtitle
+    // attached to it leaves one line frozen on screen (NUVIO-BUG-13).
+    if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) {
+        holdSubtitlesDuringStatusClip()
+        return
+    }
+    statusClipSubtitlesHeld = false
     val subtitlePreferenceReady = !rewindSubtitles.isActive && restorePersistedTrackPreferenceIfNeeded()
 
     val preferredAudioTargets = preferredAudioLanguageTargets
@@ -220,6 +229,24 @@ internal fun PlayerScreenRuntime.refreshTracks() {
 
     restoreSecondarySubtitleIfNeeded()
     applySecondarySubtitle()
+}
+
+/**
+ * Takes off whatever was attached before the clip's length was known, once, and leaves the stored
+ * choice alone so the real file gets it back. A pick the user makes on the clip afterwards stays.
+ */
+private fun PlayerScreenRuntime.holdSubtitlesDuringStatusClip() {
+    if (statusClipSubtitlesHeld) return
+    statusClipSubtitlesHeld = true
+    if (useCustomSubtitles || selectedAddonSubtitleId != null) {
+        playerController?.clearExternalSubtitle()
+        selectedAddonSubtitleId = null
+        useCustomSubtitles = false
+    }
+    resetSecondarySubtitle()
+    trackPreferenceRestoreApplied = false
+    preferredSubtitleSelectionApplied = false
+    isUserExplicitSubtitleSelection = false
 }
 
 private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTracks(

@@ -439,6 +439,13 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   each other into one jump (`openingAutoSkipLanding`). A start from 0:00 also reaches a first
   segment marked up to 10 s in (a studio logo plays before it, From S1 E2). Never hold the load or the opening to wait
   for segment times: the owner wants no added start time. Regression: `AutoSkipSegmentTypeTest`.
+- **A debrid status clip is not the title** (NUVIO-BUG-13, 5 Dec 2026). An uncached debrid source
+  plays a 30 s "downloading" clip that stops on its last frame. The stored addon subtitle was
+  attached to it, so its 0:29 line stayed frozen on screen. `refreshTracks` now does no automatic
+  track work while `isShortPlaceholderDuration(playbackSnapshot.durationMs)` is true, and takes off
+  once what was attached before the length was known (`holdSubtitlesDuringStatusClip`). Any new
+  automatic per-title step (tracks, sync, second subtitle) belongs behind the same check, as
+  progress saving, scrobbling and Up next already are. Regression: `StatusClipSubtitleTest`.
 - **Torrent startup:** metadata or route preparation can remain suspended when no peers are
   reachable. Keep the startup deadline around the engine call so cancellation releases the
   pending start. Carry the automatic-selection flag into the player so the configured fallback
