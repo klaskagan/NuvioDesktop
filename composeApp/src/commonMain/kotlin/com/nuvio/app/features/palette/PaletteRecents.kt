@@ -39,7 +39,8 @@ internal fun PaletteItem.toRecentPick(): PaletteRecentPick? {
         is PaletteTarget.Folder -> pick("folder", target.collectionId, target.folderId, target.title)
         is PaletteTarget.SettingsRailPage -> pick("rail", target.page.name)
         is PaletteTarget.Setting -> when (val setting = target.target) {
-            is SettingsSearchTarget.Page -> pick("setting", setting.page.name)
+            // The row and its section ride in type and extra, empty in picks saved before them.
+            is SettingsSearchTarget.Page -> pick("setting", setting.page.name, target.row, target.section)
             SettingsSearchTarget.Collections -> pick("collections")
             // Switch profile and Check for updates are actions, not places to go back to.
             else -> null
@@ -59,7 +60,7 @@ internal fun PaletteRecentPick.target(): PaletteTarget? = runCatching {
         "downloads" -> PaletteTarget.Downloads
         "folder" -> PaletteTarget.Folder(id, type, extra)
         "rail" -> PaletteTarget.SettingsRailPage(SettingsPage.valueOf(id))
-        "setting" -> PaletteTarget.Setting(SettingsSearchTarget.Page(SettingsPage.valueOf(id)))
+        "setting" -> PaletteTarget.Setting(SettingsSearchTarget.Page(SettingsPage.valueOf(id)), row = type, section = extra)
         "collections" -> PaletteTarget.Setting(SettingsSearchTarget.Collections)
         "title" -> PaletteTarget.Title(
             MetaPreview(id = id, type = type, name = label, poster = poster, releaseInfo = extra.takeIf { it.isNotEmpty() }),

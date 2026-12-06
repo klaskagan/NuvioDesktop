@@ -56,8 +56,11 @@ internal sealed interface PaletteTarget {
     data class Folder(val collectionId: String, val folderId: String, val title: String) : PaletteTarget
     /** A rail page of Settings. */
     data class SettingsRailPage(val page: SettingsPage) : PaletteTarget
-    /** A row of the setting registry: opens the page that holds it. */
-    data class Setting(val target: SettingsSearchTarget) : PaletteTarget
+    /**
+     * A row of the setting registry: opens the page that holds it and lands on [row] in [section]
+     * (`DesktopSettingsRowFocus`). Blank for a recent pick saved before rows were kept: the page just opens.
+     */
+    data class Setting(val target: SettingsSearchTarget, val row: String = "", val section: String = "") : PaletteTarget
     /** A title from Search: opens its Details. */
     data class Title(val meta: MetaPreview) : PaletteTarget
     /** A person from Search's people: opens the person page the way Search's person card does. */

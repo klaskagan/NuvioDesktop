@@ -49,6 +49,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,7 +83,12 @@ import com.nuvio.app.core.ui.RedesignTileShape
 import com.nuvio.app.core.ui.RedesignTypography
 import com.nuvio.app.core.ui.redesignText
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_redesign_back_to
@@ -115,6 +122,8 @@ private val ColumnStartPadding = 36.dp
 private val ColumnEndPadding = 40.dp
 private val ColumnGap = 24.dp
 private val ScrollFade = 24.dp
+/** How long a landed row keeps its focus token: the scroll into view plus the 1.2 s flash. */
+private const val RowFocusHoldMillis = 3_000L
 
 /**
  * The desktop Settings page layout (design doc "Pages", generator `apage()`), shared by every
@@ -206,6 +215,34 @@ internal fun DesktopSettingsPageLayout(
         }
         var stripOpen by rememberSaveable { mutableStateOf(true) }
 
+        // A Settings search or ⌘K hit for this page lands on its row (DesktopSettingsRowFocus).
+        val shownPage = LocalDesktopSettingsShownPage.current
+        var rowFocus by remember { mutableStateOf<SettingsRowFocusToken?>(null) }
+        var rowFocusSection by remember { mutableStateOf(-1) }
+        val currentSections by rememberUpdatedState(sections)
+        val currentLeadingItems by rememberUpdatedState(leadingItems)
+        LaunchedEffect(shownPage) {
+            val page = shownPage?.desktopCanonicalPage() ?: return@LaunchedEffect
+            DesktopSettingsRowFocus.pending.filterNotNull().filter { it.page == page }.collectLatest { request ->
+                DesktopSettingsRowFocus.consume(request)
+                if (!request.fresh) return@collectLatest
+                rowFocus = null
+                // Wait for layout: before it the list reports no items and a scroll lands at the top
+                // (the rail's auto-scroll did, see the skill's "Lazy-list effects must wait for layout").
+                snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
+                val section = currentSections.indexOfFirst { it.title.trim().equals(request.section, ignoreCase = true) }
+                if (section >= 0) {
+                    clicked = null
+                    listState.animateScrollToItem(currentLeadingItems + section)
+                }
+                // No matching section: a row already composed can still land, else the page just stays open.
+                rowFocusSection = section
+                rowFocus = SettingsRowFocusToken(request.row)
+                delay(RowFocusHoldMillis)
+                rowFocus = null
+            }
+        }
+
         Box(Modifier.fillMaxSize().padding(top = topInset + 4.dp).settingsScrollFade(listState)) {
             LazyColumn(
                 state = listState,
@@ -254,11 +291,14 @@ internal fun DesktopSettingsPageLayout(
                                     modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                                 )
                             }
-                            if (section.grouped) SettingsRowGroup(content = section.content) else Column(content = section.content)
+                            val focus = rowFocus?.takeIf { rowFocusSection < 0 || rowFocusSection == index }
+                            CompositionLocalProvider(LocalSettingsRowFocus provides focus) {
+                                if (section.grouped) SettingsRowGroup(content = section.content) else Column(content = section.content)
+                            }
                         }
                     }
                 }
-                if (legacyItems != null) BridgedLazyListScope(this, columnWidth).legacyItems()
+                if (legacyItems != null) BridgedLazyListScope(this, columnWidth, rowFocus?.takeIf { rowFocusSection < 0 }).legacyItems()
             }
             NuvioDesktopVerticalScrollbar(
                 state = listState,
@@ -491,13 +531,18 @@ internal fun DesktopSettingsLegacyPageLayout(
 }
 
 /** Wraps each of today's lazy items in the settings column, with the redesign's rows. */
-private class BridgedLazyListScope(private val base: LazyListScope, private val columnWidth: Dp) : LazyListScope {
+private class BridgedLazyListScope(
+    private val base: LazyListScope,
+    private val columnWidth: Dp,
+    private val rowFocus: SettingsRowFocusToken? = null,
+) : LazyListScope {
     override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
         val w = columnWidth
+        val focus = rowFocus
         base.item(key, contentType) {
             val scope = this
             Box(Modifier.width(w)) {
-                CompositionLocalProvider(com.nuvio.app.features.settings.LocalSettingsRedesignRows provides true) { scope.content() }
+                CompositionLocalProvider(com.nuvio.app.features.settings.LocalSettingsRedesignRows provides true, LocalSettingsRowFocus provides focus) { scope.content() }
             }
         }
     }
@@ -509,10 +554,11 @@ private class BridgedLazyListScope(private val base: LazyListScope, private val 
         itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
     ) {
         val w = columnWidth
+        val focus = rowFocus
         base.items(count, key, contentType) { index ->
             val scope = this
             Box(Modifier.width(w)) {
-                CompositionLocalProvider(com.nuvio.app.features.settings.LocalSettingsRedesignRows provides true) { scope.itemContent(index) }
+                CompositionLocalProvider(com.nuvio.app.features.settings.LocalSettingsRedesignRows provides true, LocalSettingsRowFocus provides focus) { scope.itemContent(index) }
             }
         }
     }

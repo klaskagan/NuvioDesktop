@@ -185,7 +185,8 @@ internal fun CommandPaletteHost(
                                     key = "setting:${entry.key}",
                                     label = entry.title,
                                     group = PaletteGroup.Settings,
-                                    target = PaletteTarget.Setting(entry.target),
+                                    // Lands on the row, or on the switch that shows it while that is off.
+                                    target = PaletteTarget.Setting(entry.target, entry.needs ?: entry.title, entry.section),
                                     // A row a switch hides says which switch shows it.
                                     subtitle = listOfNotNull(crumb, entry.needsLine(needsPattern, needsChoicePattern)).joinToString(" · "),
                                     icon = entry.icon,

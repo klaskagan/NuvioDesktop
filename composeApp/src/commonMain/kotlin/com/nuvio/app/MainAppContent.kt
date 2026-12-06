@@ -2952,8 +2952,11 @@ internal fun MainAppContent(
                         is com.nuvio.app.features.palette.PaletteTarget.SettingsRailPage ->
                             navController.openDesktopSettings(target.page.name, leavePage = true)
                         is com.nuvio.app.features.palette.PaletteTarget.Setting -> when (val setting = target.target) {
-                            is com.nuvio.app.features.settings.SettingsSearchTarget.Page ->
+                            is com.nuvio.app.features.settings.SettingsSearchTarget.Page -> {
+                                // The page lands on the row (a blank row, from an older recent pick, just opens it).
+                                com.nuvio.app.features.settings.desktop.DesktopSettingsRowFocus.request(setting.page, target.row, target.section)
                                 navController.openDesktopSettings(setting.page.name, leavePage = true)
+                            }
                             com.nuvio.app.features.settings.SettingsSearchTarget.Collections ->
                                 navController.openDesktopSettings("ContentDiscovery", leavePage = true)
                             com.nuvio.app.features.settings.SettingsSearchTarget.SwitchProfile -> onSwitchProfile()

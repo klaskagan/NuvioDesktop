@@ -230,7 +230,10 @@ internal fun DesktopSettingsShell(
         ) { shown ->
             when (shown) {
                 is ShellContent.Page -> pageStates.SaveableStateProvider(shown.page.name) {
-                    pageContent(shown.page, topInset)
+                    // The page's layout takes a search or ⌘K hit for this page (DesktopSettingsRowFocus).
+                    androidx.compose.runtime.CompositionLocalProvider(LocalDesktopSettingsShownPage provides shown.page) {
+                        pageContent(shown.page, topInset)
+                    }
                 }
                 ShellContent.Search -> DesktopSettingsSearchResults(
                     query = query,
