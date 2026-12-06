@@ -667,7 +667,8 @@ first showed a bare merged grid with no tabs; the user asked for them to match t
 results page. A tag page is Home's rotating hero (`HomeHeroSection` with its own
 `HomeHeroMetaStore`, because a shared store prunes Home's hero entries), then, for streaming
 services, numbered "Top 10" rows from any installed FlixPatrol chart catalog
-(`flixpatrol.<service>.…`, `HomeRowStyle.NumberedRanking`; `SearchTopTenTest`), then Home-style carousels
+(`flixpatrol.<service>.…`, or Home Streaming's `nst.<slug>.top10`, which must keep working with AIOMetadata turned off;
+`HomeRowStyle.NumberedRanking`; `SearchTopTenTest`), then Home-style carousels
 (`DetailPosterRailSection`, i.e. `NuvioShelfSection` + `HomePosterCard`) for
 Popular, Top rated, and New, with shows and movies in each. "View all" opens the
 paged grid, and Back returns to the cached carousels. One failed or empty carousel

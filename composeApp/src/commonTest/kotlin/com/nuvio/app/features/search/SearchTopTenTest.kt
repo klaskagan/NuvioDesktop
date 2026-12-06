@@ -56,4 +56,20 @@ class SearchTopTenTest {
         // Neither the country nor the UK: whatever chart the addon lists first.
         assertEquals(listOf("flixpatrol.crunchyroll.us.all"), ids("Crunchyroll", "LT"))
     }
+
+    @Test
+    fun homeStreamingChartsAreUsedWithoutAnyFlixPatrolAddon() {
+        val home = listOf(
+            SearchAddonCatalog("https://home.example/manifest.json", "Home Streaming", "series", "nst.netflix.top10", "Netflix Top 10 shows"),
+            SearchAddonCatalog("https://home.example/manifest.json", "Home Streaming", "movie", "nst.netflix.top10", "Netflix Top 10 movies"),
+            SearchAddonCatalog("https://home.example/manifest.json", "Home Streaming", "movie", "nst.netflix.popular", "Netflix Popular movies"),
+            SearchAddonCatalog("https://home.example/manifest.json", "Home Streaming", "movie", "nst.disney.top10", "Disney+ Top 10 movies"),
+        )
+        val netflix = topTenCatalogsFor(tag("Netflix"), home, "LT")
+        assertEquals(listOf("series", "movie"), netflix.map { it.catalog.type })
+        assertEquals(listOf(true, false), netflix.map { it.television })
+        // Next to AIOMetadata, a chart for the streaming country still wins over the UK one.
+        val withUk = listOf(catalog("series", "flixpatrol.netflix.gb.series")) + home
+        assertEquals("nst.netflix.top10", topTenCatalogsFor(tag("Netflix"), withUk, "LT").first().catalog.id)
+    }
 }

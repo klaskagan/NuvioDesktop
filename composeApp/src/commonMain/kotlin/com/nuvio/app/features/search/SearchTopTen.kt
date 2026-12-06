@@ -19,6 +19,9 @@ import kotlinx.coroutines.coroutineScope
 /*
  * FlixPatrol "Top 10" charts are published by catalog addons (e.g. AIOMetadata) under ids like
  * `flixpatrol.netflix.lt.series`: service slug (see [StreamingProviderSpec.slug]), country, kind.
+ * The user's Home Streaming addon publishes them as `nst.<slug>.top10` (type movie or series), already
+ * for the streaming country with its own fallback, so it ranks with the streaming country's charts.
+ * With AIOMetadata turned off it was the only chart source, and the page showed no Top 10 (6 Dec 2026).
  */
 
 /** One installed addon catalog, reduced to what Top 10 matching needs. */
@@ -46,14 +49,18 @@ internal fun topTenCatalogsFor(
     if (selection.kind != DiscoveryKind.Provider) return emptyList()
     val slug = streamingProviderSpec(selection.name)?.slug ?: return emptyList()
     val prefix = "flixpatrol.$slug."
+    val homeStreamingChart = "nst.$slug.top10"
     val preferredRegions = listOfNotNull(region?.lowercase(), STREAMING_FALLBACK_REGION.lowercase())
-    fun SearchAddonCatalog.regionRank(): Int =
-        preferredRegions.indexOf(id.removePrefix(prefix).substringBeforeLast('.', "").lowercase())
+    fun SearchAddonCatalog.regionRank(): Int {
+        if (id == homeStreamingChart) return 0
+        return preferredRegions.indexOf(id.removePrefix(prefix).substringBeforeLast('.', "").lowercase())
             .let { if (it < 0) preferredRegions.size else it }
+    }
     return catalogs
-        .filter { it.id.startsWith(prefix) }
+        .filter { it.id.startsWith(prefix) || it.id == homeStreamingChart }
         .mapNotNull { catalog ->
-            when (catalog.id.substringAfterLast('.')) {
+            val kind = if (catalog.id == homeStreamingChart) catalog.type else catalog.id.substringAfterLast('.')
+            when (kind) {
                 "series" -> SearchTopTenCatalog(catalog, television = true)
                 "movie" -> SearchTopTenCatalog(catalog, television = false)
                 "all" -> SearchTopTenCatalog(catalog, television = null)
