@@ -1029,6 +1029,10 @@ itself fails after 40 minutes (`-Pnuvio.tests.timeoutMin=N`). A plain run put ev
 JVM: a Streams/Player class left plugin search paused (`PluginRuntime.setSearchPaused`, process
 wide), `PluginRuntimeDesktopTest` waited for ever and held the build lock 45 min (2026-12-04).
 A test that depends on process-wide state resets it in `@BeforeTest`.
+The class watchdog interrupts "Test worker" and its coroutine-debug names ("Test worker
+@coroutine#1"), so a parked `runBlocking`/`runTest` fails with its stacks instead of halting the
+JVM (`ForkWatchdogInterruptTest`). A halted JVM's class shows as "skipped" in the XML, and the
+rest of its results are lost.
 
 Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
 - The app's own update check is off under the isolation flag (`AppUpdaterPlatform.isSupported`
