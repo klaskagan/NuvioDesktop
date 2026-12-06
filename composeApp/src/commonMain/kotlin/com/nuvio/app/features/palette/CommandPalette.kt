@@ -32,11 +32,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -242,20 +245,25 @@ internal fun CommandPalette(
     val titleItems = remember(shownTitles, filmLabel, seriesLabel, continueWatching) {
         currentAnnotate(shownTitles?.results.orEmpty().map { it.toPaletteItem(filmLabel, seriesLabel) })
     }
+    // People come from the same search (Search's People), usually in a later answer than the titles.
+    val knownForPattern = stringResource(Res.string.search_person_known_for, "\u0000")
+    val personItems = remember(shownTitles, knownForPattern) {
+        shownTitles?.people.orEmpty().map { person -> person.toPaletteItem { knownForPattern.replace("\u0000", it) } }
+    }
     val titlesPending = searchesTitles && trimmed.isNotEmpty() &&
         (currentTitles == null || (!currentTitles.finished && currentTitles.results.isEmpty()))
 
     val settingRows = settingsItems(query)
     val lastQuery = state.lastQuery
-    val sections = remember(query, scope, goTo, settingRows, titleItems, titlesPending, placeholdersDue, continueWatching, actions, recents, recentSearches, lastQuery) {
+    val sections = remember(query, scope, goTo, settingRows, titleItems, personItems, titlesPending, placeholdersDue, continueWatching, actions, recents, recentSearches, lastQuery) {
         if (query.isBlank()) {
             buildPaletteEmptySections(scope, continueWatching, recents, recentSearches, lastQuery, goTo)
         } else {
-            val local = buildPaletteSections(query, scope, goTo, settingRows, titleItems, actions = actions)
+            val local = buildPaletteSections(query, scope, goTo, settingRows, titleItems, actions = actions, people = personItems)
             // Placeholders wait 200 ms, unless nothing else would show (no empty panel, no
             // "No matches" before the titles have answered).
             if (titlesPending && (placeholdersDue || local.isEmpty())) {
-                buildPaletteSections(query, scope, goTo, settingRows, titleItems, titlesLoading = true, actions = actions)
+                buildPaletteSections(query, scope, goTo, settingRows, titleItems, titlesLoading = true, actions = actions, people = personItems)
             } else local
         }
     }
@@ -277,9 +285,14 @@ internal fun CommandPalette(
 
     val clipboard = LocalClipboardManager.current
     var copiedAt by remember(state.openCount) { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
-    val highlightedTitle = (rows.getOrNull(highlighted)?.target as? PaletteTarget.Title)?.meta
+    // ⌘C copies "Title (Year)" from a title and the name from a person.
+    val highlightedCopy = when (val target = rows.getOrNull(highlighted)?.target) {
+        is PaletteTarget.Title -> PaletteCopy(target.meta.paletteCopyText(), isPerson = false)
+        is PaletteTarget.Person -> PaletteCopy(target.person.name, isPerson = true)
+        else -> null
+    }
     LaunchedEffect(copiedAt) { if (copiedAt != null) { delay(1_200); copiedAt = null } }
-    LaunchedEffect(highlightedTitle) { copiedAt = null }
+    LaunchedEffect(highlightedCopy) { copiedAt = null }
 
     val close: (PaletteDismissal) -> Unit = { how -> state.close(how, field.text) }
     val run: (Int) -> Unit = run@{ index ->
@@ -306,17 +319,26 @@ internal fun CommandPalette(
         onRun(PaletteTarget.Resume(item))
         true
     }
+    // ⌘↵ (or a click on the value) on a setting row flips its switch or steps its choice. The palette
+    // stays open with the same query and highlight, and it isn't a recent pick.
+    val change: (Int) -> Boolean = change@{ index ->
+        val apply = rows.getOrNull(index)?.value?.change ?: return@change false
+        apply()
+        true
+    }
+    val highlightedChangeable = rows.getOrNull(highlighted)?.value?.changeable == true
     val chipRange = sections.chipRange()
     val handleKey: (Key, Boolean) -> Boolean = handle@{ key, command ->
         if (!state.isOpen) return@handle false
         when (key) {
             Key.DirectionDown -> { if (stops > 0) highlight((highlighted + 1).mod(stops)); true }
             Key.DirectionUp -> { if (stops > 0) highlight(if (highlighted <= 0) stops - 1 else highlighted - 1); true }
-            // ⌘C on a highlighted title copies "Title (Year)", unless query text is selected.
+            // ⌘C on a highlighted title copies "Title (Year)", on a person the name, unless query
+            // text is selected.
             Key.C -> {
-                val title = highlightedTitle
-                if (!command || title == null || !field.selection.collapsed) return@handle false
-                clipboard.setText(AnnotatedString(title.paletteCopyText()))
+                val copy = highlightedCopy
+                if (!command || copy == null || !field.selection.collapsed) return@handle false
+                clipboard.setText(AnnotatedString(copy.text))
                 copiedAt = TimeSource.Monotonic.markNow()
                 true
             }
@@ -331,7 +353,7 @@ internal fun CommandPalette(
                 scope = if (key == Key.DirectionRight) scope.next() else scope.previous()
                 true
             }
-            Key.Enter -> if (command) resume(highlighted) else { if (highlighted >= 0) run(highlighted); true }
+            Key.Enter -> if (command) resume(highlighted) || change(highlighted) else { if (highlighted >= 0) run(highlighted); true }
             Key.Tab -> {
                 if (query.isNotBlank() && searchesTitles) {
                     close(PaletteDismissal.Picked)
@@ -416,12 +438,15 @@ internal fun CommandPalette(
                     hoverEnabled = pointerMoved,
                     onHover = hoverHighlight,
                     onRun = run,
+                    onChange = { change(it) },
                 )
                 PaletteFooter(
                     showScopeHint = arrowsSwitchScope,
                     canSearchEverything = scope.searchesTitles,
-                    showCopyHint = highlightedTitle != null,
+                    showCopyHint = highlightedCopy != null,
+                    copyName = highlightedCopy?.isPerson == true,
                     copied = copiedAt != null,
+                    showChangeHint = highlightedChangeable,
                 )
             }
         }
@@ -509,6 +534,7 @@ private fun PaletteResults(
     hoverEnabled: Boolean,
     onHover: (Int) -> Unit,
     onRun: (Int) -> Unit,
+    onChange: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val rowCount = sections.sumOf { it.items.size }
@@ -528,9 +554,21 @@ private fun PaletteResults(
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.isEmpty()) return@LaunchedEffect
         val first = visible.first().index
-        val last = visible.last().index
-        if (position <= first) listState.animateScrollToItem((position - 1).coerceAtLeast(0))
-        else if (position >= last) listState.animateScrollToItem(position, -(listState.layoutInfo.viewportSize.height - 60))
+        val layout = listState.layoutInfo
+        val row = visible.firstOrNull { it.index == position }
+        when {
+            // The first row shows with its heading, whole. Results that arrive later can put a new
+            // Top hit above the row the list was resting on, which left "Top hit" half cut off
+            // (owner, 6 Dec 2026). So the top is set at once, with no scroll to watch.
+            highlighted == 0 -> if (first != 0 || listState.firstVisibleItemScrollOffset != 0) {
+                if (first <= 1) listState.scrollToItem(0) else listState.animateScrollToItem(0)
+            }
+            position <= first -> listState.animateScrollToItem((position - 1).coerceAtLeast(0))
+            // Below the view, or cut off at its bottom edge. Being the last row of a short list that
+            // fits is not a reason to scroll.
+            row == null || row.offset + row.size > layout.viewportEndOffset - layout.afterContentPadding ->
+                listState.animateScrollToItem(position, -(layout.viewportSize.height - (row?.size ?: 60) - layout.beforeContentPadding - layout.afterContentPadding))
+        }
     }
     if (sections.isEmpty() && query.isNotBlank()) {
         Text(
@@ -548,6 +586,7 @@ private fun PaletteResults(
             PaletteScope.Shows -> stringResource(Res.string.home_tab_shows)
             else -> stringResource(Res.string.palette_group_titles)
         },
+        PaletteGroup.People to stringResource(Res.string.compose_search_people),
         PaletteGroup.GoTo to stringResource(Res.string.palette_group_go_to),
         PaletteGroup.Settings to stringResource(Res.string.compose_nav_settings),
         PaletteGroup.Actions to stringResource(Res.string.palette_group_actions),
@@ -631,13 +670,14 @@ private fun PaletteResults(
                         still = item.still,
                         progress = item.progress,
                         isTitle = item.target is PaletteTarget.Title,
+                        isPerson = item.target is PaletteTarget.Person,
                         selected = selected,
                         tag = "command_palette_row_${item.key}",
                         hoverEnabled = hoverEnabled,
                         onHover = { onHover(rowIndex) },
                         onClick = { onRun(rowIndex) },
                         modifier = paletteItemFade(),
-                        trailing = paletteTrailing(item, selected, resumeText),
+                        trailing = paletteTrailing(item, selected, resumeText) { onChange(rowIndex) },
                     )
                 }
             }
@@ -676,6 +716,7 @@ private fun PaletteRow(
     still: String? = null,
     progress: Float? = null,
     isTitle: Boolean = false,
+    isPerson: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -701,6 +742,18 @@ private fun PaletteRow(
                 val done = (progress ?: 0f).coerceIn(0f, 1f)
                 if (done > 0f) {
                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(done).height(3.dp).background(Color(0xFFF5F6F7)))
+                }
+            }
+        } else if (isPerson) {
+            // A person's photo, round like Search's person avatar, on the title poster's tint; the
+            // person icon stands in when there is no photo.
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.07f)).testTag("command_palette_person_avatar"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Person, contentDescription = null, tint = RedesignColors.textMuted, modifier = Modifier.size(18.dp))
+                if (!poster.isNullOrBlank()) {
+                    NuvioAsyncImage(model = poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
             }
         } else if (isTitle) {
@@ -762,7 +815,14 @@ private fun PaletteRowPlaceholder(firstWidth: Float, secondWidth: Float, modifie
 }
 
 @Composable
-private fun PaletteFooter(showScopeHint: Boolean, canSearchEverything: Boolean, showCopyHint: Boolean, copied: Boolean) {
+private fun PaletteFooter(
+    showScopeHint: Boolean,
+    canSearchEverything: Boolean,
+    showCopyHint: Boolean,
+    copyName: Boolean,
+    copied: Boolean,
+    showChangeHint: Boolean = false,
+) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(RedesignColors.hairline))
     Row(
         Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 18.dp).testTag("command_palette_footer"),
@@ -774,18 +834,30 @@ private fun PaletteFooter(showScopeHint: Boolean, canSearchEverything: Boolean, 
         AnimatedVisibility(showScopeHint, enter = fadeIn(tween(140)), exit = fadeOut(tween(140))) {
             FooterHint(listOf("←", "→"), stringResource(Res.string.palette_hint_scope))
         }
-        // Only while a title is highlighted, and it reads Copied for a moment after ⌘C.
+        // Only while a title or person is highlighted, and it reads Copied for a moment after ⌘C.
         AnimatedVisibility(showCopyHint, enter = fadeIn(tween(140)), exit = fadeOut(tween(140))) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { KeyCap("⌘"); KeyCap("C") }
-                androidx.compose.animation.Crossfade(copied, animationSpec = tween(140), label = "palette_copy_hint") { done ->
+                val hint = when {
+                    copied -> Res.string.palette_hint_copied
+                    copyName -> Res.string.palette_hint_copy_name
+                    else -> Res.string.palette_hint_copy_title
+                }
+                androidx.compose.animation.Crossfade(hint, animationSpec = tween(140), label = "palette_copy_hint") { shown ->
+                    val done = shown == Res.string.palette_hint_copied
                     Text(
-                        stringResource(if (done) Res.string.palette_hint_copied else Res.string.palette_hint_copy_title),
+                        stringResource(shown),
                         style = redesignText(12.sp, FontWeight.Normal, if (done) RedesignColors.textSecondary else RedesignColors.textMuted),
                         maxLines = 1,
                         modifier = Modifier.testTag("command_palette_copy_hint"),
                     )
                 }
+            }
+        }
+        // Only while a setting the palette can change is highlighted (owner, 6 Dec 2026).
+        AnimatedVisibility(showChangeHint, enter = fadeIn(tween(140)), exit = fadeOut(tween(140))) {
+            Box(Modifier.testTag("command_palette_change_hint")) {
+                FooterHint(listOf("⌘", "↵"), stringResource(Res.string.palette_hint_change))
             }
         }
         if (canSearchEverything) FooterHint(listOf("⇥"), stringResource(Res.string.palette_hint_search_everything))
@@ -802,6 +874,9 @@ private fun FooterHint(keys: List<String>, label: String) {
     }
 }
 
+/** What ⌘C copies from the highlighted row, and whether the footer says Copy name. */
+private data class PaletteCopy(val text: String, val isPerson: Boolean)
+
 /** Rows the chips take in the keyboard order, or null when none show. */
 internal fun List<PaletteSection>.chipRange(): IntRange? {
     var seen = 0
@@ -815,9 +890,10 @@ internal fun List<PaletteSection>.chipRange(): IntRange? {
 /**
  * What ends a row: Continue watching has the white Resume button when highlighted and a quiet
  * ↵ Resume hint otherwise (owner, 1 Dec 2026). A title in Continue watching shows ⌘↵ Resume while
- * highlighted. Actions show the shortcut they already have. They crossfade, nothing pops.
+ * highlighted. Actions show the shortcut they already have. A setting shows its current value, and
+ * a click on a value it can change changes it ([onChange]). They crossfade, nothing pops.
  */
-private fun paletteTrailing(item: PaletteItem, selected: Boolean, resumeText: String): (@Composable () -> Unit)? = when {
+private fun paletteTrailing(item: PaletteItem, selected: Boolean, resumeText: String, onChange: () -> Unit): (@Composable () -> Unit)? = when {
     item.target is PaletteTarget.Resume && item.group == PaletteGroup.ContinueWatching -> {
         {
             androidx.compose.animation.Crossfade(selected, animationSpec = tween(140), label = "palette_resume") { on ->
@@ -850,7 +926,39 @@ private fun paletteTrailing(item: PaletteItem, selected: Boolean, resumeText: St
     item.shortcut.isNotEmpty() -> {
         { Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { item.shortcut.forEach { KeyCap(it) } } }
     }
+    item.value != null -> {
+        { PaletteValue(item.value, selected, onChange, tag = "command_palette_value_${item.key}") }
+    }
     else -> null
+}
+
+/**
+ * A setting's current value at the end of its row (design "Settings hits"): quiet text like the
+ * row's other hints. A new value crossfades in place (140 ms, nothing slides). A value the palette
+ * can change takes a click, which changes it without opening the setting.
+ */
+@Composable
+private fun PaletteValue(value: PaletteSettingValue, selected: Boolean, onChange: () -> Unit, tag: String) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val color = if (value.changeable && (selected || hovered)) RedesignColors.textSecondary else RedesignColors.textMuted
+    Box(
+        Modifier.height(28.dp).widthIn(max = 200.dp).clip(RoundedCornerShape(6.dp))
+            .then(
+                // The field keeps focus, so typing and the keys go on working after a click.
+                if (value.changeable) Modifier.hoverable(interaction)
+                    .focusProperties { canFocus = false }
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onChange)
+                else Modifier,
+            )
+            .testTag(tag)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        androidx.compose.animation.Crossfade(value.label, animationSpec = tween(140), label = "palette_setting_value") { label ->
+            Text(label, style = redesignText(12.5.sp, FontWeight.Normal, color), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 /** The white Resume button of the highlighted Continue watching row (design `.pill`). */

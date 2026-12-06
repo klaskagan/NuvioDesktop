@@ -40,6 +40,11 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.core.ui.CardDepthStyleRepository
 import com.nuvio.app.core.ui.PosterCardStyleRepository
+import com.nuvio.app.core.ui.PosterHoverStyle
+import com.nuvio.app.features.streams.StreamAutoPlayMode
+import com.nuvio.app.features.streams.StreamAutoPlaySource
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
+import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import com.nuvio.app.features.player.PlayerPlatformFeatures
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isDesktop
@@ -75,6 +80,8 @@ internal data class SettingsSearchEntry(
     val target: SettingsSearchTarget,
     /** The switch that shows this row, while it is off (the row is hidden on its page). */
     val needs: String? = null,
+    /** With [needs]: the option of that choice that shows this row ("Set [needs] to [needsOption]"). */
+    val needsOption: String? = null,
 ) {
     val searchableText: String = listOf(title, description, page, section, category)
         .joinToString(separator = " ")
@@ -1574,6 +1581,7 @@ internal fun settingsSearchEntries(
         val poster by remember { PosterCardStyleRepository.ensureLoaded(); PosterCardStyleRepository.uiState }.collectAsStateWithLifecycle()
         val depth by remember { CardDepthStyleRepository.ensureLoaded(); CardDepthStyleRepository.uiState }.collectAsStateWithLifecycle()
         val p2p by P2pSettingsRepository.uiState.collectAsStateWithLifecycle()
+        val cw by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsStateWithLifecycle()
         val marked = entries.markedHidden(
             desktopHiddenRows(
                 depthEffect = depth.enabled,
@@ -1582,6 +1590,30 @@ internal fun settingsSearchEntries(
                 animeSkip = playerSettings.animeSkipEnabled,
                 introSubmit = playerSettings.introSubmitEnabled,
                 p2p = p2p.p2pEnabled,
+                continueWatching = cw.isVisible,
+                cwThumbnails = cw.useEpisodeThumbnails,
+                choices = DesktopHiddenChoices(
+                    patternMode = ShownBy(
+                        playerSettings.streamAutoPlayMode == StreamAutoPlayMode.REGEX_MATCH,
+                        stringResource(StreamAutoPlayMode.REGEX_MATCH.labelRes),
+                    ),
+                    inlineHover = ShownBy(
+                        poster.hoverStyle == PosterHoverStyle.InlineExpand,
+                        stringResource(Res.string.settings_hover_style_inline),
+                    ),
+                    cwStill = ShownBy(
+                        cw.style != ContinueWatchingSectionStyle.Poster,
+                        stringResource(ContinueWatchingSectionStyle.Card.labelRes),
+                    ),
+                    addonSources = ShownBy(
+                        playerSettings.streamAutoPlaySource != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY,
+                        stringResource(StreamAutoPlaySource.ALL_SOURCES.labelRes(pluginsEnabled)),
+                    ),
+                    pluginSources = ShownBy(
+                        playerSettings.streamAutoPlaySource != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY,
+                        stringResource(StreamAutoPlaySource.ALL_SOURCES.labelRes(pluginsEnabled)),
+                    ),
+                ),
             ),
         )
         return marked
@@ -1589,8 +1621,33 @@ internal fun settingsSearchEntries(
     return entries
 }
 
-/** Rows a desktop page shows only while [switchKey]'s switch is on (`SettingsDependentRows`). */
-internal class HiddenRows(val switchKey: String, val on: Boolean, val rowKeys: List<String>)
+/**
+ * Rows a desktop page shows only while [switchKey]'s switch is on (`SettingsDependentRows`). For a
+ * choice, [option] is the label of the option that shows them and [on] says whether the current
+ * choice does ("Set <choice> to <option> to see it").
+ */
+internal class HiddenRows(val switchKey: String, val on: Boolean, val rowKeys: List<String>, val option: String? = null)
+
+/** Whether the current option of a choice shows its rows, and the option to name when it doesn't. */
+internal class ShownBy(val shows: Boolean, val option: String)
+
+/**
+ * Desktop rows shown only for a certain option of a choice (`SettingsDependentRows` on a
+ * non-boolean choice). Where several options show a row, [ShownBy.option] names one of them
+ * (the default), so "Set <choice> to <option>" is always true. Null leaves the rows unmarked.
+ */
+internal class DesktopHiddenChoices(
+    /** Streams › When you play: the pattern row needs Match a pattern. */
+    val patternMode: ShownBy? = null,
+    /** Posters & hover › On hover: the open delay paces Inline expand only. */
+    val inlineHover: ShownBy? = null,
+    /** Home › Card style: episode stills (and blurring them) need a style other than Poster. */
+    val cwStill: ShownBy? = null,
+    /** Streams › Sources: allowed addons hide while only plugins are used. */
+    val addonSources: ShownBy? = null,
+    /** Streams › Sources: allowed plugins hide while only installed addons are used. */
+    val pluginSources: ShownBy? = null,
+)
 
 /**
  * Desktop rows behind an on/off switch, so search can say which switch shows them (a "Top sheen"
@@ -1604,7 +1661,10 @@ internal fun desktopHiddenRows(
     animeSkip: Boolean,
     introSubmit: Boolean,
     p2p: Boolean,
-): List<HiddenRows> = listOf(
+    continueWatching: Boolean = true,
+    cwThumbnails: Boolean = true,
+    choices: DesktopHiddenChoices = DesktopHiddenChoices(),
+): List<HiddenRows> = listOfNotNull(
     HiddenRows(
         "poster-card-depth-effect", depthEffect,
         listOf("edge", "sheen", "coverage", "apply-to", "fine-tune", "reset").map { "poster-card-depth-$it" },
@@ -1613,19 +1673,43 @@ internal fun desktopHiddenRows(
         "hover-preview-enabled", hoverPreview,
         listOf("poster-hover-mode", "hover-open-delay", "hover-trailers", "hover-trailer-sound", "hover-trailer-start"),
     ),
+    choices.inlineHover?.let { HiddenRows("poster-hover-mode", it.shows, listOf("hover-open-delay"), it.option) },
     HiddenRows("hover-trailers", hoverTrailers, listOf("hover-trailer-sound", "hover-trailer-start")),
     HiddenRows("playback-anime-skip", animeSkip, listOf("playback-anime-skip-client")),
     HiddenRows("playback-intro-submit", introSubmit, listOf("playback-introdb-key")),
     HiddenRows("playback-p2p-enabled", p2p, listOf("playback-p2p-hide-stats")),
+    HiddenRows(
+        "continue-watching-show-continue-watching", continueWatching,
+        listOf("card-style", "click-action", "sort-mode", "unaired-next-up", "up-next", "episode-thumbnails", "blur-next-up", "resume-prompt")
+            .map { "continue-watching-$it" },
+    ),
+    choices.cwStill?.let {
+        HiddenRows("continue-watching-card-style", it.shows, listOf("continue-watching-episode-thumbnails", "continue-watching-blur-next-up"), it.option)
+    },
+    HiddenRows("continue-watching-episode-thumbnails", cwThumbnails, listOf("continue-watching-blur-next-up")),
+    choices.patternMode?.let { HiddenRows("playback-stream-mode", it.shows, listOf("playback-regex-pattern"), it.option) },
+    choices.addonSources?.let { HiddenRows("playback-source-scope", it.shows, listOf("playback-allowed-addons"), it.option) },
+    choices.pluginSources?.let { HiddenRows("playback-source-scope", it.shows, listOf("playback-allowed-plugins"), it.option) },
 )
 
-/** Marks each row hidden behind a switch that is off with that switch's label. */
+/** Marks each row hidden behind a switch that is off (or a choice that hides it) with that setting's label. */
 internal fun List<SettingsSearchEntry>.markedHidden(hidden: List<HiddenRows>): List<SettingsSearchEntry> {
     val titles = associate { it.key to it.title }
     return map { entry ->
         val switch = hidden.firstOrNull { !it.on && entry.key in it.rowKeys } ?: return@map entry
-        entry.copy(needs = titles[switch.switchKey] ?: return@map entry)
+        entry.copy(needs = titles[switch.switchKey] ?: return@map entry, needsOption = switch.option)
     }
+}
+
+/**
+ * What a hidden row says in Settings search and the ⌘K palette: "Turn on <switch> to see it" or
+ * "Set <choice> to <option> to see it". [switchPattern] and [choicePattern] are the strings with
+ * U+0000 (and U+0001 for the option) in place of their arguments. Null for a row that shows.
+ */
+internal fun SettingsSearchEntry.needsLine(switchPattern: String, choicePattern: String): String? {
+    val needs = needs ?: return null
+    return needsOption?.let { choicePattern.replace("\u0000", needs).replace("\u0001", it) }
+        ?: switchPattern.replace("\u0000", needs)
 }
 
 private data class PlaybackSearchRow(

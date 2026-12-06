@@ -49,6 +49,7 @@ import com.nuvio.app.core.ui.RedesignPillButton
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.settings.SettingsSearchEntry
+import com.nuvio.app.features.settings.needsLine
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_search_count_addons
 import nuvio.composeapp.generated.resources.settings_search_count_settings
@@ -58,6 +59,7 @@ import nuvio.composeapp.generated.resources.settings_search_hand_off
 import nuvio.composeapp.generated.resources.settings_search_hand_off_again
 import nuvio.composeapp.generated.resources.settings_search_hint
 import nuvio.composeapp.generated.resources.settings_search_needs
+import nuvio.composeapp.generated.resources.settings_search_needs_choice
 import nuvio.composeapp.generated.resources.settings_search_match_title
 import nuvio.composeapp.generated.resources.settings_search_match_title_both
 import nuvio.composeapp.generated.resources.settings_search_no_match_title
@@ -70,7 +72,8 @@ private const val AddonDescriptionMaxChars = 110
  * Settings search results (design doc "Pages", frames "Settings search" and "Settings search, no
  * matches"). Searching replaces the page: matching rows grouped by rail page ("Watch › Subtitles")
  * with the query marked, installed addons counted separately with their toggle working in place,
- * and a last row that hands the query to top-bar Search. Clicking a row or Return opens its page,
+ * and a last row that hands the query to top-bar Search. Clicking a row or Return opens its page on that row
+ * ([DesktopSettingsRowFocus]),
  * the page name opens the page. With nothing found it says so and offers close spellings.
  *
  * Every string is resolved here, outside the lazy items (see the project skill: a first
@@ -106,6 +109,7 @@ internal fun DesktopSettingsSearchResults(
     val again = stringResource(Res.string.settings_search_hand_off_again)
     val didYouMean = stringResource(Res.string.settings_search_did_you_mean)
     val needsPattern = stringResource(Res.string.settings_search_needs, "\u0000")
+    val needsChoicePattern = stringResource(Res.string.settings_search_needs_choice, "\u0000", "\u0001")
     fun crumb(destination: DesktopSettingsDestination): String =
         listOfNotNull(destination.group?.let(groupLabels::get), railTitles[destination]).joinToString(" › ")
     val crumbs = (results.groups.map { it.destination } + DesktopSettingsDestination.Addons).associateWith(::crumb)
@@ -124,8 +128,8 @@ internal fun DesktopSettingsSearchResults(
                         group.entries.forEachIndexed { index, entry ->
                             SettingsRow(
                                 title = entry.title,
-                                // A row a switch hides says which switch shows it.
-                                description = entry.needs?.let { needsPattern.replace("\u0000", it) }
+                                // A row a switch or choice hides says which setting shows it.
+                                description = entry.needsLine(needsPattern, needsChoicePattern)
                                     ?: entry.description.ifBlank { entry.section }.ifBlank { null },
                                 first = index == 0,
                                 onClick = { onOpenEntry(entry) },

@@ -1228,7 +1228,9 @@
     <string name="palette_more_titles">Ещё %1$d в Поиске</string>
     <string name="palette_more_title_one">Ещё 1 название в Поиске</string>
     <string name="palette_hint_copy_title">Скопировать название</string>
+    <string name="palette_hint_copy_name">Скопировать имя</string>
     <string name="palette_hint_copied">Скопировано</string>
+    <string name="palette_hint_change">Изменить</string>
     <string name="palette_group_continue_watching">Продолжить просмотр</string>
     <string name="palette_group_recent">Недавние</string>
     <string name="palette_group_recent_searches">Недавние запросы</string>

@@ -45,6 +45,8 @@ import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.settings.SettingsSearchTarget
 import com.nuvio.app.features.settings.desktop.desktopDestination
 import com.nuvio.app.features.settings.desktop.desktopSettingsSearch
+import com.nuvio.app.features.settings.desktop.rememberOverviewControls
+import com.nuvio.app.features.settings.needsLine
 import com.nuvio.app.features.settings.desktopSettingsDestinations
 import com.nuvio.app.features.settings.icon
 import com.nuvio.app.features.settings.settingsSearchEntries
@@ -169,7 +171,8 @@ internal fun CommandPaletteHost(
                     checkForUpdatesAvailable = AppFeaturePolicy.inAppUpdaterEnabled,
                 )
                 val needsPattern = stringResource(Res.string.settings_search_needs, "\u0000")
-                remember(query, entries, destinations, railTitles, needsPattern) {
+                val needsChoicePattern = stringResource(Res.string.settings_search_needs_choice, "\u0000", "\u0001")
+                val found = remember(query, entries, destinations, railTitles, needsPattern, needsChoicePattern) {
                     val pages = railItems.filter { paletteMatchScore(it.label, query, it.keywords) != null }
                     val rows = desktopSettingsSearch(query, entries, destinations, railTitles).groups.flatMap { group ->
                         val page = railTitles.getValue(group.destination)
@@ -182,9 +185,10 @@ internal fun CommandPaletteHost(
                                     key = "setting:${entry.key}",
                                     label = entry.title,
                                     group = PaletteGroup.Settings,
-                                    target = PaletteTarget.Setting(entry.target),
+                                    // Lands on the row, or on the switch that shows it while that is off.
+                                    target = PaletteTarget.Setting(entry.target, entry.needs ?: entry.title, entry.section),
                                     // A row a switch hides says which switch shows it.
-                                    subtitle = listOfNotNull(crumb, entry.needs?.let { needsPattern.replace("\u0000", it) }).joinToString(" · "),
+                                    subtitle = listOfNotNull(crumb, entry.needsLine(needsPattern, needsChoicePattern)).joinToString(" · "),
                                     icon = entry.icon,
                                     keywords = entry.searchableText,
                                 )
@@ -192,6 +196,10 @@ internal fun CommandPaletteHost(
                     }
                     pages + rows
                 }
+                // Each setting row shows its value from Overview's own controls, and ⌘↵ changes it.
+                val controls = rememberOverviewControls(onOpenTracking = {})
+                val hiddenKeys = remember(entries) { entries.filter { it.needs != null }.mapTo(HashSet()) { it.key } }
+                found.withSettingValues(controls, hiddenKeys, stringResource(Res.string.compose_action_on), stringResource(Res.string.compose_action_off))
             }
         },
         onRun = onRun,
@@ -212,7 +220,8 @@ private fun paletteTitleSearch(query: String, scope: PaletteScope): Flow<Palette
         .map { it.addons }
         .distinctUntilChanged()
         .flatMapLatest { addons -> SearchRepository.searchTitles(query, addons, scope.titleType) }
-        .map { state -> PaletteTitles(state.results, finished = !state.isLoading) }
+        // The people the same search found (Search's People), never a second people request.
+        .map { state -> PaletteTitles(state.results, finished = !state.isLoading, people = state.people) }
 }
 
 /**

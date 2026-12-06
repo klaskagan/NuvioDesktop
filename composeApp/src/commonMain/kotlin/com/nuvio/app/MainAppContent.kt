@@ -2952,8 +2952,11 @@ internal fun MainAppContent(
                         is com.nuvio.app.features.palette.PaletteTarget.SettingsRailPage ->
                             navController.openDesktopSettings(target.page.name, leavePage = true)
                         is com.nuvio.app.features.palette.PaletteTarget.Setting -> when (val setting = target.target) {
-                            is com.nuvio.app.features.settings.SettingsSearchTarget.Page ->
+                            is com.nuvio.app.features.settings.SettingsSearchTarget.Page -> {
+                                // The page lands on the row (a blank row, from an older recent pick, just opens it).
+                                com.nuvio.app.features.settings.desktop.DesktopSettingsRowFocus.request(setting.page, target.row, target.section)
                                 navController.openDesktopSettings(setting.page.name, leavePage = true)
+                            }
                             com.nuvio.app.features.settings.SettingsSearchTarget.Collections ->
                                 navController.openDesktopSettings("ContentDiscovery", leavePage = true)
                             com.nuvio.app.features.settings.SettingsSearchTarget.SwitchProfile -> onSwitchProfile()
@@ -2962,6 +2965,15 @@ internal fun MainAppContent(
                         }
                         // Details, the way a Search result opens (server library items open their collection).
                         is com.nuvio.app.features.palette.PaletteTarget.Title -> navController.openPreview(target.meta)
+                        // The person page, exactly as Search's person card opens it.
+                        is com.nuvio.app.features.palette.PaletteTarget.Person -> navController.navigate(
+                            PersonDetailRoute(
+                                personId = target.person.tmdbId,
+                                personName = target.person.name,
+                                personPhoto = target.person.profilePhoto,
+                                preferCrew = target.person.isDirector,
+                            ),
+                        )
                         // Resume, exactly as the Continue watching card's Resume.
                         is com.nuvio.app.features.palette.PaletteTarget.Resume -> openContinueWatching(target.item, false, false)
                         is com.nuvio.app.features.palette.PaletteTarget.Action -> when (target.action) {

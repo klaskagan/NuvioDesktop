@@ -4,10 +4,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.features.home.HomeTab
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.search.SearchPerson
 import com.nuvio.app.features.search.SearchTitleType
+import com.nuvio.app.features.search.searchPersonSubtitle
 import com.nuvio.app.features.search.releaseYear
 import com.nuvio.app.features.settings.SettingsPage
 import com.nuvio.app.features.settings.SettingsSearchTarget
+import com.nuvio.app.features.settings.desktop.OverviewControl
+import com.nuvio.app.features.settings.desktop.OverviewKeyedControl
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 
 /*
@@ -37,10 +41,10 @@ internal enum class PaletteScope {
 }
 
 /**
- * Result groups. Typed: Top hit, Titles, Go to, Settings, Actions (design "Typing · mixed results").
+ * Result groups. Typed: Top hit, Titles, People, Go to, Settings, Actions (design "Typing · mixed results").
  * Empty field: Continue watching, Recent, Recent searches (design "Palette · open").
  */
-internal enum class PaletteGroup { TopHit, ContinueWatching, Titles, GoTo, Settings, Actions, Recent, RecentSearches }
+internal enum class PaletteGroup { TopHit, ContinueWatching, Titles, People, GoTo, Settings, Actions, Recent, RecentSearches }
 
 /** What an action row does (design "Actions"). Each runs at once and closes the palette. */
 internal enum class PaletteAction { SwitchProfile, CheckForUpdates, ToggleFullscreen }
@@ -52,10 +56,15 @@ internal sealed interface PaletteTarget {
     data class Folder(val collectionId: String, val folderId: String, val title: String) : PaletteTarget
     /** A rail page of Settings. */
     data class SettingsRailPage(val page: SettingsPage) : PaletteTarget
-    /** A row of the setting registry: opens the page that holds it. */
-    data class Setting(val target: SettingsSearchTarget) : PaletteTarget
+    /**
+     * A row of the setting registry: opens the page that holds it and lands on [row] in [section]
+     * (`DesktopSettingsRowFocus`). Blank for a recent pick saved before rows were kept: the page just opens.
+     */
+    data class Setting(val target: SettingsSearchTarget, val row: String = "", val section: String = "") : PaletteTarget
     /** A title from Search: opens its Details. */
     data class Title(val meta: MetaPreview) : PaletteTarget
+    /** A person from Search's people: opens the person page the way Search's person card does. */
+    data class Person(val person: SearchPerson) : PaletteTarget
     /** A Continue watching item: resumes playback the way Home's card does. */
     data class Resume(val item: ContinueWatchingItem) : PaletteTarget
     data class Action(val action: PaletteAction) : PaletteTarget
@@ -72,7 +81,7 @@ internal data class PaletteItem(
     val icon: ImageVector? = null,
     /** Other words that find the item (lowercase), searched only after the label. */
     val keywords: String = "",
-    /** A title's poster, shown instead of [icon]. */
+    /** A title's poster or a person's photo, shown instead of [icon]. */
     val poster: String? = null,
     /** A Continue watching still (64 × 36 with a progress bar), shown instead of [icon]. */
     val still: String? = null,
@@ -83,7 +92,60 @@ internal data class PaletteItem(
     val resumeLabel: String? = null,
     /** Keys an action already has, shown on its row so the palette teaches them. */
     val shortcut: List<String> = emptyList(),
+    /** A setting row's current value at its end, and how ⌘↵ changes it (design "Settings hits"). */
+    val value: PaletteSettingValue? = null,
 )
+
+/**
+ * A setting's current value on its palette row. [change] flips a switch or steps a 2 to 4 option
+ * choice to the next option, wrapping; null when the row only shows the value (a menu).
+ * Equal by what the row shows, so a rebuilt row with a fresh callback doesn't redo the results.
+ */
+internal class PaletteSettingValue(val label: String, val change: (() -> Unit)? = null) {
+    val changeable: Boolean get() = change != null
+    override fun equals(other: Any?): Boolean = other is PaletteSettingValue && other.label == label && other.changeable == changeable
+    override fun hashCode(): Int = label.hashCode() * 31 + changeable.hashCode()
+    override fun toString(): String = "PaletteSettingValue($label, changeable=$changeable)"
+}
+
+/** Choices the palette steps through with ⌘↵: more options than this only show their value. */
+internal const val PaletteChoiceStepLimit = 4
+
+/**
+ * The value an Overview control shows on a palette row (Settings → Overview's own controls, never a
+ * second list): a switch says On or Off, a choice its selected label, a menu its selected option.
+ * Actions show nothing. [changeable] false (a row hidden behind another setting, or a change that
+ * asks first on its page) shows the value without a way to change it.
+ */
+internal fun OverviewControl.paletteValue(on: String, off: String, changeable: Boolean = true): PaletteSettingValue? = when (this) {
+    is OverviewControl.Toggle -> PaletteSettingValue(if (checked) on else off, if (changeable) { { onChange(!checked) } } else null)
+    is OverviewControl.Choice -> labels[selected]?.let { label ->
+        val step = changeable && options.size in 2..PaletteChoiceStepLimit
+        PaletteSettingValue(label, if (step) { { onSelect(options[(options.indexOf(selected) + 1).mod(options.size)]) } } else null)
+    }
+    is OverviewControl.Menu -> PaletteSettingValue(options.firstOrNull { it.value == selected }?.label ?: label)
+    is OverviewControl.Action -> null
+}
+
+/**
+ * Setting rows (`setting:<registry key>`) take the value of their Overview control. A row hidden
+ * behind another setting ([hiddenKeys]) shows none: its page doesn't show it either. Rail page rows
+ * and rows without a control are left as they are.
+ */
+internal fun List<PaletteItem>.withSettingValues(
+    controls: Map<String, OverviewKeyedControl>,
+    hiddenKeys: Set<String>,
+    on: String,
+    off: String,
+): List<PaletteItem> = map { item ->
+    val key = item.key.removePrefix(PaletteSettingKeyPrefix).takeIf { item.key.startsWith(PaletteSettingKeyPrefix) } ?: return@map item
+    if (key in hiddenKeys) return@map item
+    val keyed = controls[key] ?: return@map item
+    item.copy(value = keyed.control.paletteValue(on, off, changeable = !keyed.asksFirst))
+}
+
+/** The key prefix of a setting registry row in the palette. */
+internal const val PaletteSettingKeyPrefix = "setting:"
 
 /** [loading]: the Titles group while its search runs, drawn as placeholder rows (design "Loading titles"). */
 internal data class PaletteSection(val group: PaletteGroup, val items: List<PaletteItem>, val loading: Boolean = false)
@@ -92,8 +154,18 @@ internal data class PaletteSection(val group: PaletteGroup, val items: List<Pale
 internal const val PaletteTitlesLimit = 5
 internal const val PaletteTitlePlaceholders = 3
 
-/** One answer of the palette's title search: Search's ranked results, and whether more are coming. */
-internal data class PaletteTitles(val results: List<MetaPreview>, val finished: Boolean)
+/**
+ * One answer of the palette's title search: Search's ranked results, whether more are coming, and
+ * the people the same search found (usually in a later answer than the first titles).
+ */
+internal data class PaletteTitles(
+    val results: List<MetaPreview>,
+    val finished: Boolean,
+    val people: List<SearchPerson> = emptyList(),
+)
+
+/** People listed in All, in Search's own order (Movies, Shows and Settings show none). */
+internal const val PalettePeopleLimit = 3
 
 /** Titles wait this long after the last key before searching (design "Loading titles"). */
 internal const val PaletteTitleDebounceMs = 150L
@@ -121,6 +193,19 @@ internal fun MetaPreview.toPaletteItem(filmLabel: String, seriesLabel: String): 
         poster = poster,
     )
 }
+
+/**
+ * A person row: photo, then what Search's compact people rows say ("Acting · Known for Dune, Wonka").
+ * [knownFor] formats Search's own "Known for …" string (search_person_known_for) with the titles.
+ */
+internal fun SearchPerson.toPaletteItem(knownFor: (String) -> String): PaletteItem = PaletteItem(
+    key = "person:$tmdbId",
+    label = name,
+    group = PaletteGroup.People,
+    target = PaletteTarget.Person(this),
+    subtitle = searchPersonSubtitle(department, knownForTitles.takeIf { it.isNotEmpty() }?.let { knownFor(it.joinToString(", ")) }),
+    poster = profilePhoto,
+)
 
 internal const val PaletteGoToLimit = 4
 internal const val PaletteSettingsLimit = 6
@@ -210,8 +295,9 @@ private fun String.containsInOrder(letters: String): Boolean {
 }
 
 /**
- * The typed state: the single best row leads as Top hit, then Titles, Go to, Settings and Actions,
- * each ranked by [paletteMatchScore] (ties keep the given order). Groups with no match are left out.
+ * The typed state: the single best row leads as Top hit, then Titles, People (All only), Go to,
+ * Settings and Actions, each ranked by [paletteMatchScore] (ties keep the given order). Groups with
+ * no match are left out.
  * [settingsMatches] are already filtered the way Settings search filters (all words somewhere in
  * the row), so anything Settings search finds, the palette finds too.
  */
@@ -223,6 +309,7 @@ internal fun buildPaletteSections(
     titles: List<PaletteItem> = emptyList(),
     titlesLoading: Boolean = false,
     actions: List<PaletteItem> = emptyList(),
+    people: List<PaletteItem> = emptyList(),
 ): List<PaletteSection> {
     if (query.isBlank()) return emptyList()
     // ">" first: actions only, the rest of the text filters them.
@@ -243,7 +330,7 @@ internal fun buildPaletteSections(
             // whether a row shows, never its place.
             val score = paletteMatchScore(item.label, query, if (keepUnmatched) "" else item.keywords)
                 ?: if (!keepUnmatched) null
-                else if (item.subtitle.orEmpty().lowercase().contains(query.trim().lowercase())) 250 else 200
+                else if (item.rankedSubtitle.lowercase().contains(query.trim().lowercase())) 250 else 200
             score?.let { Triple(item, it, index) }
         }
         .sortedWith(compareByDescending<Triple<PaletteItem, Int, Int>> { it.second }.thenBy { it.third })
@@ -256,13 +343,18 @@ internal fun buildPaletteSections(
     val titleRows = if (showTitles) titles.take(PaletteTitlesLimit + 1).mapIndexed { index, item ->
         Triple(item, paletteMatchScore(item.label, query, item.keywords) ?: 0, index)
     } else emptyList()
+    // People keep Search's order too, in All only (a Movies or Shows search may still find them).
+    val peopleRows = if (showLocal) people.take(PalettePeopleLimit + 1).mapIndexed { index, item ->
+        Triple(item, paletteMatchScore(item.label, query, item.keywords) ?: 0, index)
+    } else emptyList()
     val goToRows = if (showLocal) ranked(goTo, PaletteGoToLimit) else emptyList()
     val settingRows = if (showSettings) ranked(settingsMatches, PaletteSettingsLimit, keepUnmatched = true) else emptyList()
     val actionRows = if (showLocal) ranked(actions, PaletteActionsLimit) else emptyList()
 
     // Top hit: exact or prefix matches only, so a weak letters-in-order hit never leads. Ties go to
-    // places, then settings, then titles (a page named like the query beats a film called that).
-    val topHit = (goToRows + settingRows + actionRows + titleRows)
+    // places, then settings, then titles, then people (a page named like the query beats a film
+    // called that, and a film beats a person of the same name).
+    val topHit = (goToRows + settingRows + actionRows + titleRows + peopleRows)
         .filter { it.second >= 600 }
         .maxByOrNull { it.second }
         ?.first
@@ -277,11 +369,19 @@ internal fun buildPaletteSections(
     return listOfNotNull(
         topHit?.let { PaletteSection(PaletteGroup.TopHit, listOf(it)) },
         titlesSection,
+        group(PaletteGroup.People, peopleRows)?.let { it.copy(items = it.items.take(PalettePeopleLimit)) },
         group(PaletteGroup.GoTo, goToRows),
         group(PaletteGroup.Settings, settingRows),
         group(PaletteGroup.Actions, actionRows),
     )
 }
+
+/**
+ * The part of a row's subtitle that ranks it: a setting's crumb only, never its "Turn on … to see it"
+ * line, so changing a setting from the palette (which can hide or show other rows) never moves rows.
+ */
+private val PaletteItem.rankedSubtitle: String
+    get() = subtitle.orEmpty().let { if (target is PaletteTarget.Setting) it.substringBefore(" · ") else it }
 
 /** The flat, keyboard-navigable order of rows. */
 internal val List<PaletteSection>.rows: List<PaletteItem> get() = flatMap { it.items }

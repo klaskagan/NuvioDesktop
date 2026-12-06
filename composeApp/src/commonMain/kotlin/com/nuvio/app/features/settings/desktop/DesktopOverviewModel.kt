@@ -222,15 +222,19 @@ private data class TileParts(
     val held: Set<String>,
 )
 
-/** A live control and its muted line, by registry key. */
-internal data class OverviewKeyedControl(val control: OverviewControl, val sub: String? = null)
+/**
+ * A live control and its muted line, by registry key. [asksFirst]: a change that asks for consent
+ * first (turning P2P on), so the ⌘K palette shows its value but leaves the change to the page or card.
+ */
+internal data class OverviewKeyedControl(val control: OverviewControl, val sub: String? = null, val asksFirst: Boolean = false)
 
 /**
  * The settings that work in place on Overview so far (build step 3: the default cards and the
  * common ones). Every other setting's card opens its page until its page is redrawn (step 4).
+ * The ⌘K palette reads the same map for the values and changes on its setting rows.
  */
 @Composable
-private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, OverviewKeyedControl> {
+internal fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, OverviewKeyedControl> {
     val player by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsStateWithLifecycle()
     val poster by remember { PosterCardStyleRepository.ensureLoaded(); PosterCardStyleRepository.uiState }.collectAsStateWithLifecycle()
     val weTrakr by remember { WeTrakrTracker.ensureLoaded(); WeTrakrTracker.authState }.collectAsStateWithLifecycle()
@@ -555,7 +559,7 @@ private fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, Ov
         // Turning P2P streaming on asks for the same consent as on its page. Off applies at once.
         put("playback-p2p-enabled", OverviewKeyedControl(OverviewControl.Toggle(p2p.p2pEnabled) { on ->
             if (on) p2pConsent = true else P2pSettingsRepository.setP2pEnabled(false)
-        }))
+        }, asksFirst = true))
         put("playback-p2p-hide-stats", OverviewKeyedControl(OverviewControl.Toggle(p2p.hideTorrentStats, P2pSettingsRepository::setHideTorrentStats)))
     }
 }
