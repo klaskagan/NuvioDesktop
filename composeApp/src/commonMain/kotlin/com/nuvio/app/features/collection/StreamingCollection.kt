@@ -99,8 +99,10 @@ object StreamingCollection {
     ): List<HomeCatalogSection> = coroutineScope {
         // Each row shows as soon as it is ready: waiting for the slowest source (its playability
         // check) held every banner back by seconds (1 Dec 2026).
-        val ready = arrayOfNulls<HomeCatalogSection>(folder.resolvedSources.size)
-        folder.resolvedSources.mapIndexed { index, source ->
+        // Home Streaming's rows are for other clients: the page builds those rows itself.
+        val sources = StreamingAddonFolders.pageSources(ID, folder)
+        val ready = arrayOfNulls<HomeCatalogSection>(sources.size)
+        sources.mapIndexed { index, source ->
             async {
                 val catalogSource = source.addonCatalogSource()
                 val resolvedCatalog = catalogSource?.let(addons::findCollectionCatalog)

@@ -12,6 +12,9 @@ internal actual object CollectionStorage {
     actual fun streamingSeedVersion(): Int = store.getInt(ProfileScopedKey.of("streaming_seed_version")) ?: 0
     actual fun saveStreamingSeedVersion(version: Int) { store.putInt(ProfileScopedKey.of("streaming_seed_version"), version) }
 
+    actual fun streamingAddonUrls(): String? = store.getString(ProfileScopedKey.of("streaming_addon_urls"))
+    actual fun saveStreamingAddonUrls(urls: String) { store.putString(ProfileScopedKey.of("streaming_addon_urls"), urls) }
+
     actual fun loadPayload(): String? =
         store.getString(ProfileScopedKey.of("collections"))
 

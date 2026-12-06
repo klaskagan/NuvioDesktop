@@ -49,6 +49,7 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.auth.AuthScreen
 import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.collection.StreamingAddonFolders
 import com.nuvio.app.features.collection.CollectionSyncService
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
@@ -92,6 +93,7 @@ internal suspend fun warmProfileBoundRepositories() {
         WatchProgressRepository.ensureLoaded()
         ContinueWatchingEnrichmentCache.warm(ProfileRepository.activeProfileId)
         CollectionSyncService.startObserving()
+        StreamingAddonFolders.startObserving()
         ProfileSettingsSync.startObserving()
     }
 }

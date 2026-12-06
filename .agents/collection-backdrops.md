@@ -77,6 +77,15 @@ changed. On desktop its service folders open the service page Search's provider 
 - Seeding waits for the community collection, so a device that first gets it from sync seeds
   then, and it follows the seasonal seed's pending-push rules. A deleted streaming collection
   is not seeded again. `StreamingCollectionSeedTest` and `StreamingCollectionTest` cover this.
+- Other Nuvio clients only see the synced folders, so `StreamingAddonFolders` fills each service
+  folder with the user's "Home Streaming" addon catalogs (`lt.nuvio.streaming`, `nst.<slug>.<row>`)
+  as `addon` sources, in manifest order, and keeps the folder's own sources (TMDB brand rows, hand
+  additions) where the addon's `brand-*` rows sit. Desktop builds those rows itself: anything that
+  renders a service folder's sources on desktop goes through `StreamingAddonFolders.pageSources`
+  (service page, Home's collection hero). It writes only on a real change, only after the first
+  collection pull, and treats an unloaded manifest that may be Home Streaming's (offline, loading)
+  as unknown, never as removed. `StreamingAddonFoldersTest` covers order, change, removal and
+  the no-write case.
 - Tests that touch `CollectionRepository` storage must run with
   `-I scripts/desktop-ui-tests.init.gradle`; without it they would seed into the real profile.
 

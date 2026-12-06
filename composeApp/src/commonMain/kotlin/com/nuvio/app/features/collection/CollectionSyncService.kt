@@ -15,6 +15,9 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -35,6 +38,15 @@ object CollectionSyncService {
 
     @Volatile
     var isSyncingFromRemote: Boolean = false
+
+    private val _pulledProfileId = MutableStateFlow<Int?>(null)
+    /** The profile whose collections were last pulled successfully; StreamingAddonFolders waits for it. */
+    val pulledProfileId: StateFlow<Int?> = _pulledProfileId.asStateFlow()
+
+    /** After a profile switch or sign-out the next pull has to land first. */
+    internal fun forgetPull() {
+        _pulledProfileId.value = null
+    }
 
     private var pushJob: Job? = null
     private var observeJob: Job? = null
@@ -58,6 +70,7 @@ object CollectionSyncService {
             if (blob == null) {
                 log.i { "pullFromServer — no remote collections found" }
                 if (CollectionRepository.hasPendingSeasonalMigration()) triggerPush()
+                _pulledProfileId.value = profileId
                 return
             }
 
@@ -73,6 +86,7 @@ object CollectionSyncService {
             if (remoteJson == localJson) {
                 log.d { "pullFromServer — remote matches local, no update needed" }
                 if (CollectionRepository.hasPendingSeasonalMigration()) CollectionRepository.acknowledgeSeasonalMigration()
+                _pulledProfileId.value = profileId
                 return
             }
 
@@ -84,6 +98,7 @@ object CollectionSyncService {
                 log.w { "pullFromServer — failed to parse remote collections JSON" }
             } else {
                 if (CollectionRepository.hasPendingSeasonalMigration()) triggerPush()
+                _pulledProfileId.value = profileId
                 log.i { "pullFromServer — applied $collectionCount collections from remote" }
             }
         }.onFailure { e ->

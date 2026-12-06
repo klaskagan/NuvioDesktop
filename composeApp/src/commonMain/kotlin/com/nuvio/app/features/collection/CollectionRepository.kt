@@ -138,6 +138,7 @@ object CollectionRepository {
         streamingSeedPending = false
         _collections.value = emptyList()
         rawCollectionsJson = JsonArray(emptyList())
+        CollectionSyncService.forgetPull()
     }
 
     fun clearLocalState() {
@@ -146,6 +147,7 @@ object CollectionRepository {
         streamingSeedPending = false
         _collections.value = emptyList()
         rawCollectionsJson = JsonArray(emptyList())
+        CollectionSyncService.forgetPull()
     }
 
     fun getCollection(id: String): Collection? =
@@ -177,6 +179,20 @@ object CollectionRepository {
         // Removing it is the user's choice: record the seed so it is never added again.
         if (collectionId == StreamingCollection.ID) acknowledgeStreamingSeed()
         persist()
+    }
+
+    /**
+     * Replaces the streaming collection with [transform]'s copy and syncs it. Does nothing before the
+     * collections have loaded, when the user removed the collection, or when [transform] returns null
+     * (no change). True when it wrote.
+     */
+    internal fun updateStreamingCollection(transform: (Collection) -> Collection?): Boolean {
+        if (!hasLoaded) return false
+        val current = _collections.value.firstOrNull { it.id == StreamingCollection.ID } ?: return false
+        val next = transform(current)?.takeIf { it != current } ?: return false
+        _collections.value = _collections.value.map { if (it.id == StreamingCollection.ID) next else it }
+        persist()
+        return true
     }
 
     fun setCollections(collections: List<Collection>) {

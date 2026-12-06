@@ -83,6 +83,7 @@ import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.collection.CollectionFolder
 import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.collection.StreamingAddonFolders
 import com.nuvio.app.features.collection.StreamingCollection
 import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.home.HomeCatalogSection
@@ -748,7 +749,7 @@ internal fun rememberStreamingCollectionRows(
     val cache = session.collectionRows
     val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
     val folder = selection?.takeIf { it.kind == DiscoveryKind.Provider }?.let { StreamingCollection.folderFor(collections, it.name) }
-    val sources = folder?.resolvedSources.orEmpty()
+    val sources = folder?.let { StreamingAddonFolders.pageSources(StreamingCollection.ID, it) }.orEmpty()
     val key = listOf(folder?.id, sources, region)
     LaunchedEffect(key, active, addons) {
         if (!active || cache.key == key) return@LaunchedEffect

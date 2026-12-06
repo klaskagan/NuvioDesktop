@@ -10,6 +10,7 @@ import com.nuvio.app.features.catalog.mergeCatalogItems
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.reapplyCustomPosterUrls
 import com.nuvio.app.core.poster.withCustomPosterUrls
+import com.nuvio.app.features.collection.StreamingAddonFolders
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.CollectionSource
@@ -472,8 +473,8 @@ object HomeRepository {
 
     private fun collectionHeroSources(collections: List<Collection>): List<CollectionSource> =
         collections
-            .flatMap { collection -> collection.folders }
-            .flatMap { folder -> folder.resolvedSources }
+            .flatMap { collection -> collection.folders.map { folder -> collection.id to folder } }
+            .flatMap { (collectionId, folder) -> StreamingAddonFolders.pageSources(collectionId, folder) }
             .take(HOME_COLLECTION_HERO_SOURCE_LIMIT)
 
     private suspend fun CollectionSource.resolveCollectionHeroItems(
@@ -540,7 +541,7 @@ object HomeRepository {
             collection.folders.forEach { folder ->
                 append(folder.id)
                 append("[")
-                folder.resolvedSources.forEach { source ->
+                StreamingAddonFolders.pageSources(collection.id, folder).forEach { source ->
                     append(collectionSourceKey(source))
                     append(",")
                 }
