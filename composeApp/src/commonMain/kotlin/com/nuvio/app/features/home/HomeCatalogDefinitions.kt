@@ -6,6 +6,7 @@ import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.catalog.supportsPagination
+import com.nuvio.app.features.collection.StreamingAddonFolders
 import com.nuvio.app.features.servers.ServerCatalog
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
@@ -46,6 +47,7 @@ fun buildAddonCatalogRefreshSignature(addons: List<ManagedAddon>): List<String> 
 fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDefinition> =
     addons.enabledAddons().mapNotNull { addon ->
         val manifest = addon.manifest ?: return@mapNotNull null
+        if (StreamingAddonFolders.hidesCatalogsOf(manifest.id)) return@mapNotNull null
         addon to manifest
     }.flatMap { (addon, manifest) ->
         manifest.catalogs

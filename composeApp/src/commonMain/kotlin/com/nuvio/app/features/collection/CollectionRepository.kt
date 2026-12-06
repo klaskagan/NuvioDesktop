@@ -276,6 +276,7 @@ object CollectionRepository {
         val addons = AddonRepository.uiState.value.addons.enabledAddons()
         return addons.mapNotNull { addon ->
             val manifest = addon.manifest ?: return@mapNotNull null
+            if (StreamingAddonFolders.hidesCatalogsOf(manifest.id)) return@mapNotNull null
             addon to manifest
         }.flatMap { (addon, manifest) ->
             manifest.catalogs

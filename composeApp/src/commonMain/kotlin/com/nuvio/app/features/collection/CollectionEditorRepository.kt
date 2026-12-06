@@ -95,13 +95,23 @@ object CollectionEditorRepository {
     private val _uiState = MutableStateFlow(CollectionEditorUiState())
     val uiState: StateFlow<CollectionEditorUiState> = _uiState.asStateFlow()
 
+    /** Each folder's full stored sources where the editor hides Home Streaming's (desktop). */
+    private var hiddenSourceFolders: Map<String, List<CollectionSource>> = emptyMap()
+
     @OptIn(ExperimentalUuidApi::class)
     fun initialize(collectionId: String?) {
         val catalogs = CollectionRepository.getAvailableCatalogs()
+        hiddenSourceFolders = emptyMap()
 
         if (collectionId != null) {
             val existing = CollectionRepository.getCollection(collectionId)
             if (existing != null) {
+                val shown = existing.folders.associate { folder ->
+                    folder.id to StreamingAddonFolders.editorSources(existing.id, folder)
+                }
+                hiddenSourceFolders = existing.folders
+                    .filter { shown[it.id] != null }
+                    .associate { it.id to it.resolvedSources }
                 _uiState.value = CollectionEditorUiState(
                     isNew = false,
                     collectionId = existing.id,
@@ -110,7 +120,7 @@ object CollectionEditorRepository {
                     pinToTop = existing.pinToTop,
                     viewMode = existing.folderViewMode,
                     showAllTab = existing.showAllTab,
-                    folders = existing.folders,
+                    folders = existing.folders.map { folder -> shown[folder.id]?.let(folder::withSources) ?: folder },
                     isLoading = false,
                     availableCatalogs = catalogs,
                 )
@@ -133,6 +143,7 @@ object CollectionEditorRepository {
     }
 
     fun clear() {
+        hiddenSourceFolders = emptyMap()
         _uiState.value = CollectionEditorUiState()
     }
 
@@ -920,7 +931,11 @@ object CollectionEditorRepository {
             pinToTop = state.pinToTop,
             viewMode = state.viewMode.name,
             showAllTab = state.showAllTab,
-            folders = state.folders,
+            folders = state.folders.map { folder ->
+                hiddenSourceFolders[folder.id]?.let { original ->
+                    folder.withSources(StreamingAddonFolders.withHiddenSources(original, folder.resolvedSources))
+                } ?: folder
+            },
         )
 
         CollectionMobileSettingsRepository.replaceCollectionFolderGifSettings(collection.id, collection.folders)

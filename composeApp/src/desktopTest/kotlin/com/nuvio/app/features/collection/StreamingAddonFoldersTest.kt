@@ -4,7 +4,11 @@ import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeCatalogSettingsStorage
+import com.nuvio.app.features.home.buildHomeCatalogDefinitions
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.search.searchAddonCatalogs
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -209,5 +213,48 @@ class StreamingAddonFoldersTest {
         val rows = StreamingCollection.loadRows(addonOnly, "LT", listOf(homeStreaming(fullManifest)), { it }) { updates++ }
         assertTrue(rows.isEmpty())
         assertEquals(0, updates, "no Home Streaming row is ever loaded on the page")
+    }
+
+    // ---------- Desktop shows what it showed before Home Streaming ----------
+
+    @Test fun desktopHomeListsNoHomeStreamingRowsWhileTheAddonIsInstalled() = runBlocking {
+        val addons = listOf(homeStreaming(fullManifest), other)
+        val keys = buildHomeCatalogDefinitions(addons).map { it.key }
+        assertTrue("other:movie:other.top" in keys)
+        assertTrue(keys.none { it.startsWith(StreamingAddonFolders.ADDON_ID) }, "Home rows: $keys")
+        // The Top 10 lookup still reads the addon's charts.
+        assertTrue(addons.searchAddonCatalogs().any { it.id == "nst.netflix.top10" })
+
+        assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
+        CollectionRepository.clearLocalState()
+        HomeCatalogSettingsRepository.clearLocalState()
+        HomeCatalogSettingsStorage.savePayload("{}", profileId = ProfileRepository.activeProfileId)
+        HomeCatalogSettingsRepository.syncCatalogs(addons)
+        val items = HomeCatalogSettingsRepository.uiState.value.items.map { it.key }
+        assertTrue("other:movie:other.top" in items)
+        assertTrue(items.none { it.startsWith(StreamingAddonFolders.ADDON_ID) }, "Home row settings: $items")
+        HomeCatalogSettingsRepository.clearLocalState()
+    }
+
+    @Test fun theDesktopEditorHidesHomeStreamingSourcesAndKeepsThemOnSave() {
+        val own = listOf(tmdb("Marvel", "420"), tmdb("Pixar", "3"))
+        val filled = StreamingAddonFolders.folderSources(own, "disney", fullManifest)
+        val folder = CollectionFolder(id = "streaming_disney", title = "Disney+", sources = filled)
+        assertEquals(own, StreamingAddonFolders.editorSources(StreamingCollection.ID, folder))
+        assertNull(StreamingAddonFolders.editorSources("abc-community", folder))
+        // Unchanged, the save writes back exactly what was stored.
+        assertEquals(filled, StreamingAddonFolders.withHiddenSources(filled, own))
+        // An edit changes only the folder's own block, Top 10 and Originals stay first.
+        val edited = listOf(tmdb("Pixar", "3"), handAdded)
+        assertEquals(
+            StreamingAddonFolders.folderSources(edited, "disney", fullManifest),
+            StreamingAddonFolders.withHiddenSources(filled, edited),
+        )
+        // A folder with only the addon's rows gets the new own sources after Originals.
+        val addonOnly = StreamingAddonFolders.folderSources(emptyList(), "netflix", fullManifest)
+        assertEquals(
+            StreamingAddonFolders.folderSources(listOf(handAdded), "netflix", fullManifest),
+            StreamingAddonFolders.withHiddenSources(addonOnly, listOf(handAdded)),
+        )
     }
 }

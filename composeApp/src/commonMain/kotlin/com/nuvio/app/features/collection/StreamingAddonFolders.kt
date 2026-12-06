@@ -8,6 +8,7 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.search.streamingProviderSpecs
+import com.nuvio.app.isDesktop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -54,6 +55,38 @@ internal object StreamingAddonFolders {
     fun pageSources(collectionId: String, folder: CollectionFolder): List<CollectionSource> =
         if (collectionId == StreamingCollection.ID) folder.resolvedSources.filterNot(::isHomeStreamingSource)
         else folder.resolvedSources
+
+    /**
+     * Desktop shows exactly what it showed before Home Streaming existed: the addon stays in
+     * Settings → Addons, but its catalogs stay out of every catalog list (Home rows, Home row
+     * settings and hero pickers, Discover, the collection editor). Other clients list them as usual,
+     * and the Top 10 lookup and the folder fill still read them.
+     */
+    fun hidesCatalogsOf(addonId: String?): Boolean = isDesktop && addonId == ADDON_ID
+
+    /** The sources the desktop collection editor shows for a folder, Home Streaming's left out. */
+    fun editorSources(collectionId: String, folder: CollectionFolder): List<CollectionSource>? =
+        if (isDesktop && collectionId == StreamingCollection.ID && folder.resolvedSources.any(::isHomeStreamingSource)) {
+            pageSources(collectionId, folder)
+        } else null
+
+    /**
+     * Puts the Home Streaming sources of [original] back around the folder's [edited] own sources, in
+     * the place [folderSources] gives them (Top 10 and Originals first), so saving an edit on desktop
+     * does not take the iPhone's rows away.
+     */
+    fun withHiddenSources(original: List<CollectionSource>, edited: List<CollectionSource>): List<CollectionSource> {
+        val hidden = original.filter(::isHomeStreamingSource)
+        if (hidden.isEmpty()) return edited
+        val firstOwn = original.indexOfFirst { !isHomeStreamingSource(it) }
+        val split = if (firstOwn >= 0) {
+            original.take(firstOwn).count(::isHomeStreamingSource)
+        } else {
+            hidden.indexOfFirst { it.catalogId.orEmpty().substringAfterLast('.') !in leadingRows }.takeIf { it >= 0 } ?: hidden.size
+        }
+        val own = edited.filterNot(::isHomeStreamingSource)
+        return (hidden.take(split) + own + hidden.drop(split)).distinctBy { it.catalogRouteKey() }
+    }
 
     /**
      * [knownUrls] are manifest URLs this device has seen serve Home Streaming. An enabled addon whose

@@ -15,6 +15,7 @@ import com.nuvio.app.features.servers.serverMessage
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.catalog.CATALOG_PAGE_SIZE
 import com.nuvio.app.features.collection.CollectionSource
+import com.nuvio.app.features.collection.StreamingAddonFolders
 import com.nuvio.app.features.collection.TmdbCollectionMediaType
 import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
 import com.nuvio.app.features.collection.TmdbCollectionSourceType
@@ -770,6 +771,7 @@ object SearchRepository {
     private fun buildDiscoverSources(addons: List<ManagedAddon>): List<DiscoverCatalogOption> =
         addons.mapNotNull { addon ->
             val manifest = addon.manifest ?: return@mapNotNull null
+            if (StreamingAddonFolders.hidesCatalogsOf(manifest.id)) return@mapNotNull null
             addon to manifest
         }.flatMap { (addon, manifest) ->
             manifest.catalogs

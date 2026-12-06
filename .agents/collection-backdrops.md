@@ -84,8 +84,13 @@ changed. On desktop its service folders open the service page Search's provider 
   renders a service folder's sources on desktop goes through `StreamingAddonFolders.pageSources`
   (service page, Home's collection hero). It writes only on a real change, only after the first
   collection pull, and treats an unloaded manifest that may be Home Streaming's (offline, loading)
-  as unknown, never as removed. `StreamingAddonFoldersTest` covers order, change, removal and
-  the no-write case.
+  as unknown, never as removed. Desktop must look as it did before the addon: its catalogs stay
+  out of every desktop catalog list (Home rows and row settings, hero pickers, Discover, the
+  collection editor's picker and folder sources) through `StreamingAddonFolders.hidesCatalogsOf`
+  at definition time, never through synced Home settings (the iPhone shows those rows). The
+  editor puts hidden sources back on save (`withHiddenSources`). Top 10 still reads the addon's
+  `nst.<slug>.top10` charts. `StreamingAddonFoldersTest` covers order, change, removal, the
+  no-write case, Home without the addon's rows and the editor round trip.
 - Tests that touch `CollectionRepository` storage must run with
   `-I scripts/desktop-ui-tests.init.gradle`; without it they would seed into the real profile.
 
