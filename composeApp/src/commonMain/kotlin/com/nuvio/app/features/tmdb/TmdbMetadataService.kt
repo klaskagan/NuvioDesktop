@@ -1087,7 +1087,9 @@ object TmdbMetadataService {
         includeSeasonTrailers: Boolean = true,
     ): TmdbEnrichment? = withContext(Dispatchers.Default) {
         val normalizedLanguage = normalizeTmdbLanguage(language)
-        val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage"
+        // Trailers follow the audio language, so a changed one must not reuse the old entry.
+        val trailerLanguages = if (settings.useTrailers) currentTrailerAudioLanguages().joinToString(",") else ""
+        val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage:$trailerLanguages"
         // A full entry also satisfies a request that defers the season trailers, not the reverse,
         // so the deferred (core-only) result lives under its own key.
         val coreCacheKey = "$cacheKey:core"
@@ -1514,7 +1516,9 @@ object TmdbMetadataService {
         language: String,
         includeSeasons: Boolean = true,
     ): List<MetaTrailer> {
-        val cacheKey = "$tmdbId:$mediaType:$language:trailers" + if (includeSeasons) "" else ":core"
+        val audioLanguages = currentTrailerAudioLanguages()
+        val videoLanguages = trailerVideoLanguages(audioLanguages, language)
+        val cacheKey = "$tmdbId:$mediaType:$language:${audioLanguages.joinToString(",")}:trailers" + if (includeSeasons) "" else ":core"
         trailerCache[cacheKey]?.let { return it }
 
         val allVideos = mutableListOf<MetaTrailer>()
@@ -1522,6 +1526,7 @@ object TmdbMetadataService {
         val primaryVideos = fetchTmdbVideos(
             endpoint = "$mediaType/$tmdbId/videos",
             language = language,
+            videoLanguages = videoLanguages,
         )
         allVideos += primaryVideos.map { video ->
             video.toMetaTrailer(
@@ -1544,6 +1549,7 @@ object TmdbMetadataService {
                                 fetchTmdbVideos(
                                     endpoint = "tv/$tmdbId/season/$seasonNumber/videos",
                                     language = language,
+                                    videoLanguages = videoLanguages,
                                 )
                             }
                         }
@@ -1576,6 +1582,7 @@ object TmdbMetadataService {
                 trailer.site.equals("YouTube", ignoreCase = true) && trailer.key.isNotBlank()
             }
             .distinctBy { it.key }
+            .map { it.copy(audioLanguageRank = trailerAudioLanguageRank(it.iso6391, audioLanguages)) }
             .forEach { trailer ->
                 byCategory.getOrPut(
                     trailer.type.ifBlank { runBlocking { getString(Res.string.generic_trailer) } },
@@ -1592,6 +1599,7 @@ object TmdbMetadataService {
                     }
                 }
                     .thenByDescending { it.seasonNumber ?: Int.MIN_VALUE }
+                    .thenBy { it.audioLanguageRank ?: Int.MAX_VALUE }
                     .thenBy {
                         val lang = it.iso6391?.trim()?.lowercase()
                         when {
@@ -1626,10 +1634,11 @@ object TmdbMetadataService {
     private suspend fun fetchTmdbVideos(
         endpoint: String,
         language: String,
+        videoLanguages: String? = null,
     ): List<TmdbVideoResult> {
         val response = fetch<TmdbVideosResponse>(
             endpoint = endpoint,
-            query = mapOf("language" to language),
+            query = mapOf("language" to language, "include_video_language" to videoLanguages.orEmpty()),
         )
         return response?.results.orEmpty()
     }

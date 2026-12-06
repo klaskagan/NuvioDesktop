@@ -1,12 +1,14 @@
 package com.nuvio.app.features.details
 
-internal fun selectHeroTrailer(trailers: List<MetaTrailer>): MetaTrailer? =
-    trailers
+internal fun selectHeroTrailer(trailers: List<MetaTrailer>): MetaTrailer? {
+    val preferredAudio = trailers.preferredAudioTrailerKeys()
+    return trailers
         .asSequence()
         .filter { it.isPlayableYouTubeTrailerCandidate() }
         .distinctBy { it.key }
         .maxWithOrNull(
             compareBy<MetaTrailer>(
+                { it.key in preferredAudio },
                 { it.heroTrailerPriority() },
                 { it.heroTrailerSizePriority() },
                 { it.publishedAt.orEmpty() },
@@ -14,16 +16,40 @@ internal fun selectHeroTrailer(trailers: List<MetaTrailer>): MetaTrailer? =
                 { it.name },
             ),
         )
+}
 
-internal fun rankDesktopHeroTrailers(trailers: List<MetaTrailer>): List<MetaTrailer> =
-    trailers
+/**
+ * Details' trailer order on desktop: trailers and teasers before every other clip (an interview
+ * uploaded in 4K once played instead of the official trailer), then the larger upload.
+ */
+internal fun rankDesktopHeroTrailers(trailers: List<MetaTrailer>): List<MetaTrailer> {
+    val preferredAudio = trailers.preferredAudioTrailerKeys()
+    return trailers
         .filter { it.isPlayableYouTubeTrailerCandidate() }
         .sortedWith(
-            compareByDescending<MetaTrailer> { it.size ?: 0 }
+            compareByDescending<MetaTrailer> { it.key in preferredAudio }
+                .thenByDescending { it.isTrailerOrTeaser() }
+                .thenByDescending { it.size ?: 0 }
                 .thenByDescending { it.heroTrailerPriority() }
                 .thenByDescending { it.publishedAt.orEmpty() },
         )
         .distinctBy { it.key }
+}
+
+/**
+ * The trailers and teasers spoken in the best preferred audio language on offer (Settings →
+ * Audio), which go before every other upload whatever its size. Empty when the trailers leave
+ * no language to choose, so a single-language list keeps its order.
+ */
+private fun List<MetaTrailer>.preferredAudioTrailerKeys(): Set<String> {
+    val trailers = filter { it.isPlayableYouTubeTrailerCandidate() && it.isTrailerOrTeaser() }
+    val best = trailers.mapNotNull { it.audioLanguageRank }.minOrNull() ?: return emptySet()
+    if (trailers.all { it.audioLanguageRank == best }) return emptySet()
+    return trailers.filter { it.audioLanguageRank == best }.mapTo(mutableSetOf()) { it.key }
+}
+
+private fun MetaTrailer.isTrailerOrTeaser(): Boolean =
+    type.equals("Trailer", ignoreCase = true) || type.equals("Teaser", ignoreCase = true)
 
 internal fun MetaTrailer.youtubePlaybackUrl(): String =
     key.takeIf { it.startsWith("http://") || it.startsWith("https://") }

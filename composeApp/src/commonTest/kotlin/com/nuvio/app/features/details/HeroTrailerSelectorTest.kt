@@ -84,6 +84,45 @@ class HeroTrailerSelectorTest {
         assertNull(selectHeroTrailer(listOf(trailer(id = "other", site = "Vimeo"))))
     }
 
+    @Test
+    fun `a trailer in the preferred audio language beats larger uploads in other languages`() {
+        val trailers = listOf(
+            trailer("english-uhd", official = true, size = 2160, audioLanguageRank = 1),
+            trailer("russian-hd", size = 1080, audioLanguageRank = 0),
+            trailer("russian-featurette", type = "Featurette", size = 2160, audioLanguageRank = 0),
+            trailer("german", size = 2160),
+        )
+        assertEquals("russian-hd", selectHeroTrailer(trailers)?.id)
+        assertEquals(
+            listOf("russian-hd", "english-uhd", "german", "russian-featurette"),
+            rankDesktopHeroTrailers(trailers).map { it.id },
+        )
+    }
+
+    @Test
+    fun `the second audio language leads when the preferred one has no trailer`() {
+        val trailers = listOf(
+            trailer("german-uhd", official = true, size = 2160),
+            trailer("english-hd", size = 1080, audioLanguageRank = 1),
+            trailer("russian-clip", type = "Clip", size = 2160, audioLanguageRank = 0),
+        )
+        assertEquals("english-hd", selectHeroTrailer(trailers)?.id)
+        assertEquals("english-hd", rankDesktopHeroTrailers(trailers).first().id)
+    }
+
+    @Test
+    fun `trailers and teasers go before larger clips of other kinds`() {
+        val trailers = listOf(
+            trailer("interview-uhd", type = "Behind the Scenes", official = true, size = 2160, audioLanguageRank = 0),
+            trailer("trailer-hd", size = 1080, audioLanguageRank = 0),
+            trailer("teaser-qhd", type = "Teaser", size = 1440, audioLanguageRank = 0),
+        )
+        assertEquals(
+            listOf("teaser-qhd", "trailer-hd", "interview-uhd"),
+            rankDesktopHeroTrailers(trailers).map { it.id },
+        )
+    }
+
     private fun trailer(
         id: String,
         key: String = id,
@@ -93,8 +132,10 @@ class HeroTrailerSelectorTest {
         publishedAt: String? = null,
         seasonNumber: Int? = null,
         size: Int? = null,
+        audioLanguageRank: Int? = null,
     ): MetaTrailer =
         MetaTrailer(
+            audioLanguageRank = audioLanguageRank,
             id = id,
             key = key,
             name = id,

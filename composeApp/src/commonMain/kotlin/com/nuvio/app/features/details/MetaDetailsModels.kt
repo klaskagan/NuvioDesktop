@@ -78,6 +78,8 @@ data class MetaTrailer(
     val seasonNumber: Int? = null,
     val displayName: String? = null,
     val iso6391: String? = null,
+    /** Place of this video's language among the preferred audio languages (0 is the first), null when it is none of them. */
+    val audioLanguageRank: Int? = null,
 )
 
 data class MetaPerson(

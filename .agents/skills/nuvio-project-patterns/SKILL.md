@@ -145,6 +145,14 @@ match the design".
   Home prefetch and Details could otherwise fetch the same endpoint concurrently. Keep language
   and credential variants separate, and leave completed results to each caller's metadata cache.
   `TmdbApiRequestsTest` checks overlap, cancellation and retry.
+- **Trailer language follows Settings → Audio, not the TMDB language** (6 Dec 2026). TMDB's
+  `/videos` returns only the request's `language`, so English metadata meant English trailers.
+  `fetchTrailers` adds `include_video_language` (`TmdbTrailerLanguages.kt`) and stamps
+  `MetaTrailer.audioLanguageRank`. `selectHeroTrailer` and `rankDesktopHeroTrailers` put a
+  trailer or teaser in the best audio language first. On desktop, trailers and teasers also go
+  before every other clip, then the larger upload: ranked by size alone, a 4K interview played
+  instead of the official trailer (Godzilla Minus Zero).
+  Regressions: `TmdbTrailerLanguagesTest`, `HeroTrailerSelectorTest`.
 - **More like this / watched filters:** a filter that hides watched titles must use the same rule as
   the poster ✓ (`MovieRecommendationRules.isWatched`, which counts `fullyWatchedSeriesKeys`). Filtering
   on watched keys alone kept fully watched series, ✓ and all, under "Unwatched only". Cards use the
