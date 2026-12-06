@@ -757,6 +757,11 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 - **No sliding:** every lazy row, group heading, placeholder and Search everything takes `paletteItemFade()` (a
   140 ms fade in and out, no placement animation). Rows take their new place at once (owner, 2 Dec: sliding was
   "too annoying"). Don't add `animateItem` placement or `AnimatedContent` slides to results.
+- **The first row keeps its heading in view:** results arrive in several answers, and a late Top hit (a person) lands
+  above the row the list was resting on, which left "Top hit" half cut off (owner, 6 Dec 2026). `PaletteResults`
+  sets the list to the top at once while row 0 is highlighted, and scrolls down only for a row that is really cut
+  off, never because it is the last row of a short list. The owner confirmed the fix in the app.
+  `CommandPaletteTest.aLateTopHitKeepsItsHeadingInView` guards the case but did not fail before the fix.
 - **Scopes:** All, Movies, Shows, Settings. ← → switch scope in an empty field unless a row was highlighted with the
   keys, and stop at All and Settings (`PaletteScope.next/previous` clamp, no wrapping). A row the pointer highlighted
   leaves ← → to the scopes, and ← → walk the chips only when ↓ reached them. Hover counts only after the pointer

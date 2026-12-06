@@ -554,9 +554,21 @@ private fun PaletteResults(
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.isEmpty()) return@LaunchedEffect
         val first = visible.first().index
-        val last = visible.last().index
-        if (position <= first) listState.animateScrollToItem((position - 1).coerceAtLeast(0))
-        else if (position >= last) listState.animateScrollToItem(position, -(listState.layoutInfo.viewportSize.height - 60))
+        val layout = listState.layoutInfo
+        val row = visible.firstOrNull { it.index == position }
+        when {
+            // The first row shows with its heading, whole. Results that arrive later can put a new
+            // Top hit above the row the list was resting on, which left "Top hit" half cut off
+            // (owner, 6 Dec 2026). So the top is set at once, with no scroll to watch.
+            highlighted == 0 -> if (first != 0 || listState.firstVisibleItemScrollOffset != 0) {
+                if (first <= 1) listState.scrollToItem(0) else listState.animateScrollToItem(0)
+            }
+            position <= first -> listState.animateScrollToItem((position - 1).coerceAtLeast(0))
+            // Below the view, or cut off at its bottom edge. Being the last row of a short list that
+            // fits is not a reason to scroll.
+            row == null || row.offset + row.size > layout.viewportEndOffset - layout.afterContentPadding ->
+                listState.animateScrollToItem(position, -(layout.viewportSize.height - (row?.size ?: 60) - layout.beforeContentPadding - layout.afterContentPadding))
+        }
     }
     if (sections.isEmpty() && query.isNotBlank()) {
         Text(

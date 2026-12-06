@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -505,6 +506,9 @@ class CommandPaletteTest {
         onNodeWithText("People").assertExists()
         // The exact name leads as Top hit, the other person stays under People.
         onNodeWithText("Top hit").assertExists()
+        // The person arrives after the titles and leads: its heading must not sit clipped above the list.
+        val listTop = onNodeWithTag("command_palette_results").getUnclippedBoundsInRoot().top
+        assertTrue(onNodeWithText("Top hit").getUnclippedBoundsInRoot().top >= listTop, "Top hit heading is scrolled above the list")
         onNodeWithTag("command_palette_row_person:6384").assertIsSelected()
         onNodeWithText("Acting · Known for The Matrix").assertExists()
         onNodeWithTag("command_palette_row_person:7").assertExists()
@@ -518,6 +522,22 @@ class CommandPaletteTest {
         assertEquals(listOf<PaletteTarget>(PaletteTarget.Person(keanu)), ran)
         assertEquals("person:6384", picked.single().key)
         assertFalse(state.isOpen)
+    }
+
+    /**
+     * A person who arrives after the titles becomes the Top hit above them. The list then kept its
+     * place on the old first row, so the "Top hit" heading sat half cut off (owner, 6 Dec 2026).
+     */
+    @Test fun aLateTopHitKeepsItsHeadingInView() = runDesktopComposeUiTest(width = 1360, height = 520) {
+        titleAnswer = { (1..6).map { title("Braveheart $it", "199$it") } }
+        peopleAnswer = { listOf(SearchPerson(tmdbId = 2461, name = "Mel Gibson", department = "Acting")) }
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput("mel gibson")
+        settle()
+        onNodeWithTag("command_palette_row_person:2461").assertIsSelected()
+        val listTop = onNodeWithTag("command_palette_results").getUnclippedBoundsInRoot().top
+        val headingTop = onNodeWithText("Top hit").getUnclippedBoundsInRoot().top
+        assertTrue(headingTop >= listTop, "Top hit heading is cut off above the list: $headingTop < $listTop")
     }
 
     @Test fun theMoviesScopeShowsNoPeople() = runDesktopComposeUiTest(width = 1360, height = 850) {
