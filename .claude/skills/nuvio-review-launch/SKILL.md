@@ -9,6 +9,11 @@ AGENTS.md requires the real MainKt app, left open, after every desktop feature o
 Tests, screenshots and probe windows do not replace it. Skip it only when the user opts out
 or a concrete build blocker stops it, and name the blocker in the handoff.
 
+**macOS only: the main Mac.** Check `uname -s` first. Anything but `Darwin` (the Linux build
+server `macbook-server` has no screen, osascript or computer-use) means no launch: finish and
+commit the branch, then say in the handoff that it needs a review launch on the main Mac. That
+is the concrete blocker. Don't try Xvfb or a probe window instead.
+
 **No app change, no launch.** When no app code or resources changed (agent docs, skills,
 `.claude/` hooks and settings, CI workflows, or `scripts/` and docs the app build does not use),
 run no build and no review launch. Still work in the worktree, and say "no app change, no review
