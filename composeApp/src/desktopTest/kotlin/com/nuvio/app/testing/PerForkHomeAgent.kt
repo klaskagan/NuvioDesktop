@@ -38,9 +38,7 @@ object PerForkHomeAgent {
                 Thread.sleep(minutes * 60_000L)
                 System.err.println("PerForkHomeAgent: test class still running after $minutes min. Thread dump:")
                 dumpThreads()
-                for (thread in Thread.getAllStackTraces().keys) {
-                    if (thread.name == "Test worker") thread.interrupt()
-                }
+                interruptTestWorkers()
                 Thread.sleep(60_000L)
                 System.err.println("PerForkHomeAgent: still hung after interrupt, stopping this test JVM.")
                 dumpThreads()
@@ -51,6 +49,25 @@ object PerForkHomeAgent {
         watchdog.isDaemon = true
         watchdog.start()
     }
+
+    /**
+     * Interrupts the JUnit test thread. Inside `runBlocking` or `runTest`, coroutine debug mode
+     * (on under -ea, Gradle's default) renames it "Test worker @coroutine#N", so match the prefix:
+     * an exact match missed every coroutine test and each hang ended in halt(3), losing the class's
+     * results (Linux server run, 2026-12-06).
+     */
+    internal fun interruptTestWorkers(): Int {
+        var interrupted = 0
+        for (thread in Thread.getAllStackTraces().keys) {
+            if (thread.name == TEST_WORKER || thread.name.startsWith("$TEST_WORKER @")) {
+                thread.interrupt()
+                interrupted++
+            }
+        }
+        return interrupted
+    }
+
+    private const val TEST_WORKER = "Test worker"
 
     private fun dumpThreads() {
         for (entry in Thread.getAllStackTraces().entries) {

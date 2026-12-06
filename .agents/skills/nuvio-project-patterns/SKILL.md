@@ -1029,6 +1029,21 @@ itself fails after 40 minutes (`-Pnuvio.tests.timeoutMin=N`). A plain run put ev
 JVM: a Streams/Player class left plugin search paused (`PluginRuntime.setSearchPaused`, process
 wide), `PluginRuntimeDesktopTest` waited for ever and held the build lock 45 min (2026-12-04).
 A test that depends on process-wide state resets it in `@BeforeTest`.
+A test that blocks a shared thread on a latch (the Swing EDT, a fake native create/dispose, a
+teardown thread) opens it in `@AfterTest`, not at the end of its body: see `gate()` in
+`NativePlayerControllerTeardownTest`. One failure there left those threads blocked for the rest of
+the class, which then hung until the watchdog halted it and lost half its results (2026-12-06).
+The class watchdog interrupts "Test worker" and its coroutine-debug names ("Test worker
+@coroutine#1"), so a parked `runBlocking`/`runTest` fails with its stacks instead of halting the
+JVM (`ForkWatchdogInterruptTest`). A halted JVM's class shows as "skipped" in the XML, and the
+rest of its results are lost.
+
+On the Linux build server (Xvfb, no desktop session) `xdg-desktop-portal` never starts, and every
+Compose `getString` blocks in Skiko's native system-theme query, which goes over D-Bus to the
+portal. Tests then time out or hang until the watchdog stops their JVM (2026-12-06: 10 unit tests
+failed and 5 classes were halted, all passed again without D-Bus, and the UI job slowed to about
+11 classes in 30 minutes). Run Linux test commands with `DBUS_SESSION_BUS_ADDRESS=disabled:` in
+front. macOS and CI are not affected.
 
 Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
 - The app's own update check is off under the isolation flag (`AppUpdaterPlatform.isSupported`
