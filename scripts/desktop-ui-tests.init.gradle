@@ -8,6 +8,7 @@
 // Homes are wiped at the start of each run: composeApp/build/tmp/desktopTest/isolated-homes.
 // A class still running after -Pnuvio.uiTests.classTimeoutMin minutes (default 10, 0 = off)
 // prints its thread stacks and fails, instead of hanging the run.
+// On Linux without a desktop session, test JVMs get no D-Bus (-Pnuvio.tests.dbus=auto|on|off).
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.testing.Test
 
@@ -32,6 +33,19 @@ allprojects { p ->
         systemProperty 'nuvio.test.classTimeoutMin', (p.findProperty('nuvio.uiTests.classTimeoutMin') ?: '10').toString()
         forkEvery = 1
         maxParallelForks = (p.findProperty('nuvio.uiTests.forks') ?: '3').toString().toInteger()
+        // Linux without a desktop session (the headless build server): xdg-desktop-portal never
+        // answers, and Skiko's system-theme query behind every Compose getString blocks on D-Bus
+        // until the class watchdog stops the JVM. A GNOME/KDE session keeps its bus; macOS is
+        // untouched. -Pnuvio.tests.dbus=off disables it anywhere, =on never does.
+        String dbus = (p.findProperty('nuvio.tests.dbus') ?: 'auto').toString()
+        if (!(dbus in ['auto', 'on', 'off'])) {
+            throw new GradleException("nuvio.tests.dbus must be auto, on or off, not '$dbus'")
+        }
+        boolean headlessLinux = System.getProperty('os.name').toLowerCase().contains('linux') &&
+            !System.getenv('XDG_CURRENT_DESKTOP') && !System.getenv('WAYLAND_DISPLAY')
+        if (dbus == 'off' || (dbus == 'auto' && headlessLinux)) {
+            environment 'DBUS_SESSION_BUS_ADDRESS', 'disabled:'
+        }
         doFirst { homeRoot.deleteDir() }
     }
 
