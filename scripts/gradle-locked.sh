@@ -19,6 +19,7 @@
 #   NUVIO_LOCK_MAX_HOLD_MIN (default 45), so the caller can report the holders instead
 #   of waiting silently.
 # - Each holder's pid, task and checkout are written next to its slot file.
+# - Works on macOS (lockf) and Linux (flock from util-linux), e.g. the Ubuntu build server.
 # - Adds --max-workers=4 unless the caller passes its own.
 # - Adds -I scripts/desktop-ui-tests.init.gradle to a desktopTest run that lacks it: one JVM per
 #   test class, an isolated home, and a class that hangs past 10 minutes fails with its stacks.
@@ -41,6 +42,16 @@ case "$SLOTS" in ''|*[!0-9]*|0) echo "gradle-locked: NUVIO_LOCK_SLOTS must be 1 
 # Slot files: slot 1 keeps the old single-lock path, so older copies of this script
 # in other worktrees still share slot 1 with this one.
 slot_file() { if [ "$1" -eq 1 ]; then echo "$LOCK"; else echo "$LOCK.$1"; fi; }
+
+# try_lock FILE CMD...: runs CMD while holding FILE, or exits 75 at once if it is taken.
+# macOS has lockf (exits 75 on a taken lock), Linux has flock (-E sets that exit code).
+if command -v lockf >/dev/null 2>&1; then
+    try_lock() { local f=$1; shift; lockf -s -t 0 "$f" "$@"; }
+elif command -v flock >/dev/null 2>&1; then
+    try_lock() { local f=$1; shift; flock -n -E 75 "$f" "$@"; }
+else
+    echo "gradle-locked: needs lockf (macOS) or flock (Linux util-linux)" >&2; exit 69
+fi
 
 # True when the arguments only ask Gradle for information: no compile, no tests.
 is_cheap() {
@@ -80,7 +91,7 @@ elapsed_sec() {
 
 # Prints each slot's holder; returns 1 when waiting is pointless: every slot is held
 # by a `run` or by a build past the max hold time.
-# The holder of a slot is the lockf whose command is running (it has a child), and
+# The holder of a slot is the lockf/flock whose command is running (it has a child), and
 # that child's age is how long the slot is held.
 report_holders() {
     local n file pid child cmd secs held hopeless=0 busy=0
@@ -124,7 +135,7 @@ locked() {
     while true; do
         for n in $(seq 1 "$SLOTS"); do
             file=$(slot_file "$n")
-            lockf -s -t 0 "$file" /bin/bash -c '
+            try_lock "$file" /bin/bash -c '
                 holder=$1; gradlew=$2; shift 2
                 printf "pid %s since %s\ncheckout %s\ntask %s\n" "$$" "$(date "+%H:%M:%S")" "$PWD" "$*" > "$holder"
                 "$gradlew" "$@"; status=$?
