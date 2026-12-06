@@ -1039,6 +1039,19 @@ Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
   uses kotlinx-coroutines-test's default. A long full-app flow sets
   `kotlinx.coroutines.test.default_timeout` in its class's companion `init` (each class has its
   own JVM). Reference: `ConfiguredCollectionNavigationTest`.
+- Write new desktop UI tests with `androidx.compose.ui.test.v2.runDesktopComposeUiTest`, not the
+  deprecated v1 `androidx.compose.ui.test.runDesktopComposeUiTest`. v1 runs composition and
+  effects on an `UnconfinedTestDispatcher`, so a `LaunchedEffect` starts or resumes inline,
+  inside kotlinx's unconfined event loop. If that effect remeasures synchronously
+  (`scrollToItem`, `forceRemeasure`) and the remeasure composes a `stringResource`,
+  `pluralStringResource` or image that this JVM has not loaded yet, the load (Compose resources
+  start it on `Dispatchers.Unconfined`) is queued behind the busy loop. `runResourceBlocking` then
+  parks the EDT for ever (NUVIO-BUG-53: `DetailBoardPinnedTabsUiTest` hung 12 min after Your stats
+  got a localized status line, 2026-12-06). v2 uses a `StandardTestDispatcher`, which dispatches
+  like the app's Swing `MainUIDispatcher`, so the app never hits it. A hang parked in
+  `ResourceAwaiter.await` under `LaunchedEffectImpl.onRemembered` or a `withFrameNanos` resume
+  is this. Move the class to v2 rather than reordering app code. Reference:
+  `DetailBoardPinnedTabsUiTest`.
 - A `Flow.debounce` inside a `LaunchedEffect` waits in real time, not on `mainClock`: stepping
   the clock past it passed on a slow Mac and failed every time on a fast one (NUVIO-BUG-49,
   2026-12-04). Loop with a real-time deadline: `Thread.sleep(100)`, a 250 ms clock step and
