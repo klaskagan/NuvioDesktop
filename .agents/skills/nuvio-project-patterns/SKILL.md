@@ -1029,6 +1029,10 @@ itself fails after 40 minutes (`-Pnuvio.tests.timeoutMin=N`). A plain run put ev
 JVM: a Streams/Player class left plugin search paused (`PluginRuntime.setSearchPaused`, process
 wide), `PluginRuntimeDesktopTest` waited for ever and held the build lock 45 min (2026-12-04).
 A test that depends on process-wide state resets it in `@BeforeTest`.
+A test that blocks a shared thread on a latch (the Swing EDT, a fake native create/dispose, a
+teardown thread) opens it in `@AfterTest`, not at the end of its body: see `gate()` in
+`NativePlayerControllerTeardownTest`. One failure there left those threads blocked for the rest of
+the class, which then hung until the watchdog halted it and lost half its results (2026-12-06).
 The class watchdog interrupts "Test worker" and its coroutine-debug names ("Test worker
 @coroutine#1"), so a parked `runBlocking`/`runTest` fails with its stacks instead of halting the
 JVM (`ForkWatchdogInterruptTest`). A halted JVM's class shows as "skipped" in the XML, and the

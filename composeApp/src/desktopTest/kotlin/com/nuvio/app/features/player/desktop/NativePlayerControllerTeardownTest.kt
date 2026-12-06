@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,6 +21,19 @@ private val failNativeCreate: NativePlayerCreate = { _, _, _, _, _, _, _, _, _, 
 }
 
 class NativePlayerControllerTeardownTest {
+    // Gates hold the Swing EDT, native create/dispose fakes or teardown threads. A test that fails
+    // before opening its gate left them blocked for the rest of the class (process-wide teardown
+    // ordering makes later releases wait for it), and the class ended in a 10-minute watchdog halt
+    // that lost half its results (Linux server run, 2026-12-06). Open every gate after each test.
+    private val gates = Collections.synchronizedList(mutableListOf<CountDownLatch>())
+
+    private fun gate() = CountDownLatch(1).also { gates += it }
+
+    @AfterTest
+    fun openGates() {
+        synchronized(gates) { gates.forEach(CountDownLatch::countDown) }
+    }
+
     @Test
     fun completesNavigationOnlyAfterNativeHandleIsDisposed() {
         val events = Collections.synchronizedList(mutableListOf<String>())
@@ -71,7 +85,7 @@ class NativePlayerControllerTeardownTest {
         val nativePaints = AtomicInteger()
         host.onNativeOpeningPainted = { nativePaints.incrementAndGet() }
         val errorReported = CountDownLatch(1)
-        val allowCreateToFinish = CountDownLatch(1)
+        val allowCreateToFinish = gate()
         val errorMessage = AtomicReference<String?>()
         val controller = NativePlayerController(
             host = host,
@@ -112,9 +126,9 @@ class NativePlayerControllerTeardownTest {
         val sourceA = "https://example.invalid/a.mp4"
         val sourceB = "https://example.invalid/b.mp4"
         val createAStarted = CountDownLatch(1)
-        val allowCreateA = CountDownLatch(1)
+        val allowCreateA = gate()
         val createBStarted = CountDownLatch(1)
-        val allowCreateB = CountDownLatch(1)
+        val allowCreateB = gate()
         val disposedA = CountDownLatch(1)
         val disposedB = CountDownLatch(1)
         val createdSources = Collections.synchronizedList(mutableListOf<String>())
@@ -188,12 +202,12 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun timedOutCreateWaitCannotReportAfterCapturedWorkerFinishesAndNewCreateStarts() {
         val oldCreateStarted = CountDownLatch(1)
-        val allowOldCreate = CountDownLatch(1)
+        val allowOldCreate = gate()
         val blockEdt = CountDownLatch(1)
-        val allowEdt = CountDownLatch(1)
+        val allowEdt = gate()
         val createWaitCompleted = CountDownLatch(1)
         val newCreateStarted = CountDownLatch(1)
-        val allowNewCreate = CountDownLatch(1)
+        val allowNewCreate = gate()
         val errors = AtomicInteger()
         val controller = NativePlayerController(
             host = NativePlayerHost(),
@@ -249,9 +263,9 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun timedOutCreateWaitCannotReportErrorToReplacementSource() {
         val createStarted = CountDownLatch(1)
-        val allowCreate = CountDownLatch(1)
+        val allowCreate = gate()
         val blockEdt = CountDownLatch(1)
-        val allowEdt = CountDownLatch(1)
+        val allowEdt = gate()
         val createWaitCompleted = CountDownLatch(1)
         val replacementErrors = AtomicInteger()
         val controller = NativePlayerController(
@@ -309,7 +323,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun replacementWaitsForSupersededNativeCreateBeforeResolvingHost() {
         val createStarted = CountDownLatch(1)
-        val allowCreate = CountDownLatch(1)
+        val allowCreate = gate()
         val resolvedHosts = AtomicInteger()
         val errors = AtomicInteger()
         val controller = NativePlayerController(
@@ -351,7 +365,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun queuedAttachCannotResolveHostAfterReleaseStarts() {
         val edtBlocked = CountDownLatch(1)
-        val allowEdt = CountDownLatch(1)
+        val allowEdt = gate()
         val resolvedHosts = AtomicInteger()
         val errors = AtomicInteger()
         SwingUtilities.invokeLater {
@@ -426,7 +440,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun releaseWaitsForTrackedRejectedHandleDisposal() {
         val disposeStarted = CountDownLatch(1)
-        val allowDispose = CountDownLatch(1)
+        val allowDispose = gate()
         val released = CountDownLatch(1)
         val controller = NativePlayerController(
             host = NativePlayerHost(),
@@ -484,7 +498,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun failedOrdinaryDisposeRejectsReplacementBeforeHostResolution() {
         val disposeStarted = CountDownLatch(1)
-        val allowDisposeFailure = CountDownLatch(1)
+        val allowDisposeFailure = gate()
         val hostResolutions = AtomicInteger()
         val replacementError = CountDownLatch(1)
         val controller = NativePlayerController(
@@ -584,7 +598,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun desktopReleaseWaitsForNativeDispose() {
         val disposeStarted = CountDownLatch(1)
-        val allowDispose = CountDownLatch(1)
+        val allowDispose = gate()
         val released = CountDownLatch(1)
         val controller = NativePlayerController(
             host = NativePlayerHost(),
@@ -607,7 +621,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun blockedNativeDisposeReportsFailureWithoutCompletingNavigation() {
         val disposeStarted = CountDownLatch(1)
-        val allowDispose = CountDownLatch(1)
+        val allowDispose = gate()
         val failed = CountDownLatch(1)
         val disposeFinished = CountDownLatch(1)
         val completed = AtomicInteger()
@@ -643,7 +657,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun blockedNativeCreateReportsFailureWithoutCompletingNavigation() {
         val createStarted = CountDownLatch(1)
-        val allowCreate = CountDownLatch(1)
+        val allowCreate = gate()
         val failed = CountDownLatch(1)
         val completed = AtomicInteger()
         val controller = NativePlayerController(
@@ -679,7 +693,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun repeatedReleaseCallbacksCompleteOnceOnSwingEdt() {
         val started = CountDownLatch(1)
-        val unblock = CountDownLatch(1)
+        val unblock = gate()
         val done = CountDownLatch(2)
         val calls = AtomicInteger()
         val controller = NativePlayerController(
@@ -708,7 +722,7 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun releaseCompletionWaitsForEarlierNativeTeardown() {
         val teardownStarted = CountDownLatch(1)
-        val allowTeardown = CountDownLatch(1)
+        val allowTeardown = gate()
         val releaseCompleted = CountDownLatch(1)
         val controller = NativePlayerController(host = NativePlayerHost(), nativeCreate = failNativeCreate, nativeDispose = {})
         val teardown = thread(isDaemon = true, name = "test-native-teardown") {
@@ -726,9 +740,9 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun releaseCompletionWaitsForDisposeStartedWhileCreateIsFinishing() {
         val createStarted = CountDownLatch(1)
-        val allowCreate = CountDownLatch(1)
+        val allowCreate = gate()
         val disposeStarted = CountDownLatch(1)
-        val allowDispose = CountDownLatch(1)
+        val allowDispose = gate()
         val releaseCompleted = CountDownLatch(1)
         val controller = NativePlayerController(
             host = NativePlayerHost(),
@@ -761,7 +775,7 @@ class NativePlayerControllerTeardownTest {
         val host = NativePlayerHost()
         val controller = NativePlayerController(host = host, nativeCreate = failNativeCreate, nativeDispose = {})
         val createStarted = CountDownLatch(1)
-        val allowCreate = CountDownLatch(1)
+        val allowCreate = gate()
         val releaseCompleted = CountDownLatch(1)
         val create = thread(isDaemon = true, name = "test-native-create") {
             createStarted.countDown()
@@ -780,11 +794,11 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun releaseCompletionWaitsForDisposalQueuedByFinishingCreate() {
         val edtBlocked = CountDownLatch(1)
-        val allowEdt = CountDownLatch(1)
+        val allowEdt = gate()
         val createStarted = CountDownLatch(1)
-        val allowCreate = CountDownLatch(1)
+        val allowCreate = gate()
         val disposeStarted = CountDownLatch(1)
-        val allowDispose = CountDownLatch(1)
+        val allowDispose = gate()
         val releaseCompleted = CountDownLatch(1)
         val controller = NativePlayerController(
             host = NativePlayerHost(),
@@ -824,11 +838,11 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun timedOutQueuedDisposalNeverCompletesNavigationLater() {
         val edtBlocked = CountDownLatch(1)
-        val allowEdt = CountDownLatch(1)
+        val allowEdt = gate()
         val createStarted = CountDownLatch(1)
-        val allowCreate = CountDownLatch(1)
+        val allowCreate = gate()
         val disposeStarted = CountDownLatch(1)
-        val allowDispose = CountDownLatch(1)
+        val allowDispose = gate()
         val failed = CountDownLatch(1)
         val failures = AtomicInteger()
         val completions = AtomicInteger()
