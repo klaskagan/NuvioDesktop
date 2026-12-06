@@ -10,7 +10,7 @@ Label every review launch with the task, so it shows "Nuvio · <task>" instead o
 `-Pnuvio.desktop.devName="<short task name>"`.
 
 Add `-Pnuvio.desktop.start=<screen>` to open the changed screen at launch instead of clicking to it:
-`settings/subtitles`, `home/movies`, `search/<text>`, `details/movie/tt0111161`, `favorites`, `palette`, or a
+`settings/subtitles`, `home/movies`, `search/<text>`, `details/movie/tt0111161`, `service/netflix`, `favorites`, `palette`, or a
 `nuvio://` link (`DevStartScreen.kt` lists them all). It waits for Home, then runs like ⌘K.
 
 Run Gradle through `scripts/gradle-locked.sh` (shared build lock; never lock `:run` yourself).

@@ -35,6 +35,11 @@ class DevStartScreenTest {
         assertEquals(DevStartScreen.AppUrl("nuvio://meta?type=movie&id=tt0111161"), parseDevStartScreen("details/movie/tt0111161"))
         assertEquals(DevStartScreen.AppUrl("nuvio://meta?type=series&id=tmdb%3A1399"), parseDevStartScreen("details/series/tmdb:1399"))
         assertEquals(DevStartScreen.AppUrl("nuvio://downloads"), parseDevStartScreen("nuvio://downloads"))
+        assertEquals(
+            palette(PaletteTarget.Folder("nuvio-streaming", "streaming_hbo-max", "HBO Max")),
+            parseDevStartScreen("service/hbo-max"),
+        )
+        assertNull(parseDevStartScreen("service/no-such-service"))
     }
 
     @Test fun paletteOpensThePaletteItself() {

@@ -2,6 +2,8 @@ package com.nuvio.app.features.palette
 
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
+import com.nuvio.app.features.collection.StreamingCollection
+import com.nuvio.app.features.search.streamingProviderSpecs
 import com.nuvio.app.features.home.HomeTab
 import com.nuvio.app.features.settings.SettingsPage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,7 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Development only: the screen a review launch opens on, so checking a change does not start with
  * clicking through Home. Set with `-Pnuvio.desktop.start=<screen>` on `:composeApp:run`, for example
- * `settings/subtitles`, `home/movies`, `search/the bear` or `details/movie/tt0111161`.
+ * `settings/subtitles`, `home/movies`, `search/the bear`, `details/movie/tt0111161` or `service/netflix`
+ * (a streaming collection service page, by its FlixPatrol slug).
  * Unset in packaged builds.
  */
 internal sealed interface DevStartScreen {
@@ -31,7 +34,8 @@ internal sealed interface DevStartScreen {
 /** What a start screen spec may say, for the message shown when it matches nothing. */
 internal const val DevStartScreenHelp =
     "home, home/<for-you|movies|shows|my-lists>, search, search/<text>, library, calendar, history, " +
-        "favorites, downloads, settings, settings/<page>, details/<movie|series>/<id>, palette, or a nuvio:// link"
+        "favorites, downloads, settings, settings/<page>, details/<movie|series>/<id>, service/<slug> (netflix, hbo-max…), " +
+        "palette, or a nuvio:// link"
 
 /**
  * Reads a start screen spec. Words are matched without case, spaces, dashes or underscores, and a
@@ -66,6 +70,11 @@ internal fun parseDevStartScreen(spec: String): DevStartScreen? {
             DevStartScreen.AppUrl(buildMetaDeepLinkUrl(type = rest[0].squash(), id = rest[1]))
         } else {
             null
+        }
+        "service" -> rest.singleOrNull()?.let { slug ->
+            streamingProviderSpecs.firstOrNull { it.slug == slug.trim().lowercase() }?.let { spec ->
+                palette(PaletteTarget.Folder(StreamingCollection.ID, StreamingCollection.folderId(spec), spec.name))
+            }
         }
         else -> AppScreenTab.entries
             .firstOrNull { it.name.squash() == head && rest.isEmpty() }

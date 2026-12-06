@@ -32,7 +32,8 @@ launch" in the handoff.
   - `<slug>`: the same in lower case with dashes, for the log file.
   - `<screen>`: the changed screen. `settings/<page>` (a page name or its end, `subtitles`),
     `home/<for-you|movies|shows|my-lists>`, `search/<text>`, `details/<movie|series>/<id>`
-    (`details/movie/tt0111161`), a tab name (`favorites`, `library`, `calendar`, `downloads`)
+    (`details/movie/tt0111161`), `service/<slug>` (a streaming service page, `service/netflix`),
+    a tab name (`favorites`, `library`, `calendar`, `downloads`)
     or any `nuvio://` link. `DevStartScreen.kt` (`features/palette`) has the full list. Leave it
     out only when the change is on Home's For you tab.
 
