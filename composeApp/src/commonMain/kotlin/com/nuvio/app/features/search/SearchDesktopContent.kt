@@ -1242,8 +1242,12 @@ internal fun SearchBackLink(label: String, onClick: () -> Unit) {
 private fun personSubtitle(person: SearchPerson): String? {
     val knownFor = person.knownForTitles.takeIf { it.isNotEmpty() }
         ?.let { stringResource(Res.string.search_person_known_for, it.joinToString(", ")) }
-    return listOfNotNull(person.department, knownFor).joinToString(" · ").ifBlank { null }
+    return searchPersonSubtitle(person.department, knownFor)
 }
+
+/** Department, then "Known for …": a person's line in Search's compact rows and the ⌘K palette. */
+internal fun searchPersonSubtitle(department: String?, knownFor: String?): String? =
+    listOfNotNull(department, knownFor).joinToString(" · ").ifBlank { null }
 
 @Composable
 private fun SearchPersonProfileCard(

@@ -717,12 +717,31 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   key listener for ⌘K. The toggle is ignored on `PlayerRoute`, and the palette closes when the player opens.
 - **Never a second list:** settings rows come from `settingsSearchEntries` filtered by `desktopSettingsSearch`, and
   rail pages from `desktopSettingsDestinations` (shared with Settings' rail). A setting the palette can't find is
-  missing from that registry: add it there, so Settings search finds it too. Settings hits open the page.
+  missing from that registry: add it there, so Settings search finds it too. ↵ or a click on a settings hit opens
+  the page.
   A row a desktop page shows only behind a switch (`SettingsDependentRows`) goes in `desktopHiddenRows`
   (SettingsSearch.kt) with its switch, so both searches say "Turn on <switch> to see it" while it is off
-  (4 Dec: "Top sheen" opened a page without that row). `SettingsHiddenRowsTest` checks the keys exist.
+  (4 Dec: "Top sheen" opened a page without that row). A row shown only for one option of a choice goes there
+  too, through `DesktopHiddenChoices` (`ShownBy`: whether the current option shows it, the option to name), so
+  both say "Set <choice> to <option> to see it" (`needsOption`, `needsLine`). Where several options show a row,
+  name one (the default) so the sentence stays true. Outer switches come first in the table.
+  `SettingsHiddenRowsTest` checks the keys exist and the choice wording.
+- **Setting values (6 Dec):** a setting row shows its current value at the right, from Overview's own controls
+  (`rememberOverviewControls`, `withSettingValues`), never a second list: a switch says On or Off, a choice its
+  label, a menu its selected option, actions nothing. ⌘↵ (after Resume on titles) or a click on the value flips a
+  switch or steps a 2 to 4 option choice (wrapping). The palette stays open with the same query and highlight,
+  the value crossfades (140 ms), the change is not a recent pick, and the footer shows ⌘↵ Change while such a row
+  is highlighted. Menus only show. A row with `needs` (hidden on its page) shows no value, and a control that
+  asks first (`OverviewKeyedControl.asksFirst`, turning P2P on) shows its value but can't change. Settings rows
+  rank on their crumb, never the "Turn on" line, so a change never moves rows. Tests: `CommandPaletteModelsTest`
+  (value and hidden-row cases), `CommandPaletteTest.settingRowsShowTheirValueAndCommandEnterChangesItWithoutClosing`.
   Titles come from `SearchRepository.searchTitles` (Search's own search), Continue watching from
   `HomeContinueWatchingSnapshot` (Home's list, never recomputed), recent searches from `SearchHistoryRepository`.
+- **People:** the People group (after Titles, All scope only, up to 3) is `SearchUiState.people` from the same
+  `searchTitles` answer (`PaletteTitles.people`), never a second people request. Rows show the round photo and
+  Search's `searchPersonSubtitle` line. `PaletteTarget.Person` opens `PersonDetailRoute` like Search's person card,
+  is kept in Recent (kind `person`) and ⌘C copies the name. Tests: `CommandPaletteModelsTest` (people*),
+  `CommandPaletteTest.typingANameShowsPeopleAndEnterOpensThePerson`.
 - **No sliding:** every lazy row, group heading, placeholder and Search everything takes `paletteItemFade()` (a
   140 ms fade in and out, no placement animation). Rows take their new place at once (owner, 2 Dec: sliding was
   "too annoying"). Don't add `animateItem` placement or `AnimatedContent` slides to results.

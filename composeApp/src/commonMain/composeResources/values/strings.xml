@@ -3614,7 +3614,9 @@
     <string name="palette_more_titles">%1$d more titles in Search</string>
     <string name="palette_more_title_one">1 more title in Search</string>
     <string name="palette_hint_copy_title">Copy title</string>
+    <string name="palette_hint_copy_name">Copy name</string>
     <string name="palette_hint_copied">Copied</string>
+    <string name="palette_hint_change">Change</string>
     <string name="palette_group_continue_watching">Continue watching</string>
     <string name="palette_group_recent">Recent</string>
     <string name="palette_group_recent_searches">Recent searches</string>

@@ -4,6 +4,7 @@ import com.nuvio.app.AppScreenTab
 import com.nuvio.app.features.home.HomeTab
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.search.SearchPerson
 import com.nuvio.app.features.settings.SettingsPage
 import com.nuvio.app.features.settings.SettingsSearchTarget
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +15,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * One recent pick as saved: the row as it showed, and enough of its target to run it again.
- * Places, settings pages and titles are kept. Actions, Resume and search chips never are.
+ * Places, settings pages, titles and people are kept. Actions, Resume and search chips never are.
  */
 @Serializable
 internal data class PaletteRecentPick(
@@ -44,6 +45,8 @@ internal fun PaletteItem.toRecentPick(): PaletteRecentPick? {
             else -> null
         }
         is PaletteTarget.Title -> pick("title", target.meta.id, target.meta.type, target.meta.releaseInfo.orEmpty())
+        // The department decides whether the person page leads with crew credits.
+        is PaletteTarget.Person -> pick("person", target.person.tmdbId.toString(), extra = target.person.department.orEmpty())
         is PaletteTarget.Resume, is PaletteTarget.Action, is PaletteTarget.Query -> null
     }
 }
@@ -60,6 +63,9 @@ internal fun PaletteRecentPick.target(): PaletteTarget? = runCatching {
         "collections" -> PaletteTarget.Setting(SettingsSearchTarget.Collections)
         "title" -> PaletteTarget.Title(
             MetaPreview(id = id, type = type, name = label, poster = poster, releaseInfo = extra.takeIf { it.isNotEmpty() }),
+        )
+        "person" -> PaletteTarget.Person(
+            SearchPerson(tmdbId = id.toInt(), name = label, profilePhoto = poster, department = extra.takeIf { it.isNotEmpty() }),
         )
         else -> null
     }

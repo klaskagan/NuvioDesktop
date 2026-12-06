@@ -3463,7 +3463,9 @@
     <string name="palette_more_titles">Dar %1$d paieškoje</string>
     <string name="palette_more_title_one">Dar 1 pavadinimas paieškoje</string>
     <string name="palette_hint_copy_title">Kopijuoti pavadinimą</string>
+    <string name="palette_hint_copy_name">Kopijuoti vardą</string>
     <string name="palette_hint_copied">Nukopijuota</string>
+    <string name="palette_hint_change">Pakeisti</string>
     <string name="palette_group_continue_watching">Žiūrėti toliau</string>
     <string name="palette_group_recent">Naujausi</string>
     <string name="palette_group_recent_searches">Naujausios paieškos</string>

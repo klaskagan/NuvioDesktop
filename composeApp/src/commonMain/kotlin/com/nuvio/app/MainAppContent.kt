@@ -2962,6 +2962,15 @@ internal fun MainAppContent(
                         }
                         // Details, the way a Search result opens (server library items open their collection).
                         is com.nuvio.app.features.palette.PaletteTarget.Title -> navController.openPreview(target.meta)
+                        // The person page, exactly as Search's person card opens it.
+                        is com.nuvio.app.features.palette.PaletteTarget.Person -> navController.navigate(
+                            PersonDetailRoute(
+                                personId = target.person.tmdbId,
+                                personName = target.person.name,
+                                personPhoto = target.person.profilePhoto,
+                                preferCrew = target.person.isDirector,
+                            ),
+                        )
                         // Resume, exactly as the Continue watching card's Resume.
                         is com.nuvio.app.features.palette.PaletteTarget.Resume -> openContinueWatching(target.item, false, false)
                         is com.nuvio.app.features.palette.PaletteTarget.Action -> when (target.action) {

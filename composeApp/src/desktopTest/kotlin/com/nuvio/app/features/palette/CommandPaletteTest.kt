@@ -20,7 +20,13 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.click
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.test.assertCountEquals
@@ -29,7 +35,12 @@ import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.app.AppKeyboardShortcuts
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.search.SearchPerson
+import com.nuvio.app.core.ui.RedesignMenuOption
 import com.nuvio.app.features.settings.SettingsPage
+import com.nuvio.app.features.settings.SettingsSearchTarget
+import com.nuvio.app.features.settings.desktop.OverviewControl
+import com.nuvio.app.features.settings.desktop.OverviewKeyedControl
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
@@ -57,6 +68,9 @@ class CommandPaletteTest {
         PaletteItem("setting:fav-people", "Favorite people", PaletteGroup.Settings, PaletteTarget.SettingsRailPage(SettingsPage.TraktAuthentication)),
     )
 
+    // Setting rows built in composition, so their values follow live state like the host's.
+    private var liveSettings: @Composable () -> List<PaletteItem> = { emptyList() }
+
     @After fun releaseClaims() {
         AppKeyboardShortcuts.clearOverlayEscapes()
         AppKeyboardShortcuts.claimModalKeys(null)
@@ -66,6 +80,8 @@ class CommandPaletteTest {
     private val titleQueries = mutableListOf<Pair<String, PaletteScope>>()
     private var titleDelayMs = 0L
     private var titleAnswer: (String) -> List<MetaPreview> = { emptyList() }
+    // People arrive in a second answer, after the titles, the way Search's people request does.
+    private var peopleAnswer: (String) -> List<SearchPerson> = { emptyList() }
     private val copied = mutableListOf<String>()
 
     private fun title(name: String, year: String = "2008") = MetaPreview(id = "tt-$name", type = "movie", name = name, releaseInfo = year)
@@ -101,14 +117,19 @@ class CommandPaletteTest {
                     state = state,
                     surface = Color(0xFF1C1E22),
                     goTo = goTo,
-                    settingsItems = { query -> settings.filter { paletteMatchScore(it.label, query) != null } },
+                    settingsItems = { query -> (settings + liveSettings()).filter { paletteMatchScore(it.label, query) != null } },
                     onRun = { ran += it },
                     onSearchEverything = { q, scope -> handedOff += q to scope },
                     titleSearch = { q, scope ->
                         flow {
                             titleQueries += q to scope
                             delay(titleDelayMs)
-                            emit(PaletteTitles(titleAnswer(q), finished = true))
+                            val people = peopleAnswer(q)
+                            if (people.isEmpty()) emit(PaletteTitles(titleAnswer(q), finished = true)) else {
+                                emit(PaletteTitles(titleAnswer(q), finished = false))
+                                delay(300)
+                                emit(PaletteTitles(titleAnswer(q), finished = true, people = people))
+                            }
                         }
                     },
                     continueWatching = continueWatching,
@@ -473,5 +494,121 @@ class CommandPaletteTest {
         key(Key.Enter)
         assertEquals(listOf<PaletteTarget>(PaletteTarget.Title(title("Dark 2"))), ran)
         assertEquals(listOf("Dark 2"), picked.mapNotNull { it.toRecentPick() }.map { it.label }.takeLast(1))
+    }
+    @Test fun typingANameShowsPeopleAndEnterOpensThePerson() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        val keanu = SearchPerson(tmdbId = 6384, name = "Keanu Reeves", department = "Acting", knownForTitles = listOf("The Matrix"))
+        titleAnswer = { listOf(title("Keanu", "2016")) }
+        peopleAnswer = { listOf(keanu, SearchPerson(tmdbId = 7, name = "Keanu Pires")) }
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput("keanu reeves")
+        settle()
+        onNodeWithText("People").assertExists()
+        // The exact name leads as Top hit, the other person stays under People.
+        onNodeWithText("Top hit").assertExists()
+        onNodeWithTag("command_palette_row_person:6384").assertIsSelected()
+        onNodeWithText("Acting · Known for The Matrix").assertExists()
+        onNodeWithTag("command_palette_row_person:7").assertExists()
+        onAllNodesWithTag("command_palette_person_avatar", useUnmergedTree = true).assertCountEquals(2)
+        // ⌘C copies the name.
+        onNodeWithText("Copy name").assertExists()
+        onNodeWithTag("command_palette_field").performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.C) } }
+        mainClock.advanceTimeBy(300)
+        assertEquals(listOf("Keanu Reeves"), copied)
+        key(Key.Enter)
+        assertEquals(listOf<PaletteTarget>(PaletteTarget.Person(keanu)), ran)
+        assertEquals("person:6384", picked.single().key)
+        assertFalse(state.isOpen)
+    }
+
+    @Test fun theMoviesScopeShowsNoPeople() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        titleAnswer = { listOf(title("Keanu", "2016")) }
+        peopleAnswer = { listOf(SearchPerson(tmdbId = 6384, name = "Keanu Reeves")) }
+        showPalette()
+        key(Key.DirectionRight)
+        onNodeWithTag("command_palette_field").performTextInput("keanu")
+        settle()
+        onNodeWithText("Keanu").assertExists()
+        onNodeWithText("People").assertDoesNotExist()
+        onNodeWithTag("command_palette_row_person:6384").assertDoesNotExist()
+    }
+
+    private fun SkikoComposeUiTest.assertValue(key: String, text: String) {
+        onNode(hasTestTag("command_palette_value_setting:$key") and hasAnyDescendant(hasText(text)), useUnmergedTree = true).assertExists()
+    }
+
+    private fun SkikoComposeUiTest.commandEnter() {
+        onNodeWithTag("command_palette_field").performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        settle()
+    }
+
+    @Test fun settingRowsShowTheirValueAndCommandEnterChangesItWithoutClosing() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        var amoled by mutableStateOf(false)
+        var style by mutableStateOf("Card")
+        var language by mutableStateOf("lt")
+        val styles = listOf("Card", "Wide", "Poster")
+        val page = PaletteTarget.Setting(SettingsSearchTarget.Page(SettingsPage.Layout))
+        liveSettings = {
+            listOf(
+                PaletteItem("setting:amoled", "Pure black", PaletteGroup.Settings, page, "Look › Appearance"),
+                PaletteItem("setting:cw-style", "Pure card style", PaletteGroup.Settings, page, "Look › Home"),
+                PaletteItem("setting:language", "Pure language", PaletteGroup.Settings, page, "Look › Appearance"),
+            ).withSettingValues(
+                mapOf(
+                    "amoled" to OverviewKeyedControl(OverviewControl.Toggle(amoled) { amoled = it }),
+                    "cw-style" to OverviewKeyedControl(OverviewControl.Choice(styles, style, styles.associateWith { it }) { style = it }),
+                    "language" to OverviewKeyedControl(
+                        OverviewControl.Menu("Lithuanian", listOf(RedesignMenuOption("en", "English"), RedesignMenuOption("lt", "Lithuanian")), language) { language = it },
+                    ),
+                ),
+                hiddenKeys = emptySet(), on = "On", off = "Off",
+            )
+        }
+        showPalette()
+        onNodeWithTag("command_palette_field").performTextInput("pure")
+        settle()
+        onNodeWithTag("command_palette_row_setting:amoled").assertIsSelected()
+        assertValue("amoled", "Off")
+        assertValue("cw-style", "Card")
+        assertValue("language", "Lithuanian")
+        onNodeWithTag("command_palette_change_hint", useUnmergedTree = true).assertExists()
+
+        // ⌘↵ flips the switch: the palette stays open on the same query and row, nothing is run or kept.
+        commandEnter()
+        assertTrue(amoled)
+        assertValue("amoled", "On")
+        assertTrue(state.isOpen)
+        onNodeWithTag("command_palette_field").assertTextEquals("pure")
+        onNodeWithTag("command_palette_row_setting:amoled").assertIsSelected()
+        assertTrue(ran.isEmpty())
+        assertTrue(picked.isEmpty())
+
+        // A choice steps to the next option, with ⌘↵ or a click on its value.
+        key(Key.DirectionDown)
+        onNodeWithTag("command_palette_row_setting:cw-style").assertIsSelected()
+        commandEnter()
+        assertEquals("Wide", style)
+        assertValue("cw-style", "Wide")
+
+        // A menu only shows its value: ⌘↵ changes nothing and the footer offers no change.
+        key(Key.DirectionDown)
+        onNodeWithTag("command_palette_row_setting:language").assertIsSelected()
+        onNodeWithTag("command_palette_change_hint", useUnmergedTree = true).assertDoesNotExist()
+        commandEnter()
+        assertEquals("lt", language)
+        assertTrue(state.isOpen)
+
+        // A click on a choice's value steps it too, without opening the setting.
+        onNode(hasTestTag("command_palette_value_setting:cw-style")).performClick()
+        settle()
+        assertEquals("Poster", style)
+        assertValue("cw-style", "Poster")
+        assertTrue(ran.isEmpty())
+        assertTrue(state.isOpen)
+        onNodeWithTag("command_palette_field").assertIsFocused()
+
+        // ↵ still opens the setting.
+        key(Key.Enter)
+        assertEquals(listOf<PaletteTarget>(page), ran)
+        assertFalse(state.isOpen)
     }
 }
