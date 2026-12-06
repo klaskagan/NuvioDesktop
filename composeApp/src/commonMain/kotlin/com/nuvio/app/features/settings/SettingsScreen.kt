@@ -1283,7 +1283,11 @@ private fun TabletSettingsScreen(
             topInset = topOffset,
             onOpenPage = openDesktopPage,
             searchEntries = registry,
-            onOpenSearchEntry = { entry -> openDesktopSearchTarget(entry.target) },
+            onOpenSearchEntry = { entry ->
+                // Lands on the row, not just its page.
+                com.nuvio.app.features.settings.desktop.DesktopSettingsRowFocus.request(entry)
+                openDesktopSearchTarget(entry.target)
+            },
             searchAddons = desktopSearchAddons.addons,
             onAddonEnabledChange = { addon, enabled -> AddonRepository.setAddonEnabled(addon.manifestUrl, enabled) },
         ) { shown, inset ->

@@ -16,6 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
@@ -58,6 +60,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,6 +115,7 @@ import com.nuvio.app.core.ui.RedesignSwitch
 import com.nuvio.app.core.ui.RedesignTileShape
 import com.nuvio.app.core.ui.redesignText
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /*
  * Rows and controls of the desktop Settings redesign (design doc "Pages" frames, `row()`, `grp()`,
@@ -177,10 +185,12 @@ internal fun SettingsRow(
         tween(160), label = "settings_row_hover",
     )
     val contentAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, tween(200), label = "settings_row_alpha")
+    val landing = settingsRowLanding(title)
     Column(modifier.fillMaxWidth()) {
         if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(SettingsGroupLine))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                .then(landing)
                 .settingsFocusRing(focused, 12.dp)
                 .background(hoverFill)
                 .hoverable(interaction)
@@ -210,6 +220,42 @@ internal fun SettingsRow(
             }
             control()
         }
+    }
+}
+
+/**
+ * A Settings search or ⌘K hit landing on this row ([LocalSettingsRowFocus], set by
+ * [DesktopSettingsPageLayout]): the row brings itself into view with some room around it, then a
+ * soft fill fades in and out over about 1.2 s. Nothing moves but the page's scroll.
+ */
+@Composable
+private fun settingsRowLanding(title: String): Modifier {
+    val focus = LocalSettingsRowFocus.current
+    val requester = remember { BringIntoViewRequester() }
+    val flash = remember { Animatable(0f) }
+    val size = remember { mutableStateOf(IntSize.Zero) }
+    val marginPx = with(LocalDensity.current) { 48.dp.toPx() }
+    // The token clears after a few seconds: the flash runs under its own key so that can't cut it short.
+    var landed by remember { mutableStateOf<SettingsRowFocusToken?>(null) }
+    if (focus != null && title.trim().equals(focus.row, ignoreCase = true)) {
+        LaunchedEffect(focus) {
+            if (focus.claimed) return@LaunchedEffect
+            focus.claimed = true
+            landed = focus
+        }
+    }
+    LaunchedEffect(landed) {
+        if (landed == null) return@LaunchedEffect
+        // One frame so the row is placed before it asks its list to scroll.
+        withFrameNanos { }
+        val (width, height) = size.value
+        requester.bringIntoView(Rect(0f, -marginPx, width.toFloat(), height + marginPx))
+        flash.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+        delay(400)
+        flash.animateTo(0f, tween(500, easing = FastOutSlowInEasing))
+    }
+    return Modifier.onSizeChanged { size.value = it }.bringIntoViewRequester(requester).drawBehind {
+        if (flash.value > 0f) drawRect(RedesignColors.fillStrong.copy(alpha = RedesignColors.fillStrong.alpha * flash.value))
     }
 }
 

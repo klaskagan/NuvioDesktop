@@ -70,7 +70,8 @@ private const val AddonDescriptionMaxChars = 110
  * Settings search results (design doc "Pages", frames "Settings search" and "Settings search, no
  * matches"). Searching replaces the page: matching rows grouped by rail page ("Watch › Subtitles")
  * with the query marked, installed addons counted separately with their toggle working in place,
- * and a last row that hands the query to top-bar Search. Clicking a row or Return opens its page,
+ * and a last row that hands the query to top-bar Search. Clicking a row or Return opens its page on that row
+ * ([DesktopSettingsRowFocus]),
  * the page name opens the page. With nothing found it says so and offers close spellings.
  *
  * Every string is resolved here, outside the lazy items (see the project skill: a first
