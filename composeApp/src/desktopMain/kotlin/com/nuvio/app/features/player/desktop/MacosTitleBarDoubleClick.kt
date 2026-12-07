@@ -51,7 +51,7 @@ internal fun Modifier.macosTitleBarDoubleClick(
                     press = press,
                     titleBarHeightPx = titleBarHeightPx,
                     trafficLightsWidthPx = trafficLightsWidthPx,
-                    timeoutMs = viewConfiguration.doubleTapTimeoutMillis.toLong(),
+                    timeoutMs = viewConfiguration.doubleTapTimeoutMillis,
                     slopPx = viewConfiguration.touchSlop,
                 )
                 previousPress = press

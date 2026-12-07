@@ -121,6 +121,7 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -282,6 +283,7 @@ internal fun PosterQuickLookHost(onPlay: ContentPlayAction?, openMeta: (MetaPrev
     }
 }
 
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun QuickLookLayer(
     target: QuickLookTarget,

@@ -635,7 +635,7 @@ internal object Mp4SubtitleSampleTables {
         if (index < 0) {
             index = -(index + 2)
         } else {
-            while (--index >= 0 && array[index] == value) Unit
+            while (--index >= 0 && array[index] == value) { }
             if (inclusive) index++
         }
         return if (stayInBounds) maxOf(0, index) else index
@@ -646,7 +646,7 @@ internal object Mp4SubtitleSampleTables {
         if (index < 0) {
             index = index.inv()
         } else {
-            while (++index < array.size && array[index] == value) Unit
+            while (++index < array.size && array[index] == value) { }
             if (inclusive) index--
         }
         return if (stayInBounds) minOf(array.size - 1, index) else index

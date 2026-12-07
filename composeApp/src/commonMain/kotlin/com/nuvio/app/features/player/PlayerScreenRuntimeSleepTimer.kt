@@ -141,11 +141,11 @@ internal fun PlayerScreenRuntime.sleepTimerControls(): PlayerControlSleep {
         isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null,
         stillWatching = stillWatching,
         stillWatchingTitle = if (stillWatching) stringResource(Res.string.player_ui_still_watching_title, title) else "",
-        stillWatchingText = if (stillWatching && next != null) {
+        stillWatchingText = if (stillWatching) {
             val code = stringResource(Res.string.compose_player_episode_code_full, next.season, next.episode)
             val upNext = listOf(code, next.title).filter { it.isNotBlank() }.joinToString(" · ")
             stringResource(Res.string.player_ui_still_watching_text, episodesWithoutInput, upNext)
         } else "",
-        stillWatchingImage = if (stillWatching) next?.thumbnail.orEmpty() else "",
+        stillWatchingImage = if (stillWatching) next.thumbnail.orEmpty() else "",
     )
 }

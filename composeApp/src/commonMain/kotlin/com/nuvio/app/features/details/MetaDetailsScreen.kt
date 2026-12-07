@@ -1415,18 +1415,18 @@ fun MetaDetailsScreen(
 
                 // ---- Watch it your way: what the primary button would play, sent to a TV or a party.
                 val yourWayIsSeries = (meta.type == "series" || hasEpisodes) && seriesAction != null
-                val yourWayVideoId = if (yourWayIsSeries) seriesStreamVideoId ?: seriesAction?.videoId else meta.id
+                val yourWayVideoId = if (yourWayIsSeries) seriesStreamVideoId ?: seriesAction.videoId else meta.id
                 val yourWayProgress = if (yourWayIsSeries) {
                     watchProgressUiState.progressForVideo(
-                        videoId = yourWayVideoId ?: meta.id,
+                        videoId = yourWayVideoId,
                         parentMetaId = meta.id,
-                        seasonNumber = seriesAction?.seasonNumber,
-                        episodeNumber = seriesAction?.episodeNumber,
+                        seasonNumber = seriesAction.seasonNumber,
+                        episodeNumber = seriesAction.episodeNumber,
                     )?.takeUnless { it.isCompleted }
                 } else {
                     movieProgress?.takeUnless { it.isCompleted }
                 }
-                val yourWayRuntime = yourWayVideoId?.let { id -> meta.videos.firstOrNull { it.id == id }?.runtime }
+                val yourWayRuntime = yourWayVideoId.let { id -> meta.videos.firstOrNull { it.id == id }?.runtime }
                     ?: parseRuntimeMinutes(meta.runtime)
                 val tvAccount = authState as? AuthState.Authenticated
                 val tvHandoffState = rememberUpdatedState(
@@ -1444,7 +1444,7 @@ fun MetaDetailsScreen(
                                 profileId = ProfileRepository.activeProfileId,
                                 isSeries = action != null,
                                 contentId = meta.id,
-                                videoId = videoId ?: meta.id,
+                                videoId = videoId,
                                 title = meta.name,
                                 season = action?.seasonNumber,
                                 episode = action?.episodeNumber,
@@ -1456,14 +1456,14 @@ fun MetaDetailsScreen(
                         }
                     }
                 }?.takeIf {
-                    tvHandoffSupported && tvAccount != null && !tvAccount.isAnonymous && yourWayVideoId != null &&
+                    tvHandoffSupported && tvAccount != null && !tvAccount.isAnonymous &&
                         ((yourWayProgress?.durationMs ?: 0L) > 0L || (yourWayRuntime ?: 0) > 0)
                 }
                 // What On TV would send, for its picker: "S2 E3 · Who Is Alive? · from 18:22".
                 val yourWayHead = if (yourWayIsSeries) {
                     listOfNotNull(
-                        localizedSeasonEpisodeCode(seriesAction?.seasonNumber, seriesAction?.episodeNumber),
-                        seriesAction?.episodeTitle?.takeIf { it.isNotBlank() },
+                        localizedSeasonEpisodeCode(seriesAction.seasonNumber, seriesAction.episodeNumber),
+                        seriesAction.episodeTitle?.takeIf { it.isNotBlank() },
                     ).joinToString(" · ").ifBlank { meta.name }
                 } else {
                     meta.name
@@ -1499,12 +1499,12 @@ fun MetaDetailsScreen(
                     null
                 }
                 // Download: the Sources sheet in download mode for the up-next episode or the film.
-                val downloadYourWay: (() -> Unit)? = onDownload?.takeIf { yourWayVideoId != null && playbackAvailability.canStream(meta.type, yourWayVideoId) }?.let { download ->
+                val downloadYourWay: (() -> Unit)? = onDownload?.takeIf { playbackAvailability.canStream(meta.type, yourWayVideoId) }?.let { download ->
                     {
                         val action = seriesActionState.value
                         download(
                             meta.type,
-                            yourWayVideoId ?: meta.id,
+                            yourWayVideoId,
                             meta.id,
                             meta.type,
                             meta.name,
@@ -1602,7 +1602,7 @@ fun MetaDetailsScreen(
                     if (isDesktop) behindTheFilm = BehindTheFilmRepository.load(imdb)
                 }
                 val partyAvailable by PartyRepository.available.collectAsStateWithLifecycle()
-                val startWatchParty: (() -> Unit)? = onOpenParty?.takeIf { partyAvailable && PartyRepository.canUse && yourWayVideoId != null }?.let { openParty ->
+                val startWatchParty: (() -> Unit)? = onOpenParty?.takeIf { partyAvailable && PartyRepository.canUse }?.let { openParty ->
                     {
                         detailsScope.launch {
                             // An open party is reopened, never replaced by a second one.
@@ -2068,7 +2068,7 @@ fun MetaDetailsScreen(
                             tag = "detail_title_menu_restart",
                         ) {
                             val action = seriesAction.takeIf { yourWayIsSeries }
-                            onRestartPlayback?.invoke(
+                            onRestartPlayback.invoke(
                                 meta.type, primaryVideoId, meta.id, meta.type, meta.name, meta.logo,
                                 meta.poster, meta.background, action?.seasonNumber, action?.episodeNumber,
                                 action?.episodeTitle, action?.episodeThumbnail,
@@ -2122,7 +2122,7 @@ fun MetaDetailsScreen(
                     val boardSectionArgs = (if (openQuickPick == null) boardContentArgs else boardContentArgs.copy(
                         onPrimaryPlayClick = if (showManualPlayOption || hasPlayableDownload) onPrimaryPlayClick else openQuickPick,
                         onPrimaryPlayLongClick = openQuickPick.takeIf { showManualPlayOption },
-                        onSourcesAt = openQuickPick?.takeIf { showManualPlayOption }?.let { { cell: Rect -> openQuickPick(); quickPickAnchor = cell } },
+                        onSourcesAt = openQuickPick.takeIf { showManualPlayOption }?.let { { cell: Rect -> openQuickPick(); quickPickAnchor = cell } },
                         onAllSources = onPrimaryPlayLongClick,
                     )).copy(
                         titleMenuActions = titleMenuActions,
@@ -2380,7 +2380,7 @@ fun MetaDetailsScreen(
                             }
                             }
                         }
-                        if (useBoard && (openQuickPick != null && openPrimarySources != null || episodePick != null)) {
+                        if (useBoard && (openQuickPick != null || episodePick != null)) {
                             // Quick pick takes the board's backdrop colour, like Watch it your way's popovers.
                             CompositionLocalProvider(LocalRedesignMenuSurface provides boardMenuSurface) {
                             RedesignTypography {

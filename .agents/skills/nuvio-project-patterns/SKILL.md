@@ -815,6 +815,9 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   `kotlin.time.Clock`. An unimported `@Volatile` and `System.currentTimeMillis()`
   only resolve on JVM targets.
   Pass named arguments when calling shared composables that gain parameters.
+- Don't add new uses of deprecated APIs that have drop-in replacements (warning cleanup, 2026-12-07):
+  Ktor `Url.rawSegments` (the same list as `pathSegments`; `segments` drops empty ones),
+  `kotlinx.io.IOException`, `LocalDate.day`, `Icons.AutoMirrored.*`, `Canvas.skiaCanvas`.
 - Gate a player feature on its `PlayerPlatformFeatures` flag
   (`features/player/PlayerPlatformFeatures.kt`), not `isDesktop`. Keep
   `isDesktop` for desktop-only surfaces (window chrome, the HTML overlay, mouse layouts).

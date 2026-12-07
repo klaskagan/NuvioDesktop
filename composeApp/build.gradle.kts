@@ -1111,6 +1111,12 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "deskt
 }
 
 kotlin {
+    compilerOptions {
+        // expect/actual classes are Beta (KT-61573); this is the documented opt-in that silences the
+        // per-declaration warning (about 190 of them) without changing compiled code.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     android {
         namespace = "com.nuvio.app"
         compileSdk {

@@ -92,7 +92,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
     val failedName = activeStream?.addonName?.takeIf { it.isNotBlank() }
-        ?: activeProviderName?.takeIf { it.isNotBlank() }
+        ?: activeProviderName.takeIf { it.isNotBlank() }
         ?: activeStreamTitle
     errorMessage = null
 

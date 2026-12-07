@@ -105,7 +105,6 @@ internal object AutomaticSubtitleSync {
         /** False when the player does not feed [EmbeddedSubtitleCueStore] (libmpv): indexed references only. */
         allowLiveReference: Boolean = true,
     ): AutoSyncResolvedTimeline? {
-        Unit
         val aggressiveMode = AutoSyncPreferencesRepository.aggressiveMode.value
 
         val result = supervisorScope {
@@ -2071,7 +2070,7 @@ internal object EmbeddedSubtitleCueStore {
                 }
 
                 generation = currentGeneration + 1L
-                generations[sourceKey] = generation!!
+                generations[sourceKey] = generation
                 sources[sourceKey] = linkedMapOf()
             }
             lastSeekTargetMs[sourceKey] = targetTimeMs

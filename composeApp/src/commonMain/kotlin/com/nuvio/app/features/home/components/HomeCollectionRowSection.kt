@@ -79,7 +79,7 @@ fun HomeCollectionRowSection(
         HomeCollectionRowSection(collection, modifier, sectionPadding, animateGifs, onFolderClick, rowStyleKey, rowStyle.plainFallback)
         return
     }
-    if (styled && rowStyleKey != null) {
+    if (styled) {
         val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
         val description = rowDescription(rowStyleKey, settings.rowDescriptions[rowStyleKey])
         var pickerOpen by remember(rowStyleKey) { mutableStateOf(false) }

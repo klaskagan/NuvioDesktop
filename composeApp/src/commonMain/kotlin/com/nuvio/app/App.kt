@@ -78,6 +78,7 @@ fun App(
     }
 }
 
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 internal fun AppEnvironment(content: @Composable () -> Unit) {
     if (!platformProvidesImageLoader) {
