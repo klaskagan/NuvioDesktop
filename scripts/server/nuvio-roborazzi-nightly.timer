@@ -1,0 +1,11 @@
+# Nightly trigger for nuvio-roborazzi-nightly.service (NUVIO-WORK-23). Install: scripts/server/README.md.
+[Unit]
+Description=Nightly Nuvio Roborazzi screenshot verify
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

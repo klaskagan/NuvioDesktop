@@ -1,0 +1,20 @@
+# Nightly Roborazzi screenshot verify on the Linux server (NUVIO-WORK-23). Not installed by the repo:
+# install steps are in scripts/server/README.md. Runs in its own detached worktree at the tip of
+# nuvio-redesign, so it never touches a session's worktree. Results: ~/nuvio-roborazzi/latest/summary.txt
+[Unit]
+Description=Nuvio nightly Roborazzi screenshot verify
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=NUVIO_REPO=%h/code/Nuvio/NuvioDesktop
+Environment=NUVIO_NIGHTLY_WORKTREE=%h/code/Nuvio/worktrees/roborazzi-nightly
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=PATH=/usr/lib/jvm/java-17-openjdk-amd64/bin:/usr/local/bin:/usr/bin:/bin
+# Move the nightly worktree to the current nuvio-redesign (fails, rather than discarding, if it was edited).
+ExecStartPre=/usr/bin/git -C ${NUVIO_NIGHTLY_WORKTREE} checkout --detach nuvio-redesign
+ExecStart=/bin/bash ${NUVIO_NIGHTLY_WORKTREE}/scripts/tests/roborazzi-linux.sh --repo ${NUVIO_NIGHTLY_WORKTREE}
+# A verify failure is a result, not a broken unit: exit 1 is reported in the summary.
+SuccessExitStatus=1
+Nice=10
+TimeoutStartSec=50min
