@@ -152,6 +152,9 @@ internal expect object PlayerSettingsStorage {
     fun saveStreamAutoPlayRegex(regex: String)
     fun loadStreamAutoPlayTimeoutSeconds(): Int?
     fun saveStreamAutoPlayTimeoutSeconds(seconds: Int)
+    /** Episodes autoplayed in a row without input before the player asks "Still watching?", 0 for never. */
+    fun loadStillWatchingAfterEpisodes(): Int?
+    fun saveStillWatchingAfterEpisodes(episodes: Int)
     fun loadSkipIntroEnabled(): Boolean?
     fun loadAutoSkipMovieCredits(): Boolean?
     fun saveAutoSkipMovieCredits(enabled: Boolean)

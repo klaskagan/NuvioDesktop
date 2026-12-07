@@ -15,7 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.player.PlayerPlatformFeatures
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.STILL_WATCHING_EPISODE_OPTIONS
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
 import com.nuvio.app.features.settings.labelRes
@@ -61,6 +63,12 @@ internal fun DesktopUpNextSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
     val sReuseGroupDescription = stringResource(Res.string.settings_playback_reuse_binge_group_description)
     val sPreload = stringResource(Res.string.settings_upnext_preload)
     val sPreloadDescription = stringResource(Res.string.settings_playback_preload_next_episode_description)
+    val sStillWatching = stringResource(Res.string.settings_upnext_still_watching)
+    val sStillWatchingDescription = stringResource(Res.string.settings_upnext_still_watching_description)
+    val stillWatchingLabels = STILL_WATCHING_EPISODE_OPTIONS.associateWith { episodes ->
+        if (episodes == 0) stringResource(Res.string.settings_upnext_still_watching_never)
+        else stringResource(Res.string.settings_upnext_still_watching_after, episodes)
+    }
     val sPrompt = stringResource(Res.string.settings_upnext_prompt)
     val sPromptDescription = stringResource(Res.string.settings_upnext_prompt_description)
     val sPercent = stringResource(Res.string.settings_upnext_percentage)
@@ -95,6 +103,20 @@ internal fun DesktopUpNextSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
                     sFallback, settings.streamAutoPlayNextEpisodeFallbackEnabled, PlayerSettingsRepository::setStreamAutoPlayNextEpisodeFallbackEnabled,
                     description = sFallbackDescription, tag = "upnext_fallback",
                 )
+            }
+            // Player design · Moments → Still watching?: autoplay waits for the card after this many
+            // episodes in a row with no input. Desktop only until another player draws the card.
+            if (PlayerPlatformFeatures.sleepTimer) {
+                SettingsDependentRows(settings.streamAutoPlayNextEpisodeEnabled) {
+                    SettingsRow(sStillWatching, description = sStillWatchingDescription) {
+                        SettingsSegmented(
+                            options = STILL_WATCHING_EPISODE_OPTIONS, selected = settings.stillWatchingAfterEpisodes,
+                            label = { stillWatchingLabels.getValue(it) },
+                            onSelect = PlayerSettingsRepository::setStillWatchingAfterEpisodes,
+                            tag = "upnext_still_watching",
+                        )
+                    }
+                }
             }
             SettingsRow(sPrompt, description = sPromptDescription) {
                 SettingsSegmented(

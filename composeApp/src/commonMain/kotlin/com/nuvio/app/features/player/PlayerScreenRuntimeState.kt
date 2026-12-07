@@ -303,6 +303,13 @@ internal class PlayerScreenRuntime(
     var nextEpisodeAutoPlayCountdown by mutableStateOf<Int?>(null)
     var nextEpisodeAutoPlayJob by mutableStateOf<Job?>(null)
     var nextEpisodeAutoPlayAutomatic by mutableStateOf(false)
+    /** Sleep timer for this player session (never saved), see [PlayerSleepTimer]. */
+    var sleepTimer by mutableStateOf(PlayerSleepTimer())
+    var sleepTimerPhase by mutableStateOf(PlayerSleepTimerPhase.Off)
+    /** Episodes that reached their end in a row with no mouse, key or remote input. */
+    var episodesWithoutInput = 0
+    /** "Still watching?" holds the next episode until the viewer answers. */
+    var stillWatchingPrompt by mutableStateOf(false)
     var episodeSelectionFromPanel by mutableStateOf(false)
     var episodeSelectionGeneration = 0L
     var nextEpisodePreloadJob by mutableStateOf<Job?>(null)

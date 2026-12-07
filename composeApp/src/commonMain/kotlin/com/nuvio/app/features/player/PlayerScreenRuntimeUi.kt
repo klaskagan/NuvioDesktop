@@ -408,6 +408,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             bufferingPercentTemplate = stringResource(Res.string.compose_player_buffering_percent, "{percent}"),
             rating = playerMeta?.ageRating?.trim().orEmpty(),
             nextEpisodeCountdown = nextEpisodeAutoPlayCountdown?.takeIf { nextEpisodeForControls != null } ?: 0,
+            sleep = sleepTimerControls(),
             secondSubtitle = PlayerControlSecondSubtitle(
                 supported = PlayerPlatformFeatures.secondSubtitle,
                 label = stringResource(Res.string.compose_player_second_subtitle),
@@ -1205,6 +1206,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         }
         return true
     }
+    if (handleSleepTimerEvent(type, value)) return true
     when (type) {
         "quality" -> { openPlayerQualityMenu() }
         "selectQuality" -> { selectPlayerQuality(value.toInt()) }

@@ -20,4 +20,7 @@ internal expect object PlayerPlatformFeatures {
 
     /** A second subtitle track shown above the main one (Two subtitles). */
     val secondSubtitle: Boolean
+
+    /** Sleep timer and the "Still watching?" card (Settings → Up next row). */
+    val sleepTimer: Boolean
 }

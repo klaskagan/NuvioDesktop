@@ -1078,6 +1078,10 @@ internal fun settingsSearchEntries(
             stringResource(Res.string.settings_playback_reuse_binge_group_description), upNextPage, nextSection, generalCategory)
         addRow(SettingsPage.PlaybackUpNext, "playback-preload-next", stringResource(Res.string.settings_upnext_preload),
             stringResource(Res.string.settings_playback_preload_next_episode_description), upNextPage, nextSection, generalCategory)
+        if (PlayerPlatformFeatures.sleepTimer) {
+            addRow(SettingsPage.PlaybackUpNext, "playback-still-watching", stringResource(Res.string.settings_upnext_still_watching),
+                stringResource(Res.string.settings_upnext_still_watching_description), upNextPage, nextSection, generalCategory)
+        }
         addRow(SettingsPage.PlaybackSkipSegments, "playback-auto-skip-segments", stringResource(Res.string.settings_upnext_auto_skip),
             stringResource(Res.string.settings_upnext_auto_skip_description), upNextPage, stringResource(Res.string.settings_upnext_section_skipping), generalCategory)
         val downloads = stringResource(Res.string.settings_dest_downloads)

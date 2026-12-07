@@ -3974,6 +3974,7 @@ const renderChrome = () => {
   nightModeButton.setAttribute("aria-pressed", String(Boolean(state.nightModeActive)));
   setActionButtonLabel("nightMode", nightModeLabel.textContent);
   renderBrightness();
+  if (window.nuvioRenderSleep) window.nuvioRenderSleep();
   // Settings rows reuse the panels' localized titles; a generic track label adds nothing as a value.
   setTextContent(document.getElementById("settingsQualityTitle"), state.qualityLabel || "Quality");
   setTextContent(document.getElementById("settingsSpeedTitle"), state.speedPanelTitle || "Playback Speed");
@@ -5058,6 +5059,7 @@ window.playerBuffering = update => {
 window.playerUpdate = update => {
   const durationMs = Math.round((Number(update.duration) || 0) * 1000);
   const positionMs = Math.round((Number(update.position) || 0) * 1000);
+  window.nuvioSleepPositionMs = positionMs;
   const bufferedPositionMs = Math.round((Number(update.bufferedPosition) || 0) * 1000);
   const reportedVolumeLevel = Number(update.volumeLevel);
   const volumeLevel = Number.isFinite(reportedVolumeLevel)
@@ -5922,6 +5924,11 @@ document.addEventListener("keydown", event => {
     }
     return;
   }
+  if (event.code === "KeyZ" && !event.metaKey && !event.ctrlKey && !event.altKey && sleepSupported()) {
+    event.preventDefault();
+    cycleSleepOption();
+    return;
+  }
   if (event.code === "KeyP") {
     event.preventDefault();
     send("pictureInPicture", 0);
@@ -6186,7 +6193,7 @@ const animateSettingsHeight = change => {
 };
 
 const showSettingsPage = (page, { focus = true } = {}) => {
-  const next = page === "quality" || page === "speed" || page === "picture" ? page : "root";
+  const next = page === "quality" || page === "speed" || page === "picture" || page === "sleep" ? page : "root";
   const previous = settingsPage;
   if (next !== "root" && previous === "root") settingsOpenedFrom = document.activeElement;
   animateSettingsHeight(() => {
@@ -6314,6 +6321,11 @@ const renderSettingsSubpage = () => {
         },
       });
     });
+  } else if (settingsPage === "sleep") {
+    title = t("player_ui_sleep_timer", "Sleep timer");
+    value = "";
+    note = t("player_ui_sleep_note", "The sound fades out over the last 30 seconds, then the player pauses and saves your place.");
+    options.push(...sleepSettingsOptions());
   } else if (settingsPage === "picture") {
     title = state.pictureLabel || "Picture";
     value = state.resizeModeLabel || "";
@@ -6362,3 +6374,262 @@ settingsBack.addEventListener("click", event => {
   showSettingsPage("root", { focus: event.detail === 0 || settingsMenu.classList.contains("keyboard-focus") });
 });
 
+// ---- Sleep timer and Still watching? (Player design · Settings → Sleep timer, Moments → Sleep).
+// Kotlin owns the timer (state.sleep): the option, its phase, and when it ends (a wall clock time
+// for minutes, a playback position for End of this episode). The page counts down from those, dims
+// the picture and fades the sound over the last 30 s (`sleepFade` scales mpv's volume only).
+const sleepOptionKeys = ["off", "end", "15", "30", "45", "60", "90"];
+const sleepFadeMs = 30000;
+const sleepChip = document.getElementById("sleepChip");
+const sleepChipLabel = document.getElementById("sleepChipLabel");
+const settingsSleepRow = document.getElementById("settingsSleepRow");
+const sleepRowValue = document.getElementById("sleepRowValue");
+const sleepCardLayer = document.getElementById("sleepCardLayer");
+const sleepCardTitle = document.getElementById("sleepCardTitle");
+const sleepCardText = document.getElementById("sleepCardText");
+const sleepCardBar = document.getElementById("sleepCardBar");
+const sleepCardPrimary = document.getElementById("sleepCardPrimary");
+const sleepCardExtend = document.getElementById("sleepCardExtend");
+const stillWatchingLayer = document.getElementById("stillWatchingLayer");
+const stillWatchingImage = document.getElementById("stillWatchingImage");
+let sleepTicker = 0;
+let sleepFadeSent = 1;
+let sleepPendingOption = null;
+let sleepPendingTimer = 0;
+let sleepCardWasVisible = false;
+let stillWatchingWasVisible = false;
+
+const sleepState = () => state.sleep || {};
+const sleepSupported = () => Boolean(sleepState().supported);
+const sleepOption = () => sleepPendingOption || String(sleepState().option || "off");
+const sleepPhase = () => String(sleepState().phase || "off");
+
+const sleepOptionLabel = key => {
+  if (key === "off") return t("player_ui_sleep_off", "Off");
+  if (key === "end") {
+    return sleepState().isEpisode === false
+      ? t("player_ui_sleep_end_of_film", "End of this film")
+      : t("player_ui_sleep_end_of_episode", "End of this episode");
+  }
+  return t("player_ui_sleep_minutes", "%1$s min", key);
+};
+
+/** Time left, or null when off or not known yet. */
+const sleepRemainingMs = () => {
+  const sleep = sleepState();
+  const option = String(sleep.option || "off");
+  if (option === "off") return null;
+  if (option === "end") {
+    const end = Number(sleep.endPositionMs) || 0;
+    return end > 0 ? Math.max(0, end - (Number(window.nuvioSleepPositionMs) || 0)) : null;
+  }
+  return Math.max(0, (Number(sleep.endsAtEpochMs) || 0) - Date.now());
+};
+
+const sleepClock = ms => {
+  const total = Math.ceil(Math.max(0, ms) / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+
+/** "23 min" for the chip and the option row, m:ss in the last minute. */
+const sleepLeftLabel = ms => (ms >= 60000
+  ? t("player_ui_sleep_minutes", "%1$s min", String(Math.ceil(ms / 60000)))
+  : sleepClock(ms));
+
+const sleepEndsAtLabel = ms => {
+  try {
+    return new Date(Date.now() + ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch (error) {
+    return "";
+  }
+};
+
+const sendSleepFade = factor => {
+  const next = Math.max(0, Math.min(1, factor));
+  if (Math.abs(next - sleepFadeSent) < 0.02 && !(next === 1 && sleepFadeSent !== 1)) return;
+  sleepFadeSent = next;
+  send("sleepFade", next);
+};
+
+const syncSleepTicker = needed => {
+  if (needed && !sleepTicker) sleepTicker = window.setInterval(renderSleep, 250);
+  else if (!needed && sleepTicker) {
+    window.clearInterval(sleepTicker);
+    sleepTicker = 0;
+  }
+};
+
+function renderSleep() {
+  const supported = sleepSupported();
+  const sleep = sleepState();
+  const option = String(sleep.option || "off");
+  // The page works out "ending" from the time left itself, so Keep watching, +15 min or a new
+  // option change the card at once instead of after the app's next phase update.
+  const reported = supported ? sleepPhase() : "off";
+  const remaining = sleepRemainingMs();
+  const phase = reported === "paused" ? "paused"
+    : option === "off" ? "off"
+      : remaining !== null && remaining <= sleepFadeMs && reported !== "off" ? "ending"
+        : reported === "off" ? "off" : "running";
+  // A card button hides its card at once, until the app answers with a new timer state.
+  const stateKey = sleepCardStateKey(sleep);
+  if (sleepCardDismissedFor !== null && sleepCardDismissedFor !== stateKey) sleepCardDismissedFor = null;
+  const dismissed = sleepCardDismissedFor !== null;
+  if (settingsSleepRow) settingsSleepRow.hidden = !supported;
+  setTextContent(sleepRowValue, sleepOptionLabel(sleepOption()));
+
+  const running = phase === "running" || phase === "ending";
+  if (sleepChip) {
+    sleepChip.hidden = !running;
+    const chipText = option === "end"
+      ? (sleep.isEpisode === false ? t("player_ui_sleep_chip_film", "End of film") : t("player_ui_sleep_chip_episode", "End of episode"))
+      : (remaining === null ? "" : sleepLeftLabel(remaining));
+    setTextContent(sleepChipLabel, chipText);
+    setAttr(sleepChip, "aria-label", `${t("player_ui_sleep_timer", "Sleep timer")} · ${chipText}`);
+  }
+
+  // Running out: the card counts down, the picture dims and the sound fades to the end.
+  const ending = phase === "ending" && remaining !== null && !dismissed;
+  const paused = phase === "paused" && !dismissed;
+  const fraction = ending ? Math.max(0, Math.min(1, remaining / sleepFadeMs)) : 1;
+  root.classList.toggle("sleep-ending", ending);
+  root.classList.toggle("sleep-paused", paused);
+  root.style.setProperty("--sleep-dim", String(((1 - fraction) * 0.6).toFixed(3)));
+  sendSleepFade(ending ? fraction : 1);
+  const cardVisible = ending || paused;
+  if (cardVisible) {
+    setTextContent(sleepCardTitle, paused
+      ? t("player_ui_sleep_paused", "Paused by the sleep timer")
+      : t("player_ui_sleep_pausing_in", "Pausing in %1$s", sleepClock(remaining)));
+    setTextContent(sleepCardText, paused
+      ? t("player_ui_sleep_paused_text", "Your place is saved.")
+      : t("player_ui_sleep_fading", "The sound is fading out. Move the mouse or press any key to keep watching."));
+    sleepCardBar.hidden = paused;
+    // The bar fills over the last 30 s, as in the frame.
+    sleepCardBar.style.setProperty("--sleep-elapsed", String((1 - fraction).toFixed(4)));
+    setTextContent(sleepCardPrimary, paused ? t("player_ui_resume", "Resume") : t("player_ui_keep_watching", "Keep watching"));
+    sleepCardExtend.hidden = paused;
+  }
+  sleepCardLayer.classList.toggle("visible", cardVisible);
+  setAttr(sleepCardLayer, "aria-hidden", cardVisible ? "false" : "true");
+  if (paused && !sleepCardWasVisible) window.requestAnimationFrame(() => sleepCardPrimary.focus({ preventScroll: true }));
+  sleepCardWasVisible = paused;
+
+  // Still watching?: the next episode waits for an answer.
+  if (!sleep.stillWatching) stillWatchingDismissed = false;
+  const asking = supported && Boolean(sleep.stillWatching) && !stillWatchingDismissed;
+  root.classList.toggle("still-watching", asking);
+  if (asking) {
+    setTextContent(document.getElementById("stillWatchingTitle"), sleep.stillWatchingTitle || "");
+    setTextContent(document.getElementById("stillWatchingText"), sleep.stillWatchingText || "");
+    const imageUrl = setImageSource(stillWatchingImage, sleep.stillWatchingImage || "");
+    stillWatchingImage.hidden = !imageUrl;
+  }
+  stillWatchingLayer.classList.toggle("visible", asking);
+  setAttr(stillWatchingLayer, "aria-hidden", asking ? "false" : "true");
+  if (asking && !stillWatchingWasVisible) {
+    window.requestAnimationFrame(() => document.getElementById("stillWatchingKeep").focus({ preventScroll: true }));
+  }
+  stillWatchingWasVisible = asking;
+
+  if (activeModal === "settings" && settingsPage === "sleep") renderSettingsSubpage();
+  syncSleepTicker(supported && (running || (activeModal === "settings" && settingsPage === "sleep")));
+}
+
+let sleepCardDismissedFor = null;
+let stillWatchingDismissed = false;
+const sleepCardStateKey = sleep => `${sleep.option}|${sleep.endsAtEpochMs}|${sleep.phase}`;
+const dismissSleepCard = () => {
+  sleepCardDismissedFor = sleepCardStateKey(sleepState());
+  renderSleep();
+};
+const dismissStillWatching = () => {
+  stillWatchingDismissed = true;
+  renderSleep();
+};
+
+const setSleepOption = (key, { toast = false } = {}) => {
+  const index = sleepOptionKeys.indexOf(key);
+  if (index < 0) return;
+  sleepPendingOption = key;
+  window.clearTimeout(sleepPendingTimer);
+  sleepPendingTimer = window.setTimeout(() => {
+    sleepPendingOption = null;
+    renderSleep();
+  }, 1000);
+  send("setSleepTimer", index);
+  if (toast) showPlayerToast(`${t("player_ui_sleep_timer", "Sleep timer")} · ${sleepOptionLabel(key)}`, { icon: "icon-timer" });
+  renderSleep();
+};
+
+/** Z: the next option, with the pill ("Sleep timer · 30 min"). */
+const cycleSleepOption = () => {
+  const current = sleepOptionKeys.indexOf(sleepOption());
+  setSleepOption(sleepOptionKeys[(Math.max(0, current) + 1) % sleepOptionKeys.length], { toast: true });
+};
+
+/** The options page: the chosen row shows the time left and when it ends. */
+const sleepSettingsOptions = () => {
+  const remaining = sleepRemainingMs();
+  const current = sleepOption();
+  return sleepOptionKeys.map(key => ({
+    key: `sleep-${key}`,
+    label: sleepOptionLabel(key),
+    detail: key === current && key !== "off" && remaining !== null && !sleepPendingOption
+      ? t("player_ui_sleep_left", "{left} left · ends at {time}")
+        .replace("{left}", sleepLeftLabel(remaining))
+        .replace("{time}", sleepEndsAtLabel(remaining))
+      : "",
+    selected: key === current,
+    onPick: () => {
+      setSleepOption(key, { toast: true });
+      closeSettingsSoon();
+    },
+  }));
+};
+
+// Any mouse, key or wheel input: resets Still watching's count, and keeps watching while the timer
+// runs out. Sent at once, then at most every 3 s (every 250 ms while the timer runs out).
+let userInputSentAt = 0;
+const noteUserInput = () => {
+  if (!sleepSupported()) return;
+  const now = Date.now();
+  const interval = sleepPhase() === "ending" ? 250 : 3000;
+  if (now - userInputSentAt < interval) return;
+  userInputSentAt = now;
+  send("userInput", 0);
+};
+window.addEventListener("pointermove", event => {
+  if (event.movementX || event.movementY) noteUserInput();
+}, { passive: true, capture: true });
+["pointerdown", "keydown", "wheel"].forEach(type => window.addEventListener(type, noteUserInput, { passive: true, capture: true }));
+
+sleepChip.addEventListener("click", event => {
+  event.stopPropagation();
+  noteChromeActivity(true);
+  openSettingsAt("sleep");
+});
+sleepCardPrimary.addEventListener("click", event => {
+  event.stopPropagation();
+  send(sleepPhase() === "paused" ? "sleepTimerResume" : "sleepTimerKeep", 0);
+  dismissSleepCard();
+});
+sleepCardExtend.addEventListener("click", event => {
+  event.stopPropagation();
+  send("sleepTimerExtend", 0);
+  dismissSleepCard();
+});
+document.getElementById("stillWatchingKeep").addEventListener("click", event => {
+  event.stopPropagation();
+  send("stillWatchingKeep", 0);
+  dismissStillWatching();
+});
+document.getElementById("stillWatchingStop").addEventListener("click", event => {
+  event.stopPropagation();
+  send("stillWatchingStop", 0);
+  dismissStillWatching();
+});
+
+// Wired last: renderChrome and playerUpdate run before this part of the file has loaded.
+window.nuvioRenderSleep = renderSleep;
+renderSleep();

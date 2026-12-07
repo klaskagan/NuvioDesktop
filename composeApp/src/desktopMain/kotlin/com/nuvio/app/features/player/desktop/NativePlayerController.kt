@@ -166,6 +166,8 @@ internal class NativePlayerController(
     private var pictureInPictureActive = false
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
+    /** Sleep timer fade (1 full, 0 silent), see [setSleepFade]. */
+    private var sleepFadeFactor = 1f
     private var pendingSubtitleDelayMs: Int? = null
     private var pendingSubtitleStyle: SubtitleStyleState? = null
     private var pendingUseLibass: Boolean = false
@@ -709,6 +711,7 @@ internal class NativePlayerController(
                 applyBrightness()
                 updateControls(controlsState)
             }
+            "sleepFade" -> setSleepFade(value.toFloat())
             "volumeChange" -> setFallbackVolume(value.toFloat())
             "volumeChangeTemporary" -> setTemporaryVolume(value.toFloat())
             "setPlaybackSpeed" -> {
@@ -841,10 +844,23 @@ internal class NativePlayerController(
             rememberedVolumeLevel = nextLevel
             currentVolumeLevel = nextLevel
             DesktopPlayerVolumeStorage.saveVolumeLevel(nextLevel)
-            NativePlayerBridge.setVolume(current, nextLevel)
+            NativePlayerBridge.setVolume(current, nextLevel * sleepFadeFactor)
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
+    }
+
+    /**
+     * The sleep timer's fade over its last 30 s (1 full, 0 silent). It scales what mpv plays and
+     * leaves the saved volume and the volume slider alone, so Keep watching restores the sound.
+     */
+    @Synchronized
+    private fun setSleepFade(factor: Float) {
+        val next = if (factor.isFinite()) factor.coerceIn(0f, 1f) else 1f
+        if (next == sleepFadeFactor) return
+        sleepFadeFactor = next
+        val current = handle
+        if (current != 0L) NativePlayerBridge.setVolume(current, currentVolumeLevel * next)
     }
 
     @Synchronized
@@ -853,7 +869,7 @@ internal class NativePlayerController(
         if (current != 0L) {
             val nextLevel = level.coerceDesktopPlayerVolumeLevel()
             currentVolumeLevel = nextLevel
-            NativePlayerBridge.setVolume(current, nextLevel)
+            NativePlayerBridge.setVolume(current, nextLevel * sleepFadeFactor)
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
@@ -865,7 +881,7 @@ internal class NativePlayerController(
         if (current == 0L) return
         val level = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
         currentVolumeLevel = level
-        NativePlayerBridge.setVolume(current, level)
+        NativePlayerBridge.setVolume(current, level * sleepFadeFactor)
         controlsState = controlsState.copy(volumeLevel = level)
         log.d { "applied remembered volume level=$level handle=$current" }
     }
@@ -2105,6 +2121,20 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
             appendJsonField("label", second.label); append(',')
             appendJsonField("mainLabel", second.mainLabel); append(',')
             appendJsonField("optionId", second.optionId)
+            append('}')
+        }
+        moments.sleep.let { sleep ->
+            append(",\"sleep\":{")
+            appendJsonField("supported", sleep.supported); append(',')
+            appendJsonField("option", sleep.option); append(',')
+            appendJsonField("phase", sleep.phase); append(',')
+            appendJsonField("endsAtEpochMs", sleep.endsAtEpochMs); append(',')
+            appendJsonField("endPositionMs", sleep.endPositionMs); append(',')
+            appendJsonField("isEpisode", sleep.isEpisode); append(',')
+            appendJsonField("stillWatching", sleep.stillWatching); append(',')
+            appendJsonField("stillWatchingTitle", sleep.stillWatchingTitle); append(',')
+            appendJsonField("stillWatchingText", sleep.stillWatchingText); append(',')
+            appendJsonField("stillWatchingImage", sleep.stillWatchingImage)
             append('}')
         }
         append(',')

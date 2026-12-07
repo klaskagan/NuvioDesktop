@@ -563,4 +563,8 @@
     <string name="settings_app_icon_confirm_title">Change the app icon?</string>
     <string name="settings_app_icon_confirm_message">Nuvio restarts to show %1$s.</string>
     <string name="settings_app_icon_confirm_action">Change and restart</string>
+    <string name="settings_upnext_still_watching">Ask if I’m still watching</string>
+    <string name="settings_upnext_still_watching_description">After this many episodes in a row with no mouse or key input, the next one waits for your answer</string>
+    <string name="settings_upnext_still_watching_after">After %1$d</string>
+    <string name="settings_upnext_still_watching_never">Never</string>
 </resources>

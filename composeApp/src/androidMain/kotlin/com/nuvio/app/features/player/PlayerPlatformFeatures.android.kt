@@ -8,4 +8,5 @@ internal actual object PlayerPlatformFeatures {
     // The Android engines do not implement qualityCheckpoint/restoreQuickQuality.
     actual val quickQuality: Boolean = false
     actual val secondSubtitle: Boolean = false
+    actual val sleepTimer: Boolean = false
 }
