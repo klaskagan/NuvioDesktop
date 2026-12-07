@@ -23,16 +23,6 @@ import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class ConfiguredCollectionNavigationTest {
-    companion object {
-        init {
-            // Each test walks Home → folder → paginated grid → details and back over a local server,
-            // about 80 s while the suite runs three test JVMs at once. runDesktopComposeUiTest's outer
-            // runTest ignores testTimeout and stops at kotlinx-coroutines-test's 60 s default, which it
-            // reads once per JVM (and every test class has its own JVM).
-            System.setProperty("kotlinx.coroutines.test.default_timeout", "3m")
-        }
-    }
-
     @Test fun homeToDecadePaginatesAndRestoresAfterMovieDetails() = runDesktopComposeUiTest(width = 1440, height = 1000) {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
         assertNull(java.util.prefs.Preferences.userRoot().node("nuvio-isolation-probe").get("value", null))

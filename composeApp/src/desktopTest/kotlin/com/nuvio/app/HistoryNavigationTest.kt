@@ -272,13 +272,6 @@ class HistoryNavigationTest {
     }
 
     private companion object {
-        init {
-            // Each layout walks the full app to History and Details, 61-98 s while the suite runs three
-            // test JVMs at once. runDesktopComposeUiTest's outer runTest ignores testTimeout and stops at
-            // kotlinx-coroutines-test's 60 s default, read once per JVM (one JVM per test class).
-            System.setProperty("kotlinx.coroutines.test.default_timeout", "3m")
-        }
-
         val episodeWatch = TrackingHistoryEvent(
             id = "event-2",
             watchedAtMillis = 1_764_800_000_000L,
