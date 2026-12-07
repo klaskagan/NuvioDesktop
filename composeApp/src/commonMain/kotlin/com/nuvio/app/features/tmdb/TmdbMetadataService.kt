@@ -1,5 +1,6 @@
 package com.nuvio.app.features.tmdb
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import com.nuvio.app.isDesktop
 
 import co.touchlab.kermit.Logger
@@ -49,18 +50,18 @@ object TmdbMetadataService {
         }
     }
 
-    private val enrichmentCache = mutableMapOf<String, TmdbEnrichment>()
+    private val enrichmentCache = BoundedCacheMap<String, TmdbEnrichment>(200)
     private val enrichmentCacheLock = SynchronizedObject()
-    private val episodeCache = mutableMapOf<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>()
-    private val moreLikeThisCache = mutableMapOf<String, List<MetaPreview>>()
-    private val collectionCache = mutableMapOf<String, Pair<String?, List<MetaPreview>>>()
-    private val trailerCache = mutableMapOf<String, List<MetaTrailer>>()
+    private val episodeCache = BoundedCacheMap<String, Map<Pair<Int, Int>, TmdbEpisodeEnrichment>>(100)
+    private val moreLikeThisCache = BoundedCacheMap<String, List<MetaPreview>>(200)
+    private val collectionCache = BoundedCacheMap<String, Pair<String?, List<MetaPreview>>>(100)
+    private val trailerCache = BoundedCacheMap<String, List<MetaTrailer>>(200)
     private val personCacheLock = SynchronizedObject()
-    private val personCache = mutableMapOf<String, PersonDetail>()
-    private val entityBrowseCache = mutableMapOf<String, TmdbEntityBrowseData>()
-    private val entityHeaderCache = mutableMapOf<String, TmdbEntityHeader>()
-    private val entityRailCache = mutableMapOf<String, List<MetaPreview>>()
-    private val entityTitleCountCache = mutableMapOf<String, Int>()
+    private val personCache = BoundedCacheMap<String, PersonDetail>(100)
+    private val entityBrowseCache = BoundedCacheMap<String, TmdbEntityBrowseData>(50)
+    private val entityHeaderCache = BoundedCacheMap<String, TmdbEntityHeader>(100)
+    private val entityRailCache = BoundedCacheMap<String, List<MetaPreview>>(100)
+    private val entityTitleCountCache = BoundedCacheMap<String, Int>(200)
     private val backdropCache = linkedMapOf<String, String?>()
     private val backdropCacheMutex = Mutex()
     private val backdropRequests = Semaphore(4)
@@ -289,7 +290,7 @@ object TmdbMetadataService {
         }
     }
 
-    private val knownForCache = mutableMapOf<Pair<Int, String>, List<MetaPreview>>()
+    private val knownForCache = BoundedCacheMap<Pair<Int, String>, List<MetaPreview>>(100)
     private val knownForCacheLock = SynchronizedObject()
 
     internal fun cachedPersonKnownFor(personId: Int): List<MetaPreview>? {
@@ -664,7 +665,7 @@ object TmdbMetadataService {
         return header
     }
 
-    private val streamingProvidersCache = mutableMapOf<String, List<String>>()
+    private val streamingProvidersCache = BoundedCacheMap<String, List<String>>(500)
     private val streamingProvidersMutex = Mutex()
 
     /**

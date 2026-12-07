@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -27,7 +28,7 @@ internal object PersonWikidataRepository {
     private const val ENDPOINT = "https://query.wikidata.org/sparql"
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
-    private val cache = mutableMapOf<Int, PersonWikidata?>()
+    private val cache = BoundedCacheMap<Int, PersonWikidata?>(200)
 
     suspend fun load(tmdbPersonId: Int): PersonWikidata? {
         if (tmdbPersonId <= 0) return null

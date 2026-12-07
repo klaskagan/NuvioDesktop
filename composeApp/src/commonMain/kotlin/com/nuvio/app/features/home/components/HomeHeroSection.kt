@@ -9,9 +9,6 @@ import androidx.compose.ui.platform.testTag as heroTestTag
 import nuvio.composeapp.generated.resources.home_hero_collapse
 import nuvio.composeapp.generated.resources.home_hero_expand
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,6 +46,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,7 +96,6 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -116,6 +114,12 @@ private const val HERO_SCROLL_MAX_SCALE = 1.3f
 private const val HERO_SWIPE_THRESHOLD_FRACTION = 0.16f
 private const val HERO_SWIPE_VELOCITY_THRESHOLD = 300f
 private const val HERO_AUTO_SCROLL_INTERVAL_MS = 8_000L
+/**
+ * The countdown pill grows in steps, not per frame: a per-frame tween kept the whole window
+ * redrawing at display rate (~28% of a core idle on Home). 80 steps of 100 ms are under a pixel
+ * each on the 32 dp pill, so it still reads as a smooth fill.
+ */
+internal const val HERO_COUNTDOWN_STEP_MS = 100L
 private const val MOBILE_HERO_VIEWPORT_RATIO = 0.82f
 private const val MOBILE_HERO_MIN_HEIGHT_DP = 360f
 private const val MOBILE_HERO_MAX_HEIGHT_DP = 760f
@@ -170,7 +174,7 @@ fun HomeHeroSection(
         )
     }
     val coroutineScope = rememberCoroutineScope()
-    val autoAdvanceProgress = remember(pagerState) { Animatable(0f) }
+    val autoAdvanceProgress = remember(pagerState) { mutableFloatStateOf(0f) }
     var timedPage by remember(pagerState) { mutableIntStateOf(pagerState.settledPage) }
     var heroHoldActive by remember { mutableStateOf(false) }
     var pagerDragActive by remember { mutableStateOf(false) }
@@ -189,10 +193,10 @@ fun HomeHeroSection(
 
     ScreenActivityEffect(autoScrollPage, items.size) { active ->
         if (!active || items.size <= 1) {
-            autoAdvanceProgress.snapTo(0f)
+            autoAdvanceProgress.floatValue = 0f
             return@ScreenActivityEffect
         }
-        autoAdvanceProgress.snapTo(0f)
+        autoAdvanceProgress.floatValue = 0f
         timedPage = autoScrollPage
         // An expanded tile is playing a trailer; the carousel waits for the user.
         autoAdvanceProgress.runHeroCountdown { heroHoldActive || expandedState.value }
@@ -263,7 +267,7 @@ fun HomeHeroSection(
                     ),
                     coroutineScope = coroutineScope,
                     timedPage = timedPage,
-                    progress = { autoAdvanceProgress.value },
+                    progress = { autoAdvanceProgress.floatValue },
                     showImdbRating = showImdbRating,
                     showMdbListRatings = showMdbListRatings,
                     onItemClick = onItemClick,
@@ -282,7 +286,7 @@ fun HomeHeroSection(
                     includePagerNeighbors = pagerDragActive,
                     coroutineScope = coroutineScope,
                     timedPage = timedPage,
-                    progress = { autoAdvanceProgress.value },
+                    progress = { autoAdvanceProgress.floatValue },
                     showImdbRating = showImdbRating,
                     showMdbListRatings = showMdbListRatings,
                     onItemClick = onItemClick,
@@ -860,26 +864,13 @@ private fun HeroPageIndicatorRow(
 
 internal fun heroIndicatorFill(progress: Float): Float = progress.coerceIn(0f, 1f)
 
-private suspend fun Animatable<Float, *>.runHeroCountdown(isHeld: () -> Boolean) {
-    while (value < 1f) {
+private suspend fun MutableFloatState.runHeroCountdown(isHeld: () -> Boolean) {
+    val step = HERO_COUNTDOWN_STEP_MS.toFloat() / HERO_AUTO_SCROLL_INTERVAL_MS
+    while (floatValue < 1f) {
         snapshotFlow { isHeld() }.first { !it }
-        coroutineScope {
-            val animation = launch {
-                val remainingMs = ((1f - value) * HERO_AUTO_SCROLL_INTERVAL_MS)
-                    .toInt()
-                    .coerceAtLeast(1)
-                animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(remainingMs, easing = LinearEasing),
-                )
-            }
-            val pause = launch {
-                snapshotFlow { isHeld() }.first { it }
-                animation.cancel()
-            }
-            animation.join()
-            pause.cancel()
-        }
+        // delay, not the frame clock: waiting on frames is what made every vsync render.
+        delay(HERO_COUNTDOWN_STEP_MS)
+        if (!isHeld()) floatValue = (floatValue + step).coerceAtMost(1f)
     }
 }
 

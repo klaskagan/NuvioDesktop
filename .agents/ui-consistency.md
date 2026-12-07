@@ -358,6 +358,14 @@ for that reason, and the user rejected it.
   removed posters stayed stuck on screen behind the "Nothing matches" card (Watch status → Watched,
   first try only). Use `fadeOutSpec = null` there and let the new items fade in. Reference:
   `HomeSeeAllPage.kt`; check by picking a filter that empties the grid while the row is pinned.
+- **Nothing on an idle screen animates per frame.** Any `Animatable`/tween, infinite transition or
+  `withFrameNanos` loop that keeps running while the user does nothing makes Compose redraw the
+  whole window at display rate. Home's hero countdown pill did this (a per-frame 8 s tween): ~28% of
+  a core with Home idle, 10.6% after (7 Dec 2026). Slow, always-visible progress steps with
+  `delay` instead (`HERO_COUNTDOWN_STEP_MS`, under a pixel per step, so it still looks smooth).
+  Transitions and loading shimmers that end are fine. Check: idle on the screen for a minute, then
+  `jcmd <pid> JFR.start duration=60s` and look for `MetalRenderer.acquireDrawableTexture` in
+  `jdk.NativeMethodSample` (hundreds of samples = continuous rendering, ~10 = idle).
 
 ## Stable layout through state changes
 

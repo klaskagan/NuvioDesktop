@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.watchprogress.WatchProgressClock
@@ -54,7 +55,7 @@ internal class AudienceRequestException(val status: Int) : Exception("Trakt audi
 
 internal object TraktAudienceRepository {
     private val json = Json { ignoreUnknownKeys = true }
-    private val cache = mutableMapOf<String, Any?>()
+    private val cache = BoundedCacheMap<String, Any?>(200)
     private val cacheLock = Mutex()
     private val lanes = List(32) { Mutex() }
     private val requests = Semaphore(2)

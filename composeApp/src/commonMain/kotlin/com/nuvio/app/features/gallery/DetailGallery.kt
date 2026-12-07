@@ -1,5 +1,6 @@
 package com.nuvio.app.features.gallery
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpRequestRaw
@@ -64,7 +65,7 @@ fun galleryVisible(images: List<GalleryImage>, filter: GalleryFilter): List<Gall
  */
 object DetailGalleryRepository {
     private val mutex = Mutex()
-    private val cache = mutableMapOf<String, List<GalleryImage>>()
+    private val cache = BoundedCacheMap<String, List<GalleryImage>>(100)
 
     suspend fun load(meta: MetaDetails): List<GalleryImage> {
         val key = "${meta.type}:${meta.id}:${KinopoiskSettingsRepository.apiKey.value != null}"
@@ -153,7 +154,7 @@ internal object KinopoiskGalleryRepository {
     private val log = Logger.withTag("KinopoiskGallery")
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
-    private val cache = mutableMapOf<String, List<GalleryImage>>()
+    private val cache = BoundedCacheMap<String, List<GalleryImage>>(100)
 
     fun clearCache() {
         cache.clear()

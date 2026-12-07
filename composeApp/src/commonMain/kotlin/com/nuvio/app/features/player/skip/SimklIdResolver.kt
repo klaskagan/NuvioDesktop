@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.simkl.SIMKL_API_BASE_URL
 import com.nuvio.app.features.simkl.SimklConfig
@@ -32,9 +33,9 @@ internal object SimklIdResolver {
         val tvdbEpisode: Int
     )
 
-    private val idsCache = HashMap<String, ResolvedIds?>()
-    private val episodeCache = HashMap<Long, List<EpisodeMapping>>()
-    private val animeSeasonCache = HashMap<String, List<AnimeSeasonEntry>>()
+    private val idsCache = BoundedCacheMap<String, ResolvedIds?>(500)
+    private val episodeCache = BoundedCacheMap<Long, List<EpisodeMapping>>(100)
+    private val animeSeasonCache = BoundedCacheMap<String, List<AnimeSeasonEntry>>(100)
 
     private fun commonParams(): String {
         val clientId = SimklConfig.CLIENT_ID
