@@ -963,6 +963,24 @@ window open for user review before handoff. Tests, screenshots and probe windows
 do not substitute for this launch. Skip only on explicit user opt-out or a concrete
 blocker reported in the handoff.
 
+**Screenshot tests (Roborazzi) are Linux-only.** Tests in `com.nuvio.app.screenshot`
+(`composeApp/src/desktopTest`) capture a composable with `captureRoboImage` and compare it, pixel
+for pixel, with a reference PNG in `composeApp/src/desktopTest/screenshots`. macOS font
+anti-aliasing differs, so references are recorded and verified on the Linux server only:
+`recordRoborazziDesktop` / `verifyRoborazziDesktop` skip with a message on any other host, and a
+plain `desktopTest` (Mac developers, macOS CI) leaves the package out. Verify with
+`scripts/tests/roborazzi-linux.sh` (Xvfb; `summary.txt` and compare images in
+`~/nuvio-roborazzi/latest`); the server runs it nightly (`scripts/server/README.md`).
+- New screenshot: copy `HomeStateCardScreenshotTest` (fixed window size, dark background,
+  `ScreenshotHost.assumeReferencesMatchThisHost()` first, no network or clock-dependent content),
+  record with `scripts/tests/roborazzi-linux.sh --record` on the server, open the PNG to check
+  it, and commit it with the test.
+- Re-record (same command) when a deliberate change alters a captured screen: the component,
+  its strings (English), shared theme tokens or fonts, or the Compose/Skiko version. Commit the new
+  PNG in the same change and say why in the commit. Never re-record to silence a failure you have
+  not looked at: read `diffs/*_compare.png` (Reference, Diff, New) first.
+- `-Pnuvio.screenshots.host=macos` simulates another host to check the skip.
+
 Finish Gradle tests and other builds for the same checkout before launching the
 review window. A task that rewrites a JAR on the running app's classpath can
 invalidate Java's cached ZIP entry offsets. If Compose resources fail with
