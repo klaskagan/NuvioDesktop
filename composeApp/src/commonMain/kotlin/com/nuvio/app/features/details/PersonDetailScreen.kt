@@ -131,7 +131,7 @@ import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import com.nuvio.app.core.i18n.localizedShortMonthName
+import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
@@ -1442,17 +1442,11 @@ internal fun calculateAge(birthday: String, deathday: String?): Int? {
     return age.takeIf { it >= 0 }
 }
 
+/** Birth and death dates use the same locale-aware format as release dates ("12 September 1990"). */
 internal fun formatDateForDisplay(date: String): String? {
     val parts = date.split("-").mapNotNull { it.toIntOrNull() }
-    if (parts.size < 3) return null
-    val month = parts[1]
-    val day = parts[2]
-    val year = parts[0]
-    return if (month in 1..12) {
-        "${localizedShortMonthName(month)} $day, $year"
-    } else {
-        null
-    }
+    if (parts.size < 3 || parts[1] !in 1..12) return null
+    return formatReleaseDateForDisplay(date).takeIf { it != date }
 }
 
 
