@@ -9,6 +9,10 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_error_native_shutdown_timeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +32,15 @@ class NativePlayerControllerTeardownTest {
     private val gates = Collections.synchronizedList(mutableListOf<CountDownLatch>())
 
     private fun gate() = CountDownLatch(1).also { gates += it }
+
+    // The timeout paths report a localized message. The first Compose resource read in a fresh
+    // JVM took about 2.2 s on macOS (2026-12-07), longer than these tests wait for the failure
+    // callback, so blockedNativeDisposeReportsFailureWithoutCompletingNavigation failed on the
+    // Mac only. Warm the resources once before the timed waits.
+    @BeforeTest
+    fun warmStringResources() {
+        localizedString(Res.string.player_error_native_shutdown_timeout)
+    }
 
     @AfterTest
     fun openGates() {

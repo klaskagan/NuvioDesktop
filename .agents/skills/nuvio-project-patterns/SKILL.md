@@ -1141,6 +1141,10 @@ A test that blocks a shared thread on a latch (the Swing EDT, a fake native crea
 teardown thread) opens it in `@AfterTest`, not at the end of its body: see `gate()` in
 `NativePlayerControllerTeardownTest`. One failure there left those threads blocked for the rest of
 the class, which then hung until the watchdog halted it and lost half its results (2026-12-06).
+A short timed wait (`await(2, SECONDS)`) must not include a test JVM's first Compose string read:
+it took about 2.2 s on the Mac (2026-12-07), so a timeout callback that resolves a localized
+message missed the wait on macOS only. Warm the strings in `@BeforeTest`
+(`NativePlayerControllerTeardownTest.warmStringResources`), and resolve such messages off the EDT.
 The class watchdog interrupts "Test worker" and its coroutine-debug names ("Test worker
 @coroutine#1"), so a parked `runBlocking`/`runTest` fails with its stacks instead of halting the
 JVM (`ForkWatchdogInterruptTest`). A halted JVM's class shows as "skipped" in the XML, and the

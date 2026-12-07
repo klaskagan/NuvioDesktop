@@ -1059,10 +1059,13 @@ internal class NativePlayerController(
                 releaseCallbacks.toList().also { releaseCallbacks.clear() }
             }
             if (callbacks.isEmpty()) return@Thread
+            // Resolve the message here, not on the EDT: the first resource read in a JVM can take
+            // seconds and would hold the EDT (and every queued callback) that long.
+            val message = localizedString(Res.string.player_error_native_shutdown_timeout)
             SwingUtilities.invokeLater {
                 callbacks.forEach { pending ->
                     runCatching {
-                        pending.onFailed(localizedString(Res.string.player_error_native_shutdown_timeout))
+                        pending.onFailed(message)
                     }.onFailure { error -> log.w(error) { "release timeout callback failed" } }
                 }
             }
