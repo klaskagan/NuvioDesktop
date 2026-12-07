@@ -185,10 +185,6 @@
   height: 42%;
 }
 
-.player-side-modal .party-panel {
-  width: min(420px, calc(100vw - 24px));
-}
-
 .party-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -743,12 +739,6 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-  }
-}
-
-@media (max-width: 760px) {
-  .player-side-modal .party-panel {
-    width: 100vw;
   }
 }
 
