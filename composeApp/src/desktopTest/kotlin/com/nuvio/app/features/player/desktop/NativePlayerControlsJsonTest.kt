@@ -31,6 +31,26 @@ class NativePlayerControlsJsonTest {
     }
 
     @Test
+    fun `the sleep timer and Still watching reach the page`() {
+        val sleep = com.nuvio.app.features.player.PlayerControlSleep(
+            supported = true,
+            option = "30",
+            phase = "ending",
+            endsAtEpochMs = 1_765_000_000_000L,
+            stillWatching = true,
+            stillWatchingTitle = "Still watching \"Severance\"?",
+        )
+        val payload = Json.parseToJsonElement(
+            PlayerControlsState(moments = com.nuvio.app.features.player.PlayerControlMoments(sleep = sleep)).toControlsJson(false) {},
+        ).jsonObject.getValue("sleep").jsonObject
+        assertEquals("true", payload.getValue("supported").jsonPrimitive.content)
+        assertEquals("30", payload.getValue("option").jsonPrimitive.content)
+        assertEquals("ending", payload.getValue("phase").jsonPrimitive.content)
+        assertEquals("1765000000000", payload.getValue("endsAtEpochMs").jsonPrimitive.content)
+        assertEquals("Still watching \"Severance\"?", payload.getValue("stillWatchingTitle").jsonPrimitive.content)
+    }
+
+    @Test
     fun `a pending resume seek keeps the opening up`() {
         fun awaiting(value: Boolean) = Json.parseToJsonElement(
             PlayerControlsState(

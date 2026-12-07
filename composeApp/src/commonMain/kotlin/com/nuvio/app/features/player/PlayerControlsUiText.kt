@@ -87,6 +87,23 @@ import nuvio.composeapp.generated.resources.player_ui_unmute
 import nuvio.composeapp.generated.resources.player_ui_volume
 import nuvio.composeapp.generated.resources.player_ui_volume_boosted
 import nuvio.composeapp.generated.resources.player_ui_watch_party
+import nuvio.composeapp.generated.resources.player_ui_sleep_timer
+import nuvio.composeapp.generated.resources.player_ui_sleep_off
+import nuvio.composeapp.generated.resources.player_ui_sleep_end_of_episode
+import nuvio.composeapp.generated.resources.player_ui_sleep_end_of_film
+import nuvio.composeapp.generated.resources.player_ui_sleep_chip_episode
+import nuvio.composeapp.generated.resources.player_ui_sleep_chip_film
+import nuvio.composeapp.generated.resources.player_ui_sleep_minutes
+import nuvio.composeapp.generated.resources.player_ui_sleep_left
+import nuvio.composeapp.generated.resources.player_ui_sleep_note
+import nuvio.composeapp.generated.resources.player_ui_sleep_pausing_in
+import nuvio.composeapp.generated.resources.player_ui_sleep_fading
+import nuvio.composeapp.generated.resources.player_ui_keep_watching
+import nuvio.composeapp.generated.resources.player_ui_sleep_plus_15
+import nuvio.composeapp.generated.resources.player_ui_sleep_paused
+import nuvio.composeapp.generated.resources.player_ui_sleep_paused_text
+import nuvio.composeapp.generated.resources.player_ui_resume
+import nuvio.composeapp.generated.resources.player_ui_stop
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -97,6 +114,23 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun playerControlsUiText(): Map<String, String> = mapOf(
+    "player_ui_sleep_timer" to stringResource(Res.string.player_ui_sleep_timer),
+    "player_ui_sleep_off" to stringResource(Res.string.player_ui_sleep_off),
+    "player_ui_sleep_end_of_episode" to stringResource(Res.string.player_ui_sleep_end_of_episode),
+    "player_ui_sleep_end_of_film" to stringResource(Res.string.player_ui_sleep_end_of_film),
+    "player_ui_sleep_chip_episode" to stringResource(Res.string.player_ui_sleep_chip_episode),
+    "player_ui_sleep_chip_film" to stringResource(Res.string.player_ui_sleep_chip_film),
+    "player_ui_sleep_minutes" to stringResource(Res.string.player_ui_sleep_minutes),
+    "player_ui_sleep_left" to stringResource(Res.string.player_ui_sleep_left),
+    "player_ui_sleep_note" to stringResource(Res.string.player_ui_sleep_note),
+    "player_ui_sleep_pausing_in" to stringResource(Res.string.player_ui_sleep_pausing_in),
+    "player_ui_sleep_fading" to stringResource(Res.string.player_ui_sleep_fading),
+    "player_ui_keep_watching" to stringResource(Res.string.player_ui_keep_watching),
+    "player_ui_sleep_plus_15" to stringResource(Res.string.player_ui_sleep_plus_15),
+    "player_ui_sleep_paused" to stringResource(Res.string.player_ui_sleep_paused),
+    "player_ui_sleep_paused_text" to stringResource(Res.string.player_ui_sleep_paused_text),
+    "player_ui_resume" to stringResource(Res.string.player_ui_resume),
+    "player_ui_stop" to stringResource(Res.string.player_ui_stop),
     "compose_player_reload" to stringResource(Res.string.compose_player_reload),
     "player_ui_opening_player" to stringResource(Res.string.player_ui_opening_player),
     "player_ui_player_actions" to stringResource(Res.string.player_ui_player_actions),

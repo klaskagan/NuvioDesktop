@@ -6788,3 +6788,243 @@ button.tracks-step-value:disabled {
 .tracks-second[hidden] {
   display: none;
 }
+
+/* Sleep timer and Still watching? (Player design · Settings → Sleep timer, Moments → Sleep).
+   The dim layer darkens the picture slowly over the timer's last 30 s, under every control. */
+.sleep-dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s linear;
+}
+
+.player.sleep-ending .sleep-dim {
+  opacity: var(--sleep-dim, 0);
+}
+
+.player.sleep-paused .sleep-dim,
+.player.still-watching .sleep-dim {
+  opacity: .5;
+  transition-duration: 400ms;
+  transition-timing-function: ease;
+}
+
+/* The chip left of the top cluster while the timer runs ("23 min", "End of episode"). */
+.sleep-chip {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  padding: 0 12px 0 10px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 999px;
+  background: rgba(20, 20, 22, .45);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #f5f6f7;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms ease, opacity 220ms ease;
+}
+
+.sleep-chip[hidden] {
+  display: none;
+}
+
+.sleep-chip:hover,
+.sleep-chip:focus-visible {
+  background: rgba(255, 255, 255, .18);
+}
+
+.sleep-chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.player.pip-mode .sleep-chip {
+  display: none;
+}
+
+/* Centre cards: the frosted playback-error card's look, faded and scaled in. */
+.moment-card-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 400ms ease, visibility 0s linear 400ms;
+}
+
+.moment-card-layer.visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms ease, visibility 0s;
+}
+
+.moment-card-layer.visible .moment-card {
+  pointer-events: auto;
+  transform: none;
+}
+
+.moment-card {
+  width: min(440px, calc(100% - 32px));
+  padding: 26px 24px 24px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 18px;
+  background: rgba(22, 23, 26, .80);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  text-align: center;
+  color: #f5f6f7;
+  transform: scale(.96);
+  transition: transform 400ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.moment-card-icon {
+  width: 52px;
+  height: 52px;
+  display: inline-grid;
+  place-items: center;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .1);
+}
+
+.moment-card-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.moment-card-title {
+  margin: 0 0 6px;
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.moment-card-text {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, .72);
+}
+
+.moment-card-bar {
+  display: block;
+  height: 4px;
+  margin: 0 40px 20px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .16);
+  overflow: hidden;
+}
+
+.moment-card-bar[hidden] {
+  display: none;
+}
+
+.moment-card-bar u {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: #f5f6f7;
+  transform-origin: left center;
+  transform: scaleX(var(--sleep-elapsed, 0));
+  transition: transform 250ms linear;
+}
+
+.moment-card-still {
+  display: block;
+  width: 100%;
+  height: 150px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, .06);
+}
+
+.moment-card-still[hidden] {
+  display: none;
+}
+
+.moment-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.moment-card-button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  color: #f5f6f7;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.moment-card-button[hidden] {
+  display: none;
+}
+
+.moment-card-button:hover,
+.moment-card-button:focus-visible {
+  background: rgba(255, 255, 255, .18);
+}
+
+.moment-card-button.primary {
+  border: 0;
+  background: #f5f6f7;
+  color: #0b0c0e;
+}
+
+.moment-card-button.primary:hover,
+.moment-card-button.primary:focus-visible {
+  background: #fff;
+}
+
+.moment-card-button:active {
+  transform: scale(.97);
+}
+
+/* A centre card stands alone: the Up next card, the pause screen and Skip fade out under it
+   (checked in the player 7 Dec 2026: the pause screen and Skip Outro showed beside the card). */
+.player.still-watching .next-episode-card,
+.player.sleep-paused .next-episode-card,
+.player.still-watching .pause-metadata-overlay.visible,
+.player.sleep-paused .pause-metadata-overlay.visible,
+.player.still-watching .skip-prompt.visible,
+.player.sleep-paused .skip-prompt.visible {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moment-card,
+  .moment-card-layer,
+  .sleep-dim {
+    transition-duration: 0s;
+  }
+}

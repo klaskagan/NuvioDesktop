@@ -59,6 +59,12 @@
     <symbol id="icon-sun" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"/></g>
     </symbol>
+    <symbol id="icon-timer" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7"/><path d="M12 9.5v4l2.5 2M9.5 3.5h5"/></g>
+    </symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></g>
+    </symbol>
     <symbol id="icon-moon" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></g>
     </symbol>
@@ -139,6 +145,7 @@
   <div class="player" id="playerRoot" tabindex="-1">
     <div class="second-subtitle" id="secondSubtitle" aria-hidden="true"><span id="secondSubtitleText"></span></div>
     <div class="video-dim" id="videoDim" aria-hidden="true"></div>
+    <div class="sleep-dim" id="sleepDim" aria-hidden="true"></div>
     <div class="top-gradient"></div>
     <div class="bottom-gradient"></div>
     <div class="pip-lock-overlay" id="pipLockOverlay" aria-hidden="true"></div>
@@ -191,6 +198,7 @@
       <header class="header">
         <button class="header-button back-button" id="backButton" data-command="back" aria-label="Close player" data-tip-key="Esc"><svg><use href="#icon-back"></use></svg></button>
         <nav class="header-actions" aria-label="Player actions" data-i18n-aria="player_ui_player_actions">
+          <button class="sleep-chip" id="sleepChip" type="button" hidden data-tip-key="Z" data-tip-label="Sleep timer" data-i18n-tip="player_ui_sleep_timer"><svg aria-hidden="true"><use href="#icon-timer"></use></svg><span id="sleepChipLabel"></span></button>
           <button class="header-button" id="partyButton" type="button" aria-label="Watch party" hidden data-i18n-aria="player_ui_watch_party"><svg><use href="#icon-party"></use></svg></button>
           <button class="header-button" id="tvHandoffButton" data-command="continueOnTv" style="display:none"><svg><use href="#icon-tv"></use></svg><span class="sr-only" id="tvHandoffLabel">Continue on TV</span></button>
           <button class="header-button" id="videoSettingsButton" data-command="videoSettings" aria-label="Video settings"><svg><use href="#icon-build"></use></svg></button>
@@ -258,6 +266,32 @@
                 <span id="playbackErrorActionLabel">Go back</span>
               </button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sleep timer · running out / Paused by the sleep timer, and Still watching? (Player design · Moments → Sleep). -->
+      <section class="moment-card-layer" id="sleepCardLayer" aria-hidden="true">
+        <div class="moment-card" role="alertdialog" aria-labelledby="sleepCardTitle" aria-describedby="sleepCardText">
+          <span class="moment-card-icon" aria-hidden="true"><svg><use href="#icon-timer"></use></svg></span>
+          <h1 class="moment-card-title" id="sleepCardTitle"></h1>
+          <p class="moment-card-text" id="sleepCardText"></p>
+          <span class="moment-card-bar" id="sleepCardBar" aria-hidden="true"><u id="sleepCardBarFill"></u></span>
+          <div class="moment-card-actions">
+            <button class="moment-card-button primary" id="sleepCardPrimary" type="button"></button>
+            <button class="moment-card-button" id="sleepCardExtend" type="button" data-i18n="player_ui_sleep_plus_15">+15 min</button>
+          </div>
+        </div>
+      </section>
+      <section class="moment-card-layer" id="stillWatchingLayer" aria-hidden="true">
+        <div class="moment-card" role="alertdialog" aria-labelledby="stillWatchingTitle" aria-describedby="stillWatchingText">
+          <span class="moment-card-icon" aria-hidden="true"><svg><use href="#icon-eye"></use></svg></span>
+          <h1 class="moment-card-title" id="stillWatchingTitle"></h1>
+          <p class="moment-card-text" id="stillWatchingText"></p>
+          <img class="moment-card-still" id="stillWatchingImage" alt="" hidden>
+          <div class="moment-card-actions">
+            <button class="moment-card-button primary" id="stillWatchingKeep" type="button" data-i18n="player_ui_keep_watching">Keep watching</button>
+            <button class="moment-card-button" id="stillWatchingStop" type="button" data-i18n="player_ui_stop">Stop</button>
           </div>
         </div>
       </section>
@@ -383,6 +417,7 @@
           <button class="settings-row" id="settingsSpeedRow" data-settings-page="speed" role="menuitem" aria-haspopup="menu" data-tip-key="`"><svg><use href="#icon-speed"></use></svg><span class="settings-row-label" id="settingsSpeedTitle" data-i18n="player_ui_speed">Speed</span><span class="settings-row-value" id="speedLabel">1x</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
           <button class="settings-row" id="settingsPictureRow" data-settings-page="picture" role="menuitem" aria-haspopup="menu"><svg><use href="#icon-aspect"></use></svg><span class="settings-row-label" id="settingsPictureTitle" data-i18n="player_ui_picture">Picture</span><span class="settings-row-value" id="resizeLabel">Fit</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
           <div class="settings-row settings-slider-row" id="settingsBrightnessRow" tabindex="0" role="slider" aria-label="Brightness" aria-valuemin="20" aria-valuemax="150" aria-valuenow="100" aria-valuetext="100 %"><svg aria-hidden="true"><use href="#icon-sun"></use></svg><span class="settings-row-label" id="settingsBrightnessTitle">Brightness</span><span class="brightness-slider-wrap"><input class="brightness-slider" id="brightnessSlider" type="range" min="20" max="150" step="1" value="100" tabindex="-1" aria-hidden="true"></span><span class="settings-row-value brightness-value" id="brightnessValue">100 %</span></div>
+          <button class="settings-row" id="settingsSleepRow" data-settings-page="sleep" role="menuitem" aria-haspopup="menu" data-tip-key="Z" hidden><svg><use href="#icon-timer"></use></svg><span class="settings-row-label" data-i18n="player_ui_sleep_timer">Sleep timer</span><span class="settings-row-value" id="sleepRowValue">Off</span><svg class="settings-row-chevron"><use href="#icon-chevron-right"></use></svg></button>
           <button class="settings-row settings-switch-row" id="nightModeButton" data-command="nightMode" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-moon"></use></svg><span class="settings-row-label"><span id="nightModeLabel">Night Mode</span><span class="settings-row-hint" id="nightModeHint" data-i18n="player_ui_quieter_loud_scenes_clearer_dialogue">Quieter loud scenes, clearer dialogue</span></span><span class="settings-switch" aria-hidden="true"></span></button>
           <div class="settings-separator" role="separator"></div>
           <button class="settings-row settings-switch-row" id="streamInfoButton" data-command="streamInfo" type="button" role="menuitemcheckbox" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-info"></use></svg><span class="settings-row-label" id="streamInfoLabel">Stream info</span><span class="settings-switch" aria-hidden="true"></span></button>

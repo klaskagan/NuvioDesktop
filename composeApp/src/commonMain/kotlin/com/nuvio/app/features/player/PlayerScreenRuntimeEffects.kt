@@ -506,6 +506,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
     BindPlayerUiVisibilityEffects()
     BindPlayerMetadataAndSkipEffects()
+    BindPlayerSleepTimerEffects()
     BindPartyEffects()
 
     DisposableEffect(activeSourceUrl) {
@@ -1014,11 +1015,14 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
         if (shouldShow && !showNextEpisodeCard) {
             showNextEpisodeCard = true
-            if (playerSettingsUiState.streamAutoPlayNextEpisodeEnabled && nextEpisodeInfo?.hasAired == true && !isPartyControlLocked) {
+            if (playerSettingsUiState.streamAutoPlayNextEpisodeEnabled && nextEpisodeInfo?.hasAired == true &&
+                !isPartyControlLocked && !sleepTimerHoldsAutoPlay && allowAutomaticNextEpisode()
+            ) {
                 playNextEpisode(automatic = true)
             }
         } else if (!shouldShow) {
             showNextEpisodeCard = false
+            stillWatchingPrompt = false
         }
     }
 }

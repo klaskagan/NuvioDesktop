@@ -82,4 +82,23 @@
     <string name="player_ui_tv_send_to">Send to {name}</string>
     <string name="player_ui_tv_send">Send</string>
     <string name="player_ui_tv_resume_here">Resume here</string>
+    <string name="player_ui_sleep_timer">Sleep timer</string>
+    <string name="player_ui_sleep_off">Off</string>
+    <string name="player_ui_sleep_end_of_episode">End of this episode</string>
+    <string name="player_ui_sleep_end_of_film">End of this film</string>
+    <string name="player_ui_sleep_chip_episode">End of episode</string>
+    <string name="player_ui_sleep_chip_film">End of film</string>
+    <string name="player_ui_sleep_minutes">%1$s min</string>
+    <string name="player_ui_sleep_left">{left} left · ends at {time}</string>
+    <string name="player_ui_sleep_note">The sound fades out over the last 30 seconds, then the player pauses and saves your place.</string>
+    <string name="player_ui_sleep_pausing_in">Pausing in %1$s</string>
+    <string name="player_ui_sleep_fading">The sound is fading out. Move the mouse or press any key to keep watching.</string>
+    <string name="player_ui_keep_watching">Keep watching</string>
+    <string name="player_ui_sleep_plus_15">+15 min</string>
+    <string name="player_ui_sleep_paused">Paused by the sleep timer</string>
+    <string name="player_ui_sleep_paused_text">Your place is saved.</string>
+    <string name="player_ui_resume">Resume</string>
+    <string name="player_ui_stop">Stop</string>
+    <string name="player_ui_still_watching_title">Still watching %1$s?</string>
+    <string name="player_ui_still_watching_text">%1$d episodes played in a row without input. Up next: %2$s.</string>
 </resources>

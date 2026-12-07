@@ -188,6 +188,28 @@ data class PlayerControlMoments(
     val secondSubtitle: PlayerControlSecondSubtitle = PlayerControlSecondSubtitle(),
     /** Seconds left before the next episode auto-plays (the Up next ring), or 0 for no countdown. */
     val nextEpisodeCountdown: Int = 0,
+    /** Sleep timer and "Still watching?". Kept here because of the constructor limit. */
+    val sleep: PlayerControlSleep = PlayerControlSleep(),
+)
+
+/** The sleep timer chip, Settings row and cards, and the "Still watching?" card. */
+data class PlayerControlSleep(
+    /** False hides the Settings row, the chip and the key (the platform has no UI for it). */
+    val supported: Boolean = false,
+    /** [PlayerSleepTimerOption.key]. */
+    val option: String = PlayerSleepTimerOption.Off.key,
+    /** [PlayerSleepTimerPhase.key]. */
+    val phase: String = PlayerSleepTimerPhase.Off.key,
+    /** Wall clock end of a minutes timer, 0 otherwise. */
+    val endsAtEpochMs: Long = 0L,
+    /** Playback position where End of this episode ends, 0 while unknown or not chosen. */
+    val endPositionMs: Long = 0L,
+    /** End of this episode reads "End of this film" for a film. */
+    val isEpisode: Boolean = true,
+    val stillWatching: Boolean = false,
+    val stillWatchingTitle: String = "",
+    val stillWatchingText: String = "",
+    val stillWatchingImage: String = "",
 )
 
 /** Where the engine reads the second subtitle from. */

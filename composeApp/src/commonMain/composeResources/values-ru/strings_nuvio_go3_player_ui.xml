@@ -125,4 +125,23 @@
     <string name="player_ui_tv_send_to">Отправить на {name}</string>
     <string name="player_ui_tv_send">Отправить</string>
     <string name="player_ui_tv_resume_here">Продолжить здесь</string>
+    <string name="player_ui_sleep_timer">Таймер сна</string>
+    <string name="player_ui_sleep_off">Выкл.</string>
+    <string name="player_ui_sleep_end_of_episode">До конца этой серии</string>
+    <string name="player_ui_sleep_end_of_film">До конца фильма</string>
+    <string name="player_ui_sleep_chip_episode">Конец серии</string>
+    <string name="player_ui_sleep_chip_film">Конец фильма</string>
+    <string name="player_ui_sleep_minutes">%1$s мин</string>
+    <string name="player_ui_sleep_left">Осталось {left} · закончится в {time}</string>
+    <string name="player_ui_sleep_note">Последние 30 секунд звук плавно затихает, затем плеер ставит паузу и сохраняет место просмотра.</string>
+    <string name="player_ui_sleep_pausing_in">Пауза через %1$s</string>
+    <string name="player_ui_sleep_fading">Звук затихает. Пошевелите мышью или нажмите любую клавишу, чтобы смотреть дальше.</string>
+    <string name="player_ui_keep_watching">Смотреть дальше</string>
+    <string name="player_ui_sleep_plus_15">+15 мин</string>
+    <string name="player_ui_sleep_paused">Пауза по таймеру сна</string>
+    <string name="player_ui_sleep_paused_text">Место просмотра сохранено.</string>
+    <string name="player_ui_resume">Продолжить</string>
+    <string name="player_ui_stop">Остановить</string>
+    <string name="player_ui_still_watching_title">Всё ещё смотрите «%1$s»?</string>
+    <string name="player_ui_still_watching_text">%1$d серии подряд без ваших действий. Далее: %2$s.</string>
 </resources>

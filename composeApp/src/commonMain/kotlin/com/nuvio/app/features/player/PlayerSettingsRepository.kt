@@ -95,6 +95,8 @@ data class PlayerSettingsUiState(
     val streamAutoPlaySelectedPlugins: Set<String> = emptySet(),
     val streamAutoPlayRegex: String = "",
     val streamAutoPlayTimeoutSeconds: Int = 3,
+    /** Autoplayed episodes in a row without input before "Still watching?", 0 for never. */
+    val stillWatchingAfterEpisodes: Int = STILL_WATCHING_DEFAULT_EPISODES,
     val skipIntroEnabled: Boolean = true,
     val autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet(),
     val animeSkipEnabled: Boolean = false,
@@ -216,6 +218,7 @@ object PlayerSettingsRepository {
     private var streamAutoPlaySelectedPlugins: Set<String> = emptySet()
     private var streamAutoPlayRegex = ""
     private var streamAutoPlayTimeoutSeconds = 3
+    private var stillWatchingAfterEpisodes = STILL_WATCHING_DEFAULT_EPISODES
     private var skipIntroEnabled = true
     private var autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet()
     private var animeSkipEnabled = false
@@ -325,6 +328,7 @@ object PlayerSettingsRepository {
         streamAutoPlaySelectedPlugins = emptySet()
         streamAutoPlayRegex = ""
         streamAutoPlayTimeoutSeconds = 3
+        stillWatchingAfterEpisodes = STILL_WATCHING_DEFAULT_EPISODES
         skipIntroEnabled = true
         autoSkipSegmentTypes = emptySet()
         animeSkipEnabled = false
@@ -512,6 +516,8 @@ object PlayerSettingsRepository {
             streamAutoPlayTimeoutSeconds = snapToAllowedTimeout(streamAutoPlayTimeoutSeconds)
             PlayerSettingsStorage.saveStreamAutoPlayTimeoutSeconds(streamAutoPlayTimeoutSeconds)
         }
+        stillWatchingAfterEpisodes = PlayerSettingsStorage.loadStillWatchingAfterEpisodes()
+            ?.takeIf { it in STILL_WATCHING_EPISODE_OPTIONS } ?: STILL_WATCHING_DEFAULT_EPISODES
         skipIntroEnabled = PlayerSettingsStorage.loadSkipIntroEnabled() ?: true
         autoSkipSegmentTypes = PlayerSettingsStorage.loadAutoSkipSegmentTypes()
             ?.mapNotNull(AutoSkipSegmentType::fromStoredValue)?.toSet() ?: buildSet {
@@ -1131,6 +1137,15 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveStreamAutoPlayTimeoutSeconds(seconds)
     }
 
+    /** 2, 3 or 4 episodes, or 0 for never. */
+    fun setStillWatchingAfterEpisodes(episodes: Int) {
+        ensureLoaded()
+        if (episodes !in STILL_WATCHING_EPISODE_OPTIONS || stillWatchingAfterEpisodes == episodes) return
+        stillWatchingAfterEpisodes = episodes
+        publish()
+        PlayerSettingsStorage.saveStillWatchingAfterEpisodes(episodes)
+    }
+
     fun setSkipIntroEnabled(enabled: Boolean) {
         ensureLoaded()
         if (skipIntroEnabled == enabled) return
@@ -1520,6 +1535,7 @@ object PlayerSettingsRepository {
             streamAutoPlaySelectedPlugins = streamAutoPlaySelectedPlugins,
             streamAutoPlayRegex = streamAutoPlayRegex,
             streamAutoPlayTimeoutSeconds = streamAutoPlayTimeoutSeconds,
+            stillWatchingAfterEpisodes = stillWatchingAfterEpisodes,
             skipIntroEnabled = skipIntroEnabled,
             autoSkipSegmentTypes = autoSkipSegmentTypes,
             animeSkipEnabled = animeSkipEnabled,
@@ -1566,3 +1582,8 @@ object PlayerSettingsRepository {
         }
     }
 }
+
+const val STILL_WATCHING_DEFAULT_EPISODES = 3
+
+/** Settings → Up next → "Ask if I'm still watching": after 2, 3 or 4 episodes, or 0 for never. */
+val STILL_WATCHING_EPISODE_OPTIONS = listOf(2, 3, 4, 0)

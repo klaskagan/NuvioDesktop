@@ -307,6 +307,21 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `main-selection` 1 in `readQualityTracks`, because mpv also marks it `selected`. State lives in
   `PlayerControlMoments.secondSubtitle` (constructor limit), and choices persist per title as
   `secondary_*` track-preference keys (`PlayerSecondarySubtitle.kt`).
+- **Sleep timer and Still watching? (desktop only, `PlayerPlatformFeatures.sleepTimer`):** Kotlin owns
+  the timer (`PlayerSleepTimer.kt`, `PlayerScreenRuntimeSleepTimer.kt`), session only, never saved.
+  Minutes run on the wall clock (`endsAtEpochMs`), End of this episode on the playback position,
+  ending where Up next would appear (`sleepTimerEpisodeEndMs`), and it holds autoplay
+  (`sleepTimerHoldsAutoPlay`). The page counts down from `state.sleep`, dims with `#sleepDim` and
+  sends `sleepFade` (0..1), which `NativePlayerController` multiplies into mpv's volume without
+  touching the saved volume or the slider: route every new `NativePlayerBridge.setVolume` through
+  `sleepFadeFactor`. At 0 the runtime pauses (the pause saves progress). Z cycles the options.
+  The page sends `userInput` (throttled) for any mouse, key or wheel input: it resets Still
+  watching's count and, in the last 30 s, keeps watching. The count goes up each time an episode
+  reaches the Up next point (`allowAutomaticNextEpisode`), and at Settings → Up next → "Ask if I'm
+  still watching" (2, 3, 4, Never; `still_watching_after_episodes`) the next episode waits for the
+  card. Platforms without the card return true there, so their autoplay never stalls.
+  State sits in `PlayerControlMoments.sleep` (constructor limit). Regressions:
+  `PlayerSleepTimerTest`, `PlayerSleepTimerRuntimeTest`, `NativePlayerControlsJsonTest`.
 - **Stream info is a toggle, not a modal:** `streamInfoOn` + `#streamInfoOverlay`, plain text in the
   top strip beside Back (fits a film's letterbox bar), takes no clicks. JS sends `streamInfo` 1/0;
   Kotlin's `streamInfoLive` refreshes media info once a second (bitrate, `droppedFrames`, buffer).

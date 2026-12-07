@@ -125,4 +125,23 @@
     <string name="player_ui_tv_send_to">Siųsti į {name}</string>
     <string name="player_ui_tv_send">Siųsti</string>
     <string name="player_ui_tv_resume_here">Tęsti čia</string>
+    <string name="player_ui_sleep_timer">Miego laikmatis</string>
+    <string name="player_ui_sleep_off">Išjungtas</string>
+    <string name="player_ui_sleep_end_of_episode">Iki šios serijos pabaigos</string>
+    <string name="player_ui_sleep_end_of_film">Iki šio filmo pabaigos</string>
+    <string name="player_ui_sleep_chip_episode">Serijos pabaiga</string>
+    <string name="player_ui_sleep_chip_film">Filmo pabaiga</string>
+    <string name="player_ui_sleep_minutes">%1$s min.</string>
+    <string name="player_ui_sleep_left">Liko {left} · baigsis {time}</string>
+    <string name="player_ui_sleep_note">Paskutines 30 sekundžių garsas pamažu nutyla, tada grotuvas sustoja ir įsimena vietą.</string>
+    <string name="player_ui_sleep_pausing_in">Pauzė po %1$s</string>
+    <string name="player_ui_sleep_fading">Garsas tyla. Pajudinkite pelę arba paspauskite bet kurį klavišą, kad žiūrėtumėte toliau.</string>
+    <string name="player_ui_keep_watching">Žiūrėti toliau</string>
+    <string name="player_ui_sleep_plus_15">+15 min.</string>
+    <string name="player_ui_sleep_paused">Sustabdyta miego laikmačio</string>
+    <string name="player_ui_sleep_paused_text">Vieta įsiminta.</string>
+    <string name="player_ui_resume">Tęsti</string>
+    <string name="player_ui_stop">Sustabdyti</string>
+    <string name="player_ui_still_watching_title">Vis dar žiūrite „%1$s“?</string>
+    <string name="player_ui_still_watching_text">%1$d serijos iš eilės be jūsų veiksmų. Toliau: %2$s.</string>
 </resources>

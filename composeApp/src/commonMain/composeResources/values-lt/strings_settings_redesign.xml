@@ -524,4 +524,8 @@
     <string name="settings_app_icon_confirm_action">Pakeisti ir paleisti iš naujo</string>
     <string name="settings_search_needs">Įjunkite %1$s, kad pamatytumėte</string>
     <string name="settings_search_needs_choice">Nustatykite „%1$s“ į „%2$s“, kad pamatytumėte</string>
+    <string name="settings_upnext_still_watching">Klausti, ar dar žiūriu</string>
+    <string name="settings_upnext_still_watching_description">Po tiek serijų iš eilės be pelės ar klaviatūros kita serija laukia jūsų atsakymo</string>
+    <string name="settings_upnext_still_watching_after">Po %1$d</string>
+    <string name="settings_upnext_still_watching_never">Niekada</string>
 </resources>

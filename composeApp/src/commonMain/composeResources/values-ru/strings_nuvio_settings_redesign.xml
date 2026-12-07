@@ -524,4 +524,8 @@
     <string name="settings_app_icon_confirm_action">Сменить и перезапустить</string>
     <string name="settings_search_needs">Включите %1$s, чтобы увидеть это</string>
     <string name="settings_search_needs_choice">Выберите «%2$s» в «%1$s», чтобы увидеть это</string>
+    <string name="settings_upnext_still_watching">Спрашивать, смотрю ли я ещё</string>
+    <string name="settings_upnext_still_watching_description">После стольких серий подряд без мыши и клавиатуры следующая ждёт вашего ответа</string>
+    <string name="settings_upnext_still_watching_after">После %1$d</string>
+    <string name="settings_upnext_still_watching_never">Никогда</string>
 </resources>
