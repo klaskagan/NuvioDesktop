@@ -881,6 +881,11 @@ compiles under the lock and launches `run` without it. While waiting it prints t
 `desktopTest` run takes up to 36): report those holders to the user instead of retrying.
 Never stop other sessions' Gradle daemons.
 
+**A one-line edit should compile in seconds, not minutes.** If an edit build of
+`:composeApp:compileKotlinDesktop` takes as long as a clean build, Kotlin fell back to a full
+rebuild: run `scripts/check-incremental-build.sh` and read "Incremental Kotlin builds" in
+`.agents/build-performance.md` (KT-62686 and the `gradle.properties` switch that fixed it).
+
 **New worktrees have no `local.properties`.** It is gitignored, so a fresh
 `.claude/worktrees/<name>` checkout fails every Gradle build at
 `:composeApp:generateRuntimeConfigs` ("property 'localPropertiesFile' specifies file

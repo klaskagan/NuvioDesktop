@@ -41,6 +41,7 @@ scripts/*
 !scripts/desktop-ui-tests.init.gradle
 !scripts/ci-test-split.init.gradle
 !scripts/gradle-locked.sh
+!scripts/check-incremental-build.sh
 !scripts/i18n/
 !scripts/i18n/check-locales.py
 !scripts/create-quality-test-fixtures.sh
