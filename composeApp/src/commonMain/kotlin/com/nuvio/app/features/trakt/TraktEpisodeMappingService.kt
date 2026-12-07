@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.details.MetaDetailsRepository
@@ -23,7 +24,7 @@ private const val BASE_URL = "https://api.trakt.tv"
 private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
 private val COLLAPSED_SPACES = Regex("\\s+")
 private val titleMutex = Mutex()
-private val normalizedTitleCache = mutableMapOf<String, String>()
+private val normalizedTitleCache = BoundedCacheMap<String, String>(1000)
 
 /**
  * Handles episode number remapping between addon metadata (which may use multi-season
@@ -39,10 +40,10 @@ object TraktEpisodeMappingService {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val cacheMutex = Mutex()
-    private val mappingCache = mutableMapOf<String, EpisodeMappingEntry>()
-    private val reverseMappingCache = mutableMapOf<String, EpisodeMappingEntry>()
-    private val addonEpisodesCache = mutableMapOf<String, List<EpisodeMappingEntry>>()
-    private val traktEpisodesCache = mutableMapOf<String, List<EpisodeMappingEntry>>()
+    private val mappingCache = BoundedCacheMap<String, EpisodeMappingEntry>(500)
+    private val reverseMappingCache = BoundedCacheMap<String, EpisodeMappingEntry>(500)
+    private val addonEpisodesCache = BoundedCacheMap<String, List<EpisodeMappingEntry>>(100)
+    private val traktEpisodesCache = BoundedCacheMap<String, List<EpisodeMappingEntry>>(100)
     // In-flight dedup: prevents multiple concurrent coroutines from fetching
     // In-flight dedup: prevents multiple concurrent coroutines from fetching
     // the same show's addon episodes simultaneously.

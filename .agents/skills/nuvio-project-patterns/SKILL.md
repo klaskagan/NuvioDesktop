@@ -809,6 +809,17 @@ Keep shared feature state and contracts in their existing commonMain layer;
 put OS/network/player implementations in the matching platform source set.
 Follow adjacent feature code for resource strings, persistence, and navigation.
 
+**Caches and the HTTP client (perf audit, 7 Dec 2026).**
+- A repository's in-memory cache keyed by title, person or page is a
+  `BoundedCacheMap(n)` (`core/cache`), never a bare `mutableMapOf`: those only grew for the whole
+  session. It evicts oldest-first and reads don't reorder it, so existing locks stay valid.
+  `BoundedCacheMapTest`.
+- Desktop requests go through `desktopHttpClient` (`AddonPlatform.desktop.kt`): one connection
+  pool (32 idle), and a 50 MB HTTP cache like Android's `AddonHttpClientProvider`, so addon
+  catalogs/metas honour their `Cache-Control: max-age`. Don't build an `OkHttpClient` per call
+  (use `newBuilder()` once, lazily). A user-forced refresh sends `Cache-Control: no-cache`
+  (`fetchAddonResponseText`). Measure with `HttpClientBenchmarkTest` (`NUVIO_HTTP_BENCH=1`).
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,

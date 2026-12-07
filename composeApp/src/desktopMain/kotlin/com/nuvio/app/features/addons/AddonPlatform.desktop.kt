@@ -12,6 +12,8 @@ import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.network_empty_response_body
 import nuvio.composeapp.generated.resources.network_request_failed_http
+import okhttp3.Cache
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -45,14 +47,35 @@ internal actual object AddonStorage {
     }
 }
 
+/** Same size as Android's addon HTTP cache (`AddonHttpClientProvider`). */
+private const val DesktopHttpCacheBytes = 50L * 1024L * 1024L
+
+/**
+ * Idle connections kept for reuse. OkHttp's default of 5 is fewer than the hosts one Home load
+ * talks to (addons, TMDB, Trakt, Supabase), so the next page paid a fresh TLS handshake.
+ */
+private const val DesktopHttpIdleConnections = 32
+
 internal val desktopHttpClient = OkHttpClient.Builder()
     .dns(DesktopIPv4FirstDns())
+    .connectionPool(ConnectionPool(DesktopHttpIdleConnections, 5, TimeUnit.MINUTES))
+    // Addons ask clients to keep catalogs and metas (Cache-Control max-age), as Android already
+    // does. A forced refresh sends Cache-Control: no-cache (fetchAddonResponseText).
+    .cache(Cache(DesktopStorage.cacheDir.resolve("addon_http").toFile(), DesktopHttpCacheBytes))
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
     .followRedirects(true)
     .followSslRedirects(true)
     .build()
+
+/** Shares [desktopHttpClient]'s pool and cache, built once instead of per request. */
+private val desktopNoRedirectHttpClient: OkHttpClient by lazy {
+    desktopHttpClient.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+}
 
 private const val truncationSuffix = "\n...[truncated]"
 
@@ -108,14 +131,7 @@ actual suspend fun httpRequestRaw(
     maxResponseBodyBytes: Int,
     bodyBytes: ByteArray?,
 ): RawHttpResponse = withContext(Dispatchers.IO) {
-    val client = if (followRedirects) {
-        desktopHttpClient
-    } else {
-        desktopHttpClient.newBuilder()
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .build()
-    }
+    val client = if (followRedirects) desktopHttpClient else desktopNoRedirectHttpClient
     val request = buildDesktopRequest(method, url, headers, body, bodyBytes)
 
     client.newCall(request).execute().use { response ->

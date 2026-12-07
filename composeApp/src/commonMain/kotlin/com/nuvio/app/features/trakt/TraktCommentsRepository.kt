@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import com.nuvio.app.core.i18n.UserFacingException
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
@@ -33,7 +34,7 @@ object TraktCommentsRepository {
     )
 
     private val cacheMutex = Mutex()
-    private val cache = mutableMapOf<String, TimedCache>()
+    private val cache = BoundedCacheMap<String, TimedCache>(100)
 
     suspend fun getCommentsPage(
         meta: MetaDetails,

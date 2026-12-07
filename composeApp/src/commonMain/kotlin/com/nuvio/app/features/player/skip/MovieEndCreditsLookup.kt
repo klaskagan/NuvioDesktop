@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import com.nuvio.app.core.network.createApiHttpClient
 import com.nuvio.app.core.network.readBoundedResponseBody
 import io.ktor.client.plugins.timeout
@@ -20,7 +21,7 @@ internal class MovieEndCreditsLookup(
     private val backup: suspend (String) -> String = ::fetchMovieCreditText,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val cache = mutableMapOf<Pair<String, Long>, Long?>()
+    private val cache = BoundedCacheMap<Pair<String, Long>, Long?>(200)
 
     suspend fun startMs(imdbId: String, durationMs: Long): Long? {
         val key = imdbId to durationMs

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import androidx.compose.runtime.Composable
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.details_awards_family_wins
@@ -59,7 +60,7 @@ internal object BehindTheFilmRepository {
     private const val ENDPOINT = "https://query.wikidata.org/sparql"
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
-    private val cache = mutableMapOf<String, BehindTheFilm?>()
+    private val cache = BoundedCacheMap<String, BehindTheFilm?>(200)
 
     suspend fun load(imdbId: String, language: String = "en"): BehindTheFilm? {
         val id = imdbId.trim().takeIf { it.matches(Regex("tt\\d+")) } ?: return null

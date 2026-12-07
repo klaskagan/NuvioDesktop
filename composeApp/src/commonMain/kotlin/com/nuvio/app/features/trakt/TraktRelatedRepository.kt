@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaDetails
@@ -24,7 +25,7 @@ object TraktRelatedRepository {
     private val log = Logger.withTag("TraktRelated")
     private val json = Json { ignoreUnknownKeys = true }
     private val cacheMutex = Mutex()
-    private val cache = mutableMapOf<String, TimedCache>()
+    private val cache = BoundedCacheMap<String, TimedCache>(100)
 
     suspend fun getRelated(
         meta: MetaDetails,
