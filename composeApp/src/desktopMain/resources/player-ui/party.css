@@ -291,7 +291,7 @@
   padding: 0 16px;
   overflow: hidden;
   border-radius: 12px;
-  background: rgba(255, 255, 255, .1);
+  background: var(--rd-hairline);
   color: var(--theme-text-primary);
   font-size: 14px;
   line-height: 20px;
@@ -372,7 +372,7 @@
 }
 
 .party-icon-button:hover {
-  background: rgba(255, 255, 255, .1);
+  background: var(--rd-hairline);
 }
 
 .party-icon-button:active {
@@ -842,7 +842,7 @@
   left: 3px;
   width: calc((100% - 6px) / 2);
   border-radius: 9px;
-  background: rgba(255, 255, 255, .12);
+  background: var(--rd-fill-strong);
   transition: transform 520ms cubic-bezier(.34, 1.36, .5, 1);
 }
 
@@ -1280,7 +1280,7 @@
   width: 400px;
   padding-top: calc(22px + env(safe-area-inset-top));
   border: 0;
-  border-left: 1px solid rgba(255, 255, 255, .12);
+  border-left: 1px solid var(--rd-fill-strong);
   border-radius: 0;
   background: #111215;
   -webkit-backdrop-filter: none;
@@ -1342,7 +1342,7 @@
   gap: 10px;
   width: 100%;
   padding: 8px 14px 8px 8px;
-  border: 1px solid rgba(255, 255, 255, .12);
+  border: 1px solid var(--rd-fill-strong);
   border-radius: 16px;
   background: rgba(18, 19, 22, .62);
   -webkit-backdrop-filter: blur(18px);
@@ -1379,7 +1379,7 @@
 
 .party-feed-name {
   margin-right: 6px;
-  color: #f5f6f7;
+  color: var(--rd-light);
   font-size: 12.5px;
   font-weight: 650;
 }
@@ -1391,7 +1391,7 @@
   height: 46px;
   margin: 0;
   padding: 0 8px 0 16px;
-  border: 1px solid rgba(255, 255, 255, .12);
+  border: 1px solid var(--rd-fill-strong);
   border-radius: 999px;
   background: rgba(18, 19, 22, .72);
   -webkit-backdrop-filter: blur(18px);
@@ -1410,7 +1410,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #f5f6f7;
+  color: var(--rd-light);
   font: inherit;
   font-size: 14px;
 }
@@ -1426,7 +1426,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, .12);
+  background: var(--rd-fill-strong);
   color: #c3c8cd;
   font-size: 11px;
   font-weight: 700;
