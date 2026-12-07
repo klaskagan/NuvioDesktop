@@ -19,6 +19,8 @@ import com.nuvio.app.features.details.components.DetailSecondaryAction
 import com.nuvio.app.features.details.components.DetailYourWayTile
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -181,6 +183,38 @@ class DetailBoardSideColumnUiTest {
         onNodeWithTag("detail_board_popover_dim", useUnmergedTree = true).assertExists()
         assertEquals(before, rowTags.map { onNodeWithTag(it).getUnclippedBoundsInRoot().left })
 
+    }
+
+    @Test
+    fun resumedMovieTonightTileShowsASinglePercentSign() {
+        // NUVIO-BUG-44: "%1$d%% watched" was shown as "74%% watched": Compose resources
+        // fill only the numbered arguments and keep the Android "%%" escape as typed.
+        val meta = MetaDetails("tonight-percent-movie", "movie", "Tonight percent movie", runtime = "100 min")
+        WatchProgressRepository.applyExternalProgress(
+            listOf(
+                WatchProgressEntry(
+                    contentType = "movie",
+                    parentMetaId = meta.id,
+                    parentMetaType = "movie",
+                    videoId = meta.id,
+                    title = meta.name,
+                    lastPositionMs = 74 * 60_000L,
+                    durationMs = 100 * 60_000L,
+                    lastUpdatedEpochMs = System.currentTimeMillis(),
+                ),
+            ),
+        )
+        try {
+            checkSideTiles(meta, listOf("detail_board_tonight")) {
+                waitUntil(timeoutMillis = 10_000) {
+                    onAllNodesWithTag("detail_board_tonight_status", useUnmergedTree = true)
+                        .fetchSemanticsNodes().any { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { "watched" in it.text } }
+                }
+                onNodeWithTag("detail_board_tonight_status", useUnmergedTree = true).assertTextEquals("74% watched")
+            }
+        } finally {
+            WatchProgressRepository.clearProgress(meta.id, meta.id)
+        }
     }
 
     private fun checkSideTiles(meta: MetaDetails, tiles: List<String>, extra: ComposeUiTest.() -> Unit = {}) = runDesktopComposeUiTest(width = 1360, height = 850) {

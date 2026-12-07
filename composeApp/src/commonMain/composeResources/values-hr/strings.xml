@@ -1221,7 +1221,7 @@
     <string name="settings_playback_threshold_mode_percentage">Postotak</string>
     <string name="settings_playback_threshold_percentage">Prag u postotku</string>
     <string name="settings_playback_threshold_percentage_description">Rezervna opcija kada nema vremenske oznake za odjavu.</string>
-    <string name="settings_playback_threshold_percentage_value">%1$s%%</string>
+    <string name="settings_playback_threshold_percentage_value">%1$s%</string>
     <string name="settings_playback_timeout_instant">Trenutačno</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Neograničeno</string>
@@ -1698,7 +1698,7 @@
     <string name="streams_no_direct_link">Nema dostupne izravne poveznice na stream</string>
     <string name="streams_no_metadata">Nema dostupnih metapodataka</string>
     <string name="streams_refresh">Osvježi streamove</string>
-    <string name="streams_resume_from_percent">Nastavi od %1$d%%</string>
+    <string name="streams_resume_from_percent">Nastavi od %1$d%</string>
     <string name="streams_resume_from_time">Nastavi od %1$s</string>
     <string name="streams_size">VELIČINA %1$s</string>
     <string name="streams_torrent_not_supported">Ova vrsta streama nije podržana</string>
@@ -1725,7 +1725,7 @@
     <string name="updates_download_failed">Preuzimanje nije uspjelo</string>
     <string name="updates_download_empty_body">Prazno tijelo preuzimanja</string>
     <string name="updates_download_file_missing">Preuzeta datoteka ažuriranja nedostaje.</string>
-    <string name="updates_downloading_progress">Preuzimanje %1$d%%</string>
+    <string name="updates_downloading_progress">Preuzimanje %1$d%</string>
     <string name="updates_debug_test_complete">Test natpisa je dovršen</string>
     <string name="updates_debug_test_description">Pregledajte natpis i simulirani napredak preuzimanja.</string>
     <string name="updates_debug_test_title">Testiraj natpis ažuriranja</string>
@@ -2363,7 +2363,7 @@
     <string name="player_torrent_peer_info">%1$d seedera · %2$d peera</string>
     <string name="player_torrent_buffered_status">%1$s u međuspremniku · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peera · %2$d seedera · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d peera · %2$d seedera · %3$d%</string>
     <string name="player_torrent_connecting_peers">Povezivanje s korisnicima…</string>
     <string name="player_torrent_starting_engine">Pokretanje P2P pogona…</string>
     <string name="player_torrent_fetching_metadata">Dohvaćanje torrent metapodataka…</string>

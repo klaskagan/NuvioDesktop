@@ -2412,7 +2412,7 @@
     <string name="player_torrent_peer_info">%1$d seeders · %2$d pairs</string>
     <string name="player_torrent_buffered_status">%1$s en mémoire tampon · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d pairs · %2$d seeders · %3$d&#160;%%</string>
+    <string name="player_torrent_stats">%1$d pairs · %2$d seeders · %3$d&#160;%</string>
     <string name="player_torrent_connecting_peers">Connexion aux pairs…</string>
     <string name="player_torrent_starting_engine">Démarrage du moteur P2P…</string>
     <string name="player_torrent_fetching_metadata">Récupération des métadonnées du torrent…</string>

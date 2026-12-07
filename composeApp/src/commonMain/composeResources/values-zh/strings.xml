@@ -2369,7 +2369,7 @@
     <string name="player_torrent_peer_info">%1$d 个种子 · %2$d 个对等节点</string>
     <string name="player_torrent_buffered_status">%1$s 已缓冲 · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d 个对等节点 · %2$d 个种子 · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d 个对等节点 · %2$d 个种子 · %3$d%</string>
     <string name="player_torrent_connecting_peers">正在连接至对等节点…</string>
     <string name="player_torrent_starting_engine">正在启动 P2P 引擎…</string>
     <string name="player_torrent_fetching_metadata">正在获取种子元数据…</string>

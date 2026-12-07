@@ -173,6 +173,9 @@ def english_checks(english: Locale) -> list[str]:
         for text in entry.texts.values():
             if ";" in re.sub(r"&\w+;|&#\d+;", "", text):
                 errors.append(f"en/{entry.file}: '{key}' has ';' (no semicolons in English copy)")
+            # Compose shows "%%" as typed ("74%% watched", NUVIO-BUG-44).
+            if "%%" in text:
+                errors.append(f"en/{entry.file}: '{key}' has %% (write a single %)")
     return errors
 
 

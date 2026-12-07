@@ -554,8 +554,10 @@ strings (CI runs it), and the edit hook catches new ones.
 
 Write a percent sign as a single `%` in `composeResources` strings, never the Android
 escape `%%`: Compose resources replace only the numbered arguments and show `%%` as typed
-("74%% watched" on the Details board, `detail_board_percent_watched`, 2 Dec 2026). Other
-existing `%%` strings are listed in the Nuvio Bugs page for that bug.
+("74%% watched" on the Details board, `detail_board_percent_watched`, NUVIO-BUG-44). Every
+locale was cleaned of `%%` on 7 Dec 2026. `check-locales.py` fails on a new one in ru/lt/English
+(English included; other locales with `--all`), and `DetailBoardSideColumnUiTest.resumedMovieTonightTileShowsASinglePercentSign`
+checks the rendered tile.
 
 ### Every visible word is a string resource (Russian and Lithuanian ship complete)
 

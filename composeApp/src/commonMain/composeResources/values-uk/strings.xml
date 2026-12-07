@@ -2414,7 +2414,7 @@
     <string name="player_torrent_peer_info">Сідів: %1$d · пірів: %2$d</string>
     <string name="player_torrent_buffered_status">Буферизовано %1$s · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">Пірів: %1$d · сідів: %2$d · %3$d%%</string>
+    <string name="player_torrent_stats">Пірів: %1$d · сідів: %2$d · %3$d%</string>
     <string name="player_torrent_connecting_peers">Підключення до пірів…</string>
     <string name="player_torrent_starting_engine">Запуск P2P-рушія…</string>
     <string name="player_torrent_fetching_metadata">Отримання метаданих торрента…</string>

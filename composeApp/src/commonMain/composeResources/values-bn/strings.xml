@@ -2269,7 +2269,7 @@
     <string name="player_torrent_peer_info">%1$d সিডস · %2$d পিয়ার্স</string>
     <string name="player_torrent_buffered_status">%1$s বাফার করা হয়েছে · %2$s · %3$s</string>
     <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d পিয়ার্স · %2$d সিডস · %3$d%%</string>
+    <string name="player_torrent_stats">%1$d পিয়ার্স · %2$d সিডস · %3$d%</string>
     <string name="player_torrent_connecting_peers">পিয়ারদের সাথে কানেক্ট হচ্ছে…</string>
     <string name="player_torrent_starting_engine">P2P ইঞ্জিন শুরু হচ্ছে…</string>
     <string name="player_torrent_fetching_metadata">টরেন্ট মেটাডেটা আনা হচ্ছে…</string>
