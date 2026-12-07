@@ -153,7 +153,6 @@ class WeTrakrSyncRepository internal constructor(
                 }
             }
         }
-        Unit
     }
 
     internal suspend fun <T> mutate(

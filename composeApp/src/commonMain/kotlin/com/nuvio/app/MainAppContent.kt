@@ -314,8 +314,8 @@ internal fun MainAppContent(
                 onExternalNavigate = if (onNavigate != null) { route, singleTop ->
                     externalNavigate.value?.invoke(route, singleTop)
                 } else null,
-                onExternalBack = if (onGoBack != null) { { externalBack.value?.invoke(); Unit } } else null,
-                onExternalReplace = if (onReplace != null) { { route -> externalReplace.value?.invoke(route); Unit } } else null,
+                onExternalBack = if (onGoBack != null) { { externalBack.value?.invoke() } } else null,
+                onExternalReplace = if (onReplace != null) { { route -> externalReplace.value?.invoke(route) } } else null,
                 onLocalNavigate = { previous, next ->
                     if (usePosterNavigation.value) posterNavigation.navigate(previous, next)
                 },
@@ -1937,7 +1937,7 @@ internal fun MainAppContent(
                                     { category -> navController.openDesktopSettings("Root", category) }
                                 } else null,
                                 onDesktopSettingsBack = if (desktopHistory != null) {
-                                    { navController.popBackStack(); Unit }
+                                    { navController.popBackStack() }
                                 } else null,
                                 onSettingsPageClick = if (useNativeNavigation && !isTabletLayout) {
                                     { pageName, title ->

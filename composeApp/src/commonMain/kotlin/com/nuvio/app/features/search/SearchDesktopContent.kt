@@ -125,6 +125,10 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.core.i18n.departmentDisplayName
+import com.nuvio.app.core.i18n.localizedGenre
+import com.nuvio.app.core.i18n.localizedTypeSingular
+import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.home.components.PosterGridRow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
@@ -583,9 +587,9 @@ private fun SpotlightHero(item: MetaPreview, badge: String, onDetails: () -> Uni
 private fun SpotlightMeta(item: MetaPreview) {
     val parts = buildList {
         item.releaseYear()?.let { add(it.toString()) }
-        add(item.type.replaceFirstChar { it.uppercase() })
-        item.genres.take(2).takeIf { it.isNotEmpty() }?.let { add(it.joinToString(", ")) }
-        item.runtime?.takeIf { it.isNotBlank() }?.let { add(it) }
+        add(localizedTypeSingular(item.type))
+        item.genres.take(2).takeIf { it.isNotEmpty() }?.let { genres -> add(genres.map { localizedGenre(it) }.joinToString(", ")) }
+        formatRuntimeForDisplay(item.runtime)?.takeIf { it.isNotBlank() }?.let { add(it) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(parts.joinToString("  ·  "), style = redesignText(13.sp, FontWeight.Medium, Color(0xFFD4D7DB)), maxLines = 1)
@@ -653,7 +657,7 @@ private fun SearchPersonCard(person: SearchPerson, onClick: (() -> Unit)?, modif
         PersonAvatar(person, Modifier.fillMaxWidth(0.78f).aspectRatio(1f))
         Spacer(Modifier.height(10.dp))
         Text(person.name, style = redesignText(14.sp, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        person.department?.let {
+        person.department?.let(::departmentDisplayName)?.let {
             Text(it, style = redesignText(12.sp, color = RedesignColors.textMuted), maxLines = 1, textAlign = TextAlign.Center)
         }
     }
@@ -1247,7 +1251,7 @@ private fun personSubtitle(person: SearchPerson): String? {
 
 /** Department, then "Known for …": a person's line in Search's compact rows and the ⌘K palette. */
 internal fun searchPersonSubtitle(department: String?, knownFor: String?): String? =
-    listOfNotNull(department, knownFor).joinToString(" · ").ifBlank { null }
+    listOfNotNull(department?.let(::departmentDisplayName), knownFor).joinToString(" · ").ifBlank { null }
 
 @Composable
 private fun SearchPersonProfileCard(
@@ -1272,7 +1276,7 @@ private fun SearchPersonProfileCard(
             Column(Modifier.weight(1f)) {
                 Text(person.name, style = redesignText(18.sp, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val facts = listOfNotNull(
-                    person.department,
+                    person.department?.let(::departmentDisplayName),
                     detail?.birthday?.take(4)?.takeIf { it.length == 4 }?.let { year ->
                         stringResource(Res.string.search_person_born, listOfNotNull(year, detail.placeOfBirth?.substringBefore(',')).joinToString(", "))
                     },

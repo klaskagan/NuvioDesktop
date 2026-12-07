@@ -445,9 +445,10 @@ private fun String.reviewInitials(): String {
 @Composable
 private fun LikeButton(comment: TrackingComment, onLike: () -> Unit) {
     val tint by animateColorAsState(if (comment.likedByMe) Color(0xFFFF6B6B) else RedesignColors.textMuted, tween(160), label = "like_tint")
+    val likesLabel = pluralStringResource(Res.plurals.detail_reviews_likes, comment.likes, comment.likes)
     Row(
         Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onLike).padding(horizontal = 6.dp, vertical = 3.dp)
-            .semantics { contentDescription = "like ${comment.likes}" }
+            .semantics { contentDescription = likesLabel }
             .testTag("detail_review_like"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),

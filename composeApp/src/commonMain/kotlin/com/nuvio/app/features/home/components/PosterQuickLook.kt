@@ -121,6 +121,7 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -282,6 +283,7 @@ internal fun PosterQuickLookHost(onPlay: ContentPlayAction?, openMeta: (MetaPrev
     }
 }
 
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun QuickLookLayer(
     target: QuickLookTarget,
@@ -640,11 +642,11 @@ private fun QuickLookMetaLine(item: MetaPreview, details: MetaDetails?) {
     val seasons = details?.videos?.mapNotNull { it.season }?.filter { it > 0 }?.distinct()?.size ?: 0
     val parts = buildList {
         // One title, so the singular: "Movie", not the catalog label "Movies".
-        add(if (item.type.equals("movie", ignoreCase = true)) com.nuvio.app.core.i18n.localizedMovieTypeLabel() else com.nuvio.app.core.i18n.localizedMediaTypeLabel(item.type))
+        add(com.nuvio.app.core.i18n.localizedTypeSingular(item.type))
         // The row's own values first: the details only fill what the item lacks, so the line is
         // never rewritten in front of the user (it read "2025- · Drama · Crime", then changed).
         (item.releaseInfo?.takeIf { it.isNotBlank() } ?: details?.releaseInfo)?.takeIf { it.isNotBlank() }?.let(::formatReleaseDateForDisplay)?.takeIf { it.isNotBlank() }?.let(::add)
-        (item.genres.takeIf { it.isNotEmpty() } ?: details?.genres.orEmpty()).take(2).joinToString(" · ").takeIf { it.isNotBlank() }?.let(::add)
+        (item.genres.takeIf { it.isNotEmpty() } ?: details?.genres.orEmpty()).take(2).joinToString(" · ") { com.nuvio.app.core.i18n.genreDisplayName(it) }.takeIf { it.isNotBlank() }?.let(::add)
     }
     val seasonsText = if (isSeries && seasons > 0) pluralStringResource(Res.plurals.home_quick_look_seasons, seasons, seasons) else null
     Text(

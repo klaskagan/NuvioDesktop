@@ -4,7 +4,10 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterInlineAnchor
 import com.nuvio.app.features.home.components.posterInlineAnchor
 import kotlin.test.Test
+import com.nuvio.app.core.format.formatReleaseDate
+import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class PersonBoardRulesTest {
     @Test fun gridCardsGrowAwayFromTheEdges() {
@@ -35,5 +38,13 @@ class PersonBoardRulesTest {
             ),
         )
         assertEquals(mapOf("a" to film, "b" to show), personTaggedImageTitles(person))
+    }
+
+    @Test fun birthAndDeathDatesUseTheLocaleDateFormat() {
+        // They showed "сент. 12, 1990" in Russian: English word order with a translated month.
+        assertEquals(formatReleaseDateForDisplay("1990-09-12"), formatDateForDisplay("1990-09-12"))
+        assertEquals("12 сентября 1990", formatReleaseDate("1990-09-12", includeYear = true, localeTag = "ru"))
+        assertNull(formatDateForDisplay("1990"))
+        assertNull(formatDateForDisplay("1990-13-01"))
     }
 }

@@ -144,7 +144,7 @@ internal fun BoardDetailsFacts(
         languageLabelResForCode(code)?.let { stringResource(it) } ?: if (code.length <= 3) code.uppercase() else code
     }
     val more = buildList {
-        if (meta.genres.isNotEmpty()) add(stringResource(Res.string.detail_facts_genres) to meta.genres.joinToString(", "))
+        if (meta.genres.isNotEmpty()) add(stringResource(Res.string.detail_facts_genres) to meta.genres.joinToString(", ") { com.nuvio.app.core.i18n.genreDisplayName(it) })
         if (isSeries) rating?.let(::add)
         if (!isSeries) meta.collectionName?.takeIf { it.isNotBlank() }?.let { add(stringResource(Res.string.detail_facts_collection) to it) }
         meta.country?.takeIf { it.isNotBlank() }?.let { add(stringResource(Res.string.detail_facts_country) to formatCountriesForDisplay(it, localeTag)) }

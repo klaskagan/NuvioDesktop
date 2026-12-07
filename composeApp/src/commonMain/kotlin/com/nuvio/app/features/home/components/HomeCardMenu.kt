@@ -75,7 +75,7 @@ internal fun HomeCardContextMenu(
     val source = anchor?.source
     DisposableEffect(source) {
         val lifted = source?.lift() == true
-        onDispose { if (lifted) source?.land() }
+        onDispose { if (lifted) source.land() }
     }
     LaunchedEffect(Unit) { progress.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
     val close: (after: (() -> Unit)?) -> Unit = { after ->

@@ -111,8 +111,10 @@ internal actual object ThemeSettingsStorage {
         store.putString(ProfileScopedKey.of(topBarBackgroundKey), modeName)
     }
 
+    // -Pnuvio.desktop.language=ru opens a development run in that language without saving it.
     actual fun loadSelectedAppLanguage(): String? =
-        store.getString(selectedAppLanguageKey)
+        System.getProperty("nuvio.desktop.language")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: store.getString(selectedAppLanguageKey)
             ?: Locale.getDefault().toLanguageTag().takeIf { it.isNotBlank() }
 
     actual fun saveSelectedAppLanguage(languageCode: String) {

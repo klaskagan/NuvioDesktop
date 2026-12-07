@@ -139,7 +139,6 @@ internal fun WithPosterLibraryToggle(
                     onFailure = fail,
                 )
             }
-            Unit
         }
     }
     content(isSaved, toggle)
@@ -149,7 +148,7 @@ internal fun WithPosterLibraryToggle(
 @Composable
 internal fun rememberPosterWatchedToggle(item: MetaPreview): () -> Unit {
     val scope = rememberCoroutineScope()
-    return remember(item) { { scope.launch { WatchingActions.togglePosterWatched(item) }; Unit } }
+    return remember(item) { { scope.launch { WatchingActions.togglePosterWatched(item) } } }
 }
 
 /**

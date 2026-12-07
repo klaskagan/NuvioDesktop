@@ -251,7 +251,7 @@ internal object TrailerExtractionPlatform {
         ranges.all { (rangeStart, rangeEnd) ->
             val queryRange = parsedUrl?.encodedPath == "/videoplayback" && sourceSize != null
             val request = Request.Builder()
-                .url(if (queryRange) parsedUrl!!.newBuilder().setQueryParameter("range", "$rangeStart-$rangeEnd").build().toString() else url)
+                .url(if (queryRange) parsedUrl.newBuilder().setQueryParameter("range", "$rangeStart-$rangeEnd").build().toString() else url)
                 .headers(buildHeaders(defaultHeaders))
                 .apply { if (!queryRange) header("Range", "bytes=$rangeStart-$rangeEnd") }
                 .get()

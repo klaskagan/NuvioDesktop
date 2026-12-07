@@ -493,6 +493,18 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   English in every language: 29 such labels (opening steps, subtitle style, audio, TV handoff, Hide)
   were found on 5 Dec 2026. To check, list `state.*Label || "` fields in `controls.js` that
   `NativePlayerController` never writes.
+- **Player CSS colours come from tokens** (NUVIO-BUG-31, 7 Dec 2026). `--theme-*` follow the app
+  theme (`controls.js` overwrites them from `state.theme*Color`), so use them only for what should
+  change with the theme. Fixed redesign colours are the `--rd-*` tokens in `:root` (named after
+  `RedesignColors` where the value is the same: `--rd-fill`, `--rd-hairline`, `--rd-light`,
+  `--rd-frost`, …). Reuse one instead of writing `rgba(255, 255, 255, …)`; add a token only for
+  a colour that repeats. Don't move a literal onto a `--theme-*` token because its default
+  matches: that makes it themed.
+- **Old player CSS is a base layer, not dead code** (NUVIO-BUG-32). The redesign overrides only
+  some properties of the old rules, so delete a rule only when no markup can match it, or a
+  declaration only when a later rule with the same selectors sets the same property. A test that
+  reads `controls.css` must read the rule that wins (the last one), not the first: the opening
+  fade test read an overridden 180 ms value while 400 ms applied (NUVIO-BUG-57).
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
   because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
@@ -826,6 +838,9 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   `kotlin.time.Clock`. An unimported `@Volatile` and `System.currentTimeMillis()`
   only resolve on JVM targets.
   Pass named arguments when calling shared composables that gain parameters.
+- Don't add new uses of deprecated APIs that have drop-in replacements (warning cleanup, 2026-12-07):
+  Ktor `Url.rawSegments` (the same list as `pathSegments`; `segments` drops empty ones),
+  `kotlinx.io.IOException`, `LocalDate.day`, `Icons.AutoMirrored.*`, `Canvas.skiaCanvas`.
 - Gate a player feature on its `PlayerPlatformFeatures` flag
   (`features/player/PlayerPlatformFeatures.kt`), not `isDesktop`. Keep
   `isDesktop` for desktop-only surfaces (window chrome, the HTML overlay, mouse layouts).
@@ -973,6 +988,24 @@ actual MainKt application with `./gradlew :composeApp:run` and leave its develop
 window open for user review before handoff. Tests, screenshots and probe windows
 do not substitute for this launch. Skip only on explicit user opt-out or a concrete
 blocker reported in the handoff.
+
+**Screenshot tests (Roborazzi) are Linux-only.** Tests in `com.nuvio.app.screenshot`
+(`composeApp/src/desktopTest`) capture a composable with `captureRoboImage` and compare it, pixel
+for pixel, with a reference PNG in `composeApp/src/desktopTest/screenshots`. macOS font
+anti-aliasing differs, so references are recorded and verified on the Linux server only:
+`recordRoborazziDesktop` / `verifyRoborazziDesktop` skip with a message on any other host, and a
+plain `desktopTest` (Mac developers, macOS CI) leaves the package out. Verify with
+`scripts/tests/roborazzi-linux.sh` (Xvfb; `summary.txt` and compare images in
+`~/nuvio-roborazzi/latest`); the server runs it nightly (`scripts/server/README.md`).
+- New screenshot: copy `HomeStateCardScreenshotTest` (fixed window size, dark background,
+  `ScreenshotHost.assumeReferencesMatchThisHost()` first, no network or clock-dependent content),
+  record with `scripts/tests/roborazzi-linux.sh --record` on the server, open the PNG to check
+  it, and commit it with the test.
+- Re-record (same command) when a deliberate change alters a captured screen: the component,
+  its strings (English), shared theme tokens or fonts, or the Compose/Skiko version. Commit the new
+  PNG in the same change and say why in the commit. Never re-record to silence a failure you have
+  not looked at: read `diffs/*_compare.png` (Reference, Diff, New) first.
+- `-Pnuvio.screenshots.host=macos` simulates another host to check the skip.
 
 Finish Gradle tests and other builds for the same checkout before launching the
 review window. A task that rewrites a JAR on the running app's classpath can

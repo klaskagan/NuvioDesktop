@@ -866,7 +866,7 @@ private fun FromPeopleTile(card: FromPeopleCard, onClick: () -> Unit) {
             card.preview.poster?.let { NuvioAsyncImage(model = it, contentDescription = card.preview.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             val (label, bg, fg) = when (card.reason) {
                 FromPeopleReason.New -> Triple(stringResource(Res.string.favorites_reason_new), Color(0xFF7BE0B0), Color(0xFF0B1A14))
-                FromPeopleReason.ComingSoon -> Triple(card.date?.let { "${it.dayOfMonth} ${it.month.name.take(3).lowercase().replaceFirstChar { c -> c.uppercase() }} ${it.year}" } ?: "", Color(0xFFF3F4F6), Color(0xFF0B0C0E))
+                FromPeopleReason.ComingSoon -> Triple(card.date?.let { "${it.day} ${it.month.name.take(3).lowercase().replaceFirstChar { c -> c.uppercase() }} ${it.year}" } ?: "", Color(0xFFF3F4F6), Color(0xFF0B0C0E))
                 FromPeopleReason.StartWith -> Triple(stringResource(Res.string.favorites_reason_start), Color(0xFFF3F4F6), Color(0xFF0B0C0E))
             }
             if (label.isNotBlank()) Text(

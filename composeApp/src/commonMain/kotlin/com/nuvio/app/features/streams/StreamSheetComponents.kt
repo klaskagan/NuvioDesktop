@@ -340,7 +340,7 @@ internal fun StreamSheetRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     download?.let { RowIconAction(Icons.Rounded.Download, stringResource(Res.string.streams_sheet_download), "stream_row_download", enabled = showActions) { it(row.stream) } }
-                    actions?.onCopyLink?.let { RowIconAction(Icons.Rounded.Link, stringResource(Res.string.streams_sheet_copy_link), "stream_row_copy", enabled = showActions) { it(row.stream) } }
+                    actions.onCopyLink?.let { RowIconAction(Icons.Rounded.Link, stringResource(Res.string.streams_sheet_copy_link), "stream_row_copy", enabled = showActions) { it(row.stream) } }
                 }
             }
             Spacer(Modifier.width(6.dp))

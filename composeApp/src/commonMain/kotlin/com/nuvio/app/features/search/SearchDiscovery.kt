@@ -7,6 +7,46 @@ import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.lang_english
+import nuvio.composeapp.generated.resources.lang_french
+import nuvio.composeapp.generated.resources.lang_hindi
+import nuvio.composeapp.generated.resources.lang_japanese
+import nuvio.composeapp.generated.resources.lang_korean
+import nuvio.composeapp.generated.resources.lang_spanish
+import nuvio.composeapp.generated.resources.search_discovery_alien_invasion
+import nuvio.composeapp.generated.resources.search_discovery_cozy_mystery
+import nuvio.composeapp.generated.resources.search_discovery_cyberpunk
+import nuvio.composeapp.generated.resources.search_discovery_dark_comedy
+import nuvio.composeapp.generated.resources.search_discovery_dystopia
+import nuvio.composeapp.generated.resources.search_discovery_feel_good
+import nuvio.composeapp.generated.resources.search_discovery_found_footage
+import nuvio.composeapp.generated.resources.search_discovery_haunted_house
+import nuvio.composeapp.generated.resources.search_discovery_heist
+import nuvio.composeapp.generated.resources.search_discovery_post_apocalyptic
+import nuvio.composeapp.generated.resources.search_discovery_romantic_comedy
+import nuvio.composeapp.generated.resources.search_discovery_sitcom
+import nuvio.composeapp.generated.resources.search_discovery_slasher
+import nuvio.composeapp.generated.resources.search_discovery_space_travel
+import nuvio.composeapp.generated.resources.search_discovery_time_travel
+import nuvio.composeapp.generated.resources.search_discovery_vampires
+import nuvio.composeapp.generated.resources.search_discovery_zombies
+import nuvio.composeapp.generated.resources.tmdb_genre_action
+import nuvio.composeapp.generated.resources.tmdb_genre_adventure
+import nuvio.composeapp.generated.resources.tmdb_genre_animation
+import nuvio.composeapp.generated.resources.tmdb_genre_comedy
+import nuvio.composeapp.generated.resources.tmdb_genre_crime
+import nuvio.composeapp.generated.resources.tmdb_genre_documentary
+import nuvio.composeapp.generated.resources.tmdb_genre_drama
+import nuvio.composeapp.generated.resources.tmdb_genre_family
+import nuvio.composeapp.generated.resources.tmdb_genre_fantasy
+import nuvio.composeapp.generated.resources.tmdb_genre_horror
+import nuvio.composeapp.generated.resources.tmdb_genre_mystery
+import nuvio.composeapp.generated.resources.tmdb_genre_romance
+import nuvio.composeapp.generated.resources.tmdb_genre_science_fiction
+import nuvio.composeapp.generated.resources.tmdb_genre_thriller
+import nuvio.composeapp.generated.resources.tmdb_genre_western
+import org.jetbrains.compose.resources.StringResource
 
 /** [Network] is a TV network's page (Details' network logos): shows only, there is no film query for it. */
 internal enum class DiscoveryKind { Provider, Genre, Subgenre, Mood, Decade, Language, Studio, Network, Recent }
@@ -18,6 +58,8 @@ internal data class SearchDiscovery(
     val televisionValue: String = value,
     val keywordId: Int? = null,
     val televisionKeywordId: Int? = keywordId,
+    /** The chip's localized name; null keeps [name] (service, studio and network names, decades). */
+    val labelRes: StringResource? = null,
 ) {
     suspend fun filters(television: Boolean, country: String?, today: LocalDate): Map<String, String>? {
         val startDate = if (television) "first_air_date" else "primary_release_date"
@@ -73,8 +115,9 @@ private fun discovery(
     televisionValue: String = value,
     keywordId: Int? = null,
     televisionKeywordId: Int? = keywordId,
+    label: StringResource? = null,
 ) = (listOf(name.lowercase()) + aliases) to SearchDiscovery(
-    kind, name, value, televisionValue, keywordId, televisionKeywordId,
+    kind, name, value, televisionValue, keywordId, televisionKeywordId, label,
 )
 
 private val discoveryAliases = listOf(
@@ -88,44 +131,44 @@ private val discoveryAliases = listOf(
     discovery(DiscoveryKind.Provider, "Peacock", "386"),
     discovery(DiscoveryKind.Provider, "Crunchyroll", "283"),
     discovery(DiscoveryKind.Provider, "Discovery+", "520|524", "discovery", "discovery plus"),
-    discovery(DiscoveryKind.Genre, "Comedy", "35"),
-    discovery(DiscoveryKind.Genre, "Romantic comedy", "35,10749", "romcom", "rom-com", televisionValue = "35", televisionKeywordId = seasonalKeywordIds.getValue("romance")),
-    discovery(DiscoveryKind.Genre, "Dark comedy", "35", "black comedy", keywordId = 10123),
-    discovery(DiscoveryKind.Genre, "Sitcom", "", "sitcoms", televisionValue = "35", keywordId = 193171),
-    discovery(DiscoveryKind.Genre, "Drama", "18"),
-    discovery(DiscoveryKind.Genre, "Action", "28", televisionValue = "10759"),
-    discovery(DiscoveryKind.Genre, "Adventure", "12", televisionValue = "10759"),
-    discovery(DiscoveryKind.Genre, "Animation", "16"),
-    discovery(DiscoveryKind.Genre, "Documentary", "99", "documentaries"),
-    discovery(DiscoveryKind.Genre, "Crime", "80"),
-    discovery(DiscoveryKind.Genre, "Family", "10751"),
-    discovery(DiscoveryKind.Genre, "Fantasy", "14", televisionValue = "10765"),
-    discovery(DiscoveryKind.Genre, "Science fiction", "878", "sci-fi", "scifi", televisionValue = "10765"),
-    discovery(DiscoveryKind.Genre, "Horror", "27", televisionValue = ""),
-    discovery(DiscoveryKind.Genre, "Thriller", "53", televisionValue = ""),
-    discovery(DiscoveryKind.Genre, "Romance", "10749", televisionValue = ""),
-    discovery(DiscoveryKind.Genre, "Mystery", "9648"),
-    discovery(DiscoveryKind.Genre, "Western", "37"),
-    discovery(DiscoveryKind.Subgenre, "Time travel", "time travel", "time-travel"),
-    discovery(DiscoveryKind.Subgenre, "Alien invasion", "alien invasion", "aliens", keywordId = 14909),
-    discovery(DiscoveryKind.Subgenre, "Space travel", "space travel", "outer space"),
-    discovery(DiscoveryKind.Subgenre, "Cyberpunk", "cyberpunk", keywordId = 12190),
-    discovery(DiscoveryKind.Subgenre, "Post-apocalyptic", "post-apocalyptic future", "post apocalypse", keywordId = 4458),
-    discovery(DiscoveryKind.Subgenre, "Dystopia", "dystopia", "dystopian"),
-    discovery(DiscoveryKind.Subgenre, "Heist", "heist", "heists", keywordId = 10051),
-    discovery(DiscoveryKind.Subgenre, "Zombies", "zombie", "zombie"),
-    discovery(DiscoveryKind.Subgenre, "Haunted house", "haunted house"),
-    discovery(DiscoveryKind.Subgenre, "Found footage", "found footage"),
-    discovery(DiscoveryKind.Subgenre, "Slasher", "slasher"),
-    discovery(DiscoveryKind.Subgenre, "Vampires", "vampire", "vampire"),
-    discovery(DiscoveryKind.Mood, "Feel-good", "friendship", "feel good", televisionValue = "35|10751"),
-    discovery(DiscoveryKind.Mood, "Cozy mystery", "small town", "cosy mystery", televisionValue = "9648"),
-    discovery(DiscoveryKind.Language, "Korean", "ko"),
-    discovery(DiscoveryKind.Language, "Japanese", "ja"),
-    discovery(DiscoveryKind.Language, "French", "fr"),
-    discovery(DiscoveryKind.Language, "Spanish", "es"),
-    discovery(DiscoveryKind.Language, "Hindi", "hi"),
-    discovery(DiscoveryKind.Language, "English", "en"),
+    discovery(DiscoveryKind.Genre, "Comedy", "35", label = Res.string.tmdb_genre_comedy),
+    discovery(DiscoveryKind.Genre, "Romantic comedy", "35,10749", "romcom", "rom-com", televisionValue = "35", televisionKeywordId = seasonalKeywordIds.getValue("romance"), label = Res.string.search_discovery_romantic_comedy),
+    discovery(DiscoveryKind.Genre, "Dark comedy", "35", "black comedy", keywordId = 10123, label = Res.string.search_discovery_dark_comedy),
+    discovery(DiscoveryKind.Genre, "Sitcom", "", "sitcoms", televisionValue = "35", keywordId = 193171, label = Res.string.search_discovery_sitcom),
+    discovery(DiscoveryKind.Genre, "Drama", "18", label = Res.string.tmdb_genre_drama),
+    discovery(DiscoveryKind.Genre, "Action", "28", televisionValue = "10759", label = Res.string.tmdb_genre_action),
+    discovery(DiscoveryKind.Genre, "Adventure", "12", televisionValue = "10759", label = Res.string.tmdb_genre_adventure),
+    discovery(DiscoveryKind.Genre, "Animation", "16", label = Res.string.tmdb_genre_animation),
+    discovery(DiscoveryKind.Genre, "Documentary", "99", "documentaries", label = Res.string.tmdb_genre_documentary),
+    discovery(DiscoveryKind.Genre, "Crime", "80", label = Res.string.tmdb_genre_crime),
+    discovery(DiscoveryKind.Genre, "Family", "10751", label = Res.string.tmdb_genre_family),
+    discovery(DiscoveryKind.Genre, "Fantasy", "14", televisionValue = "10765", label = Res.string.tmdb_genre_fantasy),
+    discovery(DiscoveryKind.Genre, "Science fiction", "878", "sci-fi", "scifi", televisionValue = "10765", label = Res.string.tmdb_genre_science_fiction),
+    discovery(DiscoveryKind.Genre, "Horror", "27", televisionValue = "", label = Res.string.tmdb_genre_horror),
+    discovery(DiscoveryKind.Genre, "Thriller", "53", televisionValue = "", label = Res.string.tmdb_genre_thriller),
+    discovery(DiscoveryKind.Genre, "Romance", "10749", televisionValue = "", label = Res.string.tmdb_genre_romance),
+    discovery(DiscoveryKind.Genre, "Mystery", "9648", label = Res.string.tmdb_genre_mystery),
+    discovery(DiscoveryKind.Genre, "Western", "37", label = Res.string.tmdb_genre_western),
+    discovery(DiscoveryKind.Subgenre, "Time travel", "time travel", "time-travel", label = Res.string.search_discovery_time_travel),
+    discovery(DiscoveryKind.Subgenre, "Alien invasion", "alien invasion", "aliens", keywordId = 14909, label = Res.string.search_discovery_alien_invasion),
+    discovery(DiscoveryKind.Subgenre, "Space travel", "space travel", "outer space", label = Res.string.search_discovery_space_travel),
+    discovery(DiscoveryKind.Subgenre, "Cyberpunk", "cyberpunk", keywordId = 12190, label = Res.string.search_discovery_cyberpunk),
+    discovery(DiscoveryKind.Subgenre, "Post-apocalyptic", "post-apocalyptic future", "post apocalypse", keywordId = 4458, label = Res.string.search_discovery_post_apocalyptic),
+    discovery(DiscoveryKind.Subgenre, "Dystopia", "dystopia", "dystopian", label = Res.string.search_discovery_dystopia),
+    discovery(DiscoveryKind.Subgenre, "Heist", "heist", "heists", keywordId = 10051, label = Res.string.search_discovery_heist),
+    discovery(DiscoveryKind.Subgenre, "Zombies", "zombie", "zombie", label = Res.string.search_discovery_zombies),
+    discovery(DiscoveryKind.Subgenre, "Haunted house", "haunted house", label = Res.string.search_discovery_haunted_house),
+    discovery(DiscoveryKind.Subgenre, "Found footage", "found footage", label = Res.string.search_discovery_found_footage),
+    discovery(DiscoveryKind.Subgenre, "Slasher", "slasher", label = Res.string.search_discovery_slasher),
+    discovery(DiscoveryKind.Subgenre, "Vampires", "vampire", "vampire", label = Res.string.search_discovery_vampires),
+    discovery(DiscoveryKind.Mood, "Feel-good", "friendship", "feel good", televisionValue = "35|10751", label = Res.string.search_discovery_feel_good),
+    discovery(DiscoveryKind.Mood, "Cozy mystery", "small town", "cosy mystery", televisionValue = "9648", label = Res.string.search_discovery_cozy_mystery),
+    discovery(DiscoveryKind.Language, "Korean", "ko", label = Res.string.lang_korean),
+    discovery(DiscoveryKind.Language, "Japanese", "ja", label = Res.string.lang_japanese),
+    discovery(DiscoveryKind.Language, "French", "fr", label = Res.string.lang_french),
+    discovery(DiscoveryKind.Language, "Spanish", "es", label = Res.string.lang_spanish),
+    discovery(DiscoveryKind.Language, "Hindi", "hi", label = Res.string.lang_hindi),
+    discovery(DiscoveryKind.Language, "English", "en", label = Res.string.lang_english),
     discovery(DiscoveryKind.Studio, "Pixar", "3"),
     discovery(DiscoveryKind.Studio, "Disney", "2|6125", "walt disney"),
     discovery(DiscoveryKind.Recent, "New releases", "", "recent releases"),

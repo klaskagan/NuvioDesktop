@@ -1,5 +1,8 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
+import com.nuvio.app.core.i18n.localizedGenre
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -726,7 +729,7 @@ internal fun BoardTitleLogo(meta: MetaDetails, height: Dp, maxWidth: Dp, modifie
 internal fun BoardMetaLine(meta: MetaDetails, typeLabel: String?, modifier: Modifier = Modifier) {
     val parts = listOfNotNull(
         typeLabel,
-        meta.genres.take(3).joinToString(", ").takeIf { it.isNotBlank() },
+        meta.genres.take(3).map { localizedGenre(it) }.joinToString(", ").takeIf { it.isNotBlank() },
         desktopYearLabel(meta),
         desktopSeasonCountLabel(meta),
         formatRuntimeForDisplay(meta.runtime)?.takeIf { it.isNotBlank() },
@@ -916,7 +919,15 @@ private fun YourWayCell(action: DetailSecondaryAction, tileBounds: () -> Rect, m
         ) {
             Icon(action.icon, contentDescription = null, tint = RedesignColors.textPrimary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.height(4.dp))
-            Text(action.label, style = redesignText(12.sp, FontWeight.SemiBold), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            // Longer translations ("Смотреть вместе") step down to 10 sp before they are cut.
+            BasicText(
+                action.label,
+                style = redesignText(12.sp, FontWeight.SemiBold),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+            )
         }
         val popup = action.popup
         // Shuffle drops its popover once it is on (clicking it then stops shuffling).

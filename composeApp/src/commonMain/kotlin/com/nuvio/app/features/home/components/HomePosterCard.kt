@@ -100,7 +100,7 @@ fun HomePosterCard(
             },
             bottomLeftText = if (drawLandscapeTitle && (enhance || forceLandscapeTitle || rowStyle.isLandscapeSize || !posterCardStyle.hideLabelsEnabled)) item.name else null,
             bottomLeftDetail = if (banner) {
-                (listOf(localizedMediaTypeLabel(item.type)) + item.genres).filter { it.isNotBlank() }.joinToString(" · ")
+                (listOf(com.nuvio.app.core.i18n.typeSingularLabel(item.type)) + item.genres.map { com.nuvio.app.core.i18n.genreDisplayName(it) }).filter { it.isNotBlank() }.joinToString(" · ")
             } else null,
             logoTextFallback = enhance || forceLandscapeTitle || rowStyle.isLandscapeSize,
             artworkPending = enhance && artworkState.isLoading,

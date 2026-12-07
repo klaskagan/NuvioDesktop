@@ -1097,6 +1097,9 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
+    // A plain run renders the screenshot tests but captures nothing: verify/record are the
+    // Linux-only tasks below, so macOS (developers and CI) never compares against the references.
+    exclude("com/nuvio/app/screenshot/**")
     // Native player tests load the bridge from build/native (NativePlayerBridge.findLocalBuildLibrary).
     // Build it and its mpv runtime first, or a fresh checkout or CI runner fails them with "Missing native player resource".
     if (isMacHost) dependsOn(buildMacosPlayerBridge, prepareMacosPlayerRuntime)
@@ -1110,7 +1113,53 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "deskt
     )
 }
 
+// ---- Screenshot tests (Roborazzi, NUVIO-WORK-23) ----
+// References under src/desktopTest/screenshots are recorded on Linux and only verified on Linux:
+// macOS draws font anti-aliasing differently, so a Mac verify fails on every text pixel.
+// The tasks skip with a message on any other host. -Pnuvio.screenshots.host=macos pretends to be
+// another host (to check the skip). Nightly: scripts/tests/roborazzi-linux.sh,
+// scripts/server/nuvio-roborazzi-nightly.timer.
+val screenshotHostOs = providers.gradleProperty("nuvio.screenshots.host").orNull
+    ?: System.getProperty("os.name")
+val screenshotHostIsLinux = screenshotHostOs.contains("linux", ignoreCase = true)
+listOf(
+    "recordRoborazziDesktop" to "record",
+    "verifyRoborazziDesktop" to "verify",
+).forEach { (taskName, mode) ->
+    tasks.register<org.gradle.api.tasks.testing.Test>(taskName) {
+        group = "verification"
+        description = "Roborazzi: $mode the desktop screenshot references (Linux only)."
+        val desktopTest = tasks.named<org.gradle.api.tasks.testing.Test>("desktopTest").get()
+        testClassesDirs = desktopTest.testClassesDirs
+        classpath = desktopTest.classpath
+        include("com/nuvio/app/screenshot/**")
+        jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
+        systemProperty("roborazzi.test.$mode", "true")
+        systemProperty("nuvio.screenshots.host", screenshotHostOs)
+        // A verify run always compares, even when nothing in the classpath changed.
+        outputs.upToDateWhen { false }
+        timeout.set(Duration.ofMinutes(20))
+        val hostOs = screenshotHostOs
+        val isLinux = screenshotHostIsLinux
+        onlyIf("screenshot references are Linux-only") {
+            if (!isLinux) {
+                it.logger.lifecycle(
+                    "SKIPPED $taskName: screenshot references are recorded and verified on Linux only " +
+                        "(this host: $hostOs; macOS font anti-aliasing differs). Run scripts/tests/roborazzi-linux.sh on the Linux server.",
+                )
+            }
+            isLinux
+        }
+    }
+}
+
 kotlin {
+    compilerOptions {
+        // expect/actual classes are Beta (KT-61573); this is the documented opt-in that silences the
+        // per-declaration warning (about 190 of them) without changing compiled code.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     android {
         namespace = "com.nuvio.app"
         compileSdk {
@@ -1335,6 +1384,12 @@ kotlin {
         val desktopTest by getting {
             dependencies {
                 implementation(compose.desktop.uiTestJUnit4)
+                // Roborazzi screenshot tests (com.nuvio.app.screenshot, NUVIO-WORK-23), Linux-only verify.
+                // It declares Compose 1.10.3 and a macOS-arm64 Skiko runtime: Gradle upgrades the
+                // Compose libraries to ours, and the exclude keeps the macOS native jar off Linux.
+                implementation("io.github.takahirom.roborazzi:roborazzi-compose-desktop:1.81.0") {
+                    exclude(group = "org.jetbrains.compose.desktop")
+                }
             }
         }
         commonTest.dependencies {
@@ -1365,7 +1420,10 @@ compose.desktop {
         // details/movie/<id>, a nuvio:// link). Unset for packaged builds.
         val devStart = (providers.gradleProperty("nuvio.desktop.start").orNull
             ?: System.getenv("NUVIO_DEV_START"))?.trim()?.takeIf { it.isNotEmpty() }
+        // Opens a development run in one app language (ru, lt, en) without saving it. Unset for packaged builds.
+        val devLanguage = providers.gradleProperty("nuvio.desktop.language").orNull?.trim()?.takeIf { it.isNotEmpty() }
         jvmArgs += listOfNotNull(
+            devLanguage?.let { "-Dnuvio.desktop.language=$it" },
             devName?.let { "-Xdock:name=Nuvio · $it" },
             devName?.let { "-Dapple.awt.application.name=Nuvio · $it" },
             devName?.let { "-Dnuvio.desktop.devName=$it" },

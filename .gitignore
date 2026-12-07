@@ -47,6 +47,11 @@ scripts/*
 !scripts/create-quality-test-fixtures.sh
 !scripts/tv-handoff/
 !scripts/tv-handoff/**
+# Roborazzi Linux verify (NUVIO-WORK-23) and its server units.
+!scripts/tests/
+!scripts/tests/roborazzi-linux.sh
+!scripts/server/
+!scripts/server/**
 scripts/tv-handoff/**/__pycache__/
 scripts/tv-handoff/**/*.py[cod]
 scripts/tv-handoff/**/.venv/

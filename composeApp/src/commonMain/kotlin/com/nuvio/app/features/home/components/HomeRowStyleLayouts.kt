@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.i18n.genreDisplayName
+import com.nuvio.app.core.i18n.typeSingularLabel
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -411,17 +413,12 @@ private fun BoxScope.LogoOverlay(logo: String?, hovered: Boolean) {
 
 private val MetaInk = RedesignColors.textMuted
 
-private fun mediaTypeLabel(type: String): String = when (type.lowercase()) {
-    "movie" -> "Movie"
-    "series", "tv", "show" -> "Series"
-    else -> type.replaceFirstChar { it.uppercase() }
-}
 
 /** "Movie · 2026 · ★ 8.4", or with the first genre after the year. */
 internal fun titleMetaLine(item: MetaPreview, withGenre: Boolean): String = listOfNotNull(
-    mediaTypeLabel(item.type).takeIf { it.isNotBlank() },
+    typeSingularLabel(item.type).takeIf { it.isNotBlank() },
     item.releaseInfo?.takeIf { it.isNotBlank() }?.take(4),
-    item.genres.firstOrNull()?.takeIf { withGenre },
+    item.genres.firstOrNull()?.takeIf { withGenre }?.let(::genreDisplayName),
     displayRatingText(item.imdbRating)?.let { "★ $it" },
 ).joinToString(" · ")
 

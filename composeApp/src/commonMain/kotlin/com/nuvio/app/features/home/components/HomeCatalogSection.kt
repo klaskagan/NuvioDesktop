@@ -70,7 +70,7 @@ fun HomeCatalogRowSection(
                 null -> Res.string.calendar_empty
             }),
             actionLabel = if (calendar.problem == CalendarProblem.NETWORK) stringResource(Res.string.action_retry) else null,
-            onActionClick = if (calendar.problem == CalendarProblem.NETWORK) ({ scope.launch { TraktCalendarRepository.load(force = true) }; Unit }) else null,
+            onActionClick = if (calendar.problem == CalendarProblem.NETWORK) ({ scope.launch { TraktCalendarRepository.load(force = true) } }) else null,
         )
     }
     // What this row can fill, for the Row style picker (calendar rows keep their own look).
