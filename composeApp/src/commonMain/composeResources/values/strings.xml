@@ -3317,6 +3317,9 @@
     <string name="football_lineups_original_lineups_are_not_available">Original lineups are not available.</string>
     <string name="football_lineups_retry">Retry</string>
     <string name="football_lineups_original_bench">Original bench</string>
+    <string name="football_lineups_team_coach">%1$s · Coach: %2$s</string>
+    <string name="settings_content_discovery_go3_description">Sports catalogues and local Go3 sign-in</string>
+    <string name="plugins_scraper_settings_title">%1$s settings</string>
     <string name="football_lineups_football_lineups">Football Lineups</string>
     <string name="football_lineups_pitchapi_key_description">PitchAPI free key · get a key at pitchapi.dev · stored on this device only</string>
     <string name="football_lineups_api_key">API key</string>
@@ -3455,6 +3458,23 @@
     <string name="search_chip_language">Original language: %1$s</string>
     <string name="search_chip_studio">Studio: %1$s</string>
     <string name="search_chip_new">New releases</string>
+    <string name="search_discovery_romantic_comedy">Romantic comedy</string>
+    <string name="search_discovery_dark_comedy">Dark comedy</string>
+    <string name="search_discovery_sitcom">Sitcom</string>
+    <string name="search_discovery_time_travel">Time travel</string>
+    <string name="search_discovery_alien_invasion">Alien invasion</string>
+    <string name="search_discovery_space_travel">Space travel</string>
+    <string name="search_discovery_cyberpunk">Cyberpunk</string>
+    <string name="search_discovery_post_apocalyptic">Post-apocalyptic</string>
+    <string name="search_discovery_dystopia">Dystopia</string>
+    <string name="search_discovery_heist">Heist</string>
+    <string name="search_discovery_zombies">Zombies</string>
+    <string name="search_discovery_haunted_house">Haunted house</string>
+    <string name="search_discovery_found_footage">Found footage</string>
+    <string name="search_discovery_slasher">Slasher</string>
+    <string name="search_discovery_vampires">Vampires</string>
+    <string name="search_discovery_feel_good">Feel-good</string>
+    <string name="search_discovery_cozy_mystery">Cozy mystery</string>
     <string name="settings_controller_navigation">Controller and arrow-key navigation</string>
     <string name="settings_controller_navigation_description">Use a gamepad or arrow keys to move between items.</string>
     <!-- Library desktop redesign -->

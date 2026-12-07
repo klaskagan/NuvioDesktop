@@ -158,7 +158,7 @@ internal fun FootballLineupsPanel(modifier: Modifier, close: () -> Unit, session
     Column(Modifier.align(Alignment.TopEnd).width(440.dp).fillMaxHeight().padding(top = 280.dp, start = 12.dp, end = 12.dp)
         .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             teams.forEach { side ->
-                Text("${side.name} · Coach: ${side.coach}")
+                Text(stringResource(Res.string.football_lineups_team_coach, side.name, side.coach))
                 Text(originalBenchText, style = MaterialTheme.typography.titleMedium)
                 side.bench.forEach { Text("${it.number}  ${it.name}") }
             }

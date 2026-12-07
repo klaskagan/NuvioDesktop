@@ -89,6 +89,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_remove_anyway
 import nuvio.composeapp.generated.resources.compose_tracking_list_picker_loading
 import nuvio.composeapp.generated.resources.detail_board_library
+import com.nuvio.app.features.library.localizedLibrarySectionTitle
 import nuvio.composeapp.generated.resources.detail_board_lists_create
 import nuvio.composeapp.generated.resources.detail_board_lists_empty
 import nuvio.composeapp.generated.resources.detail_board_lists_footer
@@ -319,7 +320,7 @@ private fun ListRow(tab: TrackingLibraryTab, checked: Boolean, pending: Boolean,
     ) {
         Column(Modifier.weight(1f)) {
             // Nuvio's own list already sits under "Nuvio", so it reads just "Library".
-            val title = if (tab.providerId == null) stringResource(Res.string.detail_board_library) else tab.title
+            val title = if (tab.providerId == null) stringResource(Res.string.detail_board_library) else localizedLibrarySectionTitle(tab.key, tab.title)
             Text(title, style = redesignText(14.sp, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             tab.description?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = redesignText(12.sp, color = RedesignColors.textMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)

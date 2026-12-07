@@ -441,12 +441,17 @@ internal fun SearchDiscoveryChips(
     }
 }
 
+/** A genre, subgenre, mood or language in the app language; services, studios and decades keep their name. */
+@Composable
+private fun discoveryName(suggestion: SearchDiscovery): String =
+    suggestion.labelRes?.let { stringResource(it) } ?: suggestion.name
+
 @Composable
 internal fun discoveryChipLabel(suggestion: SearchDiscovery): String = when (suggestion.kind) {
-    DiscoveryKind.Provider, DiscoveryKind.Genre, DiscoveryKind.Subgenre, DiscoveryKind.Network -> suggestion.name
-    DiscoveryKind.Mood -> stringResource(Res.string.search_chip_mood, suggestion.name)
+    DiscoveryKind.Provider, DiscoveryKind.Genre, DiscoveryKind.Subgenre, DiscoveryKind.Network -> discoveryName(suggestion)
+    DiscoveryKind.Mood -> stringResource(Res.string.search_chip_mood, discoveryName(suggestion))
     DiscoveryKind.Decade -> stringResource(Res.string.search_chip_decade, suggestion.name)
-    DiscoveryKind.Language -> stringResource(Res.string.search_chip_language, suggestion.name)
+    DiscoveryKind.Language -> stringResource(Res.string.search_chip_language, discoveryName(suggestion))
     DiscoveryKind.Studio -> stringResource(Res.string.search_chip_studio, suggestion.name)
     DiscoveryKind.Recent -> stringResource(Res.string.search_chip_new)
 }

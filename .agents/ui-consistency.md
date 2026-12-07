@@ -605,9 +605,17 @@ plurals that are wrong in both languages.
   the fork's `values-ru/strings_nuvio_*.xml` files, never upstream's
   `values-ru/strings.xml`. Lithuanian mirrors the English file split in `values-lt/`.
   `check-locales.py` counts a key as translated when it exists, so an upstream Russian
-  string that is still English (`details_runtime_*` was "%1$dh %2$dm") passes it. Since that
-  file is not edited, add a fork key the code uses instead (`runtime_*`, guarded by
-  `RuntimeFormatLocaleTest`). Codes stay Latin in every language: "S1 E2", "E1", "SP".
+  string that is still English (`details_runtime_*` was "%1$dh %2$dm") passes it. When the
+  fix changes the format (not only the words), add a fork key the code uses instead
+  (`runtime_*`, guarded by `RuntimeFormatLocaleTest`). Codes stay Latin in every language:
+  "S1 E2", "E1", "SP". A small in-place fix of a wrong upstream Russian value is fine.
+  Adding keys there is not.
+  The Dec 2026 audit fixed "  or  ", "Home", "Manifest", "GB" and short month names that were
+  still English or mixed in that file.
+- Word lists in Kotlin data tables are visible text too: Search's genre, mood and language
+  chips showed "Science fiction" or "Time travel" in every language until they got
+  `SearchDiscovery.labelRes` (`SearchDiscoveryTest.wordChipsAreLocalizedAndNamesAreNot`). Brand,
+  studio and service names keep their `name`.
 - A setting that changes how metadata is built (TMDB language, its on switch, the "Use TMDB for"
   groups) calls `MetaDetailsRepository.invalidateCachedMeta()`, never only saves: Details kept
   its English copy until a restart (`DesktopServicesPagesTest.tmdbLanguageAndGroupChangesDropCachedDetails`).

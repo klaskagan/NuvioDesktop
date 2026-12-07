@@ -185,7 +185,7 @@
     <string name="settings_overview_enrichment_on">Papildymas įjungtas</string>
     <string name="settings_overview_off">Išj.</string>
     <string name="settings_overview_skip_ask">Klausti</string>
-    <string name="settings_overview_skip_auto">Auto</string>
+    <string name="settings_overview_skip_auto">Automatiškai</string>
     <string name="settings_appearance_theme_section">Tema</string>
     <string name="settings_appearance_app_section">Programa</string>
     <string name="settings_appearance_pure_black">Grynai juoda</string>

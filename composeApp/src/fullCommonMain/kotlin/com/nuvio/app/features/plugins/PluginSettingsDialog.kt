@@ -3,6 +3,7 @@ package com.nuvio.app.features.plugins
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_save
+import nuvio.composeapp.generated.resources.plugins_scraper_settings_title
 import nuvio.composeapp.generated.resources.plugins_select_option
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.*
@@ -46,7 +47,7 @@ fun PluginSettingsDialog(
 
     DialogSurface(
         onDismissRequest = onDismiss,
-        title = "$scraperName Settings",
+        title = stringResource(Res.string.plugins_scraper_settings_title, scraperName),
     ) {
         Column(
             modifier = Modifier

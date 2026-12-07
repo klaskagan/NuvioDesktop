@@ -21,6 +21,7 @@ import nuvio.composeapp.generated.resources.settings_content_discovery_section_s
 import nuvio.composeapp.generated.resources.settings_content_discovery_recent_searches
 import nuvio.composeapp.generated.resources.settings_content_discovery_recent_searches_description
 import nuvio.composeapp.generated.resources.settings_content_discovery_hide_unplayable
+import nuvio.composeapp.generated.resources.settings_content_discovery_go3_description
 import nuvio.composeapp.generated.resources.settings_content_discovery_hide_unplayable_description
 import org.jetbrains.compose.resources.stringResource
 
@@ -93,7 +94,7 @@ internal fun LazyListScope.contentDiscoveryContent(
                     onClick = onMediaServersClick,
                 )
                 if (com.nuvio.app.features.go3.Go3Catalog.loader != null) {
-                    SettingsNavigationRow(title="Go3",description="Sports catalogues and local Go3 sign-in",isTablet=isTablet,onClick=onGo3Click)
+                    SettingsNavigationRow(title="Go3",description=stringResource(Res.string.settings_content_discovery_go3_description),isTablet=isTablet,onClick=onGo3Click)
                 }
                 if (showPluginsEntry) {
                     SettingsNavigationRow(

@@ -9,6 +9,25 @@ import kotlin.test.assertTrue
 class SearchDiscoveryTest {
     private val today = LocalDate.parse("2026-11-20")
 
+    /** Genre, mood and language chips are words, so they carry a string resource (they showed English in ru/lt). */
+    @Test
+    fun wordChipsAreLocalizedAndNamesAreNot() {
+        val words = listOf(
+            "comedy", "romantic comedy", "dark comedy", "sitcom", "drama", "action", "adventure", "animation",
+            "documentary", "crime", "family", "fantasy", "science fiction", "horror", "thriller", "romance",
+            "mystery", "western", "time travel", "alien invasion", "space travel", "cyberpunk", "post-apocalyptic",
+            "dystopia", "heist", "zombies", "haunted house", "found footage", "slasher", "vampires", "feel-good",
+            "cozy mystery", "korean", "japanese", "french", "spanish", "hindi", "english",
+        )
+        words.forEach { query ->
+            val match = searchDiscoverySuggestions(query).first { it.name.equals(query, ignoreCase = true) }
+            assertTrue(match.labelRes != null, query)
+        }
+        listOf("netflix", "pixar", "90s").forEach { query ->
+            assertTrue(searchDiscoverySuggestions(query).all { it.labelRes == null }, query)
+        }
+    }
+
     @Test
     fun recognizesPrefixesAndPreservesAmbiguity() {
         val expected = mapOf(
