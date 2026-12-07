@@ -7,6 +7,7 @@ import androidx.compose.ui.test.*
 import com.nuvio.app.AppEnvironment
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.settings.metaScreenSettingsContent
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -14,6 +15,9 @@ import kotlin.test.assertEquals
 class TrailerPlayerSettingsUiTest {
     @Test fun actualSettingsChipsPersistBothChoicesAndShowDefaultSelection() = runDesktopComposeUiTest(width = 1000, height = 900) {
         check(System.getProperty("nuvio.test.isolatedHome") == "true")
+        // The YouTube/Native chips exist only where the YouTube embed does (macOS). On Linux and
+        // Windows the page has no trailer player choice, so there is nothing to check.
+        assumeTrue("YouTube trailer embed is macOS only", YouTubeEmbed.supported)
         MetaScreenSettingsRepository.resetToDefaults()
         setContent {
             AppEnvironment {

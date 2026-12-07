@@ -1109,6 +1109,9 @@ failed and 5 classes were halted, all passed again without D-Bus, and the UI job
 11 classes in 30 minutes). `desktop-ui-tests.init.gradle` therefore gives test JVMs no D-Bus on
 Linux when neither `XDG_CURRENT_DESKTOP` nor `WAYLAND_DISPLAY` is set; a Linux desktop session keeps
 its bus, macOS and CI are not affected. Override with `-Pnuvio.tests.dbus=on|off`.
+A test of a macOS-only control skips elsewhere with `assumeTrue` on the same flag the app checks:
+the YouTube/Native trailer chips exist only when `YouTubeEmbed.supported` (macOS), and
+`TrailerPlayerSettingsUiTest` failed on the server looking for "YouTube" (NUVIO-BUG-56).
 
 Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
 - The app's own update check is off under the isolation flag (`AppUpdaterPlatform.isSupported`
@@ -1116,9 +1119,13 @@ Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
   and moved every page down 68 dp, so layout asserts depended on the network
   (`Go3IntegrationTest`'s backdrop height).
 - `runDesktopComposeUiTest(testTimeout = …)` doesn't lift the 60 s limit: its outer `runTest`
-  uses kotlinx-coroutines-test's default. A long full-app flow sets
-  `kotlinx.coroutines.test.default_timeout` in its class's companion `init` (each class has its
-  own JVM). Reference: `ConfiguredCollectionNavigationTest`.
+  uses kotlinx-coroutines-test's default, read once per JVM from
+  `kotlinx.coroutines.test.default_timeout`. `desktop-ui-tests.init.gradle` sets it for every test
+  JVM to 6 minutes (`-Pnuvio.uiTests.testTimeoutMin=N`), under the 10-minute class watchdog. Don't
+  set it per class (a companion `init` lowers it again). Full-app flows draw every frame in
+  software and took 40-320 s on the Linux server and a busy Mac, while Compose's own cold start is
+  about 1 s (first test 1.3 s, later 30 ms): 13 classes failed at 1 minute (NUVIO-BUG-56,
+  2026-12-07). Check: `RunTestTimeoutTest`.
 - Write new desktop UI tests with `androidx.compose.ui.test.v2.runDesktopComposeUiTest`, not the
   deprecated v1 `androidx.compose.ui.test.runDesktopComposeUiTest`. v1 runs composition and
   effects on an `UnconfinedTestDispatcher`, so a `LaunchedEffect` starts or resumes inline,

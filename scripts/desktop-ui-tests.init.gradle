@@ -8,6 +8,8 @@
 // Homes are wiped at the start of each run: composeApp/build/tmp/desktopTest/isolated-homes.
 // A class still running after -Pnuvio.uiTests.classTimeoutMin minutes (default 10, 0 = off)
 // prints its thread stacks and fails, instead of hanging the run.
+// Each runTest (every runDesktopComposeUiTest) may take -Pnuvio.uiTests.testTimeoutMin minutes
+// (default 6) instead of kotlinx-coroutines-test's 1-minute default.
 // On Linux without a desktop session, test JVMs get no D-Bus (-Pnuvio.tests.dbus=auto|on|off).
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.testing.Test
@@ -31,6 +33,16 @@ allprojects { p ->
             '--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED',
             '--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED'
         systemProperty 'nuvio.test.classTimeoutMin', (p.findProperty('nuvio.uiTests.classTimeoutMin') ?: '10').toString()
+        // runDesktopComposeUiTest's outer runTest ignores its testTimeout argument and stops at
+        // kotlinx-coroutines-test's default, 1 minute, read once per JVM from this property. A full-app
+        // flow draws every frame in software and took 40-320 s on the Linux server and a busy Mac
+        // (NUVIO-BUG-56), while Compose's own cold start is about 1 s, so the limit, not a warm-up, is
+        // the fix. Keep it under the class watchdog above, which stays the backstop for real hangs.
+        String testTimeoutMin = (p.findProperty('nuvio.uiTests.testTimeoutMin') ?: '6').toString()
+        if (!testTimeoutMin.isInteger() || testTimeoutMin.toInteger() < 1) {
+            throw new GradleException("nuvio.uiTests.testTimeoutMin must be a whole number of minutes, not '$testTimeoutMin'")
+        }
+        systemProperty 'kotlinx.coroutines.test.default_timeout', "${testTimeoutMin}m"
         forkEvery = 1
         maxParallelForks = (p.findProperty('nuvio.uiTests.forks') ?: '3').toString().toInteger()
         // Linux without a desktop session (the headless build server): xdg-desktop-portal never
