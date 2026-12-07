@@ -493,6 +493,18 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   English in every language: 29 such labels (opening steps, subtitle style, audio, TV handoff, Hide)
   were found on 5 Dec 2026. To check, list `state.*Label || "` fields in `controls.js` that
   `NativePlayerController` never writes.
+- **Player CSS colours come from tokens** (NUVIO-BUG-31, 7 Dec 2026). `--theme-*` follow the app
+  theme (`controls.js` overwrites them from `state.theme*Color`), so use them only for what should
+  change with the theme. Fixed redesign colours are the `--rd-*` tokens in `:root` (named after
+  `RedesignColors` where the value is the same: `--rd-fill`, `--rd-hairline`, `--rd-light`,
+  `--rd-frost`, …). Reuse one instead of writing `rgba(255, 255, 255, …)`; add a token only for
+  a colour that repeats. Don't move a literal onto a `--theme-*` token because its default
+  matches: that makes it themed.
+- **Old player CSS is a base layer, not dead code** (NUVIO-BUG-32). The redesign overrides only
+  some properties of the old rules, so delete a rule only when no markup can match it, or a
+  declaration only when a later rule with the same selectors sets the same property. A test that
+  reads `controls.css` must read the rule that wins (the last one), not the first: the opening
+  fade test read an overridden 180 ms value while 400 ms applied (NUVIO-BUG-57).
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
   because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
 - **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
