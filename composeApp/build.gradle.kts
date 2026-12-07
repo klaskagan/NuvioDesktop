@@ -1097,6 +1097,10 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
+    // NUVIO-WORK-23 spike: -Proborazzi.test.record=true / verify=true / compare=true reach Roborazzi.
+    listOf("roborazzi.test.record", "roborazzi.test.verify", "roborazzi.test.compare").forEach { key ->
+        providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
+    }
     // Native player tests load the bridge from build/native (NativePlayerBridge.findLocalBuildLibrary).
     // Build it and its mpv runtime first, or a fresh checkout or CI runner fails them with "Missing native player resource".
     if (isMacHost) dependsOn(buildMacosPlayerBridge, prepareMacosPlayerRuntime)
@@ -1335,6 +1339,12 @@ kotlin {
         val desktopTest by getting {
             dependencies {
                 implementation(compose.desktop.uiTestJUnit4)
+                // NUVIO-WORK-23 spike: Roborazzi screenshot record/verify (RoborazziSpikeTest).
+                // It declares Compose 1.10.3 and a macOS-arm64 Skiko runtime: Gradle upgrades the
+                // Compose libraries to ours, and the exclude keeps the macOS native jar off Linux.
+                implementation("io.github.takahirom.roborazzi:roborazzi-compose-desktop:1.81.0") {
+                    exclude(group = "org.jetbrains.compose.desktop")
+                }
             }
         }
         commonTest.dependencies {
