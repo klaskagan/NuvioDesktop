@@ -1365,7 +1365,10 @@ compose.desktop {
         // details/movie/<id>, a nuvio:// link). Unset for packaged builds.
         val devStart = (providers.gradleProperty("nuvio.desktop.start").orNull
             ?: System.getenv("NUVIO_DEV_START"))?.trim()?.takeIf { it.isNotEmpty() }
+        // Opens a development run in one app language (ru, lt, en) without saving it. Unset for packaged builds.
+        val devLanguage = providers.gradleProperty("nuvio.desktop.language").orNull?.trim()?.takeIf { it.isNotEmpty() }
         jvmArgs += listOfNotNull(
+            devLanguage?.let { "-Dnuvio.desktop.language=$it" },
             devName?.let { "-Xdock:name=Nuvio · $it" },
             devName?.let { "-Dapple.awt.application.name=Nuvio · $it" },
             devName?.let { "-Dnuvio.desktop.devName=$it" },

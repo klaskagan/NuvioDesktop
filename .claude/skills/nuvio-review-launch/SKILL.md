@@ -36,6 +36,8 @@ launch" in the handoff.
     a tab name (`favorites`, `library`, `calendar`, `downloads`)
     or any `nuvio://` link. `DevStartScreen.kt` (`features/palette`) has the full list. Leave it
     out only when the change is on Home's For you tab.
+  - For a translation check add `-Pnuvio.desktop.language=ru` (or `lt`): the run shows that
+    language without saving it, so the user's own language setting stays as it is.
 
 ## 2. Stop only your own previous app
 

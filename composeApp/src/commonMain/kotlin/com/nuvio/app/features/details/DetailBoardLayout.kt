@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.rounded.MoreHoriz
 import com.nuvio.app.features.details.components.BoardMenuAction
 import com.nuvio.app.features.details.components.BoardMenuPanel
@@ -118,6 +120,7 @@ import nuvio.composeapp.generated.resources.detail_board_trailer
 import nuvio.composeapp.generated.resources.detail_board_watched
 import nuvio.composeapp.generated.resources.media_movie
 import nuvio.composeapp.generated.resources.media_series
+import nuvio.composeapp.generated.resources.media_series_single
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.shuffle_stop
 import nuvio.composeapp.generated.resources.detail_board_shuffle_on
@@ -512,7 +515,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
             BoardTitleLogo(meta, height = 104.dp, maxWidth = 440.dp)
             Spacer(Modifier.height(14.dp))
             Column(Modifier.widthIn(max = BoardTitleTextMaxWidth)) {
-            BoardMetaLine(meta, stringResource(if (isSeries) Res.string.media_series else Res.string.media_movie))
+            BoardMetaLine(meta, stringResource(if (isSeries) Res.string.media_series_single else Res.string.media_movie))
             BoardRatings(meta, args.isMdbListActive, board.showOverallRatings)
             val creatorRole = stringResource(Res.string.person_role_creator)
             val directorRole = stringResource(Res.string.person_role_director)
@@ -544,8 +547,24 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
             val listsState = remember(meta.id) { MutableTransitionState(false) }
             var libraryBounds by remember(meta.id) { mutableStateOf(Rect.Zero) }
             var moreBounds by remember(meta.id) { mutableStateOf(Rect.Zero) }
+            // Longer labels (Russian, Lithuanian) can make the labelled row wider than the title column,
+            // which cut Rate to "Оц" and pushed ⋯ out of reach. Then the pills show their icons only,
+            // the same compact state an open Rate strip uses, until the labelled row fits again.
+            var labelledRowWidth by remember { mutableStateOf(0) }
+            var rowTight by remember { mutableStateOf(false) }
+            val compactPills = rateOpen || rowTight
             Box {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+                        if (!compactPills) labelledRowWidth = placeable.width
+                        val fits = labelledRowWidth <= constraints.maxWidth
+                        if (rowTight == fits && (!rowTight || labelledRowWidth > 0)) rowTight = !fits
+                        layout(placeable.width.coerceAtMost(constraints.maxWidth), placeable.height) { placeable.place(0, 0) }
+                    },
+                ) {
                     BoardPlayButton(
                         label = args.playButtonLabel,
                         enabled = args.isPrimaryPlayEnabled,
@@ -560,7 +579,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                         active = args.isSaved,
                         onClick = args.onSaveClick,
                         onLongClick = if (args.listsPopup != null) ({ listsState.targetState = true }) else args.onSaveLongClick,
-                        iconOnly = rateOpen,
+                        iconOnly = compactPills,
                         modifier = Modifier.testTag("detail_board_library").onGloballyPositioned { libraryBounds = it.boundsInWindow() },
                     )
                     BoardActionPill(
@@ -568,7 +587,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                         icon = if (args.isWatched) Icons.Rounded.Check else Icons.Rounded.CheckCircleOutline,
                         active = args.isWatched,
                         onClick = args.onWatchedClick,
-                        iconOnly = rateOpen,
+                        iconOnly = compactPills,
                         modifier = Modifier.testTag("detail_board_watched"),
                     )
                     val trailer = remember(meta.trailers) { rankDesktopHeroTrailers(meta.trailers).firstOrNull() ?: meta.trailers.firstOrNull() }
@@ -577,7 +596,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                             label = stringResource(Res.string.detail_board_trailer),
                             icon = Icons.Rounded.Movie,
                             onClick = { args.onTrailerClick(trailer) },
-                            iconOnly = rateOpen,
+                            iconOnly = compactPills,
                             modifier = Modifier.testTag("detail_board_trailer"),
                         )
                     }

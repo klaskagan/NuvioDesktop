@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -105,7 +108,7 @@ internal fun OverviewChip(text: String, ok: Boolean = false, modifier: Modifier 
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = redesignText(11.5.sp, FontWeight.SemiBold, if (ok) StatusMint else RedesignColors.textSecondary), maxLines = 1)
+        Text(text, style = redesignText(11.5.sp, FontWeight.SemiBold, if (ok) StatusMint else RedesignColors.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -158,19 +161,23 @@ internal fun OverviewCardBody(spec: OverviewCardSpec, openLabel: String) {
             modifier = Modifier.padding(end = 64.dp),
         )
         val choice = spec.control as? OverviewControl.Choice
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(spec.label, style = redesignText(15.sp, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (spec.sub != null) {
-                    Text(spec.sub, style = redesignText(12.5.sp, color = RedesignColors.textMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+        LabelBesideControl(
+            label = {
+                Column {
+                    Text(spec.label, style = redesignText(15.sp, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (spec.sub != null) {
+                        Text(spec.sub, style = redesignText(12.5.sp, color = RedesignColors.textMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                    }
                 }
-            }
-            when {
-                choice != null -> Unit
-                spec.control != null -> OverviewControlView(spec.control, "${tag}_control")
-                else -> OverviewOpenLink(openLabel, spec.onOpen, "${tag}_open")
-            }
-        }
+            },
+            control = when {
+                choice != null -> null
+                spec.control != null -> ({ OverviewControlView(spec.control, "${tag}_control") })
+                else -> ({ OverviewOpenLink(openLabel, spec.onOpen, "${tag}_open") })
+            },
+            gap = 12.dp,
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (choice != null) OverviewControlView(choice, "${tag}_control", fill = true)
     }
 }
@@ -225,16 +232,14 @@ internal fun OverviewTileRowView(row: OverviewTileRow, tag: String) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(OverviewLine))
         val choice = row.control as? OverviewControl.Choice
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                row.label,
-                style = redesignText(13.5.sp, color = RedesignColors.textSecondary),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 10.dp),
-            )
-            if (choice == null) OverviewControlView(row.control, tag)
-        }
+        LabelBesideControl(
+            label = {
+                Text(row.label, style = redesignText(13.5.sp, color = RedesignColors.textSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            },
+            control = if (choice == null) ({ OverviewControlView(row.control, tag) }) else null,
+            gap = 10.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp),
+        )
         if (choice != null) Box(Modifier.padding(bottom = 8.dp)) { OverviewControlView(choice, tag, fill = true) }
     }
 }
@@ -260,8 +265,50 @@ internal fun OverviewServiceRowView(row: OverviewServiceRow, tag: String) {
             ) {
                 Text(row.name.take(1), style = redesignText(12.sp, FontWeight.ExtraBold, Color.White))
             }
-            Text(row.name, style = redesignText(14.sp, FontWeight.Medium), maxLines = 1, modifier = Modifier.weight(1f))
-            OverviewChip(row.status, ok = row.connected)
+            Text(row.name, style = redesignText(14.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // A long status ("Синхронизировано 07.12.2026, 19:04") took the whole row and hid the name.
+            OverviewChip(row.status, ok = row.connected, modifier = Modifier.weight(1f, fill = false))
+        }
+    }
+}
+
+/**
+ * A label with its control at the end of the same line, or under it when the label's longest word
+ * would not fit beside the control. A Russian label ("Предпочитаемый") next to a wide menu broke
+ * mid-word ("Предпочи / таемый"). The control then sits under the label, at the end.
+ */
+@Composable
+private fun LabelBesideControl(
+    label: @Composable () -> Unit,
+    control: (@Composable () -> Unit)?,
+    gap: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Layout(
+        contents = listOf(label, control ?: {}),
+        modifier = modifier,
+    ) { (labelMeasurables, controlMeasurables), constraints ->
+        val maxWidth = constraints.maxWidth
+        val gapPx = gap.roundToPx()
+        val controlPlaceables = controlMeasurables.map { it.measure(Constraints(maxWidth = maxWidth)) }
+        val controlWidth = controlPlaceables.maxOfOrNull { it.width } ?: 0
+        val controlHeight = controlPlaceables.maxOfOrNull { it.height } ?: 0
+        val besideWidth = (maxWidth - controlWidth - if (controlWidth > 0) gapPx else 0).coerceAtLeast(0)
+        val longestWord = labelMeasurables.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
+        val stacked = controlWidth > 0 && longestWord > besideWidth
+        val labelWidth = if (stacked) maxWidth else besideWidth
+        val labelPlaceables = labelMeasurables.map { it.measure(Constraints(maxWidth = labelWidth)) }
+        val labelHeight = labelPlaceables.maxOfOrNull { it.height } ?: 0
+        val height = if (stacked) labelHeight + gapPx / 2 + controlHeight else maxOf(labelHeight, controlHeight)
+        val layoutHeight = height.coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(maxWidth, layoutHeight) {
+            if (stacked) {
+                labelPlaceables.forEach { it.place(0, 0) }
+                controlPlaceables.forEach { it.place(maxWidth - it.width, labelHeight + gapPx / 2) }
+            } else {
+                labelPlaceables.forEach { it.place(0, (layoutHeight - it.height) / 2) }
+                controlPlaceables.forEach { it.place(maxWidth - it.width, (layoutHeight - it.height) / 2) }
+            }
         }
     }
 }

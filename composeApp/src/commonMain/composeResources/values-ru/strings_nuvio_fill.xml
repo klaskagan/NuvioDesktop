@@ -304,7 +304,7 @@
     <string name="detail_board_expand_trailer">Развернуть трейлер</string>
     <string name="detail_board_collapse_trailer">Свернуть трейлер</string>
     <string name="detail_board_on_tv">На ТВ</string>
-    <string name="detail_board_watch_party">Совместный просмотр</string>
+    <string name="detail_board_watch_party">Вместе</string>
     <string name="detail_board_download">Скачать</string>
     <string name="detail_board_episodes_row">Строка</string>
     <string name="detail_board_episodes_list">Список</string>
@@ -1264,4 +1264,5 @@
     <string name="palette_action_exit_full_screen">Выйти из полноэкранного режима</string>
     <string name="downloads_downloading_count">Загружается: %1$d</string>
     <string name="window_menu_command_palette">Палитра команд…</string>
+    <string name="media_series_single">Сериал</string>
 </resources>

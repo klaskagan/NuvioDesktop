@@ -1219,7 +1219,7 @@
     <string name="detail_board_expand_trailer">Išskleisti anonsą</string>
     <string name="detail_board_collapse_trailer">Suskleisti anonsą</string>
     <string name="detail_board_on_tv">Televizoriuje</string>
-    <string name="detail_board_watch_party">Bendra peržiūra</string>
+    <string name="detail_board_watch_party">Kartu</string>
     <string name="detail_board_download">Atsisiųsti</string>
     <string name="detail_board_episodes_row">Eilutė</string>
     <string name="detail_board_episodes_list">Sąrašas</string>
@@ -3499,4 +3499,5 @@
     <string name="palette_action_exit_full_screen">Išeiti iš viso ekrano</string>
     <string name="downloads_downloading_count">Atsisiunčiama: %1$d</string>
     <string name="window_menu_command_palette">Komandų paletė…</string>
+    <string name="media_series_single">Serialas</string>
 </resources>

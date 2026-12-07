@@ -616,6 +616,21 @@ plurals that are wrong in both languages.
   chips showed "Science fiction" or "Time travel" in every language until they got
   `SearchDiscovery.labelRes` (`SearchDiscoveryTest.wordChipsAreLocalizedAndNamesAreNot`). Brand,
   studio and service names keep their `name`.
+- Words that arrive in metadata are visible text too. Genres, a title's kind and a person's
+  department come from addons and TMDB in English: Russian Search read "Movie · Comedy, Drama ·
+  1h33min" and "Acting" (Dec 2026). Show them through `core/i18n/MediaLabels.kt`
+  (`localizedGenre`/`genreDisplayName`, `localizedTypeSingular`/`typeSingularLabel`,
+  `departmentDisplayName`) and runtimes through `formatRuntimeForDisplay`. One title is
+  `media_movie` / `media_series_single`, never the catalog plural `media_series` ("Сериалы").
+  Unknown words stay as they came. Regression: `MediaLabelsLocaleTest`.
+- Check a translation in the running app, not only the key count: launch with
+  `-Pnuvio.desktop.language=ru` (or `lt`, not saved to the profile) and look at Search, Home,
+  Details, Favorites and the Settings Overview. A label beside a control must not break
+  mid-word ("Предпочи / таемый"): Overview rows use `LabelBesideControl`, which puts the control
+  under the label when the longest word won't fit. A row of labelled pills drops to icons
+  (the Details action row's compact state) instead of cutting the last pill ("Оц"). A fixed
+  tile label shrinks with `TextAutoSize` and gets a shorter translation when that is not
+  enough ("Вместе" for Watch party).
 - A setting that changes how metadata is built (TMDB language, its on switch, the "Use TMDB for"
   groups) calls `MetaDetailsRepository.invalidateCachedMeta()`, never only saves: Details kept
   its English copy until a restart (`DesktopServicesPagesTest.tmdbLanguageAndGroupChangesDropCachedDetails`).

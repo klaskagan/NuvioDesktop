@@ -1458,7 +1458,7 @@
     <string name="episode_mark_unwatched">Отметить как непросмотренное</string>
     <string name="episode_mark_watched">Отметить как просмотренное</string>
     <string name="home_continue_watching_up_next">Далее</string>
-    <string name="home_continue_watching_watched">%1$s смотрел</string>
+    <string name="home_continue_watching_watched">Просмотрено %1$s</string>
     <string name="home_continue_watching_hours_minutes_left">%1$dh %2$dm осталось</string>
     <string name="home_continue_watching_minutes_left">%1$dm осталось</string>
     <string name="home_empty_no_active_addons_message">Включите или добавьте дополнение, чтобы просматривать каталоги на главной странице.</string>
@@ -1583,9 +1583,9 @@
     <string name="tracking_list_status_rewritten">%1$s поместил этот фильм или сериал в %2$s вместо %3$s.</string>
     <string name="tracking_remove_confirmation_title">Удалить из %1$s?</string>
     <string name="tracking_remove_confirmation_message">Удаление «%1$s» из %2$s также очистит его %3$s. Это невозможно отменить.</string>
-    <string name="tracking_removal_impact_history">смотрел историю</string>
+    <string name="tracking_removal_impact_history">историю просмотров</string>
     <string name="tracking_removal_impact_rating">рейтинг</string>
-    <string name="tracking_removal_impact_history_and_rating">смотрел историю и рейтинг</string>
+    <string name="tracking_removal_impact_history_and_rating">историю просмотров и рейтинг</string>
     <string name="updates_asset_line">%1$s • %2$s</string>
     <string name="updates_check_failed">Проверка обновлений не удалась</string>
     <string name="updates_download_failed">Загрузка не удалась</string>
