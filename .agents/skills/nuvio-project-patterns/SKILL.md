@@ -393,9 +393,12 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `currentTime` reports where the sound really is, so mpv keeps the picture on its first frame
   for it (without that the picture ran ahead and froze 0.2 s a second later). The bridge reports
   the lead (`audioStartLeadMs`) and the page asks for playback that much before its fade ends.
-  Seeks are not covered (still the stock start). What is audible cannot be seen in mpv's
-  properties: measure it with `scripts/tests/held-start-sound.sh` (stepped tone, microphone),
-  which must print "first sound is step 0" and two start times within ~80 ms.
+  A seek during playback restarts the output the same way and lost 0.1 to 0.2 s (NUVIO-BUG-52), so
+  `seekToMilliseconds`/`seekByMilliseconds` arm the same lead (`armAudioStartLeadForSeek`, not
+  while held or paused). Any new seek path must go through those two methods. What is audible
+  cannot be seen in mpv's properties: measure it with `scripts/tests/held-start-sound.sh` (start)
+  and `scripts/tests/seek-sound.sh` (seek to 10 s mid-playback), stepped tone and microphone,
+  which must print "first sound is step 0" and two times within ~80 ms.
   Regression: `HeldStartAudioTest`, and the opt-in `HeldStartLiveTest`, which plays a local file
   and samples mpv's `pause` and `time-pos`. Windows and Linux bridges don't hold yet. The picture stays identical from the press of play to
   the first video frame (owner's rule, 28 Nov 2026): only the logo fill, the steps and the Resuming
