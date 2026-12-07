@@ -62,6 +62,7 @@ import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.isIos
 import com.nuvio.app.isDesktop
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -70,6 +71,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun TabletStreamsLayout(
     isEpisode: Boolean,
@@ -301,6 +303,7 @@ internal fun TabletStreamsLayout(
     }
 }
 
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun LegacyTabletStreamsLayout(
     isEpisode: Boolean,

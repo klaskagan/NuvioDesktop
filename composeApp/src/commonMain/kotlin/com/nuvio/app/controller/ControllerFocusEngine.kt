@@ -1952,25 +1952,23 @@ object ControllerFocusEngine {
                 val canScrollUp = (listState != null && listState.canScrollBackward) ||
                     (scrollState != null && scrollState.canScrollBackward)
                 if (canScrollUp) {
-                    val scope = activeScroll?.scope ?: activeCoroutineScope ?: current.coroutineScope
-                    if (scope != null) {
-                        scope.launch {
-                            if (listState != null) {
-                                runCatching { listState.animateScrollBy(-360f, tween(160)) }
-                            } else if (scrollState != null) {
-                                runCatching { scrollState.animateScrollBy(-360f, tween(160)) }
-                            }
-                            delay(180)
-                            val refreshed = nodes.values.filter {
-                                it.zone == ControllerFocusZone.Content && it.isVisibleAndValid && it.id != current.id
-                            }
-                            val candidate = findBestSpatialCandidate(current, refreshed, ControllerDirection.Up)
-                            if (candidate != null) {
-                                focusNodeInternal(candidate, triggerScroll = true)
-                            }
+                    val scope = activeScroll.scope
+                    scope.launch {
+                        if (listState != null) {
+                            runCatching { listState.animateScrollBy(-360f, tween(160)) }
+                        } else if (scrollState != null) {
+                            runCatching { scrollState.animateScrollBy(-360f, tween(160)) }
                         }
-                        return true
+                        delay(180)
+                        val refreshed = nodes.values.filter {
+                            it.zone == ControllerFocusZone.Content && it.isVisibleAndValid && it.id != current.id
+                        }
+                        val candidate = findBestSpatialCandidate(current, refreshed, ControllerDirection.Up)
+                        if (candidate != null) {
+                            focusNodeInternal(candidate, triggerScroll = true)
+                        }
                     }
+                    return true
                 }
                 // At the very top of Content: clamp and remain in Content zone
                 return true
@@ -1982,25 +1980,23 @@ object ControllerFocusEngine {
                 val canScrollDown = (listState != null && listState.canScrollForward) ||
                     (scrollState != null && scrollState.canScrollForward)
                 if (canScrollDown) {
-                    val scope = activeScroll?.scope ?: activeCoroutineScope ?: current.coroutineScope
-                    if (scope != null) {
-                        scope.launch {
-                            if (listState != null) {
-                                runCatching { listState.animateScrollBy(360f, tween(160)) }
-                            } else if (scrollState != null) {
-                                runCatching { scrollState.animateScrollBy(360f, tween(160)) }
-                            }
-                            delay(180)
-                            val refreshed = nodes.values.filter {
-                                it.zone == ControllerFocusZone.Content && it.isVisibleAndValid && it.id != current.id
-                            }
-                            val candidate = findBestSpatialCandidate(current, refreshed, ControllerDirection.Down)
-                            if (candidate != null) {
-                                focusNodeInternal(candidate, triggerScroll = true)
-                            }
+                    val scope = activeScroll.scope
+                    scope.launch {
+                        if (listState != null) {
+                            runCatching { listState.animateScrollBy(360f, tween(160)) }
+                        } else if (scrollState != null) {
+                            runCatching { scrollState.animateScrollBy(360f, tween(160)) }
                         }
-                        return true
+                        delay(180)
+                        val refreshed = nodes.values.filter {
+                            it.zone == ControllerFocusZone.Content && it.isVisibleAndValid && it.id != current.id
+                        }
+                        val candidate = findBestSpatialCandidate(current, refreshed, ControllerDirection.Down)
+                        if (candidate != null) {
+                            focusNodeInternal(candidate, triggerScroll = true)
+                        }
                     }
+                    return true
                 }
             }
         } else if (activeZone == ControllerFocusZone.Navigation) {

@@ -118,7 +118,7 @@ private object TvPickerWindow {
 
 internal actual fun openTvHandoff(
     manageDevices: Boolean,
-    capture: (String, String) -> TvHandoffRequest?,
+    capture: (targetDeviceId: String, senderDeviceId: String) -> TvHandoffRequest?,
     onTransferred: () -> Unit,
     onResumeHere: () -> Unit,
 ): () -> Unit {
@@ -612,12 +612,14 @@ private class TvHandoffPicker(
 
 internal actual val tvHandoffSupported: Boolean = true
 
+private val pairedTvJson = Json { ignoreUnknownKeys = true }
+
 internal actual fun tvHandoffPlaybackView(): TvHandoffPlaybackView {
     TvPickerWindow.picker?.takeUnless { it.manageDevices }?.let { return it.playbackView() }
     // A picker is prepared asynchronously after account verification. Display names never include pairing credentials.
     val paired = runCatching {
         val path = Path.of(System.getProperty("user.home"), ".nuvio", "tv-handoff", "devices.json")
-        Json { ignoreUnknownKeys = true }.decodeFromString<List<PairedTv>>(Files.readString(path))
+        pairedTvJson.decodeFromString<List<PairedTv>>(Files.readString(path))
     }.getOrDefault(emptyList())
     return TvHandoffPlaybackView(
         paired.map { com.nuvio.app.features.player.PlayerControlTvDevice(it.name, it.platform) },

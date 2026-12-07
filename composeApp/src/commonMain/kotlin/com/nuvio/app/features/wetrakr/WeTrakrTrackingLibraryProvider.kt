@@ -21,7 +21,7 @@ class WeTrakrTrackingLibraryProvider internal constructor(
     private val ensureAccountLoaded: () -> Unit,
 ) : TrackingLibraryProvider {
     override val providerId = TrackingProviderId.WETRAKR
-    override val changes: Flow<Unit> = combine(sync.projectionState, sync.state) { _, _ -> Unit }
+    override val changes: Flow<Unit> = combine(sync.projectionState, sync.state) { _, _ -> }
     override val connectionRefreshIntent = TrackingRefreshIntent.AUTOMATIC
 
     override fun ensureLoaded() = ensureAccountLoaded()

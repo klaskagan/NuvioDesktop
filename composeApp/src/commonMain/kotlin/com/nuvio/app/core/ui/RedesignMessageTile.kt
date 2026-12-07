@@ -105,8 +105,8 @@ internal fun RedesignMessageTile(
         if (hasPrimary || hasSecondary) {
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hasPrimary) RedesignPillButton(actionLabel!!, onAction!!, primary = true, modifier = Modifier.testTag("$tag-action"))
-                if (hasSecondary) RedesignPillButton(secondaryLabel!!, onSecondary!!, modifier = Modifier.testTag("$tag-secondary"))
+                if (hasPrimary) RedesignPillButton(actionLabel, onAction, primary = true, modifier = Modifier.testTag("$tag-action"))
+                if (hasSecondary) RedesignPillButton(secondaryLabel, onSecondary, modifier = Modifier.testTag("$tag-secondary"))
             }
         }
     }
