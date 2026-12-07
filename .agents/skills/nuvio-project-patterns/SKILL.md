@@ -289,7 +289,9 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
 - **Edges and panels (29 Nov 2026):** the top row and the bar share one edge inset, `--hp` (40 from
   1024 wide). Side panels (`.side-panel`, `.subtitle-style-panel`) sit between the top buttons and
   the seek track (`--side-panel-top`, `--side-panel-bottom`) and never cover a control; `side-open`
-  keeps the top buttons in view. Measure the running controls before quoting a dp value from the
+  keeps the top buttons in view. The Settings, Audio & subtitles and Chapters popovers use the same
+  two edges for `bottom` and `max-height`: a hand-picked offset (64) covered the seek bar end at
+  every width (NUVIO-BUG-35, `PlayerPopoverPlacementTest`). Measure the running controls before quoting a dp value from the
   design doc: its frames drew the bar at 40 while the app used 24.
 - **Brightness is video only (20 % to 150 %):** the Settings slider row (`#settingsBrightnessRow`),
   Shift + ↑/↓ and Shift + scroll on the left half send `setBrightness`. Below 100 % the black
