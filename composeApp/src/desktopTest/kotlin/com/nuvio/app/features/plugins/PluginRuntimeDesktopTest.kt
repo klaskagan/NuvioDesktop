@@ -5,21 +5,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.seconds
 
 class PluginRuntimeDesktopTest {
-    // Search pause is process-wide: a Streams or Player test in the same JVM can leave it on, and
-    // a paused search waits for ever (a plain desktopTest hung 45 min on 2026-12-04).
+    // NUVIO-BUG-45: the plugin search pause is process-wide and has no timeout. Streams and Player
+    // code (StreamsRepository.clear/cancelLoading, PlayerStreamsRepository.pauseSearchForPlayback)
+    // leave it on until the next search resumes it, so a test that calls PluginRuntime directly
+    // after them in the same JVM waits for ever. Reset it, and fail a stuck test instead of
+    // hanging the run.
     @BeforeTest
     fun resumeSearch() {
         PluginRuntime.setSearchPaused(false)
     }
 
+    private fun runPluginTest(block: suspend CoroutineScope.() -> Unit) = runBlocking {
+        withTimeout(30.seconds) { block() }
+    }
+
     @Test
-    fun `desktop runtime executes scraper code`() = runBlocking {
+    fun `desktop runtime executes scraper code`() = runPluginTest {
         val results = PluginRuntime.executePlugin(
             code = """
                 module.exports.getStreams = async function(tmdbId, mediaType) {
@@ -46,7 +58,7 @@ class PluginRuntimeDesktopTest {
     }
 
     @Test
-    fun `desktop runtime handles concurrent scraper executions`() = runBlocking {
+    fun `desktop runtime handles concurrent scraper executions`() = runPluginTest {
         val results = coroutineScope {
             (0 until 32).map { index ->
                 async(Dispatchers.Default) {
@@ -76,5 +88,32 @@ class PluginRuntimeDesktopTest {
             assertEquals(1, streams.size)
             assertEquals("https://example.test/$index.mp4", streams.single().url)
         }
+    }
+
+    @Test
+    fun `scraper left paused by a streams screen waits and runs once search resumes`() = runPluginTest {
+        // What a closed Streams sheet or a started playback leaves behind.
+        PluginRepository.setLocalPluginSearchPaused(true)
+
+        val pending = async(Dispatchers.Default) {
+            PluginRuntime.executePlugin(
+                code = """
+                    module.exports.getStreams = async function(tmdbId, mediaType) {
+                        return [{ title: "Resumed " + tmdbId, url: "https://example.test/resumed.mp4" }];
+                    };
+                """.trimIndent(),
+                tmdbId = "27205",
+                mediaType = "movie",
+                season = null,
+                episode = null,
+                scraperId = "desktop-runtime-pause-test",
+            )
+        }
+        delay(300)
+        assertFalse(pending.isCompleted, "a paused search must not run the scraper")
+
+        PluginRepository.setLocalPluginSearchPaused(false)
+
+        assertEquals("Resumed 27205", pending.await().single().title)
     }
 }

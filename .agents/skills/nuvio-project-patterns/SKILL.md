@@ -1069,7 +1069,10 @@ window (`*LiveTest`) stay opt-in behind their environment variable. A class runn
 itself fails after 40 minutes (`-Pnuvio.tests.timeoutMin=N`). A plain run put every class in one
 JVM: a Streams/Player class left plugin search paused (`PluginRuntime.setSearchPaused`, process
 wide), `PluginRuntimeDesktopTest` waited for ever and held the build lock 45 min (2026-12-04).
-A test that depends on process-wide state resets it in `@BeforeTest`.
+A test that depends on process-wide state resets it in `@BeforeTest`, and a test that waits on a
+suspend call with no timeout of its own (a pause gate, a `first { }` on a flow) wraps its body in
+`withTimeout`, so a leftover fails in seconds instead of hanging (NUVIO-BUG-45,
+`PluginRuntimeDesktopTest` checks the pause/resume path).
 A test that blocks a shared thread on a latch (the Swing EDT, a fake native create/dispose, a
 teardown thread) opens it in `@AfterTest`, not at the end of its body: see `gate()` in
 `NativePlayerControllerTeardownTest`. One failure there left those threads blocked for the rest of
