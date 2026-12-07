@@ -164,6 +164,7 @@ static constexpr double kStartConfigureTimeoutSeconds = 2.5;
 - (void)setPaused:(BOOL)paused;
 - (BOOL)isPaused;
 - (void)seekToMilliseconds:(long long)positionMs;
+- (void)armAudioStartLeadForSeek;
 - (void)seekByMilliseconds:(long long)offsetMs;
 - (void)setSpeed:(double)speed;
 - (double)speed;
@@ -2542,10 +2543,20 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     return flag != 0;
 }
 
+// A seek during playback stops and restarts the audio output's clock the way the start does,
+// and lost the first 0.1 to 0.2 s at the new position the same way: measured with
+// scripts/tests/seek-sound.sh, the first sound heard was always the tone of 0.1 s after the target
+// (NUVIO-BUG-52). Arm the same lead for it. A held or paused player starts its output later, from
+// releaseStartHold or an unpause, so it is not armed here.
+- (void)armAudioStartLeadForSeek {
+    if (_aoIsAvfoundation.load() && !_startHeld.load() && !_cachedPaused.load()) gAudioStartLeadArmed.store(true);
+}
+
 - (void)seekToMilliseconds:(long long)positionMs {
     if (!_mpv) return;
     std::string seconds = std::to_string((double)positionMs / 1000.0);
     if (_startHeld.load()) _startFrameReady.store(false);
+    [self armAudioStartLeadForSeek];
     const char *command[] = {"seek", seconds.c_str(), "absolute+exact", NULL};
     mpv_command(_mpv, command);
     [self storeCachedPosition:(double)positionMs / 1000.0 at:CACurrentMediaTime()];
@@ -2555,6 +2566,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     if (!_mpv) return;
     std::string seconds = std::to_string((double)offsetMs / 1000.0);
     if (_startHeld.load()) _startFrameReady.store(false);
+    [self armAudioStartLeadForSeek];
     const char *command[] = {"seek", seconds.c_str(), "relative+exact", NULL};
     mpv_command(_mpv, command);
     [self storeCachedPosition:[self estimatedPositionSeconds] + ((double)offsetMs / 1000.0) at:CACurrentMediaTime()];

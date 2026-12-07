@@ -43,6 +43,12 @@ class HeldStartLiveTest {
     /** Continue watching resumes by a share of the length: the file opens at 0:00 and the player seeks, still held. */
     @Test fun httpStreamResumedByProgress() = served { url -> run("http-resume-seek", url, 0L, progress = 0.4f) }
 
+    /**
+     * Seeks mid-playback (NUVIO-BUG-52): plays from 0:00, and once the position passes 3 s seeks to
+     * NUVIO_SEEK_TO_MS (default 10 000). `scripts/tests/seek-sound.sh` records what is heard after it.
+     */
+    @Test fun localFileSeekMidPlayback() = run("file-seek", file.toURI().toString(), 0L, seekToMs = System.getenv("NUVIO_SEEK_TO_MS")?.toLongOrNull() ?: 10_000L)
+
     /** Serves the file with range support in small throttled chunks, like a remote stream. */
     private fun served(block: (String) -> Unit) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
@@ -79,7 +85,7 @@ class HeldStartLiveTest {
         try { block("http://127.0.0.1:${server.address.port}/video.mp4") } finally { server.stop(0) }
     }
 
-    private fun run(label: String, sourceUrl: String, initialPositionMs: Long, progress: Float? = null) {
+    private fun run(label: String, sourceUrl: String, initialPositionMs: Long, progress: Float? = null, seekToMs: Long? = null) {
         assumeTrue(System.getenv("NUVIO_PLAYER_LIVE_TEST") == "1")
         check(java.lang.Boolean.getBoolean("nuvio.test.isolatedHome"))
         check(file.isFile)
@@ -116,6 +122,7 @@ class HeldStartLiveTest {
             val samples = mutableListOf<Sample>()
             val deadline = System.nanoTime() + 20_000_000_000L
             var lastProbeInjectAt = 0L
+            var seekIssuedAt: Long? = null
             val startSeconds = if (progress != null) 20.0 * progress else initialPositionMs / 1000.0
             while (System.nanoTime() < deadline) {
                 val controller = field.get(DesktopPlayerPictureInPicture) as? NativePlayerController
@@ -136,7 +143,13 @@ class HeldStartLiveTest {
                         reportedPaused = NativePlayerBridge.isPaused(handle),
                         reportedMs = NativePlayerBridge.positionMs(handle),
                     )
-                    if (samples.last().timePos > startSeconds + (System.getenv("NUVIO_HELD_START_WATCH_SECONDS")?.toDoubleOrNull() ?: 2.5)) break
+                    if (seekToMs != null) {
+                        if (seekIssuedAt == null && samples.last().timePos > 3.0) {
+                            seekIssuedAt = System.currentTimeMillis() % CLOCK
+                            NativePlayerBridge.seekTo(handle, seekToMs)
+                        }
+                        if (seekIssuedAt != null && samples.last().timePos > seekToMs / 1000.0 + 3.0) break
+                    } else if (samples.last().timePos > startSeconds + (System.getenv("NUVIO_HELD_START_WATCH_SECONDS")?.toDoubleOrNull() ?: 2.5)) break
                 }
                 Thread.sleep(10)
             }
@@ -166,6 +179,16 @@ class HeldStartLiveTest {
             samples.firstOrNull { it.timePos >= 5.0 }?.let { println("[HeldStartLive] $label position 5.0 s reached ${it.atMs - playingAt} ms after unpause (position ${(it.timePos * 1000).toLong()})") }
             println("[HeldStartLive] $label timeline (ms after unpause=position ms, av): " + samples.filter { it.atMs >= playingAt && it.atMs - playingAt < 1500 }
                 .filterIndexed { index, _ -> index % 4 == 0 }.joinToString(" ") { "${it.atMs - playingAt}=${(it.timePos * 1000).toLong()}/${it.avSync}" })
+            seekIssuedAt?.let { at ->
+                val target = seekToMs!! / 1000.0
+                val after = samples.filter { it.atMs >= at }
+                val landed = after.firstOrNull { it.timePos >= target - 0.05 && it.timePos < target + 1.0 }
+                val moving = after.firstOrNull { it.timePos > target + 0.1 && it.timePos < target + 1.0 }
+                println("[HeldStartLive] $label seek to ${seekToMs} ms issued, landed at ${landed?.atMs?.minus(at)} ms, position moving at ${moving?.atMs?.minus(at)} ms after it")
+                println("[HeldStartLive] $label seek timeline (ms after seek=position ms, av, paused): " + after.filter { it.atMs - at < 1500 }
+                    .filterIndexed { index, _ -> index % 3 == 0 }.joinToString(" ") { "${it.atMs - at}=${(it.timePos * 1000).toLong()}/${it.avSync}/${it.mpvPaused}" })
+                samples.firstOrNull { it.atMs >= at && it.timePos >= target + 1.0 }?.let { println("[HeldStartLive] $label position ${target + 1.0} s reached ${it.atMs - at} ms after the seek") }
+            }
             check(reportedHeldMax <= maxOf(heldMs, (startSeconds * 1000).toLong()) + 20) { "$label: a held start reported progress: $reportedHeldMax ms with mpv on $heldMs ms" }
             checkNotNull(openingGoneAt) { "$label: the page never reported its opening gone" }
             // The picture was still on its first frame when the opening was gone. 80 ms: the sampling steps on
