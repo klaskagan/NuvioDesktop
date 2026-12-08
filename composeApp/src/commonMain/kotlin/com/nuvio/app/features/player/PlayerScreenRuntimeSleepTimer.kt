@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
 import nuvio.composeapp.generated.resources.player_ui_still_watching_text
@@ -33,6 +34,15 @@ internal fun PlayerScreenRuntime.BindPlayerSleepTimerEffects() {
             }
             sleepTimerPhase = timer.phase(remaining)
             delay(250L)
+        }
+    }
+    // A fired timer resumed by Space, the play button or a media key (not its own Resume) used to
+    // stay fired: its card stayed up and autoplay stayed held (NUVIO-BUG-110).
+    LaunchedEffect(sleepTimer.fired) {
+        if (!sleepTimer.fired) return@LaunchedEffect
+        val watcher = FiredSleepTimerResumeWatcher()
+        snapshotFlow { playbackSnapshot.isPlaying }.collect { playing ->
+            if (watcher.resumed(playing)) setSleepTimerOption(PlayerSleepTimerOption.Off)
         }
     }
 }

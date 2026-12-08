@@ -102,3 +102,16 @@ fun sleepTimerEpisodeEndMs(
  */
 fun shouldAskStillWatching(episodesWithoutInput: Int, askAfterEpisodes: Int): Boolean =
     askAfterEpisodes > 0 && episodesWithoutInput >= askAfterEpisodes
+
+/**
+ * Tells when a fired sleep timer's pause was undone by other means. The pause takes a moment to
+ * reach the engine, so playback counts as resumed only once it was seen paused first.
+ */
+internal class FiredSleepTimerResumeWatcher {
+    private var sawPaused = false
+
+    fun resumed(isPlaying: Boolean): Boolean {
+        if (!isPlaying) sawPaused = true
+        return isPlaying && sawPaused
+    }
+}

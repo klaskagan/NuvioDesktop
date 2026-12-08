@@ -64,4 +64,13 @@ class PlayerSleepTimerTest {
         assertTrue(shouldAskStillWatching(episodesWithoutInput = 3, askAfterEpisodes = 3))
         assertFalse(shouldAskStillWatching(episodesWithoutInput = 10, askAfterEpisodes = 0))
     }
+
+    @Test
+    fun firedTimerClearsWhenPlaybackResumesAfterItsPause() {
+        val watcher = FiredSleepTimerResumeWatcher()
+        // The engine still reports playing right after the timer asks it to pause.
+        kotlin.test.assertFalse(watcher.resumed(isPlaying = true))
+        kotlin.test.assertFalse(watcher.resumed(isPlaying = false))
+        kotlin.test.assertTrue(watcher.resumed(isPlaying = true))
+    }
 }
