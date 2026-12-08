@@ -744,9 +744,10 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 
 ## Command palette (⌘K)
 
-- **Source of truth:** the Command palette design, https://claude.ai/artifact/3rhoCagjMPftqFKW4oWKNL, and its
-  tracker, https://claude.ai/artifact/WGi3g8emmCPTn6rAV38UpC. Sources: `~/Documents/Nuvio/design/command-palette/`
-  (`STATUS`, `NEXT_UP`, `CHANGELOG` in `gen_palette.py`, README has the publish routine). Follow `nuvio-design-doc`.
+- **Source of truth:** the Command palette design, https://claude.ai/artifact/3rhoCagjMPftqFKW4oWKNL. Build status
+  per frame is in the Notion database Design frames (Area: Command palette, see `~/Documents/Nuvio/nuvio-work.md`),
+  not an artifact tracker. Sources: `~/Documents/Nuvio/design/command-palette/` (frames in `gen_palette.py`, README
+  has the publish routine). Follow `nuvio-design-doc`.
 - **Code:** `composeApp/src/commonMain/kotlin/com/nuvio/app/features/palette/`: `CommandPaletteModels.kt` (scopes,
   ranking, groups), `CommandPalette.kt` (the panel, keys, motion), `CommandPaletteHost.kt` (builds Go to, Settings,
   Titles and Actions rows and runs the app's own handlers), `PaletteRecents.kt` (recent picks, with
