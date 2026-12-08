@@ -75,6 +75,7 @@ import com.nuvio.app.navigation.rememberHistorySavedStateDecorator
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.isMouseBackButton
 import com.nuvio.app.core.ui.LocalPosterClickAnchor
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.collectMappedAsState
@@ -235,7 +236,6 @@ import org.jetbrains.compose.resources.getString
 import nuvio.composeapp.generated.resources.compose_settings_page_content_discovery
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.nuvio.app.core.ui.AppPresenceState
@@ -1644,7 +1644,7 @@ internal fun MainAppContent(
                                 val event = awaitPointerEvent()
                                 if (event.type == PointerEventType.Press) {
                                     if (!event.changes.any { it.isConsumed }) {
-                                        if (event.button == PointerButton.Back) {
+                                        if (event.isMouseBackButton) {
                                             event.changes.forEach { it.consume() }
                                             if (isDesktop) {
                                                 mouseBackInput.backCompleted()

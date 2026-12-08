@@ -39,10 +39,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import com.nuvio.app.OverlayEscapeHandler
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.drawLiftedPoster
+import com.nuvio.app.core.ui.focusableFullWindowPopupProperties
 import com.nuvio.app.features.details.components.BoardMenuAction
 import com.nuvio.app.features.details.components.BoardMenuPanel
 import kotlinx.coroutines.launch
@@ -97,12 +97,12 @@ internal fun HomeCardContextMenu(
     val density = LocalDensity.current
     val bounds = anchor?.boundsInRoot
     val ringRadius = with(density) { (anchor?.cornerRadius ?: 12.dp).toPx() }
-    // usePlatformInsets = false: by default the popup lays its content out under the title-bar inset
+    // usePlatformInsets = false (desktop): by default the popup lays its content out under the title-bar inset
     // (28 dp on macOS), so the lifted card and its ring, drawn at root coordinates, sat 28 dp low.
     Popup(
         popupPositionProvider = fullWindow,
         onDismissRequest = { close(null) },
-        properties = PopupProperties(focusable = true, usePlatformInsets = false),
+        properties = focusableFullWindowPopupProperties(),
     ) {
         Box(Modifier.fillMaxSize().testTag("home_card_menu")) {
             Canvas(

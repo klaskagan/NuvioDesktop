@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -28,6 +27,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalFold
+import com.nuvio.app.core.ui.isMouseBackButton
+import com.nuvio.app.core.ui.isMouseForwardButton
 import com.nuvio.app.controller.ControllerDirection
 import com.nuvio.app.controller.ControllerEvent
 import com.nuvio.app.controller.ControllerFocusEngine
@@ -168,9 +169,9 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            if (event.button == PointerButton.Back) {
+                            if (event.isMouseBackButton) {
                                 event.changes.forEach { it.consume() }
-                            } else if (event.button == PointerButton.Forward) {
+                            } else if (event.isMouseForwardButton) {
                                 event.changes.forEach { it.consume() }
                             }
                         }

@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -63,6 +62,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.containedScroll
+import com.nuvio.app.core.ui.onPlatformPointerEvent
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignTightTracking
@@ -632,12 +632,12 @@ private fun RetentionChart(
         Column(Modifier.fillMaxWidth().weight(1f)) {
             Canvas(
                 Modifier.fillMaxWidth().weight(1f)
-                    .onPointerEvent(PointerEventType.Move) { event ->
+                    .onPlatformPointerEvent(PointerEventType.Move) { event ->
                         val index = (event.changes.first().position.x / size.width * keys.size)
                             .toInt().coerceIn(keys.indices)
                         previewEpisode(keys[index])
                     }
-                    .onPointerEvent(PointerEventType.Exit) { previewEpisode(null) }
+                    .onPlatformPointerEvent(PointerEventType.Exit) { previewEpisode(null) }
                     .pointerInput(keys, pick) {
                         detectTapGestures { point ->
                             val index = (point.x / size.width * keys.size).toInt().coerceIn(keys.indices)
@@ -1141,8 +1141,8 @@ private fun EpisodeExplorer(
             .focusable(),
     ) {
         content(highlight, { key, label ->
-            Modifier.onPointerEvent(PointerEventType.Enter) { hover = key }
-                .onPointerEvent(PointerEventType.Exit) { if (hover == key) hover = null }
+            Modifier.onPlatformPointerEvent(PointerEventType.Enter) { hover = key }
+                .onPlatformPointerEvent(PointerEventType.Exit) { if (hover == key) hover = null }
                 .pointerInput(key) { detectTapGestures { cursor = key; onPick(key); runCatching { focus.requestFocus() } } }
                 .semantics {
                     contentDescription = "$label · ${description(key)}"

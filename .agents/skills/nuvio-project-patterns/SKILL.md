@@ -1012,6 +1012,12 @@ agent's window, so do not click there. Front your own window by its pid first, a
 
 Android compiles with `./gradlew :composeApp:compileAndroidMain` (the KMP Android-library target);
 there is no `compileDebugKotlinAndroid`. Report a pre-existing Android failure separately from your change.
+Desktop-only Compose APIs broke it once unnoticed (NUVIO-BUG-58, Dec 2026): `PointerButton` /
+`PointerEvent.button`, `Modifier.onPointerEvent` and `PopupProperties(usePlatformInsets=…)` exist on
+desktop and iOS but not Android. In commonMain use the `core/ui` helpers `isMouseBackButton`,
+`isMouseForwardButton`, `onPlatformPointerEvent` and `focusableFullWindowPopupProperties()` (expect/actual,
+desktop behaviour pinned by `PlatformPointerEventsDesktopTest`), or add another small expect/actual like
+`SecondaryClick.kt`. Run `compileAndroidMain` after touching pointer, hover or popup code in commonMain.
 
 Run the smallest meaningful behavioral checks plus compilation appropriate to the
 changed source sets. For visual changes, compare the actual UI with the chosen
