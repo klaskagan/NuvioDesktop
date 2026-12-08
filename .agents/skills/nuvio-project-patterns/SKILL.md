@@ -824,8 +824,12 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
 **Caches and the HTTP client (perf audit, 7 Dec 2026).**
 - A repository's in-memory cache keyed by title, person or page is a
   `BoundedCacheMap(n)` (`core/cache`), never a bare `mutableMapOf`: those only grew for the whole
-  session. It evicts oldest-first and reads don't reorder it, so existing locks stay valid.
-  `BoundedCacheMapTest`.
+  session. It evicts oldest-first and reads don't reorder it. It locks itself: caches are written
+  from several coroutines at once, often with no caller lock, and the first unlocked version let
+  racing writes corrupt the map so its trim loop spun forever (three threads, 300% CPU, Dec 2026).
+  Any loop that shrinks a shared map must be bounded and run under a lock. Its `keys`/`entries`
+  are snapshots, so remove through the map, not the view. `BoundedCacheMapTest`,
+  `BoundedCacheMapConcurrencyTest` (desktop, hangs on an unlocked map).
 - Desktop requests go through `desktopHttpClient` (`AddonPlatform.desktop.kt`): one connection
   pool (32 idle), and a 50 MB HTTP cache like Android's `AddonHttpClientProvider`, so addon
   catalogs/metas honour their `Cache-Control: max-age`. Don't build an `OkHttpClient` per call
