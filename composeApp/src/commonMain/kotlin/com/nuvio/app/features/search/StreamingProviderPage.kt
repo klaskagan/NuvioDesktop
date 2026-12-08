@@ -1,12 +1,13 @@
 package com.nuvio.app.features.search
 
 import androidx.compose.animation.AnimatedVisibility
+import com.nuvio.app.features.home.components.HeroResizeState
+import com.nuvio.app.features.home.components.animateHeroHeight
 import androidx.compose.foundation.selection.toggleable
 import com.nuvio.app.core.ui.RedesignSwitch
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -173,20 +174,6 @@ internal fun shelfTitle(key: SearchShelfKey, selection: SearchDiscovery? = null)
 
 /** Taller than the results spotlight, shorter than Home's full-window hero. */
 private val SearchTagHeroViewport = 640.dp
-
-/**
- * True while a tag/service hero animates its height. Rows animate their placement over 260 ms, so
- * while the hero grew frame by frame they kept chasing their new position and the Top 10 row ran
- * under it; callers' item modifiers drop the placement animation while this is set, so rows move
- * with the hero instead. Only one tag hero resizes at a time.
- */
-internal object TagHeroResize {
-    var active by mutableStateOf(false)
-}
-
-/** The rows' placement spec: animated, except while a tag hero resizes (see [TagHeroResize]). */
-internal fun tagRowPlacementSpec(): androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>? =
-    if (TagHeroResize.active) null else tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)
 
 /**
  * The tag page hero rotates through the service's Top 10 (shows and movies interleaved) or, for
@@ -372,6 +359,11 @@ internal fun LazyListScope.streamingProviderPage(
     tabsSettling: () -> Boolean = { false },
     /** The row menu (⋯), reorder and hide; null draws the rows without it. */
     rowControls: TagRowControls? = null,
+    /**
+     * Set while the hero grows or shrinks; [itemModifier] should take its rows' placement spec from
+     * it ([HeroResizeState.placementSpec]) so rows move with the hero instead of trailing it.
+     */
+    heroResize: HeroResizeState,
 ) {
     val heroItems = tagHeroItems(topTen, shelves, scope)
     if (heroItems.isNotEmpty() || shelves.loading || topTen.loading) {
@@ -397,15 +389,8 @@ internal fun LazyListScope.streamingProviderPage(
                         androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
                     }
                     val heroTarget = com.nuvio.app.features.home.homeBoardHeroHeight(windowHeight, heroExpanded)
-                    val heroHeight by animateDpAsState(
-                        targetValue = heroTarget,
-                        animationSpec = tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                        label = "tag_hero_height",
-                    )
                     // Rows follow the hero without their own placement animation while it resizes.
-                    val resizing = heroHeight != heroTarget
-                    androidx.compose.runtime.SideEffect { if (TagHeroResize.active != resizing) TagHeroResize.active = resizing }
-                    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { TagHeroResize.active = false } }
+                    val heroHeight by animateHeroHeight(heroTarget, heroResize, label = "tag_hero_height")
                     Box(
                         itemModifier().padding(horizontal = gutter).padding(top = heroTopPadding).fillMaxWidth().height(heroHeight)
                             .clip(RoundedCornerShape(18.dp)).testTag("tag-hero"),

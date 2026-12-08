@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.home.components.rememberHeroResizeState
 import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import androidx.compose.animation.AnimatedVisibility
 import com.nuvio.app.core.ui.rememberRedesignMenuSurface
@@ -383,6 +384,7 @@ internal fun TagBrandPage(
                     LocalNuvioShelfHeaderStyle provides NuvioShelfHeaderStyle.Editorial,
                 ) {
                 RedesignTypography(enabled = true) {
+                val heroResize = rememberHeroResizeState()
                 NuvioScreen(
                     horizontalPadding = 0.dp,
                     topPadding = 0.dp,
@@ -394,7 +396,7 @@ internal fun TagBrandPage(
                     val itemModifier: LazyItemScope.() -> Modifier = {
                         Modifier.animateItem(
                             fadeInSpec = tween(220),
-                            placementSpec = tagRowPlacementSpec(),
+                            placementSpec = heroResize.placementSpec(),
                             fadeOutSpec = tween(160),
                         ).hazeSource(hazeState)
                     }
@@ -418,6 +420,7 @@ internal fun TagBrandPage(
                             heroMeta = session.heroMeta,
                             scope = scope,
                             gutter = gutter,
+                            heroResize = heroResize,
                             itemModifier = itemModifier,
                             watchedKeys = watchedUiState.watchedKeys,
                             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,

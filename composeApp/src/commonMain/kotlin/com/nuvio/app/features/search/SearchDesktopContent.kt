@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.home.components.HeroResizeState
 import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.animation.core.MutableTransitionState
@@ -786,13 +787,15 @@ internal fun LazyListScope.searchDesktopList(
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     /** The provider tag page's row menu (⋯), as on the service page. */
     rowControls: TagRowControls? = null,
+    /** The tag page hero's resize flag; rows drop their placement animation while it is set. */
+    heroResize: HeroResizeState,
 ) {
     val normalizedQuery = query.trim()
     val isWaiting = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
     val showResults = discovery == null && normalizedQuery.isNotBlank() && uiState.hasContent
     // Every scrolling item is a blur source for the pinned bar, and fades/slides when the layout changes.
     val itemModifier: LazyItemScope.() -> Modifier = {
-        Modifier.animateItem(fadeInSpec = tween(220), placementSpec = tagRowPlacementSpec(), fadeOutSpec = tween(160))
+        Modifier.animateItem(fadeInSpec = tween(220), placementSpec = heroResize.placementSpec(), fadeOutSpec = tween(160))
             .hazeSource(hazeState)
     }
 
@@ -896,6 +899,7 @@ internal fun LazyListScope.searchDesktopList(
 
     if (discovery != null && shelfView == null) {
         streamingProviderPage(
+            heroResize = heroResize,
             selection = discovery,
             shelves = shelves,
             topTen = topTen,

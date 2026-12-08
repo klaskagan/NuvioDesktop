@@ -560,6 +560,7 @@ fun SearchScreen(
             enabled = query.isBlank() || discovery != null,
             onLoadMore = if (discovery != null) discoveryUi.load else SearchRepository::loadMoreDiscover,
         )
+        val heroResize = com.nuvio.app.features.home.components.rememberHeroResizeState()
         NuvioScreen(
             horizontalPadding = 0.dp,
             topPadding = if (topChromePadding != null || isDesktop) 0.dp else null,
@@ -569,6 +570,7 @@ fun SearchScreen(
         ) {
         if (isDesktop) {
             searchDesktopList(
+                heroResize = heroResize,
                 query = query,
                 onQueryChange = ::updateQuery,
                 lastRequestedQuery = lastRequestedQuery,

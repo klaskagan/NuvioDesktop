@@ -2,10 +2,13 @@ package com.nuvio.app.features.home.components
 
 import com.nuvio.app.core.ui.displayRatingText
 import androidx.compose.animation.Crossfade
+import androidx.compose.runtime.key
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -217,7 +220,10 @@ internal fun HomeBoard(
     sideLoading: Boolean = false,
     onSavedFilmClick: ((HomeSavedFilm) -> Unit)? = null,
     onSavedFilmLongPress: ((HomeSavedFilm) -> Unit)? = null,
-    /** The Home tab: Up next crossfades between tabs' lists instead of reordering rows. */
+    /**
+     * The Home tab. A tab switch rebuilds the side column at its final state: no fade, fold or
+     * crossfade between tabs (user, 2026-12-08), and Up next never reorders rows in view.
+     */
     upNextKey: Any? = null,
     featured: @Composable () -> Unit,
 ) {
@@ -226,6 +232,9 @@ internal fun HomeBoard(
             Modifier.weight(1f).fillMaxHeight().clip(BoardTileShape)
                 .border(1.dp, RedesignColors.hairline, BoardTileShape),
         ) { featured() }
+        // A new tab starts a new column, already at its final state (AnimatedVisibility and the
+        // tiles' weights start at their targets); within a tab, expand, loading and column states animate.
+        key(upNextKey) {
         // While folding away the column keeps drawing what it last showed.
         val lastShown = remember { arrayOfNulls<HomeBoardSide>(1) }
         if (!side.isEmpty) lastShown[0] = side
@@ -246,10 +255,11 @@ internal fun HomeBoard(
                             Box(Modifier.weight(1f).fillMaxWidth().skeleton(BoardTileShape).testTag("home_board_side_skeleton"))
                         }
                     } else {
-                        HomeBoardSideColumn(shown, onResumeClick, onResumeLongPress, onResumeDetails, onSavedFilmClick, onSavedFilmLongPress, upNextKey)
+                        HomeBoardSideColumn(shown, onResumeClick, onResumeLongPress, onResumeDetails, onSavedFilmClick, onSavedFilmLongPress)
                     }
                 }
             }
+        }
         }
     }
 }
@@ -266,7 +276,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.HomeBoardSideColumn(
     onResumeDetails: ((ContinueWatchingItem) -> Unit)?,
     onSavedFilmClick: ((HomeSavedFilm) -> Unit)?,
     onSavedFilmLongPress: ((HomeSavedFilm) -> Unit)?,
-    upNextKey: Any?,
 ) {
     val lastResume = remember { arrayOfNulls<ContinueWatchingItem>(1) }
     side.resume?.let { lastResume[0] = it }
@@ -297,7 +306,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.HomeBoardSideColumn(
             onLongPress = onResumeLongPress,
             onFilmClick = onSavedFilmClick,
             onFilmLongPress = onSavedFilmLongPress,
-            listKey = upNextKey,
             modifier = Modifier.weight(upNextWeight).fillMaxWidth().graphicsLayer { alpha = upNextWeight },
         )
     }
@@ -436,13 +444,8 @@ private fun HomeUpNextCard(
     onFilmClick: ((HomeSavedFilm) -> Unit)?,
     onFilmLongPress: ((HomeSavedFilm) -> Unit)?,
     modifier: Modifier = Modifier,
-    listKey: Any? = null,
 ) {
     val rowHeight = if (fullColumn) UpNextFullRowHeight else UpNextRowHeight
-    // Each tab's list arrives whole: switching For you / Movies / Shows crossfades one list into the
-    // next instead of moving rows around (user, 1 Dec). The list fading out keeps the rows it had.
-    val shownLists = remember { mutableMapOf<Any?, Pair<List<ContinueWatchingItem>, List<HomeSavedFilm>>>() }
-    shownLists[listKey] = items to films
     Column(
         modifier.clip(BoardTileShape).background(RedesignColors.fill).border(1.dp, RedesignColors.hairline, BoardTileShape)
             .padding(horizontal = 10.dp, vertical = 12.dp).testTag("home_board_up_next"),
@@ -452,14 +455,10 @@ private fun HomeUpNextCard(
             style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 0.1.em),
             modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 4.dp),
         )
-        Crossfade(
-            targetState = listKey,
-            animationSpec = tween(240),
-            label = "up_next_tab",
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) { key ->
-            val (shownItems, shownFilms) = if (key == listKey) items to films else shownLists[key] ?: (items to films)
-            HomeUpNextList(shownItems, shownFilms, rowHeight, onClick, onLongPress, onFilmClick, onFilmLongPress)
+        // Each tab's list arrives whole (HomeBoard rebuilds the column per tab), never reordering
+        // rows in view (user, 1 Dec) and with no crossfade between tabs (user, 2026-12-08).
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            HomeUpNextList(items, films, rowHeight, onClick, onLongPress, onFilmClick, onFilmLongPress)
         }
     }
 }
@@ -476,7 +475,24 @@ private fun HomeUpNextList(
     onFilmLongPress: ((HomeSavedFilm) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
-    val footFade by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, tween(200), label = "up_next_foot")
+    // The foot fade starts at its final state: a tab switch rebuilds this list, and animating from
+    // "nothing below" made the last row flash bright for a frame first (user, 2026-12-08). Scrolling
+    // to and from the end still fades it.
+    val footFadeAnim = remember { Animatable(0f) }
+    var footFadeSettled by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        snapshotFlow { (listState.layoutInfo.totalItemsCount > 0) to listState.canScrollForward }
+            .collect { (measured, forward) ->
+                if (!measured) return@collect
+                val target = if (forward) 1f else 0f
+                if (footFadeSettled) {
+                    footFadeAnim.animateTo(target, tween(200))
+                } else {
+                    footFadeAnim.snapTo(target)
+                    footFadeSettled = true
+                }
+            }
+    }
     // Wheel and trackpad scroll stay in the list: at its end the page must not scroll under the
     // pointer (ui-consistency "A list scrolling inside a tile"). A list that fits lets the page scroll.
     val scrollable = listState.canScrollForward || listState.canScrollBackward
@@ -487,6 +503,8 @@ private fun HomeUpNextList(
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
+                // Until the first measured value lands, draw straight from the list (post-measure here).
+                val footFade = if (footFadeSettled) footFadeAnim.value else if (listState.canScrollForward) 1f else 0f
                 if (footFade > 0f) {
                     drawRect(
                         Brush.verticalGradient(
