@@ -550,6 +550,9 @@
     <string name="compose_search_empty_failed_title">Search failed</string>
     <string name="compose_search_empty_no_active_addons_message">Enable or add an addon before searching.</string>
     <string name="compose_search_empty_no_active_addons_title">No active addons</string>
+    <string name="search_hidden_unplayable_title">No playable results for “%1$s”</string>
+    <string name="search_hidden_unplayable_message">Titles matched, but none of your sources can play them, so Hide unplayable results is hiding them.</string>
+    <string name="search_show_unplayable">Show unplayable results</string>
     <string name="compose_search_empty_no_results_message">Installed searchable catalogs did not return any matches for this query.</string>
     <string name="compose_search_empty_no_results_title">No results found</string>
     <string name="compose_search_empty_no_search_catalogs_message">Your enabled addons do not support catalog search.</string>

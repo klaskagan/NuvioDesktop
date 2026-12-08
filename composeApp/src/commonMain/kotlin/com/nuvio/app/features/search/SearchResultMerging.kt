@@ -449,6 +449,7 @@ internal fun SearchUiState.withFilteredResults(filtered: List<MetaPreview>): Sea
     val emptied = filtered.isEmpty() && people.isEmpty()
     return copy(
         results = filtered,
+        hiddenUnplayableCount = results.size - filtered.size,
         emptyStateReason = if (emptied && emptyStateReason == null && !isLoading) SearchEmptyStateReason.NoResults else emptyStateReason,
     )
 }
