@@ -3733,8 +3733,11 @@ const renderNativePlaybackPrompts = () => {
   const shouldShowSkip = Boolean(state.skipPromptVisible && (!state.skipPromptDismissed || state.controlsVisible));
   const showSkip = Boolean(shouldShowSkip && (!skipPromptAutoHidden || state.controlsVisible));
   const showSkipProgress = Boolean(showSkip && !state.controlsVisible && !skipPromptAutoHidden && !state.skipPromptDismissed);
-  skipPromptLabel.textContent = state.skipPromptLabel || "Skip";
-  skipPrompt.setAttribute("aria-label", state.skipPromptLabel || "Skip");
+  // While it fades out the app sends no label any more: keep the last one instead of a bare "Skip".
+  if (showSkip && state.skipPromptLabel) {
+    skipPromptLabel.textContent = state.skipPromptLabel;
+    skipPrompt.setAttribute("aria-label", state.skipPromptLabel);
+  }
   skipPrompt.setAttribute("aria-hidden", showSkip ? "false" : "true");
   skipPrompt.classList.toggle("visible", showSkip);
   skipPrompt.classList.toggle("show-progress", showSkipProgress);

@@ -880,7 +880,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         )
         val autoSkipPending = current?.pendingAutoSkip() == true
         activeSkipIntervalAutoSkips = activeSkipInterval?.let { shown ->
-            shown.hidesSkipPrompt(shown.pendingAutoSkip(), autoSkipLandingIntervals)
+            shown.hidesSkipPrompt(
+                autoSkipPending = shown.pendingAutoSkip(),
+                landing = autoSkipLandingIntervals,
+                startSeekPendingToMs = initialPlaybackPositionMs.takeUnless { initialSeekApplied } ?: 0L,
+                positionMs = playbackSnapshot.positionMs,
+                skippedKeys = autoSkippedIntervalKeys,
+            )
         } == true
         if (current != null) {
             val intervalKey = current.autoSkipKey()

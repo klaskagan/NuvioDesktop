@@ -155,4 +155,32 @@ class AutoSkipSegmentTypeTest {
         assertFalse(pending(intro, enabled = false))
         assertFalse(intro.hidesSkipPrompt(pending(intro, enabled = false), landing = emptySet()))
     }
+
+    @Test
+    fun aStartMovedPastTheIntroHidesItsButtonUntilTheFirstSeekLands() {
+        // WandaVision S1 E9 from 0:00: the start moves to the intro's end (85 s) and the intro
+        // counts as done, but playback sits at 0:00 inside it until the engine has loaded.
+        val intro = SkipInterval(0.0, 85.0, "intro", "introdb")
+        val later = SkipInterval(2_700.0, 2_760.0, "outro", "introdb")
+        val done = setOf(intro.autoSkipKey())
+        val pending = intro.autoSkipPending(true, setOf(AutoSkipSegmentType.INTRO), emptySet(), done)
+        assertFalse(pending)
+        assertTrue(intro.hidesSkipPrompt(pending, landing = emptySet(), startSeekPendingToMs = 85_000L))
+        // Once the seek has landed nothing is pending, and seeking back into the intro shows it.
+        assertFalse(intro.hidesSkipPrompt(pending, landing = emptySet(), startSeekPendingToMs = 0L))
+        // A segment after the start position is not covered by the pending seek.
+        assertFalse(later.hidesSkipPrompt(false, landing = emptySet(), startSeekPendingToMs = 85_000L))
+    }
+
+    @Test
+    fun aStartLandingAMillisecondShortOfTheIntroEndShowsNoButton() {
+        // Seen live on WandaVision S1 E9: start moved to 82.000 s, the player reported 81.999 s.
+        val intro = SkipInterval(48.0, 82.0, "intro", "introdb")
+        val done = setOf(intro.autoSkipKey())
+        assertTrue(intro.hidesSkipPrompt(false, emptySet(), positionMs = 81_999L, skippedKeys = done))
+        // Seeking back well into the skipped intro shows the button again.
+        assertFalse(intro.hidesSkipPrompt(false, emptySet(), positionMs = 60_000L, skippedKeys = done))
+        // An intro that was never skipped keeps its button to the end.
+        assertFalse(intro.hidesSkipPrompt(false, emptySet(), positionMs = 81_999L, skippedKeys = emptySet()))
+    }
 }
