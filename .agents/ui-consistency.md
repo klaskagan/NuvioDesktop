@@ -53,6 +53,19 @@ Person Details opening with no transition). Apply these to every redesigned scre
   looks like a vignette.
 - **Lists move, they don't jump:** give list items `Modifier.animateItem()` (fade plus
   placement), so inserted or removed sections slide instead of shifting the page.
+- **Exceptions the user chose (2026-12-08): desktop Home tab switches and a resizing hero.**
+  Switching For you / Movies / Shows / My lists shows the new tab at once: hero, board side column
+  (Resume, Up next), rows and the Continue Watching cards, with no fade, fold, crossfade or slide.
+  Recordings showed the old tab's Continue Watching labels under the new tab's rows and cards
+  sliding into gaps. Home rows slide only during a ⋯ menu move (`homeRowAnimation`), the board's
+  side column is keyed by tab (`HomeBoard`), and the hero is keyed by tab (`key(homeTab)`). Loading
+  crossfades (`HomeHeroLoading`, skeleton to row) stay.
+  Rows under a hero that grows or shrinks (the corner control's expand) have no placement
+  animation while it resizes: a 260 ms placement chased each frame of the 360 ms resize and drew
+  the row over the hero (NUVIO-BUG-63). The hero animates with `animateHeroHeight` and rows take
+  `HeroResizeState.placementSpec()` (`features/home/components/HeroResize.kt`, one state per
+  screen: Home, the service page, Search's tag page). Regressions: `HomeHeroResizeUiTest`,
+  `TagHeroExpandUiTest`.
 - **Refetches never flash placeholders:** keep the previous results on screen, dimmed, until new
   ones arrive (Search `heldSearch`). Skeletons are for the first load only.
   Discover does the same on a type/catalog/genre change (`discoverContent(heldItems)`): the

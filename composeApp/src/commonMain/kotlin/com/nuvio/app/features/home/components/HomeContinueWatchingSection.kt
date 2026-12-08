@@ -361,7 +361,9 @@ private fun HomeContinueWatchingSectionContent(
             rowContentPadding = PaddingValues(horizontal = sectionPadding),
             itemSpacing = if (isDesktop) CwRowGap else layout.itemGap,
             key = { entry -> entry.key },
-            animatePlacement = true,
+            // Desktop: cards change in place, no slide or fade, when a tab or the board changes the
+            // row (the user's 2026-12-08 decision). Phones keep the animated row.
+            animatePlacement = !isDesktop,
             state = listState,
         ) { entry ->
             val item = entry.item

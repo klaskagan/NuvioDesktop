@@ -15,6 +15,7 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.HomeHeroMetaStore
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.homeBoardHeroHeight
+import com.nuvio.app.features.home.components.rememberHeroResizeState
 import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -50,6 +51,7 @@ class TagHeroExpandUiTest {
                     val local = androidx.compose.ui.platform.LocalDensity.current
                     appDensity = local
                     windowHeightDp = with(local) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
+                    val heroResize = rememberHeroResizeState()
                     LazyColumn(Modifier.fillMaxSize()) {
                         streamingProviderPage(
                             selection = netflix,
@@ -61,7 +63,8 @@ class TagHeroExpandUiTest {
                             scope = SearchScope.All,
                             gutter = 24.dp,
                             // Like the real pages: rows animate their placement.
-                            itemModifier = { Modifier.animateItem(placementSpec = tagRowPlacementSpec()) },
+                            itemModifier = { Modifier.animateItem(placementSpec = heroResize.placementSpec()) },
+                            heroResize = heroResize,
                             watchedKeys = emptySet(),
                             fullyWatchedSeriesKeys = emptySet(),
                             onPosterClick = null,
@@ -127,6 +130,7 @@ class TagHeroExpandUiTest {
         mainClock.autoAdvance = false
         setContent {
             AppEnvironment {
+                val heroResize = rememberHeroResizeState()
                 LazyColumn(Modifier.fillMaxSize().testTag("tag-list"), state = listState) {
                     streamingProviderPage(
                         selection = netflix,
@@ -138,6 +142,7 @@ class TagHeroExpandUiTest {
                         scope = SearchScope.All,
                         gutter = 24.dp,
                         itemModifier = { Modifier },
+                        heroResize = heroResize,
                         watchedKeys = emptySet(),
                         fullyWatchedSeriesKeys = emptySet(),
                         onPosterClick = null,
@@ -197,6 +202,7 @@ class TagHeroExpandUiTest {
                 var scope by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(SearchScope.All) }
                 val tabsPin = rememberTagTabsPinState(listState, "test").also { pin = it }
                 TagTabsSettleEffect(tabsPin, scope)
+                val heroResize = rememberHeroResizeState()
                 LazyColumn(Modifier.fillMaxSize().testTag("tag-list"), state = listState) {
                     streamingProviderPage(
                         selection = service,
@@ -208,6 +214,7 @@ class TagHeroExpandUiTest {
                         scope = scope,
                         gutter = 24.dp,
                         itemModifier = { Modifier },
+                        heroResize = heroResize,
                         watchedKeys = emptySet(),
                         fullyWatchedSeriesKeys = emptySet(),
                         onPosterClick = null,

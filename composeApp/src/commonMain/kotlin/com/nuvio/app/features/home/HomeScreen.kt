@@ -13,6 +13,9 @@ import com.nuvio.app.features.home.components.HomeRowBottomPill
 import com.nuvio.app.features.home.components.HomeRowLift
 import com.nuvio.app.features.home.components.HomeRowReorderEffects
 import com.nuvio.app.features.home.components.rememberRowReorderDim
+import com.nuvio.app.features.home.components.animateHeroHeight
+import com.nuvio.app.features.home.components.rememberHeroResizeState
+import androidx.compose.runtime.key
 import com.nuvio.app.features.home.components.LocalHomeRowHeader
 import com.nuvio.app.features.home.components.homeRowHeader
 import com.nuvio.app.MediaKeysHandler
@@ -65,8 +68,6 @@ import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -1133,6 +1134,20 @@ fun HomeScreen(
     val rowDragState = rememberReorderableLazyListState(homeListState) { _, to ->
         rowKeysByLazyKey[to.key]?.let(rowReorder::moveOnto)
     }
+    // The board's resize flag: rows under it drop their placement animation while it grows or shrinks.
+    val heroResize = rememberHeroResizeState()
+    // Rows slide only while a row is being moved, and a moment after so a cancel or the saved order
+    // settles smoothly. A tab switch ends a move and changes rows at once.
+    var reorderPlacement by remember { mutableStateOf(false) }
+    LaunchedEffect(rowReorder.active) {
+        if (rowReorder.active) {
+            reorderPlacement = true
+        } else if (reorderPlacement) {
+            delay(HOME_REORDER_SETTLE_MILLIS)
+            reorderPlacement = false
+        }
+    }
+    LaunchedEffect(homeTab) { reorderPlacement = rowReorder.active }
     val homeTabsIndex = 0
     val homeTabsPinned by remember(homeListState, homeTabsIndex) {
         derivedStateOf {
@@ -1214,16 +1229,12 @@ fun HomeScreen(
             topChromePadding
         }
 
-        // Rows fade/slide when a tab changes them. They are deliberately not blur sources for the pinned
-        // tabs: a haze source per Home row nearly doubled render time, so the bar uses an opaque dim.
-        val homeItemAnimation: LazyItemScope.() -> Modifier = {
-            if (isDesktop) {
-                Modifier
-                    .animateItem(fadeInSpec = tween(220), placementSpec = tween(260, easing = FastOutSlowInEasing), fadeOutSpec = tween(160))
-            } else {
-                Modifier
-            }
-        }
+        // A tab switch shows the new tab's rows at once, with no fade or slide (the user's 2026-12-08
+        // decision). Only a row moved with the ⋯ menu's ↑ / ↓ slides into place, and never while the
+        // hero resizes: rows then follow it exactly (HeroResizeState). Rows are deliberately not blur
+        // sources for the pinned tabs: a haze source per Home row nearly doubled render time, so the
+        // bar uses an opaque dim.
+        val homeItemAnimation = homeRowAnimation(isDesktop, reorderPlacement, heroResize)
         // While a row is picked up everything else dims, and a click on it ends the move (and saves).
         val reorderDimModifier = rememberRowReorderDim(rowReorder)
         val homeItemModifier: LazyItemScope.() -> Modifier = { homeItemAnimation().then(reorderDimModifier) }
@@ -1232,9 +1243,11 @@ fun HomeScreen(
         // Resume is the latest title partway through, Up next what starts fresh. The row below carries on
         // from the Resume tile with the rest of the titles partway through.
         // Expanding the featured tile gives it the whole board and most of the window for its trailer.
-        val boardHeight by animateDpAsState(
-            targetValue = homeBoardHeroHeight(screenMaxHeight, heroExpanded),
-            animationSpec = tween(360, easing = FastOutSlowInEasing),
+        // Rows below (Continue Watching first) move with the board on every frame of this; their
+        // placement animation is off while it runs (HomeHeroResizeUiTest).
+        val boardHeight by animateHeroHeight(
+            target = homeBoardHeroHeight(screenMaxHeight, heroExpanded),
+            state = heroResize,
             label = "home_board_height",
         )
         val boardHasSideColumn = isDesktop && showHeroSlot && maxWidth >= HomeBoardSideColumnMinWidth
@@ -1322,13 +1335,10 @@ fun HomeScreen(
                                 sectionPadding = if (isDesktop) HOME_BOARD_FEATURED_PADDING else null,
                             )
 
-                            // A tab with its own hero swaps the carousel; the two fade through each other.
-                            homeUiState.heroItems.isNotEmpty() -> Crossfade(
-                                targetState = tabHeroItems,
-                                animationSpec = tween(320),
-                                label = "HomeHeroTab",
-                            ) { paneItems ->
-                            val homeHeroState = rememberHomeHeroState(paneItems)
+                            // A tab with its own hero swaps the carousel at once, starting on its first
+                            // title (no crossfade between tabs, the user's 2026-12-08 decision).
+                            homeUiState.heroItems.isNotEmpty() -> key(homeTab) {
+                            val homeHeroState = rememberHomeHeroState(tabHeroItems)
                             HomeHeroSection(
                                 items = homeHeroState.items,
                                 modifier = Modifier,
@@ -1707,6 +1717,26 @@ internal fun LazyItemScope.HomeReorderableRow(
 
 private fun LazyItemScope.homeStateAreaModifier(): Modifier =
     if (isDesktop) Modifier.fillParentMaxHeight(0.8f) else Modifier
+
+/**
+ * Home's row item modifier. Desktop: no fade, and no slide on a tab switch (user, 2026-12-08); a
+ * row slides only while [reorderMoving] (the ⋯ menu's ↑ / ↓ move), and never while the hero
+ * resizes, so rows follow the board exactly ([HeroResizeState], HomeHeroResizeUiTest).
+ */
+internal fun homeRowAnimation(
+    desktop: Boolean,
+    reorderMoving: Boolean,
+    heroResize: com.nuvio.app.features.home.components.HeroResizeState,
+): LazyItemScope.() -> Modifier = {
+    if (desktop && reorderMoving) {
+        Modifier.animateItem(fadeInSpec = null, placementSpec = heroResize.placementSpec(), fadeOutSpec = null)
+    } else {
+        Modifier
+    }
+}
+
+/** How long rows keep sliding after a ⋯ menu move ends, so the dropped or cancelled order settles. */
+private const val HOME_REORDER_SETTLE_MILLIS = 400L
 
 /** Desktop redesign: the board takes this share of the window so the first row shows without scrolling. */
 private const val HOME_BOARD_VIEWPORT_FRACTION = 0.56f
