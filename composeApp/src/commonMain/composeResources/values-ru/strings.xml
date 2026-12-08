@@ -1795,6 +1795,7 @@
     <string name="downloads_error_write_partial_failed">Не удалось записать файл частичной загрузки.</string>
     <string name="home_catalog_default_title">%1$s - %2$s</string>
     <string name="library_empty_message">Сохраненные заголовки появятся здесь после того, как вы нажмете «Сохранить» на экране сведений.</string>
+    <string name="library_empty_message_desktop">Сохранённые тайтлы появятся здесь, когда вы нажмёте «+ Библиотека» на странице тайтла.</string>
     <string name="library_empty_title">Ваша библиотека пуста</string>
     <string name="library_filter_all_types">Все типы</string>
     <string name="library_filter_list">Выбрать список</string>

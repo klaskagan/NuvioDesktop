@@ -2456,6 +2456,7 @@
     <string name="downloads_error_write_partial_failed">Nepavyko įrašyti dalinio atsisiuntimo failo</string>
     <string name="home_catalog_default_title">%1$s - %2$s</string>
     <string name="library_empty_message">Išsaugoti pavadinimai atsiras čia, kai išsamios informacijos ekrane paspausite „Išsaugoti“.</string>
+    <string name="library_empty_message_desktop">Išsaugoti pavadinimai atsiras čia, kai pavadinimo puslapyje paspausite „+ Biblioteka“.</string>
     <string name="library_empty_title">Jūsų biblioteka tuščia</string>
     <string name="library_filter_all_types">Visi tipai</string>
     <string name="library_filter_genre">Žanras</string>

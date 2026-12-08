@@ -2492,6 +2492,7 @@
     <string name="downloads_error_write_partial_failed">Failed to write partial download file</string>
     <string name="home_catalog_default_title">%1$s - %2$s</string>
     <string name="library_empty_message">Saved titles will appear here after you tap Save on a details screen.</string>
+    <string name="library_empty_message_desktop">Saved titles appear here after you press + Library on a title’s page.</string>
     <string name="library_empty_title">Your library is empty</string>
     <string name="library_filter_all_types">All types</string>
     <string name="library_filter_genre">Genre</string>
