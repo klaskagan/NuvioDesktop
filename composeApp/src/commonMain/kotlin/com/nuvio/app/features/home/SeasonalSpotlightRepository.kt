@@ -130,16 +130,24 @@ object SeasonalSpotlightRepository {
     }
 }
 
-/** Failed refreshes keep a successful same-theme page; cancellation always propagates. */
+/**
+ * Failed refreshes keep a successful same-theme page; cancellation always propagates. A failed or
+ * empty load is not retried for [failureBackoffMs]: every Home visit once re-sent the spotlight's
+ * TMDB requests, about 940 failed calls over 600 tab switches (NUVIO-BUG-75).
+ */
 internal class SeasonalPageCache<K>(
     private val now: () -> Long = WatchProgressClock::nowEpochMs,
     private val ttlMs: Long = 6 * 60 * 60 * 1000L,
     private val capacity: Int = 24,
+    private val failureBackoffMs: Long = 2 * 60 * 1000L,
     private val load: suspend (K) -> CatalogPage,
 ) {
     private data class Cached(val page: CatalogPage, val fetchedAt: Long)
+    /** The last failed load of a key: its empty page, or the error it threw. */
+    private data class Failed(val at: Long, val empty: CatalogPage?, val error: Exception?)
     private val mutex = Mutex()
     private val entries = linkedMapOf<K, Cached>()
+    private val failures = linkedMapOf<K, Failed>()
 
     private val keyLocks = mutableMapOf<K, Mutex>()
 
@@ -148,18 +156,36 @@ internal class SeasonalPageCache<K>(
         return guard.withLock {
             val previous = mutex.withLock { entries[key] }
             if (previous != null && now() - previous.fetchedAt in 0L until ttlMs) return@withLock previous.page
+            val failed = mutex.withLock { failures[key] }
+            if (failed != null && now() - failed.at in 0L until failureBackoffMs) {
+                return@withLock previous?.page ?: failed.empty ?: throw failed.error!!
+            }
             try {
                 val result = load(key)
-                if (result.items.isNotEmpty()) mutex.withLock {
-                    entries[key] = Cached(result, now())
-                    while (entries.size > capacity) entries.remove(entries.keys.first())
-                    if (keyLocks.size > capacity * 2) keyLocks.keys.filter { it !in entries && keyLocks[it]?.isLocked == false }
-                        .take(keyLocks.size - capacity).forEach { keyLocks.remove(it) }
+                mutex.withLock {
+                    if (result.items.isNotEmpty()) {
+                        failures.remove(key)
+                        entries[key] = Cached(result, now())
+                        while (entries.size > capacity) entries.remove(entries.keys.first())
+                        if (keyLocks.size > capacity * 2) keyLocks.keys.filter { it !in entries && keyLocks[it]?.isLocked == false }
+                            .take(keyLocks.size - capacity).forEach { keyLocks.remove(it) }
+                    } else {
+                        recordFailure(key, Failed(now(), result, null))
+                    }
                 }
                 result.takeIf { it.items.isNotEmpty() } ?: previous?.page ?: result
             } catch (error: CancellationException) { throw error
-            } catch (error: Exception) { previous?.page ?: throw error }
+            } catch (error: Exception) {
+                mutex.withLock { recordFailure(key, Failed(now(), null, error)) }
+                previous?.page ?: throw error
+            }
         }
+    }
+
+    private fun recordFailure(key: K, failure: Failed) {
+        failures.remove(key)
+        failures[key] = failure
+        while (failures.size > capacity) failures.remove(failures.keys.first())
     }
 }
 
