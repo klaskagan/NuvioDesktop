@@ -17,8 +17,34 @@ internal fun resolveDesktopAppLocale(
 ): Locale = if (languageCode.equals(AppLanguage.DEVICE.code, ignoreCase = true)) {
     deviceLocale
 } else {
-    Locale.forLanguageTag(languageCode)
+    val locale = Locale.forLanguageTag(languageCode)
+    val region = appLanguageFormatRegion(locale.language, deviceLocale)
+    if (locale.country.isNotEmpty() || region == null) {
+        locale
+    } else {
+        // A language-only tag ("ru", "lt") has no region, and the JDK then starts weeks on Sunday
+        // (NUVIO-BUG-76). The "rg" extension sets the region for formats only, so string
+        // resources still match by language alone.
+        Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("rg", region.lowercase() + "zzzz").build()
+    }
 }
+
+/**
+ * The region whose formats (first day of the week) a language-only app language follows: the
+ * device's own region when the device speaks that language, else the language's main region,
+ * else (English) the device's region.
+ */
+internal fun appLanguageFormatRegion(language: String, deviceLocale: Locale): String? = when {
+    deviceLocale.language == language && deviceLocale.country.isNotEmpty() -> deviceLocale.country
+    else -> AppLanguageMainRegion[language] ?: deviceLocale.country.takeIf { it.isNotEmpty() }
+}
+
+private val AppLanguageMainRegion = mapOf(
+    "ar" to "SA", "bn" to "BD", "bg" to "BG", "hr" to "HR", "cs" to "CZ", "nl" to "NL", "fr" to "FR",
+    "de" to "DE", "el" to "GR", "he" to "IL", "hu" to "HU", "id" to "ID", "it" to "IT", "lt" to "LT",
+    "pl" to "PL", "pt" to "PT", "ro" to "RO", "ru" to "RU", "sk" to "SK", "es" to "ES", "ta" to "IN",
+    "tr" to "TR", "uk" to "UA", "ur" to "PK", "nb" to "NO", "ja" to "JP", "vi" to "VN", "zh" to "CN",
+)
 
 internal actual object ThemeSettingsStorage {
     private const val selectedThemeKey = "selected_theme"
@@ -115,7 +141,7 @@ internal actual object ThemeSettingsStorage {
     actual fun loadSelectedAppLanguage(): String? =
         System.getProperty("nuvio.desktop.language")?.trim()?.takeIf { it.isNotEmpty() }
             ?: store.getString(selectedAppLanguageKey)
-            ?: Locale.getDefault().toLanguageTag().takeIf { it.isNotBlank() }
+            ?: deviceLocale.toLanguageTag().takeIf { it.isNotBlank() }
 
     actual fun saveSelectedAppLanguage(languageCode: String) {
         store.putString(selectedAppLanguageKey, languageCode)
