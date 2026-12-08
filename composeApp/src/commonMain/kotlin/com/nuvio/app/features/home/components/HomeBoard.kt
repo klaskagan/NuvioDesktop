@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.ui.displayRatingText
 import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.key
@@ -572,7 +573,14 @@ private fun HomeUpNextRow(
     Row(
         modifier.height(height).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(fill)
             .then(
-                if (onClick == null) Modifier else Modifier.hoverable(interaction).combinedClickable(
+                if (onClick == null) Modifier else Modifier.hoverable(interaction).controllerFocusable(
+                    id = "home_up_next_$title",
+                    cornerRadius = 10.dp,
+                    selectLabel = "Open",
+                    secondaryActionLabel = if (openOptions != null) "Options" else null,
+                    onSecondaryAction = openOptions,
+                    onSelect = onClick,
+                ).combinedClickable(
                     interactionSource = interaction,
                     indication = null,
                     role = Role.Button,
