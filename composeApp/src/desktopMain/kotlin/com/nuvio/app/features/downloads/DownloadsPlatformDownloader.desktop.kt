@@ -29,7 +29,12 @@ private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
 internal actual object DownloadsPlatformDownloader {
     /** The app's own folder, used when no folder was chosen (and by downloads from before the choice). */
     internal val defaultDownloadsDir: File
-        get() = File(DesktopStorage.rootDir.resolve("downloads").also { it.createDirectories() }.toUri())
+        get() = desktopDefaultDownloadsDir(
+            osName = System.getProperty("os.name").orEmpty(),
+            appDataDir = File(DesktopStorage.rootDir.toUri()),
+            xdgDataHome = System.getenv("XDG_DATA_HOME"),
+            userHome = System.getProperty("user.home").orEmpty(),
+        ).also { it.mkdirs() }
 
     /** A download's folder: the one chosen when it started, else the default. */
     private fun folderFor(directory: String?): File =
@@ -282,4 +287,19 @@ private fun parseContentRangeTotal(headerValue: String?): Long? {
     val totalPart = value.substring(slashIndex + 1).trim()
     if (totalPart == "*") return null
     return totalPart.toLongOrNull()?.takeIf { it > 0L }
+}
+
+/**
+ * The app's own downloads folder. On Linux the app data folder is ~/.config/nuvio, no place for
+ * video files (NUVIO-BUG-88), so new installs use $XDG_DATA_HOME/nuvio/downloads
+ * (~/.local/share). A Linux install that already saved downloads in the old folder keeps it,
+ * since downloads from before a folder was chosen are found there.
+ */
+internal fun desktopDefaultDownloadsDir(osName: String, appDataDir: File, xdgDataHome: String?, userHome: String): File {
+    val appFolder = File(appDataDir, "downloads")
+    val os = osName.lowercase()
+    if (os.contains("mac") || os.contains("win")) return appFolder
+    if (appFolder.list()?.isNotEmpty() == true) return appFolder
+    val dataHome = xdgDataHome?.takeIf { it.isNotBlank() }?.let(::File) ?: File(userHome, ".local/share")
+    return File(dataHome, "nuvio/downloads")
 }
