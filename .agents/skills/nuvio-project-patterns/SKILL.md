@@ -384,8 +384,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   0:00 was heard ~1 s before it was seen. On macOS a fresh start is held (`holdStart` in
   `player_bridge.mm`): mpv loads paused, `MPV_EVENT_PLAYBACK_RESTART` marks the first frame, the
   bridge reports `startHeld` (playing, loading until that frame) and the page sends
-  `startPlayback` once its opening has faded out (`OPENING_FADE_MS`, equal to the CSS fade): the
-  still first frame shows through the fade, then picture and sound move together. Sent at the
+  `startPlayback` once its opening has faded out: the still first frame shows through the fade, then
+  picture and sound move together. The wait is read from `.opening-overlay`'s computed transition
+  (`openingFadeMs`, 400 ms; `OPENING_FADE_MS` is only the fallback), and the opening is hidden after
+  it. A hard-coded 180 ms kept matching an overridden rule and released playback halfway through
+  the fade (NUVIO-BUG-57); keep one `.opening-overlay` transition (`HeldStartAudioTest`). Sent at the
   start of the fade, the sound still led the picture (NUVIO-BUG-50 QA, 4 Dec 2026). A pause or
   the 3 s timeout ends the hold. A play request does not (the app repeats its play intent), and a
   held start reports no progress (the bridge's position estimate ran on while mpv waited, which
