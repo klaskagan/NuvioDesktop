@@ -34,6 +34,30 @@ internal fun SkipInterval.shouldAutoSkip(selectedTypes: Set<AutoSkipSegmentType>
     startTime.isFinite() && endTime.isFinite() && startTime >= 0 && endTime > startTime &&
         AutoSkipSegmentType.fromSkipIntervalType(type) in selectedTypes
 
+/**
+ * Whether auto-skip is going to jump past this segment. The jump and the Skip button both read
+ * it, so a segment about to be skipped never shows its button first (it flashed for the frames
+ * before the jump). False once the segment was skipped or the user seeked into it, so seeking
+ * back into a skipped intro shows the button.
+ */
+internal fun SkipInterval.autoSkipPending(
+    autoSkipEnabled: Boolean,
+    selectedTypes: Set<AutoSkipSegmentType>,
+    skippedIntervals: Set<SkipInterval>,
+    skippedKeys: Set<String>,
+): Boolean = autoSkipEnabled && shouldAutoSkip(selectedTypes) &&
+    this !in skippedIntervals && autoSkipKey() !in skippedKeys
+
+/**
+ * Whether this segment's Skip button stays hidden: auto-skip is about to jump past it
+ * ([autoSkipPending]), or that jump is landing ([landing], the segments the last auto-skip seek
+ * covered, whose stale positions still arrive for a moment).
+ */
+internal fun SkipInterval.hidesSkipPrompt(
+    autoSkipPending: Boolean,
+    landing: Set<SkipInterval>,
+): Boolean = autoSkipPending || this in landing
+
 internal fun List<SkipInterval>.intervalsAtSeekPositions(fromMs: Long, toMs: Long): List<SkipInterval> =
     filter { interval ->
         AutoSkipSegmentType.fromSkipIntervalType(interval.type) != null &&

@@ -34,9 +34,9 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.P2pStreamRequest
 import com.nuvio.app.features.p2p.P2pStreamingEngine
 import com.nuvio.app.features.p2p.P2pStreamingState
-import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
+import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.features.player.skip.SkipIntroRepository
 import com.nuvio.app.features.player.skip.SkipIntervalLookup
 import com.nuvio.app.features.player.skip.autoSkipKey
@@ -44,7 +44,8 @@ import com.nuvio.app.features.player.skip.autoSkipKeysCompletedBy
 import com.nuvio.app.features.player.skip.openingAutoSkipLanding
 import com.nuvio.app.features.player.skip.resolveSkipIntervalLookup
 import com.nuvio.app.features.player.skip.segmentCategory
-import com.nuvio.app.features.player.skip.shouldAutoSkip
+import com.nuvio.app.features.player.skip.autoSkipPending
+import com.nuvio.app.features.player.skip.hidesSkipPrompt
 import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.player.skip.intervalsAtSeekPositions
 import com.nuvio.app.features.servers.ServerPlayback
@@ -741,10 +742,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         activeSkipInterval = null
         skipIntervalDismissed = false
         autoSkippedIntervalKeys.clear()
+        activeSkipIntervalAutoSkips = false
+        autoSkipLandingIntervals.clear()
         openingAutoSkipStartMs = 0L
         playerNotificationMessage = ""
         showNextEpisodeCard = false
         nextEpisodeCardDismissed = false
+        nextEpisodeAutoPlayPointReached = false
         cancelNextEpisodeAutoPlay()
 
         if (!playerSettingsUiState.skipIntroEnabled) return@LaunchedEffect
@@ -819,6 +823,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         recomputeChapterSkipIntervalsIfNeeded()
         if (skipIntervals.isEmpty()) {
             activeSkipInterval = null
+            activeSkipIntervalAutoSkips = false
+            autoSkipLandingIntervals.clear()
             return@LaunchedEffect
         }
         val initialProgressFraction = activeInitialProgressFraction
@@ -863,23 +869,30 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 }
             }
         }
+        if (current == null || current !in autoSkipLandingIntervals) autoSkipLandingIntervals.clear()
+        // One decision for the jump below and for the Skip button: a segment that is going to be
+        // skipped never shows its button first, at 0:00, while held or while the seek is in flight.
+        fun SkipInterval.pendingAutoSkip(): Boolean = autoSkipPending(
+            autoSkipEnabled = playerSettingsUiState.skipIntroEnabled && !isPartyControlLocked,
+            selectedTypes = playerSettingsUiState.autoSkipSegmentTypes,
+            skippedIntervals = autoSkippedIntervals,
+            skippedKeys = autoSkippedIntervalKeys,
+        )
+        val autoSkipPending = current?.pendingAutoSkip() == true
+        activeSkipIntervalAutoSkips = activeSkipInterval?.let { shown ->
+            shown.hidesSkipPrompt(shown.pendingAutoSkip(), autoSkipLandingIntervals)
+        } == true
         if (current != null) {
-            val segmentType = AutoSkipSegmentType.fromSkipIntervalType(current.type)
             val intervalKey = current.autoSkipKey()
             val controller = playerController
             if (
+                autoSkipPending &&
                 playerControllerSourceUrl == activeSourceUrl &&
-                playerSettingsUiState.skipIntroEnabled &&
                 playbackSnapshot.isPlaying &&
-                !isScrubbingTimeline && initialSeekApplied && !isPartyControlLocked &&
-                current.shouldAutoSkip(playerSettingsUiState.autoSkipSegmentTypes) &&
-                current !in autoSkippedIntervals &&
+                !isScrubbingTimeline && initialSeekApplied &&
                 initialLoadCompleted &&
                 !playbackSnapshot.isLoading &&
-                controller != null &&
-                segmentType != null &&
-                segmentType in playerSettingsUiState.autoSkipSegmentTypes &&
-                intervalKey !in autoSkippedIntervalKeys
+                controller != null
             ) {
                 val durationMs = playbackSnapshot.durationMs
                 val rawMs = current.internalSkipAction(skipIntervals, durationMs)?.targetMs ?: return@LaunchedEffect
@@ -900,6 +913,9 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                     autoSkippedIntervalKeys.add(interval.autoSkipKey())
                     autoSkippedIntervals.add(interval)
                 }
+                autoSkipLandingIntervals += current
+                chained?.skipped?.let { autoSkipLandingIntervals += it }
+                activeSkipIntervalAutoSkips = true
                 scheduleProgressSyncAfterSeek()
                 publishPartyPlayback(positionMs = seekPositionMs)
                 skipIntervalDismissed = true
@@ -1008,19 +1024,24 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         nextEpisodeCardDismissed,
     ) {
         val shouldShow = nextEpisodeInfo != null && !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
-        if (nextEpisodeAutoPlayAutomatic &&
-            (!shouldShow || !playerSettingsUiState.streamAutoPlayNextEpisodeEnabled)
-        ) {
+        // The card comes up with the credits; autoplay waits until a post-credits scene has played.
+        val shouldAutoPlay = shouldShow && playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
+            isAtNextEpisodeAutoPlayPoint()
+        if (nextEpisodeAutoPlayAutomatic && !shouldAutoPlay) {
             cancelNextEpisodeAutoPlay()
         }
-        if (shouldShow && !showNextEpisodeCard) {
-            showNextEpisodeCard = true
-            if (playerSettingsUiState.streamAutoPlayNextEpisodeEnabled && nextEpisodeInfo?.hasAired == true &&
+        if (shouldShow && !showNextEpisodeCard) showNextEpisodeCard = true
+        if (shouldAutoPlay && !nextEpisodeAutoPlayPointReached) {
+            nextEpisodeAutoPlayPointReached = true
+            if (nextEpisodeInfo?.hasAired == true &&
                 !isPartyControlLocked && !sleepTimerHoldsAutoPlay && allowAutomaticNextEpisode()
             ) {
                 playNextEpisode(automatic = true)
             }
-        } else if (!shouldShow) {
+        } else if (!shouldAutoPlay) {
+            nextEpisodeAutoPlayPointReached = false
+        }
+        if (!shouldShow) {
             showNextEpisodeCard = false
             stillWatchingPrompt = false
         }

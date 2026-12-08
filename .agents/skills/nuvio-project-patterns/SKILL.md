@@ -312,7 +312,8 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
 - **Sleep timer and Still watching? (desktop only, `PlayerPlatformFeatures.sleepTimer`):** Kotlin owns
   the timer (`PlayerSleepTimer.kt`, `PlayerScreenRuntimeSleepTimer.kt`), session only, never saved.
   Minutes run on the wall clock (`endsAtEpochMs`), End of this episode on the playback position,
-  ending where Up next would appear (`sleepTimerEpisodeEndMs`), and it holds autoplay
+  ending where Up next autoplay would start, after a post-credits scene (`sleepTimerEpisodeEndMs`
+  with `shouldAutoPlayNextEpisode`, not the card's earlier point), and it holds autoplay
   (`sleepTimerHoldsAutoPlay`). The page counts down from `state.sleep`, dims with `#sleepDim` and
   sends `sleepFade` (0..1), which `NativePlayerController` multiplies into mpv's volume without
   touching the saved volume or the slider: route every new `NativePlayerBridge.setVolume` through
@@ -468,6 +469,25 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   each other into one jump (`openingAutoSkipLanding`). A start from 0:00 also reaches a first
   segment marked up to 10 s in (a studio logo plays before it, From S1 E2). Never hold the load or the opening to wait
   for segment times: the owner wants no added start time. Regression: `AutoSkipSegmentTypeTest`.
+- **A segment auto-skip will jump past never shows its Skip button** (8 Dec 2026). The button
+  appeared for the frames between entering the intro/recap and the jump (and while the seek
+  landed), because the button read `activeSkipInterval` and the jump had its own conditions. Both
+  now read one decision, `autoSkipPending` (selected type, not yet skipped, not seeked into, auto-skip
+  on, no party lock), and the button also stays hidden for the segments the jump covered until
+  playback is out of them (`hidesSkipPrompt`, `activeSkipIntervalAutoSkips`). Seeking back into a
+  skipped segment, or a type not on auto-skip, still shows it. New skip UI (Compose `SkipIntroButton`,
+  the page's `skipPromptVisible`) reads `shownSkipInterval`, never `activeSkipInterval` directly.
+  MPVKit's Swift `skipButton` (`nuvio_player_show_skip_button`) is not called by the app.
+  Regression: `AutoSkipSegmentTypeTest.aSegmentAboutToBeAutoSkippedNeverShowsItsSkipButton`.
+- **Up next shows with the credits, autoplay waits for the post-credits scene** (8 Dec 2026).
+  With a scene after the outro (marked, or a tail of more than 5 s: the cases where Skip reads
+  "Skip to post credits") the card waited for the scene's end, so on VisionQuest (IntroDB marks
+  only the outro) it appeared in the last seconds of the file. `shouldShowNextEpisodeCard` now
+  shows it at the outro start, or the user's threshold if earlier; `shouldAutoPlayNextEpisode`
+  keeps the old point for autoplay and the sleep timer, so autoplay never jumps a marked scene.
+  The page moves Skip to the left while the card shows (`.player.next-episode-showing .skip-prompt`),
+  Compose puts them in opposite corners. Regressions: `PlayerNextEpisodeRulesTest`,
+  `PlayerScreenRuntimeStateTest.upNextComesUpWithTheCreditsAndAutoplayWaitsForThePostCreditsScene`.
 - **A debrid status clip is not the title** (NUVIO-BUG-13, 5 Dec 2026). An uncached debrid source
   plays a 30 s "downloading" clip that stops on its last frame. The stored addon subtitle was
   attached to it, so its 0:29 line stayed frozen on screen. `refreshTracks` now does no automatic

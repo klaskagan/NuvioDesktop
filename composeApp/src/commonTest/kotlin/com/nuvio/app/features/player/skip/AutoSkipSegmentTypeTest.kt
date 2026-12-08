@@ -125,4 +125,34 @@ class AutoSkipSegmentTypeTest {
         assertNull(listOf(recap).openingAutoSkipLanding(40_000L, all))
         assertNull(listOf(recap).openingAutoSkipLanding(0L, emptySet()))
     }
+
+    @Test
+    fun aSegmentAboutToBeAutoSkippedNeverShowsItsSkipButton() {
+        val recap = SkipInterval(0.0, 102.0, "recap", "introdb")
+        val intro = SkipInterval(652.0, 666.0, "intro", "introdb")
+        val selected = setOf(AutoSkipSegmentType.RECAP, AutoSkipSegmentType.INTRO)
+        fun pending(
+            interval: SkipInterval,
+            types: Set<AutoSkipSegmentType> = selected,
+            enabled: Boolean = true,
+            skipped: Set<SkipInterval> = emptySet(),
+            keys: Set<String> = emptySet(),
+        ) = interval.autoSkipPending(enabled, types, skipped, keys)
+
+        // Before the jump (0:00, held start, still loading): pending, so no button.
+        assertTrue(pending(recap))
+        assertTrue(recap.hidesSkipPrompt(pending(recap), landing = emptySet()))
+        // While the seek is in flight its old positions still fall in the recap: still hidden.
+        val skippedKeys = setOf(recap.autoSkipKey())
+        assertFalse(pending(recap, keys = skippedKeys))
+        assertTrue(recap.hidesSkipPrompt(pending(recap, keys = skippedKeys), landing = setOf(recap)))
+        // Seeking back into the skipped recap later shows the button again.
+        assertFalse(recap.hidesSkipPrompt(pending(recap, keys = skippedKeys), landing = emptySet()))
+        // A segment the user seeked into is not auto-skipped, so it shows its button.
+        assertFalse(pending(intro, skipped = setOf(intro)))
+        // A type that is not auto-skipped, or auto-skip off or held by a watch party: button shows.
+        assertFalse(pending(intro, types = setOf(AutoSkipSegmentType.RECAP)))
+        assertFalse(pending(intro, enabled = false))
+        assertFalse(intro.hidesSkipPrompt(pending(intro, enabled = false), landing = emptySet()))
+    }
 }
