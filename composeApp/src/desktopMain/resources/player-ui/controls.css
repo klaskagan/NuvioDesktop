@@ -1203,9 +1203,6 @@ button:disabled {
   background: rgba(0, 0, 0, .85);
   opacity: 0;
   pointer-events: none;
-  /* Overridden by the 400ms fade further down. Kept because HeldStartAudioTest reads this value as
-     OPENING_FADE_MS (180); the mismatch is NUVIO-BUG-57. */
-  transition: opacity 180ms ease;
 }
 
 .opening-overlay[hidden] {
@@ -5001,6 +4998,7 @@ button.tracks-step-value:disabled {
   background: radial-gradient(ellipse at 50% 55%, rgba(0, 0, 0, .35), rgba(0, 0, 0, .82));
 }
 
+/* The opening's fade. controls.js reads it (openingFadeMs) to start a held playback when it ends. */
 .opening-overlay {
   transition: opacity 400ms ease;
 }

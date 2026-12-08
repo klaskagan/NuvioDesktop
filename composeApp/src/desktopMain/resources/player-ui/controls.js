@@ -3255,8 +3255,30 @@ let startPlaybackRequested = false;
 let startPlaybackTimer = 0;
 // The opening's fade (controls.css, .opening-overlay opacity). Playback starts when it ends: the
 // still first frame shows through the fade, then picture and sound move together. Started at the
-// beginning of the fade, the sound still led the picture (owner's QA, 4 Dec 2026).
-const OPENING_FADE_MS = 180;
+// beginning of the fade, the sound still led the picture (owner's QA, 4 Dec 2026). The fade is read
+// from the page's computed style, so the CSS stays the one source (~0 with reduced motion or
+// .instant); OPENING_FADE_MS is only the fallback. A hard-coded 180 ms here started playback
+// halfway through the 400 ms fade (NUVIO-BUG-57).
+const OPENING_FADE_MS = 400;
+const cssTimeMs = value => {
+  const text = String(value || "").trim();
+  const number = Number.parseFloat(text);
+  if (!Number.isFinite(number)) return NaN;
+  return text.endsWith("ms") ? number : number * 1000;
+};
+const openingFadeMs = () => {
+  try {
+    const style = window.getComputedStyle(openingOverlay);
+    const properties = style.transitionProperty.split(",").map(name => name.trim());
+    const index = properties.findIndex(name => name === "opacity" || name === "all");
+    if (index < 0) return 0;
+    const pick = list => { const items = list.split(","); return cssTimeMs(items[index % items.length]); };
+    const total = pick(style.transitionDuration) + Math.max(0, pick(style.transitionDelay) || 0);
+    return Number.isFinite(total) ? Math.max(0, total) : OPENING_FADE_MS;
+  } catch (_) {
+    return OPENING_FADE_MS;
+  }
+};
 const FIRST_PAINT_ARTWORK_WAIT_MS = 1500;
 
 const resetOpeningPlayback = () => {
@@ -3366,7 +3388,7 @@ const renderOpeningOverlay = suppress => {
   // Sound and picture start once the opening has faded out, never under it.
   if (nativeStartHeld && !showOpening && !state.isLoading && !startPlaybackRequested) {
     startPlaybackRequested = true;
-    const fadeMs = openingOverlay.hidden || !firstPaintReported ? 0 : Math.max(0, OPENING_FADE_MS - nativeAudioStartLeadMs);
+    const fadeMs = openingOverlay.hidden || !firstPaintReported ? 0 : Math.max(0, openingFadeMs() - nativeAudioStartLeadMs);
     window.clearTimeout(startPlaybackTimer);
     startPlaybackTimer = window.setTimeout(() => {
       startPlaybackTimer = 0;
@@ -3391,7 +3413,8 @@ const renderOpeningOverlay = suppress => {
       void openingOverlay.offsetWidth;
     }
   } else if (!openingOverlay.hidden) {
-    openingHideTimer = window.setTimeout(() => { openingOverlay.hidden = true; }, 260);
+    // Hidden once its fade has finished, not partway through it.
+    openingHideTimer = window.setTimeout(() => { openingOverlay.hidden = true; }, openingFadeMs() + 60);
   }
   root.classList.toggle("opening-active", showOpening);
   openingOverlay.classList.toggle("visible", showOpening);
