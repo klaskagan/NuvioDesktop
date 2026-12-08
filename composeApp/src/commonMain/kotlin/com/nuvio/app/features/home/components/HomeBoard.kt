@@ -7,6 +7,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -473,7 +475,24 @@ private fun HomeUpNextList(
     onFilmLongPress: ((HomeSavedFilm) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
-    val footFade by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, tween(200), label = "up_next_foot")
+    // The foot fade starts at its final state: a tab switch rebuilds this list, and animating from
+    // "nothing below" made the last row flash bright for a frame first (user, 2026-12-08). Scrolling
+    // to and from the end still fades it.
+    val footFadeAnim = remember { Animatable(0f) }
+    var footFadeSettled by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        snapshotFlow { (listState.layoutInfo.totalItemsCount > 0) to listState.canScrollForward }
+            .collect { (measured, forward) ->
+                if (!measured) return@collect
+                val target = if (forward) 1f else 0f
+                if (footFadeSettled) {
+                    footFadeAnim.animateTo(target, tween(200))
+                } else {
+                    footFadeAnim.snapTo(target)
+                    footFadeSettled = true
+                }
+            }
+    }
     // Wheel and trackpad scroll stay in the list: at its end the page must not scroll under the
     // pointer (ui-consistency "A list scrolling inside a tile"). A list that fits lets the page scroll.
     val scrollable = listState.canScrollForward || listState.canScrollBackward
@@ -484,6 +503,8 @@ private fun HomeUpNextList(
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
+                // Until the first measured value lands, draw straight from the list (post-measure here).
+                val footFade = if (footFadeSettled) footFadeAnim.value else if (listState.canScrollForward) 1f else 0f
                 if (footFade > 0f) {
                     drawRect(
                         Brush.verticalGradient(

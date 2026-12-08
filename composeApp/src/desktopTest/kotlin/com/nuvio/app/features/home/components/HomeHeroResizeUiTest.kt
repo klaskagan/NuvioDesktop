@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.AppEnvironment
@@ -181,5 +182,50 @@ class HomeHeroResizeUiTest {
         onNodeWithTag("home_board_resume").assertExists()
         val back = onNodeWithTag("featured").fetchSemanticsNode().boundsInRoot.width
         assertTrue(abs(back - besideColumn) <= 1f, "The featured tile should narrow at once: now=$back expected=$besideColumn")
+    }
+
+    @Test
+    fun aTabSwitchDrawsUpNextsFootFadeFromTheFirstFrame() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        // Enough rows that the list runs past the tile, so its last row is faded out.
+        fun upNext(prefix: String) = (1..8).map { i ->
+            cw("$prefix-$i", "$prefix show $i").copy(isNextUp = true, resumePositionMs = 0L, progressFraction = 0f, seasonNumber = 1, episodeNumber = i)
+        }
+        var tab by mutableStateOf(HomeTab.ForYou)
+        mainClock.autoAdvance = false
+        setContent {
+            AppEnvironment {
+                HomeBoard(
+                    height = 474.dp,
+                    expanded = false,
+                    side = HomeBoardSide(resume = resume, upNext = upNext(if (tab == HomeTab.ForYou) "For you" else "Movies")),
+                    onResumeClick = null,
+                    onResumeLongPress = null,
+                    upNextKey = tab,
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                ) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+        mainClock.advanceTimeBy(1_000)
+        // Brightness of the list's bottom eighth, where the foot fade hides the last row.
+        fun footBrightness(): Float {
+            val pixels = onNodeWithTag("home_board_up_next_list").captureToImage().toPixelMap()
+            var sum = 0f
+            for (y in pixels.height * 7 / 8 until pixels.height) for (x in 0 until pixels.width) {
+                val c = pixels[x, y]
+                sum += (c.red + c.green + c.blue) * c.alpha
+            }
+            return sum
+        }
+        val settledBefore = footBrightness()
+        runOnIdle { tab = HomeTab.Movies }
+        mainClock.advanceTimeByFrame()
+        val firstFrame = footBrightness()
+        mainClock.advanceTimeBy(1_000)
+        val settled = footBrightness()
+        assertTrue(settledBefore > 0f && settled > 0f, "The foot should draw something: before=$settledBefore settled=$settled")
+        assertTrue(
+            abs(firstFrame - settled) <= settled * 0.05f,
+            "Up next's last row should be faded on the first frame, not flash bright: first=$firstFrame settled=$settled",
+        )
     }
 }
