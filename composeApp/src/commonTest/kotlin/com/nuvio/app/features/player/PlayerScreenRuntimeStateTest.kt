@@ -47,6 +47,26 @@ class PlayerScreenRuntimeStateTest {
     }
 
     @Test
+    fun upNextComesUpWithTheCreditsAndAutoplayWaitsForThePostCreditsScene() {
+        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        runtime.skipIntervals = listOf(
+            com.nuvio.app.features.player.skip.SkipInterval(2_921.0, 3_150.0, "outro", "introdb"),
+            com.nuvio.app.features.player.skip.SkipInterval(3_150.0, 3_240.0, "post-credits", "introdb"),
+        )
+        fun at(positionMs: Long) = runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(
+            isLoading = false, isPlaying = true, positionMs = positionMs, durationMs = 3_265_000L,
+        ))
+
+        at(2_930_000L)
+        assertTrue(runtime.isAtNextEpisodeThreshold())
+        assertFalse(runtime.isAtNextEpisodeAutoPlayPoint())
+        at(3_200_000L)
+        assertFalse(runtime.isAtNextEpisodeAutoPlayPoint())
+        at(3_241_000L)
+        assertTrue(runtime.isAtNextEpisodeAutoPlayPoint())
+    }
+
+    @Test
     fun endedPlaybackShowsTheControlsOnceSoTheIdleTimerCanHideThem() {
         val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
         runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, durationMs = 30_000L))

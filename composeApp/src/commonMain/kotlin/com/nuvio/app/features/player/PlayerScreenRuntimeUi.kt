@@ -285,7 +285,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
         }
     }.orEmpty()
-    val nativeSkipInterval = activeSkipInterval.takeIf {
+    val nativeSkipInterval = shownSkipInterval.takeIf {
         initialLoadCompleted && !pausedOverlayVisible && !skipIntervalDismissed
     }
     val nativeSkipAction = nativeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs)
@@ -927,7 +927,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onRuntimeClick = { showRemainingTime = !showRemainingTime },
             releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
             badges = playerBadges,
-            hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
+            hideDetails = shownSkipInterval != null && !skipIntervalDismissed,
             onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
                 {
                     if (!partyBlocksControl()) playNextEpisode()
@@ -2257,7 +2257,7 @@ private fun BoxScope.RenderPlaybackOverlays(
             renderedGestureFeedback = renderedGestureFeedback,
             initialLoadCompleted = initialLoadCompleted,
             pausedOverlayVisible = pausedOverlayVisible,
-            activeSkipInterval = activeSkipInterval.takeUnless { isDesktop },
+            activeSkipInterval = shownSkipInterval.takeUnless { isDesktop },
             skipsToPostCredits = activeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs)?.skipsToPostCredits == true,
             skipIntervalDismissed = skipIntervalDismissed,
             controlsVisible = controlsVisible,
@@ -2546,3 +2546,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         )
     }
 }
+
+/** The segment whose Skip button may show: never one auto-skip is about to jump past. */
+private val PlayerScreenRuntime.shownSkipInterval
+    get() = activeSkipInterval.takeUnless { activeSkipIntervalAutoSkips }

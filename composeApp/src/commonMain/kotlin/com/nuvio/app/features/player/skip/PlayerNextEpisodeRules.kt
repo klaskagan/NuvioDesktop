@@ -25,7 +25,44 @@ object PlayerNextEpisodeRules {
         return sortedEpisodes.getOrNull(currentIndex + 1)
     }
 
+    /**
+     * Whether the Up next card is on screen. With a post-credits scene after the credits (one a
+     * provider marked, or a tail after the outro: the cases where the Skip button reads "Skip to
+     * post credits"), it shows when the credits start, or at the user's threshold if earlier, so
+     * the user picks Next episode or the scene. It used to wait for the scene's end, which is the
+     * end of the file (VisionQuest). Autoplay still waits: see [shouldAutoPlayNextEpisode].
+     */
     fun shouldShowNextEpisodeCard(
+        positionMs: Long,
+        durationMs: Long,
+        skipIntervals: List<SkipInterval>,
+        thresholdMode: NextEpisodeThresholdMode,
+        thresholdPercent: Float,
+        thresholdMinutesBeforeEnd: Float,
+    ): Boolean {
+        if (isShortPlaceholderDuration(durationMs) || durationMs <= 0L) return false
+        val outroSegments = skipIntervals.filter {
+            it.type in OUTRO_SEGMENT_TYPES && it.startTime.isFinite() && it.startTime >= 0.0
+        }
+        val latestOutro = outroSegments.maxByOrNull { it.endTime }
+        if (latestOutro?.findFollowingPostCreditsScene(skipIntervals, durationMs) != null) {
+            val creditsStartMs = (outroSegments.minOf { it.startTime } * 1_000.0).toLong()
+            val userTriggerMs = userThresholdPositionMs(
+                durationMs, thresholdMode, thresholdPercent, thresholdMinutesBeforeEnd
+            )
+            if (positionMs >= minOf(creditsStartMs, userTriggerMs)) return true
+        }
+        return shouldAutoPlayNextEpisode(
+            positionMs, durationMs, skipIntervals, thresholdMode, thresholdPercent, thresholdMinutesBeforeEnd,
+        )
+    }
+
+    /**
+     * Whether Up next autoplay may start, and where "End of this episode" (sleep timer) stops.
+     * It never jumps over a known post-credits scene: with a marked scene it waits for the scene's
+     * end. Without a post-credits scene it is the moment the card appears.
+     */
+    fun shouldAutoPlayNextEpisode(
         positionMs: Long,
         durationMs: Long,
         skipIntervals: List<SkipInterval>,
@@ -39,8 +76,8 @@ object PlayerNextEpisodeRules {
         if (outroSegments.isNotEmpty()) {
             if (durationMs <= 0L) return false
 
-            // Use the same post-credits detection as the skip button so the
-            // next-episode card never appears over a post-credits scene.
+            // Use the same post-credits detection as the skip button so autoplay
+            // never jumps over a post-credits scene.
             val latestOutro = outroSegments.maxByOrNull { it.endTime }
             val postCreditsScene = latestOutro?.findFollowingPostCreditsScene(skipIntervals, durationMs)
 
