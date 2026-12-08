@@ -3174,12 +3174,14 @@ window.addEventListener("resize", () => {
 // The overlay is a fixed full-window surface; a scrollIntoView that reaches the
 // document (WKWebView ignores `container`) would shift the controls and panels.
 const resetOverlayDocumentScroll = () => {
-  for (const element of [document.scrollingElement, document.documentElement, document.body]) {
+  for (const element of [document.scrollingElement, document.documentElement, document.body, root]) {
     if (element && (element.scrollTop || element.scrollLeft)) element.scrollTo(0, 0);
   }
 };
 window.addEventListener("scroll", resetOverlayDocumentScroll, { passive: true });
 document.body.addEventListener("scroll", resetOverlayDocumentScroll, { passive: true });
+// PiP clips the player's rounded corners; if anything still scrolls the player itself, put it back.
+root.addEventListener("scroll", resetOverlayDocumentScroll, { passive: true });
 
 const renderActiveModal = (modalOpened = false) => {
   if (activeModal === "tvHandoff") renderTvHandoffList();
@@ -5574,7 +5576,43 @@ document.addEventListener("keyup", event => {
   }
 });
 
+// PiP Tab order (NUVIO-BUG-33). macOS WKWebView tabs only between form fields by default, so in
+// PiP Tab skipped Lock, Restore, Close and the transport and landed on the seek bar (or a hidden
+// input further down, which scrolled the overlay). PiP cycles through its visible controls in
+// the order they appear: top-left Lock, Restore and Close, back 10 / Play / forward 10, the bar.
+const PIP_TAB_ORDER = [
+  "#pipLockButton",
+  "#pipButton",
+  "#pipCloseButton",
+  ".action-pill.transport [data-command=\"seekBack\"]",
+  "#toggle",
+  ".action-pill.transport [data-command=\"seekForward\"]",
+  "#seek",
+  "#timeLabel"
+];
+
+const isTabbable = element => Boolean(element) && !element.disabled && !element.hidden &&
+  element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+
+const pipTabTargets = () => (isPipLocked ? [pipLockBadge] : PIP_TAB_ORDER.map(selector => document.querySelector(selector)))
+  .filter(isTabbable);
+
+const movePipTabFocus = backwards => {
+  const targets = pipTabTargets();
+  if (!targets.length) return false;
+  const index = targets.indexOf(document.activeElement);
+  const next = index < 0
+    ? (backwards ? targets.length - 1 : 0)
+    : (index + (backwards ? -1 : 1) + targets.length) % targets.length;
+  targets[next].focus({ preventScroll: true });
+  return true;
+};
+
 document.addEventListener("keydown", event => {
+  if (event.key === "Tab" && state.isInPip && !activeModal && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (movePipTabFocus(event.shiftKey)) event.preventDefault();
+    return;
+  }
   if (event.key === "Escape" && isPartyConfirmOpen()) {
     event.preventDefault();
     closePartyConfirm();
