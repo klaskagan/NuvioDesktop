@@ -249,7 +249,7 @@ private fun SearchHandOffRow(text: String, again: String, onClick: () -> Unit, m
     ) {
         Icon(Icons.Rounded.Search, contentDescription = null, tint = RedesignColors.textSecondary, modifier = Modifier.size(17.dp))
         Text(text, style = redesignText(14.sp), modifier = Modifier.weight(1f))
-        KeyChip("⌘F")
+        KeyChip(if (com.nuvio.app.isMacOs) "⌘F" else "Ctrl+F")
         Text(again, style = redesignText(12.sp, color = RedesignColors.textMuted))
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = RedesignColors.textMuted, modifier = Modifier.size(16.dp))
     }
@@ -306,7 +306,7 @@ private fun SearchNoMatch(
                     style = redesignText(13.sp, color = ink).copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
                     textAlign = TextAlign.Center,
                 )
-                KeyChip("⌘F")
+                KeyChip(if (com.nuvio.app.isMacOs) "⌘F" else "Ctrl+F")
             }
         }
     }

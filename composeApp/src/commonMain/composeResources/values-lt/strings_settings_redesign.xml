@@ -447,8 +447,8 @@
     <string name="settings_integrations_go3_reset_message">Bus išvalytas šio grotuvo išsaugotas Go3 prisijungimas. Reikės prisijungti iš naujo.</string>
     <string name="settings_integrations_lineups_key">PitchAPI raktas</string>
     <string name="settings_integrations_lineups_validating">Tikrinamas raktas…</string>
-    <string name="settings_integrations_lineups_saved">Patikrintas ir išsaugotas, laikomas tik šiame Mac</string>
-    <string name="settings_integrations_lineups_none">Nemokamas raktas iš pitchapi.dev, laikomas tik šiame Mac</string>
+    <string name="settings_integrations_lineups_saved">Patikrintas ir išsaugotas, laikomas tik šiame kompiuteryje</string>
+    <string name="settings_integrations_lineups_none">Nemokamas raktas iš pitchapi.dev, laikomas tik šiame kompiuteryje</string>
     <string name="settings_integrations_lineups_remove">Pašalinti raktą</string>
     <string name="settings_tmdb_enrichment_row">TMDB papildymas</string>
     <string name="settings_tmdb_enrichment_row_description">Naudoti TMDB priedų metaduomenims papildyti ir pagerinti</string>

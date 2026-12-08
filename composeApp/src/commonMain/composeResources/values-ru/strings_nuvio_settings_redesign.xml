@@ -447,8 +447,8 @@
     <string name="settings_integrations_go3_reset_message">Сохранённый вход в Go3 для этого проигрывателя будет удалён. Нужно будет войти снова.</string>
     <string name="settings_integrations_lineups_key">Ключ PitchAPI</string>
     <string name="settings_integrations_lineups_validating">Проверка ключа…</string>
-    <string name="settings_integrations_lineups_saved">Проверен и сохранён, хранится только на этом Mac</string>
-    <string name="settings_integrations_lineups_none">Бесплатный ключ с pitchapi.dev, хранится только на этом Mac</string>
+    <string name="settings_integrations_lineups_saved">Проверен и сохранён, хранится только на этом компьютере</string>
+    <string name="settings_integrations_lineups_none">Бесплатный ключ с pitchapi.dev, хранится только на этом компьютере</string>
     <string name="settings_integrations_lineups_remove">Удалить ключ</string>
     <string name="settings_tmdb_enrichment_row">Обогащение TMDB</string>
     <string name="settings_tmdb_enrichment_row_description">Дополнять и улучшать метаданные аддонов с помощью TMDB</string>
