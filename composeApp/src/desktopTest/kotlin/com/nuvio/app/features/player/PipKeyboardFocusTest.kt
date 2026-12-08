@@ -61,10 +61,27 @@ class PipKeyboardFocusTest {
     @Test
     fun pipFocusUsesTheRedesignRingsNotASquareOutline() {
         assertTrue(rule(".scrub:focus-visible").contains("outline: none;"))
-        val knob = rule(".seek-wrap:has(.scrub:focus-visible) .seek-knob")
+        val knob = rule(".seek-wrap:has(.scrub:focus-visible) .seek-knob,\n.seek-wrap:has(.scrub.pip-key-focus) .seek-knob")
         assertTrue(knob.contains("0 0 0 4px rgba(255, 255, 255, .7)"), knob)
-        val header = rule(".player.pip-mode .header-button:focus-visible,\n.player.pip-locked .pip-lock-badge:focus-visible")
+        val header = rule(
+            ".player.pip-mode .header-button:focus-visible,\n.player.pip-mode .header-button.pip-key-focus,\n" +
+                ".player.pip-locked .pip-lock-badge:focus-visible,\n.player.pip-locked .pip-lock-badge.pip-key-focus",
+        )
         assertTrue(header.contains("outline: none;") && header.contains("var(--rd-hairline-focused)"), header)
-        assertTrue(rule(".player.pip-mode .pip-lock-button:focus-visible").contains("var(--rd-hairline-focused)"))
+        assertTrue(
+            rule(".player.pip-mode .pip-lock-button:focus-visible,\n.player.pip-mode .pip-lock-button.pip-key-focus")
+                .contains("var(--rd-hairline-focused)"),
+        )
+    }
+
+    /** Seen live 8 Dec 2026: Tab moved focus in the PiP window but no ring showed, because WebKit
+     *  does not match :focus-visible for focus moved by script. The Tab code marks the control. */
+    @Test
+    fun tabFocusInPipIsMarkedForTheRingBecauseWebKitSkipsFocusVisible() {
+        val move = js.substringAfter("const movePipTabFocus").substringBefore("\n};")
+        assertTrue(move.contains("classList.add(\"pip-key-focus\")"), move)
+        assertTrue(move.contains("classList.remove(\"pip-key-focus\")"), "the mark leaves on blur")
+        assertTrue(css.contains(".player.pip-mode button.action.pip-key-focus"), "transport buttons get the ring")
+        assertTrue(css.contains(".player.pip-mode button.action.playback-action.pip-key-focus"), "Play gets its ring")
     }
 }

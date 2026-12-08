@@ -5631,6 +5631,11 @@ const movePipTabFocus = backwards => {
     ? (backwards ? targets.length - 1 : 0)
     : (index + (backwards ? -1 : 1) + targets.length) % targets.length;
   targets[next].focus({ preventScroll: true });
+  // WebKit does not match :focus-visible for focus moved by script, so the ring had no trigger
+  // in the real PiP window (it showed in Chromium). The class draws the same ring; it goes on blur.
+  document.querySelectorAll(".pip-key-focus").forEach(element => element.classList.remove("pip-key-focus"));
+  targets[next].classList.add("pip-key-focus");
+  targets[next].addEventListener("blur", () => targets[next].classList.remove("pip-key-focus"), { once: true });
   return true;
 };
 

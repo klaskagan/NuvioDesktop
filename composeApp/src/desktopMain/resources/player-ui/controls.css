@@ -2133,14 +2133,16 @@ button:focus-visible,
   outline-offset: 3px;
 }
 
-button.action:focus-visible {
+button.action:focus-visible,
+.player.pip-mode button.action.pip-key-focus {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--rd-hairline-focused);
 }
 
 /* The white Play/Pause button hides an inset white ring: give it an outer ring
    with a dark gap instead (NUVIO-BUG-28). */
-button.action.playback-action:focus-visible {
+button.action.playback-action:focus-visible,
+.player.pip-mode button.action.playback-action.pip-key-focus {
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .6), 0 0 0 4px rgba(255, 255, 255, .7);
 }
 
@@ -2150,7 +2152,8 @@ button.action.playback-action:focus-visible {
   outline: none;
 }
 
-.seek-wrap:has(.scrub:focus-visible) .seek-knob {
+.seek-wrap:has(.scrub:focus-visible) .seek-knob,
+.seek-wrap:has(.scrub.pip-key-focus) .seek-knob {
   transform: scale(1);
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .6), 0 0 0 4px rgba(255, 255, 255, .7);
 }
@@ -5660,7 +5663,9 @@ button.tracks-step-value:disabled {
 
 /* PiP focus: the redesign's inset ring (button.action), not the square default outline. */
 .player.pip-mode .header-button:focus-visible,
-.player.pip-locked .pip-lock-badge:focus-visible {
+.player.pip-mode .header-button.pip-key-focus,
+.player.pip-locked .pip-lock-badge:focus-visible,
+.player.pip-locked .pip-lock-badge.pip-key-focus {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--rd-hairline-focused);
 }
@@ -5685,7 +5690,8 @@ button.tracks-step-value:disabled {
   background: linear-gradient(var(--rd-fill-strong), var(--rd-fill-strong)), rgba(0, 0, 0, .34);
 }
 
-.player.pip-mode .pip-lock-button:focus-visible {
+.player.pip-mode .pip-lock-button:focus-visible,
+.player.pip-mode .pip-lock-button.pip-key-focus {
   box-shadow: inset 0 0 0 2px var(--rd-hairline-focused), 0 0 0 4px rgba(0, 0, 0, .34);
 }
 
