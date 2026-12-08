@@ -57,7 +57,7 @@ failure patterns and the behavior/tests that prevent recurrence. For Calendar
 work, also read [the Calendar contract](../../../CALENDAR.md); its six-row grid,
 orientation setting, and navigation choices are feature-specific.
 
-## Details redesign: design doc and build tracker
+## Details redesign: design doc and build status
 
 Applies to any change or bug on the desktop Details page: the board, its tabs, Rate,
 Watch it your way and the windows it opens (TV picker, party lobby), Quick pick, the
@@ -70,27 +70,28 @@ match the design".
   the frame by its name in the page's contents; its caption is the spec. If the request
   names no frame, map it to one (for example "watch party window" → Party lobby,
   "rate button" → Rate · inline and Rate B · states) and say which.
-- **Build status:** the Details build tracker,
-  https://claude.ai/artifact/WBJmEq4C5RozpxNvM1gGKr. Each frame there has its status and
-  a "Build gap" line.
+- **Build status:** the Notion database Design frames, Details view (Notion connector).
+  One row per frame: Status, Gap, Code, Checked, and a page body saying what is built.
+  The old tracker artifact is a frozen snapshot since 8 Dec 2026: never republish it.
 - **Sources:** `~/Documents/Nuvio/design/details-redesign/` (its README has the edit
-  routine). Status per frame lives in `V1_STATUS` in `gen_gaps.py`; `gen_design.py`
-  builds the design page from the same frames.
-- **Before coding:** name the frame(s) and list what differs, from the Build gap line and
+  routine). `gen_gaps.py` builds `art/page.html` only as the source `gen_design.py` cuts the
+  design page from. Its `V1_STATUS` is frozen: never edit it. `gen_design.py` also writes
+  `art/frames.txt` (every frame in doc order).
+- **Before coding:** name the frame(s) and list what differs, from the row's Gap and
   your own look at the running app. Read a frame's layout from its CSS too, not only its
   markup: shared classes live in `art/base.html` (`.kv` is a two-column `1fr 1fr` grid, so
   Details facts sit two to a row). Reading only the `kv(...)` rows once shipped one column.
   Regression: `DetailBoardTabsContentUiTest.movieDetailsFollowTheFilmFrame`.
-  Don't trust a Build gap line to be complete: list every element of the frame yourself.
+  Don't trust a Gap to be complete: list every element of the frame yourself.
   "A · Trailer expanded" said only the height was missing, but the picked-clip overlay
   (title, play/pause, Play, times) was missing too. Regression: `DetailBoardExpandedTrailerUiTest`.
 - **Finish, every time:**
   1. Check the result in the running app against the frame.
-  2. Update that frame's `V1_STATUS` entry: status, plus a note of what still differs.
-     Only frames you actually checked.
-  3. `cd ~/Documents/Nuvio/design/details-redesign && python3 gen_gaps.py art`, preview
-     both `art/page.html` and `art/design.html`, then republish both to their URLs.
-  4. In the handoff, say what changed in the tracker.
+  2. Update that frame's Design frames row: Status, Gap, Checked (today) and the page body.
+     Only frames you actually checked, never a commit or push state (Nuvio Work row).
+  3. Only if a frame changed: `cd ~/Documents/Nuvio/design/details-redesign && python3 gen_gaps.py art`,
+     preview `art/design.html`, republish the design doc, and match the rows to `art/frames.txt`.
+  4. In the handoff, say which rows changed.
 - **Design changes** (only when the user asks): change the frame in `gen_gaps.py` /
   `gen_design.py` first, then build to it. The pages hold design frames only: never
   build renders, test snapshots or other implementation screenshots; gaps are text.
@@ -201,7 +202,7 @@ match the design".
 - **Branch:** Details redesign work is on a worktree cut from `nuvio-redesign` and merges
   back there, never into develop.
 
-## Home redesign: design doc and build tracker
+## Home redesign: design doc and build status
 
 This routine applies to any change or bug on desktop Home:
 - the shell's Home tabs (For you, Movies, Shows, My lists);
@@ -217,21 +218,21 @@ It applies even when the request only says "match the design".
 - **Source of truth:** the Home design artifact, https://claude.ai/artifact/NP89sU7XBeUyAr7Zbm79ig.
   - Read the live artifact first. Find the frame by its name in the left table of contents; its caption is the spec.
   - If the request names no frame, map it to one and say which. For example, "right-click on continue watching" → Continue Watching · menu, and "row style popup" → Row style · picker.
-- **Build status:** the Home build tracker, https://claude.ai/artifact/MQW5mYT6QKCSotiDAXV9LL. It is a status board with one row per frame: status, one-line build gap, code anchor, and the date last checked. Its "Next up" list is the build order.
+- **Build status:** the Notion database Design frames, Home view (Notion connector). One row per frame: Status, Gap (what still differs), Code, Checked, and a page body saying what is built. The build order is in the Home row of Nuvio Work. The old tracker artifact is a frozen snapshot since 8 Dec 2026: never republish it.
 - **Sources:** `~/Documents/Nuvio/design/home-redesign/`. Its README has the edit routine.
-  - The frames, `STATUS`, `NEXT_UP` and `CHANGELOG` all live in `gen_home.py`.
+  - The frames live in `gen_home.py` (Favorites in `fav.py`). It writes `art/design.html` and `art/frames.txt` (every frame in doc order), no tracker page.
   - `crops.py` cuts the real artwork out of the app screenshots in `art/today/`.
-- **Before coding:** name the frame(s) and list what differs, from the tracker's gap and your own look at the running app. Read a frame's sizes from its CSS in `gen_home.py` too, not only its caption. Frames are dp at a 1360 × 850 window; the running app on a 1792 pt screen is 1.176 pt per dp.
+- **Before coding:** name the frame(s) and list what differs, from the row's Gap and your own look at the running app. Read a frame's sizes from its CSS in `gen_home.py` too, not only its caption. Frames are dp at a 1360 × 850 window; the running app on a 1792 pt screen is 1.176 pt per dp.
 - **Pages a row opens:** See all and every folder open like the streaming service page: the name (and logo) top-left above Home's hero tile, Back in the hero's corner, and the filter row (catalog picker, Sort, Genre, Year, Rating, Watch status, count, Clear, Grid / Rows) under the hero from the start. That row pins like Details' tabs row, with Back and the name sliding in from the left (`HomePageFilterRow`, `HomePageNameBand`); never a bar that fades in on scroll. Exceptions: Seasonal Explore (theme artwork) and pages with no hero (service row grid, empty folder), whose bar shows pinned at once.
 - **Brand pages share one body:** a streaming service, and a production company or TV network opened from Details' logos (`TmdbEntityBrowseDesktopScreen`), both draw `TagBrandPage` in `StreamingProviderScreen.kt`. A page passes its Search tag (`SearchDiscovery`: `Provider`, `Studio`, `Network`), its logo (full and compact) and optional details beside the logo. Rows, the ⋯ menu, a row's grid and its filters come with it, and the saved row order, hidden rows and row styles are shared by all of them. Add a new brand page this way, never as a second layout. A brand with one medium passes one scope and gets no tabs (a network has shows only). Phones and tablets keep `TmdbEntityBrowseScreen`. Regression: `EntityBrowseDesktopScreenTest`.
 - **Menus:** Home menus build on the Details menu (`BoardContextMenu`, or `RedesignContextMenu` / `RedesignActionMenuPopup` in `core/ui/RedesignControls.kt`), not on `NuvioPosterZoomActionOverlay`, `DialogSurface` or bottom sheets. A menu opens anchored to the clicked item, with the item lifted in place and the page dimmed, and Esc closes the innermost layer first.
 - **Poster art:** badges such as "Oscar Winner" and "#2 Today", and the genre · ★ line on posters, are part of the addon's poster image. Never build them as overlays.
 - **Finish, every time:**
   1. Check the result in the running app against the frame.
-  2. Update that frame's `STATUS` row in `gen_home.py`: status, gap, and today's date as the date checked. Add a `CHANGELOG` line, and update `NEXT_UP`. Change only the frames you actually checked; never mark frames in bulk.
-  3. `cd ~/Documents/Nuvio/design/home-redesign && python3 -I gen_home.py art`, preview `art/design.html` and `art/page.html`, then republish both to their URLs as the README describes.
-  4. In the handoff, say what changed in the tracker.
-- **Design changes** (only when the user asks): change the frame in `gen_home.py` first, then build to it. The design doc holds design frames only. Never add build renders or test snapshots; the archived "before" screenshots are the only screenshots. Gaps are text in the tracker.
+  2. Update that frame's Design frames row: Status, Gap, Checked (today) and the page body. Change only the frames you actually checked, never in bulk, and never name a commit or push state there (those go on the Nuvio Work row).
+  3. Only if a frame changed: `cd ~/Documents/Nuvio/design/home-redesign && python3 -I gen_home.py art`, preview `art/design.html`, republish it, and match the rows to `art/frames.txt`.
+  4. In the handoff, say which rows changed.
+- **Design changes** (only when the user asks): change the frame in `gen_home.py` first, then build to it. The design doc holds design frames only. Never add build renders or test snapshots; the archived "before" screenshots are the only screenshots. Gaps are text in the Design frames rows.
 - **Visual checks:** computer use with full-screen control (background `app_*` clicks don't reach MainKt).
   - Run your own instance with the `nuvio-review-launch` skill (`-Pnuvio.desktop.start=home/<tab>`).
   - Use computer-use screenshots, never `screencapture` (it raises a macOS privacy prompt).
@@ -257,7 +258,7 @@ It applies even when the request only says "match the design".
 - **Tests:** `HomeBoardTest`, `HomeBoardResumeTileTest`, `NumberedRankingShelfTest`, `SeasonalSpotlightSectionTest`, `LandscapeMediaCardTest`, `MainAppTabNavigationTest`, `SeasonalCollectionNavigationTest`, `PosterZoomNativeReturnTest` (for when the zoom overlay is replaced).
 - **Branch:** Home redesign work is on a worktree cut from `nuvio-redesign` and merges back there, never into develop.
 
-## Player redesign: design doc and build tracker
+## Player redesign: design doc and build status
 
 Applies to any change or bug in the desktop player's controls (`player-ui/controls.*`, `party.*`):
 the top row, title block, seek bar, button row, Settings, Audio & subtitles, the side panels,
@@ -265,9 +266,10 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
 
 - **Source of truth:** the Player design artifact, https://claude.ai/artifact/8o7wRewrNvbFd6PDcGBa12.
   Read it and its comment threads first (a resolved thread is approved). Name the frame you build.
-- **Build status:** the Player build tracker, https://claude.ai/artifact/PB34XBdSCe2raxZjoiRquS
-  ("Next up" is the build order). Sources: `~/Documents/Nuvio/design/player-redesign/` (README has
-  the edit routine; `STATUS` in `gen_player.py`).
+- **Build status:** the Notion database Design frames, Player view (Notion connector): one row
+  per frame with Status, Gap, Code and Checked. The build order is in the Player row of Nuvio Work.
+  The old tracker artifact is frozen since 8 Dec 2026. Sources: `~/Documents/Nuvio/design/player-redesign/`
+  (README has the edit routine, `gen_player.py` writes the design doc and `art/frames.txt`).
 - **Approved new features** (27 Nov 2026): video-only Brightness, Sleep timer with "Still watching?",
   previous/next subtitle line keys, Two subtitles, Watch party reactions. Other ideas were dropped.
 - **Structure built so far:** round Back top left (`#backButton`), On TV in the top cluster, logo
@@ -545,10 +547,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   fade test read an overridden 180 ms value while 400 ms applied (NUVIO-BUG-57).
 - **Removing markup:** grep `controls.js` for its selectors. Click-to-pause died after the redesign
   because the click guard called `checkVisibility()` on the removed `.meta-row` (null) and threw.
-- **Finish:** check the frame in the running player, update its `STATUS` row (status, gap, date) and
-  `CHANGELOG`, regenerate, republish both pages, and say what changed in the tracker.
+- **Finish:** check the frame in the running player, update its Design frames row (Status, Gap,
+  Checked, body), regenerate and republish the design doc only if a frame changed, and say which
+  rows changed.
 
-## Settings redesign: design doc and build tracker
+## Settings redesign: design doc and build status
 
 Applies to any change or bug in desktop Settings: the rail, Overview (tiles, cards, Add, Edit),
 every Settings page, its editors and sign-in dialogs, the live preview, and Settings search.
@@ -556,8 +559,9 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 - **Source of truth:** the Settings design artifact, https://claude.ai/artifact/Na9tMqZ1ybxL6WhrMaAUi7.
   Read it and its comment threads first (a resolved thread is approved). Build to the **Overview page**
   and **Pages** sections (the explored directions were removed on 28 Nov). Name the frame you build.
-- **Build status:** the Settings build tracker, https://claude.ai/artifact/CGsRYN59jVoRXq5bmohUko
-  ("Next up" is the build order). Sources: `~/Documents/Nuvio/design/settings-redesign/` (README).
+- **Build status:** the Notion database Design frames, Settings view (Notion connector): one row
+  per frame with Status, Gap, Code and Checked. The old tracker artifact is frozen since 8 Dec 2026.
+  Sources: `~/Documents/Nuvio/design/settings-redesign/` (README).
   `pages.py` and `pages2.py` hold every page, and `apage()` encodes the layout rules.
 - **Decided (28 Nov 2026):**
   - Scope and layout:
@@ -777,8 +781,9 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   string in the page's own composition and pass plain text into the section lambdas (formatted
   values: resolve the pattern once with a placeholder). Regression: the page test's wheel scroll.
 - **Branch:** a worktree cut from `nuvio-redesign`, merged back there, never into develop.
-- **Finish:** check the frame in the running app, update its `STATUS` row and `CHANGELOG` in
-  `gen_settings.py`, regenerate, republish both pages, and say what changed in the tracker.
+- **Finish:** check the frame in the running app, update its Design frames row (Status, Gap,
+  Checked, body), regenerate and republish the design doc only if a frame changed, and say which
+  rows changed.
 
 ## Command palette (⌘K)
 

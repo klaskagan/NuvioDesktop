@@ -12,7 +12,8 @@ skill is not in the session catalog, read that file directly.
 
 - Desktop Details work (board, tabs, Rate, Quick pick, Sources, Watch it your way
   windows) follows the skill's "Details redesign" section: the design artifact is the
-  source of truth, and the build tracker is updated when done.
+  source of truth, and the frame's row in the Notion database Design frames is
+  updated when done (build status for every design area lives there).
 - Desktop Home work (tabs, board, rows, row styles, poster hover, menus, Seasonal, and
   the See all, folder and service pages rows open) follows the skill's "Home redesign"
   section the same way.
