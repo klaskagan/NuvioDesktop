@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.features.settings.titleRes
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -215,7 +216,10 @@ internal class DetailBoardArgs(
 
 @Composable
 internal fun detailBoardTabLabel(tab: DetailBoardTab, items: List<MetaScreenSectionItem>): String {
-    fun title(key: MetaScreenSectionKey) = items.firstOrNull { it.key == key }?.title.orEmpty()
+    // Resolved here, in the current language: the settings items keep the title of the language
+    // they were built in, so Trailers and Details stayed English in Lithuanian (NUVIO-BUG-97).
+    @Composable
+    fun title(key: MetaScreenSectionKey) = stringResource(key.titleRes)
     return when (tab) {
         DetailBoardTab.Episodes -> title(MetaScreenSectionKey.EPISODES)
         DetailBoardTab.Stats -> stringResource(Res.string.detail_board_tab_stats)
