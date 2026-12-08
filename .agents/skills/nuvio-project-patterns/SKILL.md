@@ -409,7 +409,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   when both are done (`markStartConfiguredIfReady`, 1.2 s wait when the screen chooses no track)
   and the bridge keeps reporting `loading` to the page until then (2.5 s limit). Anything else
   that changes the audio chain at start (a filter, a track, the output) belongs before that
-  signal. Find such things with mpv's own log (`log-file`, `msg-level=all=v`) on a real 5.1
+  signal. Before the signal is not enough on its own (NUVIO-BUG-57, 8 Dec 2026): mpv applies an
+  `af` change made while paused only once sound flows, so the output still reopened ("AO: ...
+  stereo 2ch double") 0.75 s into playback, with an underrun, 2 s of sound skipped and 118 frames
+  dropped. A chain changed during the hold is settled by a paused seek in place before the signal
+  (`startAudioChainChangedHandle`), and the bridge defers `startPlayback` until that seek's frame
+  is up (`_startReleaseAfterFrame`). Check: no "AO:" line after "pause=false" and
+  `frame-drop-count` 0. Test: `HeldStartAudioTest.anAudioChainChangedDuringTheHoldIsRebuiltBeforeTheStartIsConfigured`.
+  Find such things with mpv's own log (`log-file`, `msg-level=all=v`) on a real 5.1
   title, not the stereo fixture: look for "Trying audio driver" or "Track switched" after
   "Set property: pause=false". Continue watching resumes by a seek after the load, still held:
   `HeldStartLiveTest.httpStreamResumedByProgress`.
