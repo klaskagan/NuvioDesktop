@@ -347,6 +347,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   A CSS-only corner change leaves square video corners under the page, and a shadowed borderless
   NSWindow gets AppKit's light rim, which the user saw as a white border, so PiP has no window
   shadow (28 Nov 2026). In PiP the PiP button shows `#icon-restore`.
+- **Keyboard in the controls page (WKWebView):** macOS WKWebView Tabs only between form fields
+  by default, so buttons are never reached and Tab lands on range/text inputs. Hidden ones count
+  too. PiP cycles its own `PIP_TAB_ORDER` in `controls.js`. Clip with `overflow: clip`, never
+  `hidden`: an `overflow: hidden` `.player` is a scroll container that focus scrolls, which shifted
+  the whole PiP overlay up and cut Play off (NUVIO-BUG-33). Focus uses the redesign rings
+  (`--rd-hairline-focused` inset, or the dark-gap white ring on white controls), never the square
+  default outline. Regression: `PipKeyboardFocusTest`. Test Tab in the PiP window itself, not only
+  in the main window's placeholder.
 - **Windows native bridge:** `windows/player_bridge.cpp` loads libmpv at runtime and declares its
   own subset of the mpv API (`mpv_event_id`, `mpv_format`, function pointers). Shared headers in
   `native/shared/` compile against that subset on Windows, so a new mpv event, format or call used
