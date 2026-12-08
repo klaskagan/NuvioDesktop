@@ -510,7 +510,7 @@ private fun PipPlaceholder(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(PlayerOutlineIcons.PictureInPicture, contentDescription = null, tint = PipRestoreContent, modifier = Modifier.size(18.dp))
+                Icon(PlayerOutlineIcons.PictureInPictureRestore, contentDescription = null, tint = PipRestoreContent, modifier = Modifier.size(18.dp))
                 Text(restoreLabel, style = redesignText(14.sp, FontWeight.Bold, PipRestoreContent))
             }
         }
