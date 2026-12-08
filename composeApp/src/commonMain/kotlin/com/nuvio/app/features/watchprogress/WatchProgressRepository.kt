@@ -48,7 +48,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 private const val WATCH_PROGRESS_METADATA_RESOLUTION_CONCURRENCY = 4
-private const val WATCH_PROGRESS_METADATA_RESOLUTION_LIMIT = 64
+private const val WATCH_PROGRESS_METADATA_RESOLUTION_LIMIT = ContinueWatchingDisplayLimit
 private const val WATCH_PROGRESS_METADATA_FETCH_ATTEMPTS = 3
 private const val WATCH_PROGRESS_METADATA_ENRICHMENT_MAX_ATTEMPTS = 3
 private const val WATCH_PROGRESS_METADATA_RETRY_BASE_DELAY_MS = 750L

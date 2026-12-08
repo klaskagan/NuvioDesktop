@@ -1,5 +1,7 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.features.watchprogress.continueWatchingEntries
+import com.nuvio.app.features.watchprogress.ContinueWatchingDisplayLimit
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
@@ -1117,10 +1119,7 @@ object TraktProgressRepository {
     ) = coroutineScope {
         if (entries.isEmpty()) return@coroutineScope
 
-        val entriesByContent = entries
-            .groupBy { entry -> entry.parentMetaType to entry.parentMetaId }
-            .entries
-            .take(METADATA_HYDRATION_LIMIT)
+        val entriesByContent = traktHydrationContentGroups(entries, METADATA_HYDRATION_LIMIT)
 
         val semaphore = Semaphore(METADATA_FETCH_CONCURRENCY)
         val results = Channel<TraktMetadataHydrationResult>(Channel.UNLIMITED)
@@ -1702,3 +1701,26 @@ private data class TraktHiddenItem(
     @SerialName("show") val show: TraktMedia? = null,
     @SerialName("movie") val movie: TraktMedia? = null,
 )
+
+/**
+ * Titles whose addon metadata (poster, backdrop, episode stills) Trakt hydration fetches, in order.
+ * Every title in Continue Watching comes first and is never cut by [limit]: the entries also hold
+ * watched history (finished films and episodes), and taking the newest [limit] titles of that mix
+ * left older Continue Watching cards at the row's end with no artwork (NUVIO-BUG-64). Other titles
+ * fill whatever remains of [limit].
+ */
+internal fun traktHydrationContentGroups(
+    entries: List<WatchProgressEntry>,
+    limit: Int,
+): List<Map.Entry<Pair<String, String>, List<WatchProgressEntry>>> {
+    val groups = entries.groupBy { entry -> entry.parentMetaType to entry.parentMetaId }
+    val continueWatchingKeys = entries
+        .continueWatchingEntries(limit = ContinueWatchingDisplayLimit)
+        .map { entry -> entry.parentMetaType to entry.parentMetaId }
+        .distinct()
+        .withIndex()
+        .associate { (index, key) -> key to index }
+    val (continueWatching, others) = groups.entries.partition { group -> group.key in continueWatchingKeys }
+    val ordered = continueWatching.sortedBy { group -> continueWatchingKeys.getValue(group.key) }
+    return ordered + others.take((limit - ordered.size).coerceAtLeast(0))
+}

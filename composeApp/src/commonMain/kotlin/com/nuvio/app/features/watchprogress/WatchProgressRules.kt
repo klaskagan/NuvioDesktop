@@ -14,6 +14,13 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal const val ContinueWatchingLimit = DefaultContinueWatchingLimit
+
+/**
+ * How many in-progress titles Home's Continue Watching row can show. Artwork resolution
+ * (local metadata enrichment, Trakt hydration) must cover the same span, or the cards at the
+ * row's end stay blank (NUVIO-BUG-64).
+ */
+internal const val ContinueWatchingDisplayLimit = 300
 private const val WatchProgressSnapshotConflictToleranceMs = 1_000L
 
 @Serializable
