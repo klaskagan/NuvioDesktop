@@ -553,6 +553,7 @@
     <string name="search_hidden_unplayable_title">Nėra paleidžiamų rezultatų pagal „%1$s“</string>
     <string name="search_hidden_unplayable_message">Pavadinimų rasta, bet nė vienas jūsų šaltinis negali jų paleisti, todėl jie paslėpti (Slėpti nepaleidžiamus rezultatus).</string>
     <string name="search_show_unplayable">Rodyti nepaleidžiamus rezultatus</string>
+    <string name="search_sources_not_responding">Jūsų šaltiniai laiku neatsakė. Patikrinkite ryšį ir bandykite dar kartą.</string>
     <string name="compose_search_empty_no_results_message">Įdiegti katalogai su paieška nerado atitikmenų šiai užklausai.</string>
     <string name="compose_search_empty_no_results_title">Rezultatų nerasta</string>
     <string name="compose_search_empty_no_search_catalogs_message">Jūsų įjungti priedai nepalaiko paieškos kataloguose.</string>

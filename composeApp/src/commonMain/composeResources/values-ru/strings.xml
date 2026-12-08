@@ -487,6 +487,7 @@
     <string name="search_hidden_unplayable_title">Нет доступных для просмотра результатов по запросу «%1$s»</string>
     <string name="search_hidden_unplayable_message">Совпадения найдены, но ни один из ваших источников не может их воспроизвести, поэтому они скрыты.</string>
     <string name="search_show_unplayable">Показать недоступные результаты</string>
+    <string name="search_sources_not_responding">Источники не ответили вовремя. Проверьте подключение и повторите попытку.</string>
     <string name="compose_search_empty_no_results_message">Установленные каталоги с возможностью поиска не дали ни одного совпадения по этому запросу.</string>
     <string name="compose_search_empty_no_results_title">Результаты не найдены</string>
     <string name="compose_search_empty_no_search_catalogs_message">Ваши включенные дополнения не поддерживают поиск по каталогу.</string>

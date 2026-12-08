@@ -553,6 +553,7 @@
     <string name="search_hidden_unplayable_title">No playable results for “%1$s”</string>
     <string name="search_hidden_unplayable_message">Titles matched, but none of your sources can play them, so Hide unplayable results is hiding them.</string>
     <string name="search_show_unplayable">Show unplayable results</string>
+    <string name="search_sources_not_responding">Your sources didn’t answer in time. Check your connection and try again.</string>
     <string name="compose_search_empty_no_results_message">Installed searchable catalogs did not return any matches for this query.</string>
     <string name="compose_search_empty_no_results_title">No results found</string>
     <string name="compose_search_empty_no_search_catalogs_message">Your enabled addons do not support catalog search.</string>
