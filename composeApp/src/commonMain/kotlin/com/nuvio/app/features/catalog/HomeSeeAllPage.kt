@@ -124,7 +124,11 @@ internal fun HomeSeeAllPage(
     var filters by remember(target) { mutableStateOf(PageGridFilters()) }
     val isWatched: (MetaPreview) -> Boolean = { WatchingState.isPosterWatched(watchedKeys, it, fullyWatchedSeriesKeys) }
     val facets = remember(items) { pageGridFacets(items) }
-    val counts = remember(items, watchedKeys, fullyWatchedSeriesKeys) { pageGridCounts(items, isWatched) }
+    // Counts of the loaded pages only would read as the catalog's own ("Horror 4", then 16 of 199):
+    // the menus show counts once every page is in (NUVIO-BUG-72).
+    val counts = remember(items, watchedKeys, fullyWatchedSeriesKeys, uiState.canLoadMore) {
+        if (uiState.canLoadMore) null else pageGridCounts(items, isWatched)
+    }
     val shown = remember(items, filters, watchedKeys, fullyWatchedSeriesKeys) { applyPageGridFilters(items, filters, isWatched) }
     val heroSource = remember(items.take(24)) { folderHeroItems(items.take(24)) }
     val loading = uiState.isLoading && items.isEmpty()
