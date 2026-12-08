@@ -33,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -254,12 +257,28 @@ private fun BoxScope.CwHoverRing(hovered: Boolean, shape: Shape) {
 
 @Composable
 private fun CwArtwork(url: String?, fallbackUrl: String?, blurred: Boolean, title: String, scale: ContentScale) {
-    if (url == null) return
+    // No artwork, or one that failed to load: the title inside the tile, never an empty card
+    // (ui-consistency.md; PosterGridTile is the reference).
+    var failed by remember(url, fallbackUrl) { mutableStateOf(false) }
+    if (url.isNullOrBlank() || failed) {
+        Box(Modifier.fillMaxSize().testTag("cw_artwork_fallback"), contentAlignment = Alignment.Center) {
+            Text(
+                title,
+                style = redesignText(14.sp, FontWeight.SemiBold, RedesignColors.textMuted),
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 14.dp),
+            )
+        }
+        return
+    }
     NuvioAsyncImage(
         model = continuewatchingImageModel(cloudLibraryDisplayArtworkUrl(url), fallbackUrl),
         contentDescription = title,
         modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(18.dp) else Modifier),
         contentScale = scale,
+        onError = { failed = true },
         desktopAnimation = rememberAnimatedArtworkAnimation(),
     )
 }

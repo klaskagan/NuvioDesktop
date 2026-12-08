@@ -467,7 +467,13 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   the item's title inside the tile, never an empty background. Labels may be hidden
   and custom posters may carry the only visible text. `PosterGridTile` (PosterGrid.kt)
   and `NuvioPosterCard`'s placeholder are the references. Check: Search "simpsons"
-  with btttr custom posters on (The Simpsons Quiz Show).
+  with btttr custom posters on (The Simpsons Quiz Show). Continue Watching cards do the
+  same (`CwArtwork`, `ContinueWatchingCardFallbackUiTest`).
+- A cap on background artwork/metadata fetching covers everything the list can show, in the
+  list's own order. Trakt hydration took the newest 110 titles of progress *plus watched
+  history*, and local enrichment the newest 64, while Continue Watching shows up to 300
+  (`ContinueWatchingDisplayLimit`): the cards at the row's end stayed blank (NUVIO-BUG-64).
+  Regression: `TraktContinueWatchingHydrationTest`.
 - Preserve the visible item's stable key and pixel offset when prepending data.
 - Anchor on the item being read, not just the first visible one. LazyColumn holds its first
   visible item, often a sliver of the previous row; when that row's data loads and it grows, the

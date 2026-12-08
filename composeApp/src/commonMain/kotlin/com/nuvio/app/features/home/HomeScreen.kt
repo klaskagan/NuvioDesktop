@@ -1816,7 +1816,7 @@ private fun LazyListScope.homeContinueWatchingSections(
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
 private const val HOME_CONTINUE_WATCHING_SECTION_KEY = "home_continue_watching"
 private const val HOME_UPCOMING_SECTION_KEY = "home_upcoming"
-internal const val HomeContinueWatchingMaxRecentProgressItems = 300
+internal const val HomeContinueWatchingMaxRecentProgressItems = com.nuvio.app.features.watchprogress.ContinueWatchingDisplayLimit
 internal const val HomeNextUpInitialResolutionLimit = 32
 private const val NEXT_UP_RESOLUTION_CONCURRENCY = 4
 private val NEXT_UP_PUBLISH_INTERVAL = 400.milliseconds
