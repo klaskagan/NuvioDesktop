@@ -159,6 +159,10 @@ internal class NativePlayerController(
     private var startAudioPreferenceHandle = 0L
     private var startReadyHandle = 0L
     private var startReadySinceNanos = 0L
+    // Night Mode or an audio track change made during a held start: mpv rebuilds its audio output
+    // only once sound flows, a moment into playback, so the start settles it first (NUVIO-BUG-57).
+    private var startAudioChainChangedHandle = 0L
+    private var startAudioSettledHandle = 0L
     private var nightModeActive = false
     private var nightModeErrorToken = 0
     private var brightnessLevel = loadDesktopBrightness()
@@ -908,12 +912,14 @@ internal class NativePlayerController(
         return runCatching {
             val isLoading = NativePlayerBridge.isLoading(current)
             val isEnded = NativePlayerBridge.isEnded(current)
-            if (!isLoading && finishNightModeRestore(current)) {
+            val nightModeRestored = !isLoading && finishNightModeRestore(current)
+            if (nightModeRestored) {
                 SwingUtilities.invokeLater {
                     if (handle == current && !releaseRequested) updateControls(controlsState)
                 }
             }
-            if (!isLoading) markStartConfiguredIfReady(current)
+            // Not in the tick that restored Night Mode: its isLoading predates the settling seek.
+            if (!isLoading && !nightModeRestored) markStartConfiguredIfReady(current)
             publishBufferingProgress(current, isLoading)
             val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
             PlayerPlaybackSnapshot(
@@ -1295,8 +1301,19 @@ internal class NativePlayerController(
         if (nightModeRestorePending) return@synchronized
         val waited = System.nanoTime() - startReadySinceNanos >= START_AUDIO_PREFERENCE_WAIT_NANOS
         if (startAudioPreferenceHandle != current && !waited) return@synchronized
+        if (startAudioChainChangedHandle == current && startAudioSettledHandle != current) {
+            // Seek in place while still paused: mpv runs the new audio chain and reopens its output
+            // now, under the opening. The start is marked configured after that seek's first frame.
+            startAudioSettledHandle = current
+            NativePlayerBridge.seekTo(current, NativePlayerBridge.positionMs(current).coerceAtLeast(0L))
+            return@synchronized
+        }
         startConfiguredHandle = current
         qualitySet(START_CONFIGURED_PROPERTY, "yes")
+    }
+
+    private fun noteStartAudioChainChanged(current: Long) = synchronized(lifecycleLock) {
+        if (current != 0L && startConfiguredHandle != current) startAudioChainChangedHandle = current
     }
 
     private fun finishNightModeRestore(current: Long): Boolean = synchronized(lifecycleLock) {
@@ -1305,7 +1322,7 @@ internal class NativePlayerController(
         ) return@synchronized false
 
         nightModeRestorePending = false
-        applyNightMode(true)
+        if (applyNightMode(true)) noteStartAudioChainChanged(current)
         true
     }
 
@@ -1653,7 +1670,9 @@ internal class NativePlayerController(
             return
         }
         log.d { "selectAudioTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
+        val changed = tracks.none { it.id.toIntOrNull() == trackId && it.selected }
         NativePlayerBridge.selectAudioTrack(current, trackId)
+        if (changed) noteStartAudioChainChanged(current)
         noteStartAudioPreference()
     }
 

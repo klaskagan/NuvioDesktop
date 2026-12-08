@@ -1305,6 +1305,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     std::atomic_bool _startConfigured;
     std::atomic<double> _startFrameReadyAt;
     BOOL _startReleaseAfterReveal;
+    BOOL _startReleaseAfterFrame;
     BOOL _hasAppliedSubtitleStyle;
     BOOL _appliedSubtitleUseLibass;
     NSString *_appliedSubtitleTextColor;
@@ -1347,6 +1348,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     _startConfigured.store(false);
     _startFrameReadyAt.store(0.0);
     _startReleaseAfterReveal = NO;
+    _startReleaseAfterFrame = NO;
     _mpvEventQueue = dispatch_queue_create("com.nuvio.desktop.mpv-events", DISPATCH_QUEUE_SERIAL);
     _mpvDrainQueue = dispatch_queue_create("com.nuvio.desktop.mpv-drain", DISPATCH_QUEUE_SERIAL);
     _mpvDrainStopped.store(false);
@@ -2099,6 +2101,13 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
         return;
     }
     _startReleaseAfterReveal = NO;
+    if (!_startFrameReady.load()) {
+        // A seek made while held (the start settling its audio chain) is still decoding: start
+        // when its frame is up, or the picture races to catch up with the sound (NUVIO-BUG-57).
+        _startReleaseAfterFrame = YES;
+        return;
+    }
+    _startReleaseAfterFrame = NO;
     _startHeld.store(false);
     if (!_mpv) return;
     // The audio output starts with this unpause: let its first samples queue before its clock runs.
@@ -2417,6 +2426,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     // expand the native surface over that error or expose an unpainted controls page.
     _startHeld.store(false);
     _startReleaseAfterReveal = NO;
+    _startReleaseAfterFrame = NO;
     if (_mpv) {
         int pause = 1;
         mpv_set_property_async(_mpv, 0, "pause", MPV_FORMAT_FLAG, &pause);
@@ -2525,6 +2535,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
         if (!paused) return;
         _startHeld.store(false);
         _startReleaseAfterReveal = NO;
+        _startReleaseAfterFrame = NO;
     }
     int flag = paused ? 1 : 0;
     mpv_set_property(_mpv, "pause", MPV_FORMAT_FLAG, &flag);
@@ -2649,7 +2660,9 @@ static void nuvioMpvWakeup(void *ctx) {
                     _startFrameReady.store(true);
                     __weak MpvWebPlayer *weakSelf = self;
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        [weakSelf syncControls];
+                        MpvWebPlayer *player = weakSelf;
+                        if (player && player->_startReleaseAfterFrame) [player releaseStartHold];
+                        [player syncControls];
                     });
                 }
                 break;

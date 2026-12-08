@@ -277,6 +277,10 @@ internal class PlayerScreenRuntime(
     var lastManualSkipSeekPositions by mutableStateOf<Pair<Long, Long>?>(null)
     var activeSkipInterval by mutableStateOf<SkipInterval?>(null)
     var skipIntervalDismissed by mutableStateOf(false)
+    /** [activeSkipInterval] is about to be auto-skipped (or its jump is landing): no Skip button. */
+    var activeSkipIntervalAutoSkips by mutableStateOf(false)
+    /** The segments the last auto-skip seek jumped past, until playback is outside them. */
+    val autoSkipLandingIntervals = mutableSetOf<SkipInterval>()
     val autoSkippedIntervalKeys = mutableSetOf<String>()
     /** Where a start was moved to so it begins past the recap and intro; 0 for none. */
     var openingAutoSkipStartMs by mutableStateOf(0L)
@@ -298,6 +302,8 @@ internal class PlayerScreenRuntime(
     var movieRecommendationDismissedSession by mutableStateOf("")
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)
+    /** Up next autoplay already started for this pass over its point (it waits out a post-credits scene). */
+    var nextEpisodeAutoPlayPointReached = false
     var nextEpisodeAutoPlaySearching by mutableStateOf(false)
     var nextEpisodeAutoPlaySourceName by mutableStateOf<String?>(null)
     var nextEpisodeAutoPlayCountdown by mutableStateOf<Int?>(null)

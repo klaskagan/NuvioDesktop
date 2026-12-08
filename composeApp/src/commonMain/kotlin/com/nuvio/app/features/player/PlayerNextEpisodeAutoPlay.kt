@@ -60,6 +60,22 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
     )
 }
 
+/**
+ * Up next autoplay may start: the card is up and, when a post-credits scene follows the credits,
+ * that scene has played. The card itself shows from the credits ([isAtNextEpisodeThreshold]).
+ */
+internal fun PlayerScreenRuntime.isAtNextEpisodeAutoPlayPoint(): Boolean =
+    isAtNextEpisodeThreshold() && (
+        playbackSnapshot.isEnded || PlayerNextEpisodeRules.shouldAutoPlayNextEpisode(
+            positionMs = playbackSnapshot.positionMs,
+            durationMs = playbackSnapshot.durationMs,
+            skipIntervals = skipIntervals,
+            thresholdMode = playerSettingsUiState.nextEpisodeThresholdMode,
+            thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
+            thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
+        )
+        )
+
 internal fun PlayerScreenRuntime.cancelNextEpisodeAutoPlay() {
     episodeSelectionGeneration++
     episodeSelectionFromPanel = false

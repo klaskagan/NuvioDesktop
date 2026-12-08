@@ -3174,12 +3174,14 @@ window.addEventListener("resize", () => {
 // The overlay is a fixed full-window surface; a scrollIntoView that reaches the
 // document (WKWebView ignores `container`) would shift the controls and panels.
 const resetOverlayDocumentScroll = () => {
-  for (const element of [document.scrollingElement, document.documentElement, document.body]) {
+  for (const element of [document.scrollingElement, document.documentElement, document.body, root]) {
     if (element && (element.scrollTop || element.scrollLeft)) element.scrollTo(0, 0);
   }
 };
 window.addEventListener("scroll", resetOverlayDocumentScroll, { passive: true });
 document.body.addEventListener("scroll", resetOverlayDocumentScroll, { passive: true });
+// PiP clips the player's rounded corners; if anything still scrolls the player itself, put it back.
+root.addEventListener("scroll", resetOverlayDocumentScroll, { passive: true });
 
 const renderActiveModal = (modalOpened = false) => {
   if (activeModal === "tvHandoff") renderTvHandoffList();
@@ -3255,8 +3257,30 @@ let startPlaybackRequested = false;
 let startPlaybackTimer = 0;
 // The opening's fade (controls.css, .opening-overlay opacity). Playback starts when it ends: the
 // still first frame shows through the fade, then picture and sound move together. Started at the
-// beginning of the fade, the sound still led the picture (owner's QA, 4 Dec 2026).
-const OPENING_FADE_MS = 180;
+// beginning of the fade, the sound still led the picture (owner's QA, 4 Dec 2026). The fade is read
+// from the page's computed style, so the CSS stays the one source (~0 with reduced motion or
+// .instant); OPENING_FADE_MS is only the fallback. A hard-coded 180 ms here started playback
+// halfway through the 400 ms fade (NUVIO-BUG-57).
+const OPENING_FADE_MS = 400;
+const cssTimeMs = value => {
+  const text = String(value || "").trim();
+  const number = Number.parseFloat(text);
+  if (!Number.isFinite(number)) return NaN;
+  return text.endsWith("ms") ? number : number * 1000;
+};
+const openingFadeMs = () => {
+  try {
+    const style = window.getComputedStyle(openingOverlay);
+    const properties = style.transitionProperty.split(",").map(name => name.trim());
+    const index = properties.findIndex(name => name === "opacity" || name === "all");
+    if (index < 0) return 0;
+    const pick = list => { const items = list.split(","); return cssTimeMs(items[index % items.length]); };
+    const total = pick(style.transitionDuration) + Math.max(0, pick(style.transitionDelay) || 0);
+    return Number.isFinite(total) ? Math.max(0, total) : OPENING_FADE_MS;
+  } catch (_) {
+    return OPENING_FADE_MS;
+  }
+};
 const FIRST_PAINT_ARTWORK_WAIT_MS = 1500;
 
 const resetOpeningPlayback = () => {
@@ -3366,7 +3390,7 @@ const renderOpeningOverlay = suppress => {
   // Sound and picture start once the opening has faded out, never under it.
   if (nativeStartHeld && !showOpening && !state.isLoading && !startPlaybackRequested) {
     startPlaybackRequested = true;
-    const fadeMs = openingOverlay.hidden || !firstPaintReported ? 0 : Math.max(0, OPENING_FADE_MS - nativeAudioStartLeadMs);
+    const fadeMs = openingOverlay.hidden || !firstPaintReported ? 0 : Math.max(0, openingFadeMs() - nativeAudioStartLeadMs);
     window.clearTimeout(startPlaybackTimer);
     startPlaybackTimer = window.setTimeout(() => {
       startPlaybackTimer = 0;
@@ -3391,7 +3415,8 @@ const renderOpeningOverlay = suppress => {
       void openingOverlay.offsetWidth;
     }
   } else if (!openingOverlay.hidden) {
-    openingHideTimer = window.setTimeout(() => { openingOverlay.hidden = true; }, 260);
+    // Hidden once its fade has finished, not partway through it.
+    openingHideTimer = window.setTimeout(() => { openingOverlay.hidden = true; }, openingFadeMs() + 60);
   }
   root.classList.toggle("opening-active", showOpening);
   openingOverlay.classList.toggle("visible", showOpening);
@@ -3708,8 +3733,11 @@ const renderNativePlaybackPrompts = () => {
   const shouldShowSkip = Boolean(state.skipPromptVisible && (!state.skipPromptDismissed || state.controlsVisible));
   const showSkip = Boolean(shouldShowSkip && (!skipPromptAutoHidden || state.controlsVisible));
   const showSkipProgress = Boolean(showSkip && !state.controlsVisible && !skipPromptAutoHidden && !state.skipPromptDismissed);
-  skipPromptLabel.textContent = state.skipPromptLabel || "Skip";
-  skipPrompt.setAttribute("aria-label", state.skipPromptLabel || "Skip");
+  // While it fades out the app sends no label any more: keep the last one instead of a bare "Skip".
+  if (showSkip && state.skipPromptLabel) {
+    skipPromptLabel.textContent = state.skipPromptLabel;
+    skipPrompt.setAttribute("aria-label", state.skipPromptLabel);
+  }
   skipPrompt.setAttribute("aria-hidden", showSkip ? "false" : "true");
   skipPrompt.classList.toggle("visible", showSkip);
   skipPrompt.classList.toggle("show-progress", showSkipProgress);
@@ -5574,7 +5602,48 @@ document.addEventListener("keyup", event => {
   }
 });
 
+// PiP Tab order (NUVIO-BUG-33). macOS WKWebView tabs only between form fields by default, so in
+// PiP Tab skipped Lock, Restore, Close and the transport and landed on the seek bar (or a hidden
+// input further down, which scrolled the overlay). PiP cycles through its visible controls in
+// the order they appear: top-left Lock, Restore and Close, back 10 / Play / forward 10, the bar.
+const PIP_TAB_ORDER = [
+  "#pipLockButton",
+  "#pipButton",
+  "#pipCloseButton",
+  ".action-pill.transport [data-command=\"seekBack\"]",
+  "#toggle",
+  ".action-pill.transport [data-command=\"seekForward\"]",
+  "#seek",
+  "#timeLabel"
+];
+
+const isTabbable = element => Boolean(element) && !element.disabled && !element.hidden &&
+  element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+
+const pipTabTargets = () => (isPipLocked ? [pipLockBadge] : PIP_TAB_ORDER.map(selector => document.querySelector(selector)))
+  .filter(isTabbable);
+
+const movePipTabFocus = backwards => {
+  const targets = pipTabTargets();
+  if (!targets.length) return false;
+  const index = targets.indexOf(document.activeElement);
+  const next = index < 0
+    ? (backwards ? targets.length - 1 : 0)
+    : (index + (backwards ? -1 : 1) + targets.length) % targets.length;
+  targets[next].focus({ preventScroll: true });
+  // WebKit does not match :focus-visible for focus moved by script, so the ring had no trigger
+  // in the real PiP window (it showed in Chromium). The class draws the same ring; it goes on blur.
+  document.querySelectorAll(".pip-key-focus").forEach(element => element.classList.remove("pip-key-focus"));
+  targets[next].classList.add("pip-key-focus");
+  targets[next].addEventListener("blur", () => targets[next].classList.remove("pip-key-focus"), { once: true });
+  return true;
+};
+
 document.addEventListener("keydown", event => {
+  if (event.key === "Tab" && state.isInPip && !activeModal && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (movePipTabFocus(event.shiftKey)) event.preventDefault();
+    return;
+  }
   if (event.key === "Escape" && isPartyConfirmOpen()) {
     event.preventDefault();
     closePartyConfirm();

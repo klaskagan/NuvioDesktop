@@ -533,7 +533,7 @@ private fun PlayerScreenRuntime.launchEpisodeSelection(episode: MetaVideo?, auto
         (episode != null || nextEpisodeInfo?.videoId == nextVideoId) &&
         (!automatic || (
             playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
-                !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
+                !nextEpisodeCardDismissed && isAtNextEpisodeAutoPlayPoint()
             ))
     if (!isCurrentRequest()) return
     nextEpisodeAutoPlayAutomatic = automatic

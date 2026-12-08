@@ -37,14 +37,17 @@ internal fun PlayerScreenRuntime.BindPlayerSleepTimerEffects() {
     }
 }
 
-/** Where End of this episode stops: where Up next would appear, else the end of the file. */
+/**
+ * Where End of this episode stops: where Up next autoplay would start (after a post-credits
+ * scene, not where the card appears at the credits), else the end of the file.
+ */
 internal fun PlayerScreenRuntime.sleepTimerEpisodeEndMs(): Long? {
     if (playbackSnapshotKey != activePlaybackKey) return null
     return sleepTimerEpisodeEndMs(
         durationMs = playbackSnapshot.durationMs,
         hasNextEpisode = nextEpisodeInfo != null,
     ) { positionMs ->
-        PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
+        PlayerNextEpisodeRules.shouldAutoPlayNextEpisode(
             positionMs = positionMs,
             durationMs = playbackSnapshot.durationMs,
             skipIntervals = skipIntervals,

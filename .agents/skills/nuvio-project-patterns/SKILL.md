@@ -312,7 +312,8 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
 - **Sleep timer and Still watching? (desktop only, `PlayerPlatformFeatures.sleepTimer`):** Kotlin owns
   the timer (`PlayerSleepTimer.kt`, `PlayerScreenRuntimeSleepTimer.kt`), session only, never saved.
   Minutes run on the wall clock (`endsAtEpochMs`), End of this episode on the playback position,
-  ending where Up next would appear (`sleepTimerEpisodeEndMs`), and it holds autoplay
+  ending where Up next autoplay would start, after a post-credits scene (`sleepTimerEpisodeEndMs`
+  with `shouldAutoPlayNextEpisode`, not the card's earlier point), and it holds autoplay
   (`sleepTimerHoldsAutoPlay`). The page counts down from `state.sleep`, dims with `#sleepDim` and
   sends `sleepFade` (0..1), which `NativePlayerController` multiplies into mpv's volume without
   touching the saved volume or the slider: route every new `NativePlayerBridge.setVolume` through
@@ -346,6 +347,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   A CSS-only corner change leaves square video corners under the page, and a shadowed borderless
   NSWindow gets AppKit's light rim, which the user saw as a white border, so PiP has no window
   shadow (28 Nov 2026). In PiP the PiP button shows `#icon-restore`.
+- **Keyboard in the controls page (WKWebView):** macOS WKWebView Tabs only between form fields
+  by default, so buttons are never reached and Tab lands on range/text inputs. Hidden ones count
+  too. PiP cycles its own `PIP_TAB_ORDER` in `controls.js`. Clip with `overflow: clip`, never
+  `hidden`: an `overflow: hidden` `.player` is a scroll container that focus scrolls, which shifted
+  the whole PiP overlay up and cut Play off (NUVIO-BUG-33). Focus uses the redesign rings
+  (`--rd-hairline-focused` inset, or the dark-gap white ring on white controls), never the square
+  default outline. Regression: `PipKeyboardFocusTest`. Test Tab in the PiP window itself, not only
+  in the main window's placeholder.
 - **Windows native bridge:** `windows/player_bridge.cpp` loads libmpv at runtime and declares its
   own subset of the mpv API (`mpv_event_id`, `mpv_format`, function pointers). Shared headers in
   `native/shared/` compile against that subset on Windows, so a new mpv event, format or call used
@@ -383,8 +392,11 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   0:00 was heard ~1 s before it was seen. On macOS a fresh start is held (`holdStart` in
   `player_bridge.mm`): mpv loads paused, `MPV_EVENT_PLAYBACK_RESTART` marks the first frame, the
   bridge reports `startHeld` (playing, loading until that frame) and the page sends
-  `startPlayback` once its opening has faded out (`OPENING_FADE_MS`, equal to the CSS fade): the
-  still first frame shows through the fade, then picture and sound move together. Sent at the
+  `startPlayback` once its opening has faded out: the still first frame shows through the fade, then
+  picture and sound move together. The wait is read from `.opening-overlay`'s computed transition
+  (`openingFadeMs`, 400 ms; `OPENING_FADE_MS` is only the fallback), and the opening is hidden after
+  it. A hard-coded 180 ms kept matching an overridden rule and released playback halfway through
+  the fade (NUVIO-BUG-57); keep one `.opening-overlay` transition (`HeldStartAudioTest`). Sent at the
   start of the fade, the sound still led the picture (NUVIO-BUG-50 QA, 4 Dec 2026). A pause or
   the 3 s timeout ends the hold. A play request does not (the app repeats its play intent), and a
   held start reports no progress (the bridge's position estimate ran on while mpv waited, which
@@ -397,7 +409,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   when both are done (`markStartConfiguredIfReady`, 1.2 s wait when the screen chooses no track)
   and the bridge keeps reporting `loading` to the page until then (2.5 s limit). Anything else
   that changes the audio chain at start (a filter, a track, the output) belongs before that
-  signal. Find such things with mpv's own log (`log-file`, `msg-level=all=v`) on a real 5.1
+  signal. Before the signal is not enough on its own (NUVIO-BUG-57, 8 Dec 2026): mpv applies an
+  `af` change made while paused only once sound flows, so the output still reopened ("AO: ...
+  stereo 2ch double") 0.75 s into playback, with an underrun, 2 s of sound skipped and 118 frames
+  dropped. A chain changed during the hold is settled by a paused seek in place before the signal
+  (`startAudioChainChangedHandle`), and the bridge defers `startPlayback` until that seek's frame
+  is up (`_startReleaseAfterFrame`). Check: no "AO:" line after "pause=false" and
+  `frame-drop-count` 0. Test: `HeldStartAudioTest.anAudioChainChangedDuringTheHoldIsRebuiltBeforeTheStartIsConfigured`.
+  Find such things with mpv's own log (`log-file`, `msg-level=all=v`) on a real 5.1
   title, not the stereo fixture: look for "Trying audio driver" or "Track switched" after
   "Set property: pause=false". Continue watching resumes by a seek after the load, still held:
   `HeldStartLiveTest.httpStreamResumedByProgress`.
@@ -468,6 +487,25 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   each other into one jump (`openingAutoSkipLanding`). A start from 0:00 also reaches a first
   segment marked up to 10 s in (a studio logo plays before it, From S1 E2). Never hold the load or the opening to wait
   for segment times: the owner wants no added start time. Regression: `AutoSkipSegmentTypeTest`.
+- **A segment auto-skip will jump past never shows its Skip button** (8 Dec 2026). The button
+  appeared for the frames between entering the intro/recap and the jump (and while the seek
+  landed), because the button read `activeSkipInterval` and the jump had its own conditions. Both
+  now read one decision, `autoSkipPending` (selected type, not yet skipped, not seeked into, auto-skip
+  on, no party lock), and the button also stays hidden for the segments the jump covered until
+  playback is out of them (`hidesSkipPrompt`, `activeSkipIntervalAutoSkips`). Seeking back into a
+  skipped segment, or a type not on auto-skip, still shows it. New skip UI (Compose `SkipIntroButton`,
+  the page's `skipPromptVisible`) reads `shownSkipInterval`, never `activeSkipInterval` directly.
+  MPVKit's Swift `skipButton` (`nuvio_player_show_skip_button`) is not called by the app.
+  Regression: `AutoSkipSegmentTypeTest.aSegmentAboutToBeAutoSkippedNeverShowsItsSkipButton`.
+- **Up next shows with the credits, autoplay waits for the post-credits scene** (8 Dec 2026).
+  With a scene after the outro (marked, or a tail of more than 5 s: the cases where Skip reads
+  "Skip to post credits") the card waited for the scene's end, so on VisionQuest (IntroDB marks
+  only the outro) it appeared in the last seconds of the file. `shouldShowNextEpisodeCard` now
+  shows it at the outro start, or the user's threshold if earlier; `shouldAutoPlayNextEpisode`
+  keeps the old point for autoplay and the sleep timer, so autoplay never jumps a marked scene.
+  The page moves Skip to the left while the card shows (`.player.next-episode-showing .skip-prompt`),
+  Compose puts them in opposite corners. Regressions: `PlayerNextEpisodeRulesTest`,
+  `PlayerScreenRuntimeStateTest.upNextComesUpWithTheCreditsAndAutoplayWaitsForThePostCreditsScene`.
 - **A debrid status clip is not the title** (NUVIO-BUG-13, 5 Dec 2026). An uncached debrid source
   plays a 30 s "downloading" clip that stops on its last frame. The stored addon subtitle was
   attached to it, so its 0:29 line stayed frozen on screen. `refreshTracks` now does no automatic

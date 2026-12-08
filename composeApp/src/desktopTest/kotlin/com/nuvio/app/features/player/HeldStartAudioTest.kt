@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import org.junit.Test
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -24,20 +25,67 @@ class HeldStartAudioTest {
         assertTrue("nativeStartHeld" in guard && "!showOpening" in guard && "!state.isLoading" in guard, guard)
         // Sent from a timer that lasts the opening's fade, and dropped if the opening comes back.
         assertTrue(Regex("""setTimeout\(\(\) => \{[^}]*send\("startPlayback"\);\s*\}, fadeMs\)""").containsMatchIn(block), block)
-        assertTrue("OPENING_FADE_MS" in block && "else if (showOpening && startPlaybackRequested)" in block)
+        assertTrue("else if (showOpening && startPlaybackRequested)" in block)
         // The request goes out earlier by the time the audio output needs to become audible.
-        assertTrue("Math.max(0, OPENING_FADE_MS - nativeAudioStartLeadMs)" in block, block)
+        assertTrue("Math.max(0, openingFadeMs() - nativeAudioStartLeadMs)" in block, block)
         assertTrue("nativeAudioStartLeadMs = Math.max(0, Number(update.audioStartLeadMs) || 0);" in js)
-        assertTrue("const OPENING_FADE_MS = 180;" in js)
+    }
+
+    /**
+     * NUVIO-BUG-57: the wait lasted 180 ms (an old `.opening-overlay` rule) while a later rule faded
+     * the opening over 400 ms, so playback started halfway through the fade. The page reads the fade
+     * from the computed style; its fallback must equal the rule that wins the cascade.
+     */
+    @Test
+    fun theStartWaitAndTheOpeningsEffectiveFadeAreTheSameNumber() {
+        val fade = js.substringAfter("const openingFadeMs = () => {").substringBefore("\n};")
+        assertTrue("getComputedStyle(openingOverlay)" in fade && "transitionDuration" in fade, fade)
+        assertTrue("return OPENING_FADE_MS;" in fade, fade)
+        val fallbackMs = Regex("""const OPENING_FADE_MS = (\d+);""").find(js)?.groupValues?.get(1)?.toInt()
         val css = File("src/desktopMain/resources/player-ui/controls.css").readText()
-        val opening = css.substringAfter("\n.opening-overlay {").substringBefore("}")
-        assertTrue("opacity 180ms" in opening, "the opening's fade and OPENING_FADE_MS must stay equal: $opening")
+        // Top-level rules for exactly `.opening-overlay` that set a transition; the last one wins.
+        val transitions = Regex("""(?m)^(?=\S)([^{}@/]+)\{([^}]*)\}""").findAll(css)
+            .filter { rule -> rule.groupValues[1].split(',').any { it.trim() == ".opening-overlay" } }
+            .mapNotNull { rule ->
+                Regex("""(?m)^\s*transition\s*:\s*([^;]+);""").find(rule.groupValues[2])?.groupValues?.get(1)?.trim()
+            }.toList()
+        assertEquals(1, transitions.size, "one .opening-overlay transition, no overridden copies: $transitions")
+        val cssMs = Regex("""opacity (\d+)ms""").find(transitions.last())?.groupValues?.get(1)?.toInt()
+        assertEquals(cssMs, fallbackMs, "the opening's fade and OPENING_FADE_MS must stay equal: ${transitions.last()}")
+        // The opening is hidden (display: none) only after that fade, not partway through it.
+        assertTrue("openingOverlay.hidden = true; }, openingFadeMs() + 60)" in js)
     }
 
     @Test
     fun aHeldFirstFrameReleasesTheOpeningWithoutWaitingForPlaybackToAdvance() {
         val track = js.substringAfter("const trackOpeningPlayback =").substringBefore("\n};")
         assertTrue(Regex("""if \(nativeStartHeld\) \{\s*openingPlaybackConfirmed = true;""").containsMatchIn(track))
+    }
+
+    /**
+     * NUVIO-BUG-57: Night Mode (a stereo filter) was added while the start was held, but mpv rebuilt
+     * its audio output only once sound flowed, 0.75 s into playback: an underrun cut the sound and
+     * the picture dropped about 120 frames to catch up. A chain changed during the hold is settled
+     * by a paused seek in place, and the start is configured only after that seek.
+     */
+    @Test
+    fun anAudioChainChangedDuringTheHoldIsRebuiltBeforeTheStartIsConfigured() {
+        val controller = File("src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt").readText()
+        val mark = controller.substringAfter("private fun markStartConfiguredIfReady(").substringBefore("\n    }\n")
+        val settle = mark.indexOf("NativePlayerBridge.seekTo(current, NativePlayerBridge.positionMs(current)")
+        assertTrue(settle >= 0, mark)
+        assertTrue(Regex("""startAudioChainChangedHandle == current && startAudioSettledHandle != current""").containsMatchIn(mark), mark)
+        assertTrue(settle < mark.indexOf("startConfiguredHandle = current"), "the seek comes before the start is configured")
+        assertTrue("if (applyNightMode(true)) noteStartAudioChainChanged(current)" in controller)
+        assertTrue("if (changed) noteStartAudioChainChanged(current)" in controller)
+        // A seek made while held waits for its own first frame again.
+        val seek = bridge.substringAfter("- (void)seekToMilliseconds:(long long)positionMs {").substringBefore("\n}")
+        assertTrue("if (_startHeld.load()) _startFrameReady.store(false);" in seek, seek)
+        // The seek runs on the main queue after the start is marked configured: a release that
+        // arrives before its frame waits for that frame instead of starting mid-seek.
+        val release = bridge.substringAfter("- (void)releaseStartHold {").substringBefore("\n}")
+        assertTrue(Regex("""if \(!_startFrameReady\.load\(\)\) \{[^}]*_startReleaseAfterFrame = YES;\s*return;""").containsMatchIn(release), release)
+        assertTrue("if (player && player->_startReleaseAfterFrame) [player releaseStartHold];" in bridge)
     }
 
     @Test
@@ -75,7 +123,7 @@ class HeldStartAudioTest {
         val mark = controller.substringAfter("private fun markStartConfiguredIfReady(current: Long)").substringBefore("\n    }")
         assertTrue(mark.indexOf("if (nightModeRestorePending) return") in 0 until mark.indexOf("qualitySet(START_CONFIGURED_PROPERTY, \"yes\")"), mark)
         assertTrue("startAudioPreferenceHandle != current && !waited" in mark, mark)
-        assertTrue("if (!isLoading) markStartConfiguredIfReady(current)" in controller)
+        assertTrue("if (!isLoading && !nightModeRestored) markStartConfiguredIfReady(current)" in controller)
         val apply = controller.substringAfter("override fun applyAudioLanguagePreferences(").substringBefore("\n    }")
         assertTrue("noteStartAudioPreference()" in apply, apply)
     }
