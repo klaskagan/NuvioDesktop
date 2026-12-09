@@ -100,7 +100,10 @@ internal val PlayerScreenRuntime.sleepTimerHoldsAutoPlay: Boolean
  */
 internal fun PlayerScreenRuntime.allowAutomaticNextEpisode(): Boolean {
     if (!PlayerPlatformFeatures.sleepTimer) return true
-    episodesWithoutInput += 1
+    // Seeking back over the Up next point and reaching it again is the same episode (NUVIO-BUG-115).
+    val episode = activeVideoId ?: "$activeSeasonNumber:$activeEpisodeNumber"
+    episodesWithoutInput = countEpisodeWithoutInput(episodesWithoutInput, episodeCountedWithoutInput, episode)
+    episodeCountedWithoutInput = episode
     if (!shouldAskStillWatching(episodesWithoutInput, playerSettingsUiState.stillWatchingAfterEpisodes)) return true
     stillWatchingPrompt = true
     return false
@@ -115,6 +118,7 @@ internal fun PlayerScreenRuntime.handleSleepTimerEvent(type: String, value: Doub
         }
         "userInput" -> {
             episodesWithoutInput = 0
+            episodeCountedWithoutInput = null
             // Any mouse movement or key in the last 30 s keeps watching.
             if (sleepTimerPhase == PlayerSleepTimerPhase.Ending) setSleepTimerOption(PlayerSleepTimerOption.Off)
         }
@@ -127,11 +131,13 @@ internal fun PlayerScreenRuntime.handleSleepTimerEvent(type: String, value: Doub
         "stillWatchingKeep" -> {
             stillWatchingPrompt = false
             episodesWithoutInput = 0
+            episodeCountedWithoutInput = null
             if (nextEpisodeInfo?.hasAired == true && !partyBlocksControl()) playNextEpisode()
         }
         "stillWatchingStop" -> {
             stillWatchingPrompt = false
             episodesWithoutInput = 0
+            episodeCountedWithoutInput = null
             nextEpisodeCardDismissed = true
             applyNativePlaybackState(play = false)
         }

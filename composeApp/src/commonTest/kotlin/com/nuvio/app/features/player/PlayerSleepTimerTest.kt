@@ -73,4 +73,12 @@ class PlayerSleepTimerTest {
         kotlin.test.assertFalse(watcher.resumed(isPlaying = false))
         kotlin.test.assertTrue(watcher.resumed(isPlaying = true))
     }
+
+    // NUVIO-BUG-115: seeking back over the Up next point and reaching it again counts the episode once.
+    @Test
+    fun sameEpisodeIsCountedOnce() {
+        assertEquals(1, countEpisodeWithoutInput(0, null, "s1e1"))
+        assertEquals(1, countEpisodeWithoutInput(1, "s1e1", "s1e1"))
+        assertEquals(2, countEpisodeWithoutInput(1, "s1e1", "s1e2"))
+    }
 }

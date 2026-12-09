@@ -103,6 +103,10 @@ fun sleepTimerEpisodeEndMs(
 fun shouldAskStillWatching(episodesWithoutInput: Int, askAfterEpisodes: Int): Boolean =
     askAfterEpisodes > 0 && episodesWithoutInput >= askAfterEpisodes
 
+/** [episodesWithoutInput] after [episode] reaches its end: one more, unless it was the last one counted. */
+fun countEpisodeWithoutInput(episodesWithoutInput: Int, lastCounted: String?, episode: String): Int =
+    if (episode == lastCounted) episodesWithoutInput else episodesWithoutInput + 1
+
 /**
  * Tells when a fired sleep timer's pause was undone by other means. The pause takes a moment to
  * reach the engine, so playback counts as resumed only once it was seen paused first.
