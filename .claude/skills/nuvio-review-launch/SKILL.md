@@ -36,6 +36,13 @@ launch" in the handoff.
     a tab name (`favorites`, `library`, `calendar`, `downloads`)
     or any `nuvio://` link. `DevStartScreen.kt` (`features/palette`) has the full list. Leave it
     out only when the change is on Home's For you tab.
+  - Whenever the review involves playing video (player, Continue Watching, watched state, Up next,
+    scrobbling), add `-Pnuvio.desktop.profile=Test`. Review apps share the real profile storage,
+    and playback scrobbles to every tracker connected on the active profile. The Test profile has
+    only MDBList connected, so the everyday profile's Trakt, WeTrakr and Nuvio Continue Watching stay
+    untouched. The run does not save Test as the last profile. If the log shows
+    `DevStartProfile: No profile "Test"` or a PIN warning, the app fell back to the normal profile:
+    stop it before playing anything and tell the user.
   - For a translation check add `-Pnuvio.desktop.language=ru` (or `lt`): the run shows that
     language without saving it, so the user's own language setting stays as it is.
 

@@ -13,6 +13,9 @@ Add `-Pnuvio.desktop.start=<screen>` to open the changed screen at launch instea
 `settings/subtitles`, `home/movies`, `search/<text>`, `details/movie/tt0111161`, `service/netflix`, `favorites`, `palette`, or a
 `nuvio://` link (`DevStartScreen.kt` lists them all). It waits for Home, then runs like ⌘K.
 
+Add `-Pnuvio.desktop.profile=Test` to any review that plays video: the Test profile scrobbles only
+to MDBList, so the user's own Trakt and WeTrakr Continue Watching stay clean. It is not saved as the last profile.
+
 Run Gradle through `scripts/gradle-locked.sh` (shared build lock; never lock `:run` yourself).
 Run full-app desktop UI tests with `-I scripts/desktop-ui-tests.init.gradle`; the whole suite runs in parallel in one command.
 `scripts/gradle-locked.sh` adds that init script to any `desktopTest` run that lacks it, and the task fails after 40 min

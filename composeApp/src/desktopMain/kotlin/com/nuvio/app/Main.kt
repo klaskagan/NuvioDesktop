@@ -78,6 +78,8 @@ fun main(args: Array<String>) {
     // Development: open a screen straight away (-Pnuvio.desktop.start=settings/subtitles).
     System.getProperty("nuvio.desktop.start")
         ?.let(com.nuvio.app.features.palette.DevStartScreenRequest::request)
+    // Development: start on one profile without saving it (-Pnuvio.desktop.profile=Test).
+    com.nuvio.app.features.profiles.DevStartProfile.request(System.getProperty("nuvio.desktop.profile"))
     preloadNativePlayerBridgeAsync()
     // Load cached profile data synchronously so the profile color is available
     // on the very first Compose frame (matching Android's SharedPreferences behavior).

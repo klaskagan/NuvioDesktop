@@ -1422,7 +1422,12 @@ compose.desktop {
             ?: System.getenv("NUVIO_DEV_START"))?.trim()?.takeIf { it.isNotEmpty() }
         // Opens a development run in one app language (ru, lt, en) without saving it. Unset for packaged builds.
         val devLanguage = providers.gradleProperty("nuvio.desktop.language").orNull?.trim()?.takeIf { it.isNotEmpty() }
+        // Opens a development run on one profile (a name like Test, or its number) without saving it,
+        // so playback checks scrobble to that profile's trackers. Unset for packaged builds.
+        val devProfile = (providers.gradleProperty("nuvio.desktop.profile").orNull
+            ?: System.getenv("NUVIO_DEV_PROFILE"))?.trim()?.takeIf { it.isNotEmpty() }
         jvmArgs += listOfNotNull(
+            devProfile?.let { "-Dnuvio.desktop.profile=$it" },
             devLanguage?.let { "-Dnuvio.desktop.language=$it" },
             devName?.takeIf { isMacHost }?.let { "-Xdock:name=Nuvio · $it" },
             devName?.let { "-Dapple.awt.application.name=Nuvio · $it" },

@@ -556,12 +556,15 @@ object ProfileRepository {
     private fun persist() {
         val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return
         val state = _state.value
+        // A development run on DevStartProfile leaves the saved last profile as it was.
+        val keptSelection = decodeStoredPayload()
+            ?.takeIf { DevStartProfile.isActive && it.userId == authState.userId }
         ProfileStorage.savePayload(
             json.encodeToString(
                 StoredProfilePayload(
                     userId = authState.userId,
-                    activeProfileIndex = activeProfileIndex,
-                    hasEverSelectedProfile = state.hasEverSelectedProfile,
+                    activeProfileIndex = keptSelection?.activeProfileIndex ?: activeProfileIndex,
+                    hasEverSelectedProfile = keptSelection?.hasEverSelectedProfile ?: state.hasEverSelectedProfile,
                     rememberLastProfileEnabled = state.rememberLastProfileEnabled,
                     profiles = state.profiles,
                 ),
