@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.ui.draw.clipToBounds
 import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -396,7 +397,9 @@ private fun BoardSeasonBar(
     }
     Column(Modifier.animateContentSize(tween(280)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) {
+            // The strip stops at its own bounds, so with many seasons the last pills scroll instead of
+            // running under the Posters and Row/List toggles (NUVIO-BUG-106).
+            Box(Modifier.weight(1f).clipToBounds()) {
                 if (seasons.size > 1) {
                     Crossfade(targetState = showPosters, animationSpec = tween(280), label = "board_season_bar") { posters ->
                         if (!posters) {
