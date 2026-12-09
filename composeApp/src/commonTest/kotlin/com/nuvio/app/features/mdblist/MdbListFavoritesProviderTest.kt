@@ -87,18 +87,34 @@ class MdbListFavoritesProviderTest {
     }
 
     @Test
-    fun `a saved change updates the cached list without a refetch`() = runTest {
+    fun `a saved change answers the heart at once and an added title is listed with its poster`() = runTest {
         activities("2026-12-09T09:00:00Z")
-        collection()
+        collection(movies = """[{"collected_at":"2026-12-01T10:00:00Z","movie":{"title":"Alien","ids":{"tmdb":348}}}]""")
         collection()
         assertEquals(false, provider.isFavorite(profile, movie()))
         harness.reply(body = """{"added":{"movies":1}}""")
         assertTrue(provider.setFavorite(profile, movie(), true))
         val before = harness.engine.requests.size
 
+        // The heart reads the updated copy, no request.
         assertEquals(true, provider.isFavorite(profile, movie()))
-        assertEquals(listOf("Heat"), provider.listFavorites(profile)!!.map { it.title })
         assertEquals(before, harness.engine.requests.size)
+
+        // The listing reads MDBList again, so the new title comes with its poster (review 9 Dec 2026:
+        // the stub from Details showed a grey placeholder until the cache ran out).
+        activities("2026-12-09T09:05:00Z")
+        collection(movies = """[{"collected_at":"2026-12-09T09:05:00Z","movie":{"title":"Heat","poster":"/heat.jpg","ids":{"imdb":"tt0113277","tmdb":949}}},{"collected_at":"2026-12-01T10:00:00Z","movie":{"title":"Alien","ids":{"tmdb":348}}}]""")
+        collection()
+        val listed = provider.listFavorites(profile)!!
+        assertEquals(listOf("Heat", "Alien"), listed.map { it.title })
+        assertEquals("https://image.tmdb.org/t/p/w500/heat.jpg", listed.first().poster)
+
+        // A removal keeps updating the copy: no further collection read.
+        harness.reply(body = """{"deleted":{"movies":1}}""")
+        assertTrue(provider.setFavorite(profile, movie(), false))
+        val afterRemove = harness.engine.requests.size
+        assertEquals(listOf("Alien"), provider.listFavorites(profile)!!.map { it.title })
+        assertEquals(afterRemove, harness.engine.requests.size)
     }
 
     @Test

@@ -86,17 +86,24 @@ internal class MdbListFavoritesProvider(
                 val kept = cache.entries.filterNot { entry -> keysOf(entry.kind, entry.ids.toMdbListIds() ?: return@filterNot false).any(keys::contains) }
                 val entries = if (favorite) listOf(media.toEntry(now())) + kept else kept
                 // Our own write moved collected_at: keep the copy and expect that value to change.
-                cache.copy(entries = entries, keys = entries.flatMap { keysOf(it.kind, it.ids.toMdbListIds() ?: return@flatMap emptyList()) }.toSet(), collectedAt = null)
+                // An added title is only a stub (Details passes no poster and often no TMDB id, so
+                // Favorites can't fill artwork): the ♥ answers from it at once, the listing reloads.
+                cache.copy(
+                    entries = entries,
+                    keys = entries.flatMap { keysOf(it.kind, it.ids.toMdbListIds() ?: return@flatMap emptyList()) }.toSet(),
+                    collectedAt = null,
+                    listingStale = cache.listingStale || favorite,
+                )
             }
         }
         return ok
     }
 
-    override suspend fun listFavorites(profileId: Int): List<TrackingFavoriteEntry>? = titleCache(profileId)?.entries
+    override suspend fun listFavorites(profileId: Int): List<TrackingFavoriteEntry>? = titleCache(profileId, listing = true)?.entries
 
-    private suspend fun titleCache(profileId: Int): TitleCache? = mutex.withLock {
+    private suspend fun titleCache(profileId: Int, listing: Boolean = false): TitleCache? = mutex.withLock {
         val scope = scope(profileId) ?: return@withLock null
-        val cached = titles?.takeIf { it.matches(scope) }
+        val cached = titles?.takeIf { it.matches(scope) && !(listing && it.listingStale) }
         val time = now()
         if (cached != null && time - cached.checkedAt in 0 until CACHE_MS) return@withLock cached
         try {
@@ -215,6 +222,8 @@ internal class MdbListFavoritesProvider(
         val collectedAt: String?,
         val entries: List<TrackingFavoriteEntry>,
         val keys: Set<String>,
+        /** An add put a stub (no poster) in [entries]: the next listing reads MDBList again. */
+        val listingStale: Boolean = false,
     ) {
         fun matches(other: MdbListAuthScope) = scope == other
     }
