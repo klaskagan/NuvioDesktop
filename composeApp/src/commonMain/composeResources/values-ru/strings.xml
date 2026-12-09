@@ -1514,7 +1514,7 @@
     <string name="profile_choose_avatar_below">Выберите аватар ниже.</string>
     <string name="profile_create_profile">Создать профиль</string>
     <string name="profile_custom_avatar_selected">Выбран собственный аватар URL.</string>
-    <string name="profile_custom_avatar_url">Пользовательский аватар URL</string>
+    <string name="profile_custom_avatar_url">Ссылка на свой аватар</string>
     <string name="profile_custom_avatar_url_description">Вставьте ссылку на изображение или оставьте это поле пустым, чтобы использовать встроенный каталог аватаров.</string>
     <string name="profile_custom_avatar_url_placeholder">https://example.com/avatar.png</string>
     <string name="profile_delete_confirm_message">Все данные для «%1$s» будут безвозвратно удалены.</string>
