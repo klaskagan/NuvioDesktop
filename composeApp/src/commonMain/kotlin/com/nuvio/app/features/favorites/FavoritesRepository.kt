@@ -194,7 +194,7 @@ object FavoritesRepository {
     suspend fun restorePerson(card: FavoritePersonCard): Boolean {
         val id = card.person.tmdbId ?: return false
         _uiState.update { s -> s.copy(people = (s.people + card).distinctBy { it.person }) }
-        return TrackingFavorites.setPersonFavorite(id, true)
+        return TrackingFavorites.setPersonFavorite(id, true, card.person)
     }
 
     /** Saves a new note (blank clears it); the card shows it at once. */

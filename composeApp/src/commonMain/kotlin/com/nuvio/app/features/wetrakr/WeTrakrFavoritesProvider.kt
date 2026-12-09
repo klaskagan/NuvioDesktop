@@ -68,7 +68,7 @@ internal class WeTrakrFavoritesProvider(
         return "wt:$id" in known
     }
 
-    override suspend fun setPersonFavorite(profileId: Int, tmdbPersonId: Int, favorite: Boolean): Boolean {
+    override suspend fun setPersonFavorite(profileId: Int, tmdbPersonId: Int, favorite: Boolean, person: TrackingFavoritePerson?): Boolean {
         val scope = store.scope().takeIf { it.profileId == profileId } ?: return false
         val id = weTrakrPersonId(profileId, tmdbPersonId) ?: return false
         val body = buildJsonObject { put("people", buildJsonArray { add(buildJsonObject { put("id", id) }) }) }

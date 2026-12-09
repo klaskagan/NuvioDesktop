@@ -1298,7 +1298,13 @@ private fun SearchPersonProfileCard(
             }
             val favoriteScope = rememberCoroutineScope()
             if (favorite.isAvailable) IconButton(
-                onClick = { favoriteScope.launch { com.nuvio.app.features.tracking.TrackingFavorites.setPersonFavorite(person.tmdbId, !favorite.isFavorite) } },
+                onClick = {
+                    favoriteScope.launch {
+                        val favorites = com.nuvio.app.features.tracking.TrackingFavorites
+                        val hint = com.nuvio.app.features.tracking.TrackingFavoritePerson(person.tmdbId, person.name, person.profilePhoto, department = person.department)
+                        if (!favorites.setPersonFavorite(person.tmdbId, !favorite.isFavorite, hint)) favorites.showSaveFailed(favorite.provider)
+                    }
+                },
                 modifier = Modifier.testTag("search_person_favorite"),
             ) {
                 Icon(

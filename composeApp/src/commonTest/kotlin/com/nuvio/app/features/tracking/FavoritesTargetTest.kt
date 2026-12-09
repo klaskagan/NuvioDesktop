@@ -52,6 +52,17 @@ class FavoritesTargetTest {
     }
 
     @Test
+    fun `an MDBList-only profile gets MDBList for titles and people`() {
+        val mdblist = Fake(TrackingProviderId.MDBLIST, supportsPeople = true)
+        val registered = listOf(wetrakr, trakt, mdblist)
+        val connected = setOf(TrackingProviderId.MDBLIST)
+        assertEquals(TrackingProviderId.MDBLIST, favoritesTarget(registered, connected, null) { it.supportsTitles }?.providerId)
+        assertEquals(TrackingProviderId.MDBLIST, favoritesTarget(registered, connected, null) { it.supportsPeople }?.providerId)
+        // A saved choice of a tracker that is not connected falls back to MDBList.
+        assertEquals(TrackingProviderId.MDBLIST, favoritesTarget(registered, connected, "trakt") { it.supportsTitles }?.providerId)
+    }
+
+    @Test
     fun `a tracker that gains people support shows up without a code change`() {
         val traktWithPeople = Fake(TrackingProviderId.TRAKT, supportsPeople = true)
         assertEquals(TrackingProviderId.TRAKT, favoritesTarget(listOf(wetrakr, traktWithPeople), everyone, null) { it.supportsPeople }?.providerId)

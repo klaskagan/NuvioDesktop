@@ -343,7 +343,7 @@ internal fun BoardRateControl(
                             ) {
                                 scope.launch {
                                     if (!TrackingFavorites.setFavorite(media, !favorite.isFavorite)) {
-                                        NuvioToastController.show(getString(Res.string.rating_failed, favorite.provider?.displayName.orEmpty()))
+                                        TrackingFavorites.showSaveFailed(favorite.provider)
                                     }
                                 }
                             }

@@ -254,6 +254,14 @@ It applies even when the request only says "match the design".
   Trakt's titles under WeTrakr), and a remembered choice the new source can't do (Your rank on WeTrakr) falls back
   to the default. Every person ♥ (person page, Search's person card) goes through `TrackingFavorites.setPersonFavorite`;
   Search's was a no-op placeholder. Check source switches in the running app.
+  A refused favorite is reported once, by the caller, through `TrackingFavorites.showSaveFailed(provider)` (the toast
+  the Details ♥ always used). A tracker with a reason for the user throws a `UserFacing` error from its provider
+  (MDBList's 403 favorite people limit) and that toast shows it instead of the generic text; don't add a second toast.
+  MDBList keeps favorite people natively, but films and shows live in its collection ("In Library" on mdblist.com,
+  `MdbListFavoritesProvider`, user decision 9 Dec 2026), never the watchlist Nuvio's Library button writes; a provider
+  that stores titles somewhere other than its own favorites says where with `titlesStorage` (Settings → Tracking →
+  Favorites shows it). Full-app tests answer MDBList in memory with `MdbListTracker.engineOverride`.
+  Regressions: `MdbListFavoritesProviderTest`, `MdbListFavoritesUiTest`.
 - **Board side column:** sorted by what each title is, never by its place in Continue Watching (`homeBoardSide` in `HomeBoard.kt`). Resume is the latest title partway through, Up next only what starts fresh (next episode, new episode, new season), tagged, uncapped and scrolling, and the row carries on from Resume with the other partly watched titles. Taking items 1 to 4 by position put half-watched titles under Up next and dropped next episodes past the fourth (30 Nov). Up next's list uses `containedScroll()` so its end never scrolls Home (this recurred). On Movies, Up next is the films in the Library source's Save list (`LibraryRepository.saveList()`, found through the provider's `toggledDefaultMembership`, never a tracker name), less watched, in-progress and unreleased films (`homeSavedFilms`); their right-click is the library menu, with Undo on Home's bottom pill (`HomeUndoToast`). Films stop at 5 on Movies and 3 after the episodes on For you, with no count row. Switching tabs swaps the whole side column at once (keyed by tab in `HomeBoard`, no crossfade or fold, user 2026-12-08) and never reorders Up next rows in view: the user does not want to watch it reorganise. Regressions: `HomeBoardTest`, `HomeBoardResumeTileTest`, `HomeHeroResizeUiTest`.
 - **Tests:** `HomeBoardTest`, `HomeBoardResumeTileTest`, `NumberedRankingShelfTest`, `SeasonalSpotlightSectionTest`, `LandscapeMediaCardTest`, `MainAppTabNavigationTest`, `SeasonalCollectionNavigationTest`, `PosterZoomNativeReturnTest` (for when the zoom overlay is replaced).
 - **Branch:** Home redesign work is on a worktree cut from `nuvio-redesign` and merges back there, never into develop.

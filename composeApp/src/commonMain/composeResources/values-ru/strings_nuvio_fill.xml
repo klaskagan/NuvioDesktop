@@ -1090,6 +1090,9 @@
     <string name="settings_tracking_favorites_off_description">Скрывает избранное этого типа</string>
     <string name="settings_tracking_favorites_rank_notes">Сохраняет ваш рейтинг и заметки</string>
     <string name="settings_tracking_favorites_plain">Без рейтинга и заметок</string>
+    <string name="settings_tracking_favorites_mdblist_library">Сохраняется в вашей библиотеке MDBList (In Library на mdblist.com), а не в списке наблюдения</string>
+    <string name="mdblist_favorite_people_limit">Достигнут лимит MDBList на любимых людей</string>
+    <string name="mdblist_favorite_people_limit_count">Достигнут лимит MDBList на любимых людей: %1$d</string>
     <string name="settings_tracking_favorites_people_option">Сохраняет любимых людей</string>
     <string name="history_empty">Просмотренного пока нет.</string>
     <string name="history_load_failed">Не удалось загрузить историю просмотра.</string>

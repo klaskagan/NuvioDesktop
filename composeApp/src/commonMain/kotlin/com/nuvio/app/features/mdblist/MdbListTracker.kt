@@ -4,6 +4,7 @@ import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
+import com.nuvio.app.features.tracking.TrackingFavorites
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
@@ -20,7 +21,11 @@ object MdbListTracker : TrackingAuthProvider {
     private val activeProfile = MutableStateFlow(ProfileRepository.activeProfileId)
     internal val store = MdbListAuthStore(PlatformMdbListAuthPersistence, activeProfile.value)
     private val configuration = MdbListConfiguration(MdbListConfig.CLIENT_ID, AppVersionConfig.VERSION_NAME)
-    private val http = MdbListHttpClient(MdbListNetworkEngine(configuration))
+    private val network = MdbListNetworkEngine(configuration)
+
+    /** Full-app UI tests answer MDBList in memory through this; null (always in the app) uses the network. */
+    internal var engineOverride: MdbListHttpEngine? = null
+    private val http = MdbListHttpClient(MdbListHttpEngine { request -> (engineOverride ?: network).execute(request) })
     val auth = MdbListAuthRepository(http, configuration, store)
     internal val api = MdbListApiClient(http, auth, store)
     internal val ratings = MdbListRatingsClient(api, store)
@@ -45,6 +50,7 @@ object MdbListTracker : TrackingAuthProvider {
     val watchedProvider = MdbListWatchedSyncAdapter(sync, history, episodeMappings, store, activeProfile)
     val libraryProvider = MdbListTrackingLibraryProvider(library, sync, ::ensureLoaded)
     val ratingProvider = MdbListUserRatings(api, sync)
+    internal val favoritesProvider = MdbListFavoritesProvider(api, store)
 
     init {
         coroutineScope.launch {
@@ -63,6 +69,7 @@ object MdbListTracker : TrackingAuthProvider {
         TrackingProviderRegistry.registerWatchedProvider(watchedProvider)
         TrackingProviderRegistry.registerLibraryProvider(libraryProvider)
         TrackingProviderRegistry.registerRatingProvider(ratingProvider)
+        TrackingFavorites.register(favoritesProvider)
     }
 
     override fun ensureLoaded() {

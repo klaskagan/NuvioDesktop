@@ -138,6 +138,7 @@ import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.toLibraryItem
+import com.nuvio.app.features.tracking.TrackingFavoritePerson
 import com.nuvio.app.features.tracking.TrackingFavorites
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watching.application.WatchingState
@@ -358,7 +359,12 @@ internal fun PersonBoardPage(
         .collectAsState(TrackingFavorites.currentPerson(person.tmdbId))
     LaunchedEffect(person.tmdbId, favorite.provider) { if (favorite.provider != null) TrackingFavorites.refreshPerson(person.tmdbId) }
     val onFavorite: (() -> Unit)? = if (favorite.isAvailable) {
-        { scope.launch { TrackingFavorites.setPersonFavorite(person.tmdbId, !favorite.isFavorite) } }
+        {
+            scope.launch {
+                val hint = TrackingFavoritePerson(person.tmdbId, person.name, person.profilePhoto, department = person.knownFor)
+                if (!TrackingFavorites.setPersonFavorite(person.tmdbId, !favorite.isFavorite, hint)) TrackingFavorites.showSaveFailed(favorite.provider)
+            }
+        }
     } else null
     val today = remember { LocalDate.parse(CurrentDateProvider.todayIsoDate()) }
     val topBar = LocalDetailTopBarState.current

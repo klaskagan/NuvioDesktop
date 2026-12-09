@@ -3410,6 +3410,9 @@
     <string name="settings_tracking_favorites_off_description">Hides favorites of this kind</string>
     <string name="settings_tracking_favorites_rank_notes">Keeps your rank and notes</string>
     <string name="settings_tracking_favorites_plain">No rank or notes</string>
+    <string name="settings_tracking_favorites_mdblist_library">Saved to your MDBList library (In Library on mdblist.com), not your watchlist</string>
+    <string name="mdblist_favorite_people_limit">You've reached MDBList's limit of favorite people</string>
+    <string name="mdblist_favorite_people_limit_count">You've reached MDBList's limit of %1$d favorite people</string>
     <string name="settings_tracking_favorites_people_option">Keeps favorite people</string>
     <string name="history_empty">No watched items yet.</string>
     <string name="history_load_failed">Could not load watch history.</string>

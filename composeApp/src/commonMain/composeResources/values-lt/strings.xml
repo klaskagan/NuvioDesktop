@@ -3325,6 +3325,9 @@
     <string name="settings_tracking_favorites_off_description">Slepia šios rūšies mėgstamus</string>
     <string name="settings_tracking_favorites_rank_notes">Išlaiko jūsų reitingą ir pastabas</string>
     <string name="settings_tracking_favorites_plain">Be reitingo ir pastabų</string>
+    <string name="settings_tracking_favorites_mdblist_library">Išsaugoma jūsų MDBList bibliotekoje (mdblist.com – In Library), ne norimų žiūrėti sąraše</string>
+    <string name="mdblist_favorite_people_limit">Pasiekėte MDBList mėgstamų žmonių ribą</string>
+    <string name="mdblist_favorite_people_limit_count">Pasiekėte MDBList mėgstamų žmonių ribą: %1$d</string>
     <string name="settings_tracking_favorites_people_option">Išlaiko mėgstamus žmones</string>
     <string name="history_empty">Žiūrėtų elementų dar nėra.</string>
     <string name="history_load_failed">Nepavyko įkelti žiūrėjimo istorijos.</string>

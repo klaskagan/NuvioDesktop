@@ -424,6 +424,7 @@ internal fun TrackingDataSources(
                         title = id.displayName,
                         description = stringResource(when {
                             people -> Res.string.settings_tracking_favorites_people_option
+                            provider.titlesStorage != null -> provider.titlesStorage!!
                             provider.supportsRank || provider.supportsNotes -> Res.string.settings_tracking_favorites_rank_notes
                             else -> Res.string.settings_tracking_favorites_plain
                         }),

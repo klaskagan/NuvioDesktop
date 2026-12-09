@@ -1,6 +1,12 @@
 package com.nuvio.app.features.tracking
 
+import com.nuvio.app.core.i18n.userMessage
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.profiles.ProfileRepository
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.rating_failed
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +38,12 @@ interface TrackingFavoritesProvider {
     /** Whether this tracker keeps favorite films and shows. */
     val supportsTitles: Boolean get() = true
 
+    /**
+     * Where favorite films and shows are saved, when that is not the tracker's own favorites list
+     * (MDBList keeps them in its library): Settings → Tracking → Favorites says so under the tracker.
+     */
+    val titlesStorage: StringResource? get() = null
+
     /** Whether this tracker keeps favorite people (WeTrakr does; Trakt's favorites are titles only). */
     val supportsPeople: Boolean get() = false
 
@@ -44,8 +56,12 @@ interface TrackingFavoritesProvider {
     /** Whether the person with this TMDB id is a favorite, or null when that is not known. */
     suspend fun isPersonFavorite(profileId: Int, tmdbPersonId: Int): Boolean? = null
 
-    /** Adds or removes a favorite person; false when the tracker refused or keeps no people. */
-    suspend fun setPersonFavorite(profileId: Int, tmdbPersonId: Int, favorite: Boolean): Boolean = false
+    /**
+     * Adds or removes a favorite person; false when the tracker refused or keeps no people. [person]
+     * carries what the caller knows (name, photo, department) for trackers that store it as a
+     * fallback (MDBList). A refusal with a reason for the user throws a [com.nuvio.app.core.i18n.UserFacing] error.
+     */
+    suspend fun setPersonFavorite(profileId: Int, tmdbPersonId: Int, favorite: Boolean, person: TrackingFavoritePerson? = null): Boolean = false
 
     /** Every favorite film and show, in the tracker's rank order; null after a failure. */
     suspend fun listFavorites(profileId: Int): List<TrackingFavoriteEntry>? = null
@@ -88,6 +104,8 @@ data class TrackingFavoritePerson(
     val name: String? = null,
     val profilePhoto: String? = null,
     val listedAtEpochMs: Long? = null,
+    /** TMDB's known-for department ("Acting", "Directing"), when the caller knows it. */
+    val department: String? = null,
 )
 
 data class TrackingFavoriteState(
@@ -126,6 +144,7 @@ object TrackingFavorites {
     private val providers = MutableStateFlow<Map<TrackingProviderId, TrackingFavoritesProvider>>(emptyMap())
     private val known = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val _changes = MutableStateFlow(0)
+    private var failureMessage: String? = null
 
     /** Every registered favorites provider (Settings lists the capable ones). */
     val registered: StateFlow<Map<TrackingProviderId, TrackingFavoritesProvider>> = providers.asStateFlow()
@@ -183,11 +202,13 @@ object TrackingFavorites {
         val key = key(provider.providerId, media)
         val before = known.value[key] == true
         known.update { it + (key to favorite) }
+        failureMessage = null
         val saved = try {
             provider.setFavorite(ProfileRepository.activeProfileId, media, favorite)
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            failureMessage = error.userMessage()
             false
         }
         if (!saved) known.update { it + (key to before) } else _changes.update { it + 1 }
@@ -220,20 +241,37 @@ object TrackingFavorites {
         known.update { it + (personKey(provider.providerId, tmdbPersonId) to answer) }
     }
 
-    suspend fun setPersonFavorite(tmdbPersonId: Int, favorite: Boolean): Boolean = withContext(NonCancellable) {
+    suspend fun setPersonFavorite(
+        tmdbPersonId: Int,
+        favorite: Boolean,
+        person: TrackingFavoritePerson? = null,
+    ): Boolean = withContext(NonCancellable) {
         val provider = peopleProvider() ?: return@withContext false
         val key = personKey(provider.providerId, tmdbPersonId)
         val before = known.value[key] == true
         known.update { it + (key to favorite) }
+        failureMessage = null
         val saved = try {
-            provider.setPersonFavorite(ProfileRepository.activeProfileId, tmdbPersonId, favorite)
+            provider.setPersonFavorite(ProfileRepository.activeProfileId, tmdbPersonId, favorite, person)
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            failureMessage = error.userMessage()
             false
         }
         if (!saved) known.update { it + (key to before) } else _changes.update { it + 1 }
         saved
+    }
+
+    /**
+     * Shows why the last favorite change was not saved, in the toast the Details ♥ has always used:
+     * the tracker's own reason when it gave one (MDBList's favorite people limit), otherwise
+     * "Couldn't update … on <tracker>".
+     */
+    suspend fun showSaveFailed(provider: TrackingProviderId?) {
+        val message = failureMessage ?: getString(Res.string.rating_failed, provider?.displayName.orEmpty())
+        failureMessage = null
+        NuvioToastController.show(message)
     }
 
     /** Marks titles the Favorites page has listed, so a ♥ opened from there shows filled at once. */

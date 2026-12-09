@@ -513,7 +513,13 @@ internal fun FavoritesScreen(
             removed = removed,
             failed = failed,
             sourceName = sourceName,
-            onUndo = { r -> removed = null; scope.launch { r.title?.let { FavoritesRepository.restore(it) } ?: r.person?.let { FavoritesRepository.restorePerson(it) } } },
+            onUndo = { r ->
+                removed = null
+                scope.launch {
+                    val ok = r.title?.let { FavoritesRepository.restore(it) } ?: r.person?.let { FavoritesRepository.restorePerson(it) }
+                    if (ok == false) failed = true
+                }
+            },
             onExpire = { id -> if (removed?.id == id) removed = null },
             onFailedShown = { failed = false },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp),

@@ -26,8 +26,9 @@ class MdbListApiClient(
     suspend fun put(
         path: String,
         body: String,
-        scope: MdbListAuthScope = store.scope()
-    ): MdbListHttpResponse = execute(MdbListHttpMethod.PUT, path, emptyMap(), body, scope)
+        scope: MdbListAuthScope = store.scope(),
+        acceptedStatuses: Set<Int> = emptySet()
+    ): MdbListHttpResponse = execute(MdbListHttpMethod.PUT, path, emptyMap(), body, scope, acceptedStatuses)
 
     suspend fun delete(
         path: String,

@@ -298,7 +298,7 @@ Person Details opening with no transition). Apply these to every redesigned scre
     cursor (`ClickableHandCursor`) finds targets by parent-clipped semantics bounds and an
     overflowing button shows an arrow (`openStripFitsInsideTheTitleColumn`). An
     unrated favorite idles as "☆ Rate ♥"; icon-only chips are padded evenly. The ♥ is
-    `TrackingFavorites` (Trakt, WeTrakr). Regression: `BoardRateStripUiTest`.
+    `TrackingFavorites` (Trakt, WeTrakr, MDBList). Regression: `BoardRateStripUiTest`.
   - People names never truncate (credit line as one wrapping paragraph, portrait tiles with no
     `maxLines`); the redesign has no round avatars (cast tiles, the credit line's hover card and the
     person page all use `PersonPortrait`, 2:3). The hover card opens after a short rest on a name
