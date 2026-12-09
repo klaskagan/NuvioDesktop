@@ -541,6 +541,9 @@ internal fun MainAppContent(
         if (desktopHistory == null) navController.clearForwardHistory()
         if (selectedTab != tab) {
             activateTab(tab)
+            // On desktop the first click on Search puts the cursor in its field; the second-tap
+            // focus is a phone gesture (NUVIO-BUG-81).
+            if (isDesktop && tab == AppScreenTab.Search) searchFocusRequestCount++
             return
         }
 
