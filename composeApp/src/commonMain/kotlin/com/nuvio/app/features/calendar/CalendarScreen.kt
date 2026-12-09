@@ -1,5 +1,10 @@
 package com.nuvio.app.features.calendar
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.network.messageForEmptyState
+import com.nuvio.app.core.network.titleForEmptyState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
@@ -240,7 +245,24 @@ internal fun CalendarScreen(
                 subtitle = subtitle,
                 kicker = kicker,
             )
-            if (state.problem == CalendarProblem.NETWORK || state.problem == CalendarProblem.AUTHENTICATION) {
+            // Offline, every source comes back empty and the week looked like it simply had no
+            // releases; say so and offer Retry (NUVIO-BUG-105).
+            val network by com.nuvio.app.core.network.NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+            val offline = network.condition == com.nuvio.app.core.network.NetworkCondition.NoInternet ||
+                network.condition == com.nuvio.app.core.network.NetworkCondition.ServersUnreachable
+            if (offline) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("calendar_offline")) {
+                    Column(Modifier.weight(1f)) {
+                        Text(network.condition.titleForEmptyState(), style = MaterialTheme.typography.titleSmall)
+                        Text(network.condition.messageForEmptyState(), style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = {
+                        com.nuvio.app.core.network.NetworkStatusRepository.requestRefresh(force = true)
+                        TraktCalendarRepository.expireCache()
+                        revision++
+                    }) { Text(stringResource(Res.string.action_retry)) }
+                }
+            } else if (state.problem == CalendarProblem.NETWORK || state.problem == CalendarProblem.AUTHENTICATION) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (state.problem == CalendarProblem.AUTHENTICATION) Res.string.calendar_auth_expired else if (state.partial) Res.string.calendar_partial else Res.string.calendar_error), modifier = Modifier.weight(1f))
                     TextButton(onClick = { TraktCalendarRepository.expireCache(); revision++ }) { Text(stringResource(Res.string.action_retry)) }
