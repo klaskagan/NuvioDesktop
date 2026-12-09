@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 
 import kotlin.math.roundToInt
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
@@ -135,11 +137,7 @@ internal fun <T> RedesignPillGroup(
                     .background(RedesignColors.textPrimary),
             )
         }
-        Row(
-            Modifier.fillMaxHeight().then(if (fill) Modifier.fillMaxWidth() else Modifier),
-            horizontalArrangement = if (fill) Arrangement.SpaceAround else Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        val optionsContent: @Composable () -> Unit = {
             options.forEachIndexed { index, option ->
                 val isSelected = index == selectedIndex
                 val optionText = label(option)
@@ -155,11 +153,7 @@ internal fun <T> RedesignPillGroup(
                     label = "pill_label",
                 )
                 Box(
-                    // In a filled group each option's share is capped in proportion to its label, so
-                    // when they don't all fit a long label ends with an ellipsis instead of pushing
-                    // the next option out (NUVIO-BUG-89). Labels that fit keep their natural width.
-                    Modifier.then(if (fill) Modifier.weight(optionText.length.coerceAtLeast(1).toFloat(), fill = false) else Modifier)
-                        .fillMaxHeight().clip(CircleShape)
+                    Modifier.fillMaxHeight().clip(CircleShape)
                         .onGloballyPositioned { coordinates ->
                             bounds[index] = with(density) {
                                 coordinates.positionInParent().x.toDp() to coordinates.size.width.toDp()
@@ -185,6 +179,42 @@ internal fun <T> RedesignPillGroup(
                         }
                     }
                 }
+            }
+        }
+        if (fill) {
+            FilledPillOptionsLayout(Modifier.fillMaxHeight().fillMaxWidth(), optionsContent)
+        } else {
+            Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) { optionsContent() }
+        }
+    }
+}
+
+/**
+ * The options of a filled [RedesignPillGroup], spaced around like `Arrangement.SpaceAround`. When
+ * their natural widths don't all fit, each shrinks in proportion to its natural width, so a long
+ * label ends with an ellipsis instead of pushing the next option out (NUVIO-BUG-89). Labels that
+ * fit keep their natural width (a cap by character count cut "Shows" in a narrow Calendar).
+ */
+@Composable
+private fun FilledPillOptionsLayout(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val height = constraints.maxHeight
+        val natural = measurables.map { it.maxIntrinsicWidth(height) }
+        val total = natural.sum()
+        val available = if (constraints.hasBoundedWidth) constraints.maxWidth else total
+        val scale = if (total <= available || total == 0) 1f else available.toFloat() / total
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val width = (natural[index] * scale).toInt()
+            measurable.measure(Constraints(minWidth = width, maxWidth = width, minHeight = 0, maxHeight = height))
+        }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else total
+        val layoutHeight = height.coerceAtLeast(placeables.maxOfOrNull { it.height } ?: 0)
+        layout(width, layoutHeight) {
+            val gap = if (placeables.isEmpty()) 0f else (width - placeables.sumOf { it.width }).coerceAtLeast(0).toFloat() / placeables.size
+            var x = gap / 2f
+            placeables.forEach { placeable ->
+                placeable.placeRelative(x.roundToInt(), (layoutHeight - placeable.height) / 2)
+                x += placeable.width + gap
             }
         }
     }

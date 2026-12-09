@@ -133,6 +133,8 @@
     <string name="settings_dest_paired_tvs_description">Продолжайте на Android TV или LG webOS.</string>
     <string name="settings_dest_advanced">Дополнительно</string>
     <string name="settings_dest_advanced_description">Диагностика, графика и кэш.</string>
+    <string name="settings_dest_advanced_description_no_graphics">Диагностика и кэш.</string>
+    <string name="settings_dest_advanced_description_cache_only">Кэш «Продолжить просмотр».</string>
     <string name="settings_dest_about">О приложении</string>
     <string name="settings_dest_about_description">Версия, обновления и благодарности.</string>
     <string name="settings_search_eyebrow">Поиск</string>
