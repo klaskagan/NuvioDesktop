@@ -317,6 +317,7 @@ internal fun AppGate(
     }
 
     fun rememberedStartupProfile(profiles: List<NuvioProfile>): NuvioProfile? {
+        com.nuvio.app.features.profiles.DevStartProfile.pick(profiles)?.let { return it }
         val currentProfileState = ProfileRepository.state.value
         if (
             !currentProfileState.rememberLastProfileEnabled ||
