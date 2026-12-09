@@ -1,5 +1,10 @@
 package com.nuvio.app.features.calendar
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -301,7 +306,7 @@ internal fun CalendarScreen(
                             KeepReadingWeekAnchor(weekState, groups to dates, dates.chunked(7).map { it.first() },
                                 enabled = view == CalendarView.Week && !pendingReveal)
                         }
-                        val pageModifier = if (shownView == CalendarView.Week) Modifier.then(if (totalWidth > maxWidth) Modifier.excludeFromHistoryGestures() else Modifier).horizontalScroll(weekHorizontalState).width(totalWidth) else Modifier.fillMaxWidth()
+                        val pageModifier = if (shownView == CalendarView.Week) Modifier.weekEdgeFade(weekHorizontalState, enabled = totalWidth > maxWidth).then(if (totalWidth > maxWidth) Modifier.excludeFromHistoryGestures() else Modifier).horizontalScroll(weekHorizontalState).width(totalWidth) else Modifier.fillMaxWidth()
                         LazyColumn(state = listState, modifier = pageModifier.fillMaxHeight().graphicsLayer { alpha = revealAlpha }.testTag("calendar-agenda"), verticalArrangement = Arrangement.spacedBy(if (shownView == CalendarView.Week) 28.dp else 12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                             if (shownView == CalendarView.Day) {
                                 if (groups.isEmpty()) item(key = "empty") {
@@ -520,8 +525,13 @@ internal fun calendarToday() = EpisodeReleaseDatePlatform.localIsoDateAtEpochMs(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(date.takeLast(2).toInt().toString(), style = redesignText(26.sp, FontWeight.Bold, color, letterSpacing = RedesignTightTracking))
-        Text(kicker.uppercase(), style = redesignText(11.sp, FontWeight.Medium, if (today) RedesignColors.textSecondary else RedesignColors.textMuted, letterSpacing = 0.1.em),
-            modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
+        // In a narrow column "TODAY · MON" was cut mid-word; it drops the weekday when it can't
+        // fit (NUVIO-BUG-77).
+        var shortKicker by remember(kicker) { mutableStateOf(false) }
+        Text((if (today && shortKicker) stringResource(Res.string.calendar_today) else kicker).uppercase(),
+            style = redesignText(11.sp, FontWeight.Medium, if (today) RedesignColors.textSecondary else RedesignColors.textMuted, letterSpacing = 0.1.em),
+            modifier = Modifier.padding(bottom = 5.dp), maxLines = 1, softWrap = false,
+            onTextLayout = { if (today && !shortKicker && it.hasVisualOverflow) shortKicker = true })
     }
 }
 
@@ -832,3 +842,26 @@ private val CalendarSideColumnWidth = 352.dp
         }
     }
 }
+
+/**
+ * In a narrow window the Week days scroll sideways, but the cut-off column gave no hint that more
+ * days were there (NUVIO-BUG-77). The edge that has more to scroll to fades out.
+ */
+private fun Modifier.weekEdgeFade(state: androidx.compose.foundation.ScrollState, enabled: Boolean): Modifier =
+    if (!enabled) this else graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade = (48.dp.toPx() / size.width).coerceIn(0f, 0.5f)
+            if (state.canScrollBackward) {
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, fade to Color.Black),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+            if (state.canScrollForward) {
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(1f - fade to Color.Black, 1f to Color.Transparent),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+        }
