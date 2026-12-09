@@ -1033,7 +1033,10 @@ private fun TabletSettingsScreen(
         else desktopCategoryName ?: localCategory
     val activeCategory = settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = topChromePadding ?: (max(statusBarPadding + 24.dp, 48.dp) + 64.dp)
+    // With the desktop sidebar there is no top bar to clear (topChromePadding is null), so the
+    // mobile floating-bar fallback left an empty band above Settings (NUVIO-BUG-102).
+    val topOffset = topChromePadding ?: if (isDesktop) statusBarPadding + 24.dp
+        else (max(statusBarPadding + 24.dp, 48.dp) + 64.dp)
 
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
