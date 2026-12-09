@@ -3,6 +3,7 @@ package com.nuvio.app.features.collection
 import com.nuvio.app.features.home.SeasonalTheme
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
 /** Stable identities are independent of the editable display names and folder order. */
@@ -29,6 +30,41 @@ object SeasonalCollection {
     }
 
     internal fun folderId(theme: SeasonalTheme) = "seasonal_${theme.id}"
+
+    /**
+     * The collection and its season folders are stored with the titles of the language they were
+     * created in, usually English on first launch. A title still at its English default follows
+     * the current language, so a Russian Home no longer shows Seasonal or Christmas Together in
+     * English (NUVIO-BUG-99). A renamed title is kept. Compose has no public way to read another
+     * language's string, so a default from a third language is not recognised.
+     */
+    internal fun localizeDefaultTitles(collection: Collection): Collection {
+        if (collection.id != ID) return collection
+        fun localized(title: String, resource: StringResource, englishDefault: String?): String =
+            if (title == englishDefault) runBlocking { getString(resource) } else title
+        return collection.copy(
+            title = localized(collection.title, Res.string.seasonal_collection_title, ENGLISH_TITLE),
+            folders = collection.folders.map { folder ->
+                val theme = theme(folder) ?: return@map folder
+                folder.copy(title = localized(folder.title, theme.title, ENGLISH_FOLDER_TITLES[theme.id]))
+            },
+        )
+    }
+
+    internal const val ENGLISH_TITLE = "Seasonal"
+
+    /** values/strings.xml's seasonal_* titles; SeasonalTitleLocalizationTest keeps them in step. */
+    internal val ENGLISH_FOLDER_TITLES = mapOf(
+        "fresh_start" to "A Fresh Start",
+        "love" to "Love on Screen",
+        "worlds" to "Worlds Beyond",
+        "family" to "Family Movie Nights",
+        "adventure" to "Adventure Awaits",
+        "summer" to "Summer Escape",
+        "school" to "Back to School",
+        "halloween" to "Halloween Nights",
+        "christmas" to "Christmas Together",
+    )
 
     fun defaults(): Collection = runBlocking {
         Collection(ID, getString(Res.string.seasonal_collection_title), viewMode = FolderViewMode.ROWS.name,

@@ -335,7 +335,7 @@ object CollectionRepository {
                 "Dropped ${collections.size - normalized.size} duplicate collection IDs from $source"
             }
         }
-        return normalized.map(SeasonalCollection::restoreFolderThemes)
+        return normalized.map { SeasonalCollection.localizeDefaultTitles(SeasonalCollection.restoreFolderThemes(it)) }
     }
 
     private fun ensureLoaded() {
