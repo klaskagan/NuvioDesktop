@@ -48,7 +48,10 @@ internal fun HomeHeroMetaRows(
     val type = item.type.trim().lowercase()
     val isSeries = type == "series" || type == "tv"
     val typeLabel = localizedTypeSingular(item.type)
-    val genre = item.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { localizedGenre(it) }
+    // Up to two genres, like the Details hero (which shows up to three in a wider space), so the
+    // two don't read as different titles (NUVIO-BUG-82).
+    val genre = item.genres.filter { it.isNotBlank() }.take(2).map { localizedGenre(it) }
+        .joinToString(", ").takeIf { it.isNotBlank() }
     val runtime = formatRuntimeForDisplay(item.runtime)?.takeIf { it.isNotBlank() }
     val release = item.releaseInfo?.takeIf { it.isNotBlank() }
         ?.let { com.nuvio.app.features.home.releaseInfoForStatus(it, item.status) }
