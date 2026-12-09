@@ -510,10 +510,14 @@ fun MetaDetailsScreen(
             comments = result.items
             commentsCurrentPage = result.currentPage
             commentsPageCount = result.pageCount
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            // A restart (another title, or the deferred-work gate) is not a load failure (NUVIO-BUG-113).
+            throw e
         } catch (e: Exception) {
             commentsError = e.userMessage() ?: getString(Res.string.details_comments_load_failed)
+        } finally {
+            isCommentsLoading = false
         }
-        isCommentsLoading = false
     }
 
     LaunchedEffect(
@@ -1690,10 +1694,13 @@ fun MetaDetailsScreen(
                                 comments = result.items
                                 commentsCurrentPage = result.currentPage
                                 commentsPageCount = result.pageCount
+                            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 commentsError = e.userMessage() ?: getString(Res.string.details_comments_load_failed)
+                            } finally {
+                                isCommentsLoading = false
                             }
-                            isCommentsLoading = false
                         }
                     },
                     onLoadMoreComments = {
@@ -1707,8 +1714,12 @@ fun MetaDetailsScreen(
                                 comments = comments + newComments
                                 commentsCurrentPage = result.currentPage
                                 commentsPageCount = result.pageCount
-                            } catch (_: Exception) { }
-                            isCommentsLoadingMore = false
+                            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                            } finally {
+                                isCommentsLoadingMore = false
+                            }
                         }
                     },
                     onCommentClick = { review -> selectedComment = review },
