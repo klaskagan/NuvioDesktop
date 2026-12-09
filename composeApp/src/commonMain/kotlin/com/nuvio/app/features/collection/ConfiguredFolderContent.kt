@@ -237,9 +237,12 @@ internal fun ConfiguredFolderContent(
                 item(key = "status", span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().testTag("collection_status").then(
                         if (seasonalGrid != null) Modifier.heightIn(min = minimumFooterHeight) else Modifier
-                    ).padding(if (showStatus) 32.dp else 0.dp), contentAlignment = Alignment.Center) {
+                    // The footer is a viewport tall so the grid keeps its scroll; centring the status in
+                    // it left an empty collection blank above the fold. A failed load also kept the
+                    // spinner next to Retry (NUVIO-BUG-93).
+                    ).padding(if (showStatus) 32.dp else 0.dp), contentAlignment = Alignment.TopCenter) {
                         if (showStatus) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (loading || (!rows && uiState.selectedTabIsLoadingMore)) NuvioLoadingIndicator(Modifier.size(32.dp))
+                            if (error == null && (loading || (!rows && uiState.selectedTabIsLoadingMore))) NuvioLoadingIndicator(Modifier.size(32.dp))
                             else Text(error ?: if (!empty && seasonalGrid?.hasMore == false) stringResource(Res.string.seasonal_end_results)
                                 else stringResource(Res.string.collections_folder_empty_items), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (error != null && seasonalGrid != null) TextButton(onClick = {
