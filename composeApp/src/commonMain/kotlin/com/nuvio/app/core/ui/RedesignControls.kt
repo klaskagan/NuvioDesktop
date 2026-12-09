@@ -142,6 +142,7 @@ internal fun <T> RedesignPillGroup(
         ) {
             options.forEachIndexed { index, option ->
                 val isSelected = index == selectedIndex
+                val optionText = label(option)
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
                 val color by animateColorAsState(
@@ -154,7 +155,11 @@ internal fun <T> RedesignPillGroup(
                     label = "pill_label",
                 )
                 Box(
-                    Modifier.fillMaxHeight().clip(CircleShape)
+                    // In a filled group each option's share is capped in proportion to its label, so
+                    // when they don't all fit a long label ends with an ellipsis instead of pushing
+                    // the next option out (NUVIO-BUG-89). Labels that fit keep their natural width.
+                    Modifier.then(if (fill) Modifier.weight(optionText.length.coerceAtLeast(1).toFloat(), fill = false) else Modifier)
+                        .fillMaxHeight().clip(CircleShape)
                         .onGloballyPositioned { coordinates ->
                             bounds[index] = with(density) {
                                 coordinates.positionInParent().x.toDp() to coordinates.size.width.toDp()
@@ -170,7 +175,7 @@ internal fun <T> RedesignPillGroup(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            label(option),
+                            optionText,
                             style = redesignText(13.sp, FontWeight.SemiBold, color),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

@@ -133,6 +133,8 @@
     <string name="settings_dest_paired_tvs_description">Tęskite Android TV arba LG webOS.</string>
     <string name="settings_dest_advanced">Išplėstiniai</string>
     <string name="settings_dest_advanced_description">Diagnostika, grafika ir podėlis.</string>
+    <string name="settings_dest_advanced_description_no_graphics">Diagnostika ir podėlis.</string>
+    <string name="settings_dest_advanced_description_cache_only">„Žiūrėti toliau“ podėlis.</string>
     <string name="settings_dest_about">Apie programą</string>
     <string name="settings_dest_about_description">Versija, atnaujinimai ir padėkos.</string>
     <string name="settings_search_eyebrow">Paieška</string>

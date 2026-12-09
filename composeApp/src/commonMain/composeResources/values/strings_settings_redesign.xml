@@ -144,6 +144,8 @@
     <string name="settings_dest_paired_tvs_description">Continue on Android TV or LG webOS.</string>
     <string name="settings_dest_advanced">Advanced</string>
     <string name="settings_dest_advanced_description">Diagnostics, graphics and caches.</string>
+    <string name="settings_dest_advanced_description_no_graphics">Diagnostics and caches.</string>
+    <string name="settings_dest_advanced_description_cache_only">Continue Watching cache.</string>
     <string name="settings_dest_about">About</string>
     <string name="settings_dest_about_description">Version, updates and credits.</string>
 
