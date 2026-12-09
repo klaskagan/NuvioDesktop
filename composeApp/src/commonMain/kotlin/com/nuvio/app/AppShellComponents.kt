@@ -1082,13 +1082,14 @@ private fun DesktopSidebarProfileTrigger(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(modifier = Modifier.width(10.dp))
+                    // A long profile name ends with an ellipsis instead of a hard cut (NUVIO-BUG-107).
                     Text(
                         text = label,
                         style = MaterialTheme.typography.titleMedium,
                         color = tokens.colors.textPrimary,
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Clip,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
