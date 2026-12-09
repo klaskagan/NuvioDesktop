@@ -48,4 +48,17 @@ class SeasonalTitleLocalizationTest {
         assertEquals("My holidays", result.title)
         assertEquals("Family picks", result.folders.single().title)
     }
+
+    @Test
+    fun translatedDefaultsAreStoredInEnglish() = inLocale("ru") {
+        val shown = SeasonalCollection.localizeDefaultTitles(
+            collection("Seasonal", SeasonalCollection.ENGLISH_FOLDER_TITLES.getValue(theme.id)),
+        )
+        val stored = SeasonalCollection.storedDefaultTitles(shown)
+        assertEquals("Seasonal", stored.title)
+        assertEquals(SeasonalCollection.ENGLISH_FOLDER_TITLES.getValue(theme.id), stored.folders.single().title)
+        val renamed = SeasonalCollection.storedDefaultTitles(collection("My holidays", "Family picks"))
+        assertEquals("My holidays", renamed.title)
+        assertEquals("Family picks", renamed.folders.single().title)
+    }
 }

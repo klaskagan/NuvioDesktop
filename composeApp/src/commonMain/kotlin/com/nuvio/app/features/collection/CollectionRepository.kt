@@ -355,7 +355,7 @@ object CollectionRepository {
         }
 
     private fun mergedCollectionsJson(): JsonArray =
-        CollectionJsonPreserver.merge(json, rawCollectionsJson, _collections.value).also {
+        CollectionJsonPreserver.merge(json, rawCollectionsJson, _collections.value.map(SeasonalCollection::storedDefaultTitles)).also {
             rawCollectionsJson = it
         }
 }

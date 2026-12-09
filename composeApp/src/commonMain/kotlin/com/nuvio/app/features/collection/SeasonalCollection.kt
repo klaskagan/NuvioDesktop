@@ -51,6 +51,24 @@ object SeasonalCollection {
         )
     }
 
+    /**
+     * The reverse of [localizeDefaultTitles] for storage and sync: a title equal to the current
+     * language's default is saved as the English default, so editing collections in Russian doesn't
+     * write Russian titles to the account, where English and Lithuanian clients would keep them.
+     */
+    internal fun storedDefaultTitles(collection: Collection): Collection {
+        if (collection.id != ID) return collection
+        fun stored(title: String, resource: StringResource, englishDefault: String?): String =
+            if (englishDefault != null && title == runBlocking { getString(resource) }) englishDefault else title
+        return collection.copy(
+            title = stored(collection.title, Res.string.seasonal_collection_title, ENGLISH_TITLE),
+            folders = collection.folders.map { folder ->
+                val theme = theme(folder) ?: return@map folder
+                folder.copy(title = stored(folder.title, theme.title, ENGLISH_FOLDER_TITLES[theme.id]))
+            },
+        )
+    }
+
     internal const val ENGLISH_TITLE = "Seasonal"
 
     /** values/strings.xml's seasonal_* titles; SeasonalTitleLocalizationTest keeps them in step. */
