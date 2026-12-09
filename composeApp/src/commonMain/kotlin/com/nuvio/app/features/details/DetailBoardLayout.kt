@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.features.details.components.boardCastPeople
 import com.nuvio.app.features.settings.titleRes
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
@@ -234,7 +235,8 @@ internal fun detailBoardTabLabel(tab: DetailBoardTab, items: List<MetaScreenSect
 
 private fun detailBoardTabCount(tab: DetailBoardTab, meta: MetaDetails, args: DetailSectionArgs): Int? = when (tab) {
     DetailBoardTab.Episodes -> meta.videos.count { (it.season ?: 0) > 0 && it.episode != null }.takeIf { it > 0 }
-    DetailBoardTab.Cast -> meta.cast.size.takeIf { it > 0 }
+    // Counted like the tab shows them; names dedupe, so the untranslated crew roles here do no harm.
+    DetailBoardTab.Cast -> boardCastPeople(meta, "Director", "Writer", setOf("Creator", "Director", "Writer")).size.takeIf { it > 0 }
     DetailBoardTab.Trailers -> meta.trailers.size.takeIf { it > 0 }
     DetailBoardTab.Gallery -> args.gallery.size.takeIf { it > 0 }
     else -> null

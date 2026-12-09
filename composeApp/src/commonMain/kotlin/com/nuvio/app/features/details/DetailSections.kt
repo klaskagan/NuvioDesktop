@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.features.details.components.rememberBoardCastPeople
 import com.nuvio.app.features.details.components.BoardMenuAction
 import com.nuvio.app.features.details.components.DetailSecondaryAction
 import androidx.compose.animation.AnimatedVisibility
@@ -696,7 +697,7 @@ internal fun ConfiguredMetaSections(
                     }
                 }
                 MetaScreenSectionKey.CAST -> if (boardStyle) {
-                    BoardCastGrid(cast = meta.cast, isSeries = meta.type == "series" || hasEpisodes, onCastClick = onCastClick)
+                    BoardCastGrid(cast = rememberBoardCastPeople(meta), isSeries = meta.type == "series" || hasEpisodes, onCastClick = onCastClick)
                 } else {
                     DetailCastSection(
                         cast = meta.cast,

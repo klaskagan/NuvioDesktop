@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.features.details.MetaDetails
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -67,6 +68,19 @@ internal const val CastPageSize = CastColumns * 12
 private val CastGap = 16.dp
 private val PortraitShape = RoundedCornerShape(12.dp)
 
+/**
+ * The Cast & crew tab's people. Addons such as Cinemeta list directors and writers apart from the
+ * cast (MetaDetails.director / writer), so the tab left them out while the hero named the director
+ * (NUVIO-BUG-91). When [MetaDetails.cast] carries no crew of its own, they are added after the cast.
+ */
+internal fun boardCastPeople(meta: MetaDetails, directorRole: String, writerRole: String, crewRoles: Set<String>): List<MetaPerson> {
+    val roles = crewRoles.map { it.lowercase() }.toSet()
+    if (meta.cast.any { it.role?.lowercase() in roles }) return meta.cast
+    val known = meta.cast.mapTo(mutableSetOf()) { it.name }
+    val crew = meta.director.map { MetaPerson(it, directorRole) } + meta.writer.map { MetaPerson(it, writerRole) }
+    return meta.cast + crew.filter { it.name.isNotBlank() && known.add(it.name) }
+}
+
 /** Splits [people] by role: creators, directors and writers are crew; everyone else is cast. */
 internal fun castFilterPeople(people: List<MetaPerson>, filter: CastFilter, crewRoles: Set<String>): List<MetaPerson> {
     val roles = crewRoles.map { it.lowercase() }.toSet()
@@ -84,6 +98,16 @@ internal fun castFilterPeople(people: List<MetaPerson>, filter: CastFilter, crew
  * line and are never cut; a row is as tall as its tallest tile. Series show an "N eps." badge.
  * People without a photo get their initials.
  */
+@Composable
+internal fun rememberBoardCastPeople(meta: MetaDetails): List<MetaPerson> {
+    val director = stringResource(Res.string.person_role_director)
+    val writer = stringResource(Res.string.person_role_writer)
+    val creator = stringResource(Res.string.person_role_creator)
+    return remember(meta, director, writer, creator) {
+        boardCastPeople(meta, director, writer, setOf(creator, director, writer, "Creator", "Director", "Writer"))
+    }
+}
+
 @Composable
 internal fun BoardCastGrid(
     cast: List<MetaPerson>,
