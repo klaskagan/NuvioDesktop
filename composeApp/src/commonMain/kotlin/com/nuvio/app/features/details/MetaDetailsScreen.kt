@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.ui.graphics.luminance
 import com.nuvio.app.core.i18n.userMessage
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -3212,8 +3213,24 @@ private fun detailTabletContentMaxWidth(maxWidth: Dp, isTablet: Boolean): Dp =
         (maxWidth * 0.6f).coerceIn(520.dp, 680.dp)
     }
 
-private fun dominantBackdropBlendColor(dominantColor: Color, backgroundColor: Color): Color =
-    backgroundColor.blendTowards(dominantColor, fraction = 0.42f)
+/**
+ * The page tint for the Dominant colour background. A pale dominant colour (a bright sky) washed
+ * the page light grey and cards lost their contrast (NUVIO-BUG-103), so the blend is darkened,
+ * keeping its hue, until its luminance is at most [DominantBackdropMaxLuminance].
+ */
+internal fun dominantBackdropBlendColor(dominantColor: Color, backgroundColor: Color): Color {
+    val blended = backgroundColor.blendTowards(dominantColor, fraction = 0.42f)
+    if (blended.luminance() <= DominantBackdropMaxLuminance) return blended
+    var lo = 0f
+    var hi = 1f
+    repeat(16) {
+        val mid = (lo + hi) / 2
+        if (Color(blended.red * mid, blended.green * mid, blended.blue * mid).luminance() > DominantBackdropMaxLuminance) hi = mid else lo = mid
+    }
+    return Color(blended.red * lo, blended.green * lo, blended.blue * lo, blended.alpha)
+}
+
+internal const val DominantBackdropMaxLuminance = 0.05f
 
 private fun Color.blendTowards(target: Color, fraction: Float): Color {
     val clamped = fraction.coerceIn(0f, 1f)
