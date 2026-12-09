@@ -230,7 +230,12 @@ private fun LibraryBoard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                actions.onPlayClick?.let { play ->
+                val availability = com.nuvio.app.features.streams.rememberPlaybackAvailability()
+                // A movie with nothing to play it gets no Play pill; the card still opens Details,
+                // which says "Playback unavailable" (NUVIO-BUG-79).
+                val leadPlayable = lead.item.type != "movie" ||
+                    availability.canPlay(lead.item.type, lead.item.id, lead.item.id)
+                actions.onPlayClick?.takeIf { leadPlayable }?.let { play ->
                     // A movie plays; a show opens Details, which knows the next episode.
                     val movie = lead.item.type == "movie"
                     RedesignPillButton(
