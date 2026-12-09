@@ -227,7 +227,12 @@ object ControllerManager {
      */
     fun dispatchKeyboardNavigation(direction: ControllerDirection): Boolean {
         // Keyboard navigation is intentional movement, so unlike dispatchEvent it must move the
-        // selection on the very first press instead of only waking the engine up.
+        // selection on the very first press instead of only waking the engine up. The exception is
+        // a selection the screen placed itself: the first press shows it rather than skipping it.
+        if (!_isNavigationActive.value && ControllerFocusEngine.revealInitialSelection()) {
+            notifyNavigationInput()
+            return true
+        }
         val handled = ControllerFocusEngine.handleEvent(ControllerEvent.Navigate(direction))
         if (handled) {
             // Only switch into spatial-navigation mode when the engine actually consumed the key.

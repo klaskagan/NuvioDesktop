@@ -1,6 +1,12 @@
 package com.nuvio.app.features.home.components
 
 import com.nuvio.app.controller.controllerFocusable
+import com.nuvio.app.controller.LocalControllerGroupKey
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.nuvio.app.core.ui.displayRatingText
 import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.key
@@ -228,6 +234,9 @@ internal fun HomeBoard(
     upNextKey: Any? = null,
     featured: @Composable () -> Unit,
 ) {
+    // One focus group: the arrow keys treat the board as one band above the rows, and move between
+    // its stacked tiles inside it (NUVIO-BUG-69).
+    CompositionLocalProvider(LocalControllerGroupKey provides HomeBoardFocusGroup) {
     Row(modifier.fillMaxWidth().height(height).testTag("home_board")) {
         Box(
             Modifier.weight(1f).fillMaxHeight().clip(BoardTileShape)
@@ -263,7 +272,10 @@ internal fun HomeBoard(
         }
         }
     }
+    }
 }
+
+internal const val HomeBoardFocusGroup = "home_board"
 
 /**
  * Resume above Up next, each half the column. When one has nothing the other grows to the full
@@ -560,6 +572,9 @@ private fun HomeUpNextRow(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val fill by animateColorAsState(if (hovered) RedesignColors.fill else Color.Transparent, tween(160), label = "up_next_row")
+    // A row the arrow keys reach below the list's edge scrolls into view (NUVIO-BUG-69).
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
     // The options menu zooms the row's 16:9 still, not the thin row itself.
     var thumbBounds by remember { mutableStateOf<Rect?>(null) }
     val openOptions = onLongPress?.let { longPress ->
@@ -571,11 +586,13 @@ private fun HomeUpNextRow(
         }
     }
     Row(
-        modifier.height(height).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(fill)
+        modifier.height(height).fillMaxWidth().bringIntoViewRequester(bringIntoView)
+            .clip(RoundedCornerShape(10.dp)).background(fill)
             .then(
                 if (onClick == null) Modifier else Modifier.hoverable(interaction).controllerFocusable(
                     id = "home_up_next_$title",
                     cornerRadius = 10.dp,
+                    onFocused = { scope.launch { bringIntoView.bringIntoView() } },
                     selectLabel = "Open",
                     secondaryActionLabel = if (openOptions != null) "Options" else null,
                     onSecondaryAction = openOptions,

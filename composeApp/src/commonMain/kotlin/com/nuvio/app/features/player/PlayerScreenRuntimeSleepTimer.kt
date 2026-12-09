@@ -11,6 +11,7 @@ import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.streams.epochMs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Sleep timer and "Still watching?" (Player design · Moments → Sleep). The controls page sends
@@ -41,8 +42,16 @@ internal fun PlayerScreenRuntime.BindPlayerSleepTimerEffects() {
     LaunchedEffect(sleepTimer.fired) {
         if (!sleepTimer.fired) return@LaunchedEffect
         val watcher = FiredSleepTimerResumeWatcher()
-        snapshotFlow { playbackSnapshot.isPlaying }.collect { playing ->
-            if (watcher.resumed(playing)) setSleepTimerOption(PlayerSleepTimerOption.Off)
+        launch {
+            delay(1_500L)
+            watcher.settle()
+        }
+        snapshotFlow { playbackSnapshot.isPlaying to playbackSnapshot.isLoading }.collect { (playing, loading) ->
+            when (watcher.next(isPlaying = playing, isLoading = loading)) {
+                FiredSleepTimerResumeWatcher.Step.PauseAgain -> applyNativePlaybackState(play = false)
+                FiredSleepTimerResumeWatcher.Step.Resumed -> setSleepTimerOption(PlayerSleepTimerOption.Off)
+                FiredSleepTimerResumeWatcher.Step.Wait -> Unit
+            }
         }
     }
 }

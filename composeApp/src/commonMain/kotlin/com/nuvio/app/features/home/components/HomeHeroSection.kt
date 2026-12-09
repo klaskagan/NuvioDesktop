@@ -1106,6 +1106,9 @@ private fun DesktopHeroContentBlock(
                         .controllerFocusable(
                             id = "home_hero_details_${item.id}",
                             isDefaultFocus = true,
+                            // Each slide has its own button: a focused one hands focus to the next
+                            // slide's instead of the nearest card (NUVIO-BUG-69).
+                            successorKey = "home_hero_details",
                             cornerRadius = 40.dp,
                             selectLabel = "Open",
                             onSelect = { onItemClick(item) },
