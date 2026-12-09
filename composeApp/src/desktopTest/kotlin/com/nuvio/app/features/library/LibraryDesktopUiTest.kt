@@ -12,6 +12,11 @@ import androidx.compose.ui.test.*
 import com.nuvio.app.AppEnvironment
 import com.nuvio.app.AppKeyboardShortcuts
 import com.nuvio.app.core.network.NetworkCondition
+import com.nuvio.app.features.addons.AddonManifest
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonResource
+import com.nuvio.app.features.addons.AddonsUiState
+import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
@@ -31,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assume.assumeTrue
 
@@ -201,10 +207,40 @@ class LibraryDesktopUiTest {
     }
 
     @Test
-    fun leadTilePlaysTheLatestSave() = libraryTest { harness ->
-        onNodeWithTag("library-board-play").performClick()
-        // The latest save in the fixtures is index 11 ("Anatomy of a Fall", a movie).
-        runOnIdle { assertEquals("tt11", harness.leadPlayed) }
+    fun leadTilePlaysTheLatestSave() = withStreamAddon {
+        libraryTest { harness ->
+            onNodeWithTag("library-board-play").performClick()
+            // The latest save in the fixtures is index 11 ("Anatomy of a Fall", a movie).
+            runOnIdle { assertEquals("tt11", harness.leadPlayed) }
+        }
+    }
+
+    // A movie lead with no addon that can stream it gets no Play pill (NUVIO-BUG-79).
+    @Test
+    fun leadTileHasNoPlayWithoutAStreamSource() = withStreamAddon(installed = false) {
+        libraryTest { _ ->
+            onNodeWithTag("library-board-lead").assertExists()
+            onNodeWithTag("library-board-play").assertDoesNotExist()
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun withStreamAddon(installed: Boolean = true, block: () -> Unit) {
+        AddonRepository.clearLocalState()
+        if (installed) {
+            val manifest = AddonManifest("library-stream-fixture", "Stream fixture", "Isolated", "1.0.0",
+                resources = listOf(AddonResource("stream", listOf("movie", "series"))), types = listOf("movie", "series"),
+                transportUrl = "http://127.0.0.1:9/manifest.json")
+            val state = AddonRepository.javaClass.getDeclaredField("_uiState").apply { isAccessible = true }
+                .get(AddonRepository) as MutableStateFlow<AddonsUiState>
+            state.value = AddonsUiState(listOf(ManagedAddon("http://127.0.0.1:9/manifest.json", manifest)))
+        }
+        AddonRepository.javaClass.getDeclaredField("initialized").apply { isAccessible = true }.setBoolean(AddonRepository, true)
+        try {
+            block()
+        } finally {
+            AddonRepository.clearLocalState()
+        }
     }
 
     @Test

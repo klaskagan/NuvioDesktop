@@ -152,7 +152,8 @@ class DesktopSettingsOverviewTest {
         onNodeWithTag("settings_overview_tile_Subtitles").assertExists()
     }
 
-    @Test fun editRemovesMovesAndResets() = runDesktopComposeUiTest(width = 1360, height = 850) {
+    // Short enough that the board scrolls now that Settings has no empty top band (NUVIO-BUG-102).
+    @Test fun editRemovesMovesAndResets() = runDesktopComposeUiTest(width = 1360, height = 700) {
         requireIsolatedStorage()
         showSettings()
         onNodeWithTag("settings_overview_edit").performClick()

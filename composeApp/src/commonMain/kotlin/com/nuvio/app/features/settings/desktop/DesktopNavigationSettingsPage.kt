@@ -80,6 +80,8 @@ internal fun DesktopNavigationSettingsPage(
 ) {
     val layout by remember { ThemeSettingsRepository.ensureLoaded(); ThemeSettingsRepository.desktopNavigationLayout }.collectAsStateWithLifecycle()
     val style by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
+    val showFavorites = com.nuvio.app.features.favorites.LocalFavoritesAvailable.current
+    val showHistory = com.nuvio.app.features.history.LocalHistorySource.current != null
     val topBar by ThemeSettingsRepository.topBarBackground.collectAsStateWithLifecycle()
     val backdrop by ThemeSettingsRepository.shellBackdrop.collectAsStateWithLifecycle()
     val transition by ThemeSettingsRepository.pageTransition.collectAsStateWithLifecycle()
@@ -164,15 +166,16 @@ internal fun DesktopNavigationSettingsPage(
                     stringResource(Res.string.home_tab_shows), stringResource(Res.string.home_tab_my_lists),
                 ),
                 // As the shell draws them: Home and Settings only in the sidebar (the top bar has Home's tabs and the avatar).
-                sidebarItems = listOf(
-                    Icons.Rounded.Home to stringResource(Res.string.settings_navigation_preview_home),
-                    Icons.Rounded.Search to stringResource(Res.string.settings_navigation_preview_search),
-                    Icons.Rounded.VideoLibrary to stringResource(Res.string.settings_navigation_preview_library),
-                    Icons.Rounded.FavoriteBorder to stringResource(Res.string.settings_navigation_preview_favorites),
-                    Icons.Rounded.CalendarMonth to stringResource(Res.string.settings_navigation_preview_calendar),
-                    Icons.Rounded.History to stringResource(Res.string.settings_navigation_preview_history),
-                    Icons.Rounded.Settings to stringResource(Res.string.settings_navigation_preview_settings),
-                ),
+                // Favorites and History show only when the real sidebar has them (NUVIO-BUG-84).
+                sidebarItems = buildList {
+                    add(Icons.Rounded.Home to stringResource(Res.string.settings_navigation_preview_home))
+                    add(Icons.Rounded.Search to stringResource(Res.string.settings_navigation_preview_search))
+                    add(Icons.Rounded.VideoLibrary to stringResource(Res.string.settings_navigation_preview_library))
+                    if (showFavorites) add(Icons.Rounded.FavoriteBorder to stringResource(Res.string.settings_navigation_preview_favorites))
+                    add(Icons.Rounded.CalendarMonth to stringResource(Res.string.settings_navigation_preview_calendar))
+                    if (showHistory) add(Icons.Rounded.History to stringResource(Res.string.settings_navigation_preview_history))
+                    add(Icons.Rounded.Settings to stringResource(Res.string.settings_navigation_preview_settings))
+                },
                 height = height,
             )
         },

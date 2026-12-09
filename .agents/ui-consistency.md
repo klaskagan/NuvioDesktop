@@ -1017,6 +1017,24 @@ claims stack, so closing a card menu over Library's open list hands Esc back to 
 `AppKeyboardShortcutsTest`, and `HistoryNavigationTest` presses the registered Esc with the
 menu open and asserts History stays.
 
+## Arrow keys and the focus engine
+
+With "Arrow-key and controller navigation" on, `ControllerFocusEngine` moves between
+`controllerFocusable` nodes. It bands nodes into rows by group, then by height, so a layout
+in columns needs help (NUVIO-BUG-69: Down from Home's View details jumped to an Up next row
+clipped out of view, then to the last Continue Watching card).
+- Tiles laid out in columns that belong together share one group (`LocalControllerGroupKey`):
+  the band moves as one, and Up/Down moves between the group's stacked tiles first
+  (Home's board, `HomeBoardFocusGroup`).
+- A node inside a scrolling list scrolls itself into view when focused (`onFocused` +
+  `BringIntoViewRequester`, Home's Up next rows).
+- Per-slide nodes (a carousel's button) share a `successorKey`, so focus passes to the next
+  slide instead of the nearest card.
+- The first arrow press shows the selection the screen placed, and only the engine's ring
+  shows while it has a selection (`nuvioFocusBorder` stays off).
+- Regression check: `HomeBoardFocusNavigationTest` (bounds from the real window), and press
+  the arrows in the review app.
+
 ## Desktop Search keyboard shortcuts
 
 The desktop AWT Escape dispatcher runs before Compose key handlers. Route Escape

@@ -297,6 +297,9 @@ internal object MetaDetailsParser {
     }
 
     private fun JsonObject.trailers(): List<MetaTrailer> =
+        numberUnnamedTrailers(parsedTrailers(), runBlocking { getString(Res.string.generic_trailer) })
+
+    private fun JsonObject.parsedTrailers(): List<MetaTrailer> =
         array("trailers").mapNotNull { element ->
             val trailer = element as? JsonObject ?: return@mapNotNull null
             val key = trailer.string("key")
@@ -387,3 +390,15 @@ internal object MetaDetailsParser {
 }
 
 private fun JsonElement?.asJsonObjectOrNull(): JsonObject? = this as? JsonObject
+
+/**
+ * Addons such as Cinemeta send trailers without names, so every card read just "Trailer". Several
+ * unnamed ones are numbered "Trailer 1", "Trailer 2"... so they can be told apart (NUVIO-BUG-92).
+ */
+internal fun numberUnnamedTrailers(trailers: List<MetaTrailer>, genericName: String): List<MetaTrailer> {
+    if (trailers.count { it.name == genericName && it.displayName == null } < 2) return trailers
+    var number = 0
+    return trailers.map { trailer ->
+        if (trailer.name == genericName && trailer.displayName == null) trailer.copy(name = "$genericName ${++number}") else trailer
+    }
+}

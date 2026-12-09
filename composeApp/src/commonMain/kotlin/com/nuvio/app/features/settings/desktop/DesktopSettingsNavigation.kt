@@ -88,7 +88,7 @@ internal enum class DesktopSettingsDestination(
         DesktopSettingsGroup.System, SettingsPage.Notifications, Res.string.settings_dest_notifications, Res.string.settings_dest_notifications_description,
     ),
     PairedTvs(DesktopSettingsGroup.System, SettingsPage.PairedTvs, Res.string.settings_dest_paired_tvs, Res.string.settings_dest_paired_tvs_description),
-    Advanced(DesktopSettingsGroup.System, SettingsPage.Advanced, Res.string.settings_dest_advanced, Res.string.settings_dest_advanced_description),
+    Advanced(DesktopSettingsGroup.System, SettingsPage.Advanced, Res.string.settings_dest_advanced, advancedDestinationDescriptionRes()),
     About(DesktopSettingsGroup.System, SettingsPage.About, Res.string.settings_dest_about, Res.string.settings_dest_about_description),
 }
 
@@ -142,3 +142,17 @@ internal val SettingsPage.desktopParentPage: SettingsPage?
 /** The page desktop Settings shows for [this] name: a sub-page stays itself, any other opens its rail page. */
 internal fun SettingsPage.desktopCanonicalPage(): SettingsPage =
     if (desktopParentPage != null) this else desktopDestination.page
+
+/**
+ * The Advanced page only lists what this platform supports: crash reports (Sentry), the graphics
+ * renderer switch and the Continue Watching cache. Its description names only those, so it no
+ * longer promises graphics where there is no renderer row (NUVIO-BUG-89).
+ */
+internal fun advancedDestinationDescriptionRes(
+    crashReports: Boolean = com.nuvio.app.features.settings.SentrySettingsRepository.isSupported,
+    renderer: Boolean = com.nuvio.app.features.settings.DesktopRendererSettings.isSupported,
+): org.jetbrains.compose.resources.StringResource = when {
+    renderer -> Res.string.settings_dest_advanced_description
+    crashReports -> Res.string.settings_dest_advanced_description_no_graphics
+    else -> Res.string.settings_dest_advanced_description_cache_only
+}

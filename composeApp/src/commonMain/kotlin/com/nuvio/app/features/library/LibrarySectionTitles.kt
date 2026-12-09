@@ -2,6 +2,8 @@ package com.nuvio.app.features.library
 
 import androidx.compose.runtime.Composable
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.home_tab_movies
+import nuvio.composeapp.generated.resources.home_tab_shows
 import nuvio.composeapp.generated.resources.library_status_completed
 import nuvio.composeapp.generated.resources.library_status_dropped
 import nuvio.composeapp.generated.resources.library_status_on_hold
@@ -15,6 +17,10 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val librarySectionTitleResources: Map<String, StringResource> = mapOf(
+    // Local Library groups by content type; without these the raw type showed as "Movie" (NUVIO-BUG-90).
+    "movie" to Res.string.home_tab_movies,
+    "series" to Res.string.home_tab_shows,
+    "tv" to Res.string.home_tab_shows,
     "simkl:status:watching" to Res.string.library_status_watching,
     "simkl:status:plantowatch" to Res.string.library_status_plan_to_watch,
     "simkl:status:hold" to Res.string.library_status_on_hold,

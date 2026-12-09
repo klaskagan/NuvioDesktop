@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.controller.ControllerFocusEngine
 import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.isDesktop
 import kotlin.concurrent.Volatile
@@ -33,11 +34,14 @@ fun Modifier.nuvioFocusBorder(
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val navigating by ControllerManager.isNavigationActive.collectAsState()
+    // While the spatial engine drives the selection its own ring is the only one: Compose focus
+    // left on a control (Home's "For you" tab) must not ring too (NUVIO-BUG-69).
+    val engineSelection by ControllerFocusEngine.focusedNodeId.collectAsState()
     val tokens = MaterialTheme.nuvio
     this
         .onFocusChanged { focused = it.isFocused }
         .then(
-            if (focused && navigating && isDesktop) Modifier.border(
+            if (focused && navigating && isDesktop && engineSelection == null) Modifier.border(
                 width = borderWidth,
                 color = tokens.colors.focusRing,
                 shape = shape,

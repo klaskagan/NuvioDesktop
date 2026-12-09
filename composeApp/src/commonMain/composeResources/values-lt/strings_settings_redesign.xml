@@ -133,6 +133,8 @@
     <string name="settings_dest_paired_tvs_description">Tęskite Android TV arba LG webOS.</string>
     <string name="settings_dest_advanced">Išplėstiniai</string>
     <string name="settings_dest_advanced_description">Diagnostika, grafika ir podėlis.</string>
+    <string name="settings_dest_advanced_description_no_graphics">Diagnostika ir podėlis.</string>
+    <string name="settings_dest_advanced_description_cache_only">„Žiūrėti toliau“ podėlis.</string>
     <string name="settings_dest_about">Apie programą</string>
     <string name="settings_dest_about_description">Versija, atnaujinimai ir padėkos.</string>
     <string name="settings_search_eyebrow">Paieška</string>
@@ -447,8 +449,8 @@
     <string name="settings_integrations_go3_reset_message">Bus išvalytas šio grotuvo išsaugotas Go3 prisijungimas. Reikės prisijungti iš naujo.</string>
     <string name="settings_integrations_lineups_key">PitchAPI raktas</string>
     <string name="settings_integrations_lineups_validating">Tikrinamas raktas…</string>
-    <string name="settings_integrations_lineups_saved">Patikrintas ir išsaugotas, laikomas tik šiame Mac</string>
-    <string name="settings_integrations_lineups_none">Nemokamas raktas iš pitchapi.dev, laikomas tik šiame Mac</string>
+    <string name="settings_integrations_lineups_saved">Patikrintas ir išsaugotas, laikomas tik šiame kompiuteryje</string>
+    <string name="settings_integrations_lineups_none">Nemokamas raktas iš pitchapi.dev, laikomas tik šiame kompiuteryje</string>
     <string name="settings_integrations_lineups_remove">Pašalinti raktą</string>
     <string name="settings_tmdb_enrichment_row">TMDB papildymas</string>
     <string name="settings_tmdb_enrichment_row_description">Naudoti TMDB priedų metaduomenims papildyti ir pagerinti</string>

@@ -103,6 +103,8 @@ import nuvio.composeapp.generated.resources.settings_rail_eyebrow_settings
 import nuvio.composeapp.generated.resources.settings_rail_overview
 import nuvio.composeapp.generated.resources.settings_rail_search
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 
 private val RailOuterPadding = 20.dp
 private val RailWidth = 236.dp
@@ -389,7 +391,7 @@ private fun RailEntry(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val fill by animateColorAsState(
         when {
             selected -> RailSelectedFill
@@ -415,14 +417,16 @@ private fun RailEntry(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(15.dp))
-        Text(
+        BasicText(
             label,
             style = redesignText(13.5.sp, if (selected) FontWeight.SemiBold else FontWeight.Normal, ink),
             maxLines = 1,
             // Never wrap: a selected label is semibold and wider, and wrapping hid its last word
-            // ("Navigation &", 30 Nov).
+            // ("Navigation &", 30 Nov). A long translation shrinks a little to fit instead of ending
+            // in an ellipsis ("Аккаунт и синхронизац…", NUVIO-BUG-98).
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.5.sp, maxFontSize = 13.5.sp, stepSize = 0.5.sp),
         )
     }
 }

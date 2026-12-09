@@ -1428,7 +1428,7 @@ internal class NativePlayerController(
                     restoreNightMode()
                     applyBrightness()
                     promoted = true
-                    currentVolumeLevel = (live.volume / 100f).coerceDesktopPlayerVolumeLevel()
+                    currentVolumeLevel = desktopPlayerVolumeLevelFromPlayed(live.volume, sleepFadeFactor, currentVolumeLevel)
                     qualitySet("volume", live.volume.toString())
                     qualitySet("mute", if (live.muted) "yes" else "no")
                     qualitySet("speed", live.speed.toString())
@@ -1538,7 +1538,7 @@ internal class NativePlayerController(
         }
         setPlaybackSpeed(checkpoint.speed)
         qualitySet("volume", checkpoint.volume.toString())
-        currentVolumeLevel = (checkpoint.volume / 100f).coerceDesktopPlayerVolumeLevel()
+        currentVolumeLevel = desktopPlayerVolumeLevelFromPlayed(checkpoint.volume, sleepFadeFactor, currentVolumeLevel)
         qualitySet("mute", if (checkpoint.muted) "yes" else "no")
         qualitySet("sub-delay", (checkpoint.subtitleDelayMs / 1000.0).toString())
         val duration = qualityGet("duration").toDoubleOrNull()?.let { (it * 1000).toLong() }
@@ -1566,7 +1566,7 @@ internal class NativePlayerController(
         setPlaybackSpeed(checkpoint.speed)
         check(qualitySet("speed", checkpoint.speed.toString()))
         check(qualitySet("volume", checkpoint.volume.toString()))
-        currentVolumeLevel = (checkpoint.volume / 100f).coerceDesktopPlayerVolumeLevel()
+        currentVolumeLevel = desktopPlayerVolumeLevelFromPlayed(checkpoint.volume, sleepFadeFactor, currentVolumeLevel)
         check(qualitySet("mute", if (checkpoint.muted) "yes" else "no"))
         check(qualitySet("sub-delay", (checkpoint.subtitleDelayMs / 1000.0).toString()))
         val position = ((qualityGet("time-pos").toDoubleOrNull() ?: return false) * 1000).toLong()

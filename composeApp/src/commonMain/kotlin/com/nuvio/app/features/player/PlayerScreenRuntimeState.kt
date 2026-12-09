@@ -314,6 +314,8 @@ internal class PlayerScreenRuntime(
     var sleepTimerPhase by mutableStateOf(PlayerSleepTimerPhase.Off)
     /** Episodes that reached their end in a row with no mouse, key or remote input. */
     var episodesWithoutInput = 0
+    /** The episode last counted in [episodesWithoutInput], so seeking back over its end counts it once. */
+    var episodeCountedWithoutInput: String? = null
     /** "Still watching?" holds the next episode until the viewer answers. */
     var stillWatchingPrompt by mutableStateOf(false)
     var episodeSelectionFromPanel by mutableStateOf(false)

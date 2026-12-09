@@ -64,4 +64,31 @@ class PlayerSleepTimerTest {
         assertTrue(shouldAskStillWatching(episodesWithoutInput = 3, askAfterEpisodes = 3))
         assertFalse(shouldAskStillWatching(episodesWithoutInput = 10, askAfterEpisodes = 0))
     }
+
+    @Test
+    fun firedTimerClearsWhenPlaybackResumesAfterItsPause() {
+        val watcher = FiredSleepTimerResumeWatcher()
+        // The engine still reports playing right after the timer asks it to pause: pause again.
+        assertEquals(FiredSleepTimerResumeWatcher.Step.PauseAgain, watcher.next(isPlaying = true, isLoading = false))
+        assertEquals(FiredSleepTimerResumeWatcher.Step.Wait, watcher.next(isPlaying = false, isLoading = false))
+        assertEquals(FiredSleepTimerResumeWatcher.Step.Resumed, watcher.next(isPlaying = true, isLoading = false))
+    }
+
+    // Fired during a seek: the seek's buffering and restart are not the user resuming.
+    @Test
+    fun aSeekFinishingAfterTheTimerFiredDoesNotClearIt() {
+        val watcher = FiredSleepTimerResumeWatcher()
+        assertEquals(FiredSleepTimerResumeWatcher.Step.Wait, watcher.next(isPlaying = false, isLoading = true))
+        assertEquals(FiredSleepTimerResumeWatcher.Step.PauseAgain, watcher.next(isPlaying = true, isLoading = false))
+        assertEquals(FiredSleepTimerResumeWatcher.Step.Wait, watcher.next(isPlaying = false, isLoading = false))
+        assertEquals(FiredSleepTimerResumeWatcher.Step.Resumed, watcher.next(isPlaying = true, isLoading = false))
+    }
+
+    // NUVIO-BUG-115: seeking back over the Up next point and reaching it again counts the episode once.
+    @Test
+    fun sameEpisodeIsCountedOnce() {
+        assertEquals(1, countEpisodeWithoutInput(0, null, "s1e1"))
+        assertEquals(1, countEpisodeWithoutInput(1, "s1e1", "s1e1"))
+        assertEquals(2, countEpisodeWithoutInput(1, "s1e1", "s1e2"))
+    }
 }

@@ -76,6 +76,7 @@ import com.nuvio.app.features.cloud.CloudLibraryUiState
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import kotlinx.coroutines.flow.Flow
+import nuvio.composeapp.generated.resources.library_empty_message_desktop
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -471,7 +472,8 @@ internal fun LibraryEmptyLibrary(model: LibraryDesktopModel, actions: LibraryDes
         ),
         message = stringResource(
             when (mode) {
-                LibrarySourceMode.LOCAL -> Res.string.library_empty_message
+                // The desktop title page's button reads "+ Library", not Save (NUVIO-BUG-83).
+                LibrarySourceMode.LOCAL -> Res.string.library_empty_message_desktop
                 LibrarySourceMode.TRAKT -> Res.string.library_trakt_empty_message
                 LibrarySourceMode.SIMKL -> Res.string.library_simkl_empty_message
                 LibrarySourceMode.MDBLIST -> Res.string.library_mdblist_empty_message

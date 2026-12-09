@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.produceState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -371,7 +373,14 @@ private fun cwRemainingMs(item: ContinueWatchingItem): Long? {
 private fun cwEndsAt(item: ContinueWatchingItem): String? {
     val remaining = cwRemainingMs(item) ?: return null
     if (item.progressFraction <= 0f) return null
-    return remember(remaining / 60_000L) { formatLocalTime(WatchProgressClock.nowEpochMs() + remaining) }
+    // Keyed on the wall-clock minute too, so the time moves on while Home stays open (NUVIO-BUG-112).
+    val minute by produceState(WatchProgressClock.nowEpochMs() / 60_000L) {
+        while (true) {
+            delay(60_000L - WatchProgressClock.nowEpochMs() % 60_000L)
+            value = WatchProgressClock.nowEpochMs() / 60_000L
+        }
+    }
+    return remember(remaining / 60_000L, minute) { formatLocalTime(WatchProgressClock.nowEpochMs() + remaining) }
 }
 
 private fun ContinueWatchingItem.isCloudLibraryItemForCards(): Boolean =

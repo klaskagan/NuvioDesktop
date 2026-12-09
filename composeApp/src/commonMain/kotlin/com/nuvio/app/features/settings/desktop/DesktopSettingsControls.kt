@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.State
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -62,7 +66,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Alignment
@@ -128,6 +135,26 @@ internal val SettingsGroupFill = Color(0xFF18191D).copy(alpha = 0.62f)
 internal val SettingsGroupLine = Color.White.copy(alpha = 0.08f)
 
 /** One focus ring everywhere: 2 dp white at 70%, 3 dp outside the control's shape. */
+/**
+ * Focus that should show a ring: keyboard focus only. A mouse click also focuses a clickable, and
+ * the ring then stayed on the clicked item (NUVIO-BUG-87). After a press the ring stays hidden
+ * until the item loses focus, so Tab and the arrow keys still show it.
+ */
+@Composable
+internal fun MutableInteractionSource.collectIsKeyboardFocusedAsState(): State<Boolean> {
+    val focused = collectIsFocusedAsState()
+    val pressedSinceFocus = remember { mutableStateOf(false) }
+    LaunchedEffect(this) {
+        interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> pressedSinceFocus.value = true
+                is FocusInteraction.Unfocus -> pressedSinceFocus.value = false
+            }
+        }
+    }
+    return remember { derivedStateOf { focused.value && !pressedSinceFocus.value } }
+}
+
 internal fun Modifier.settingsFocusRing(focused: Boolean, corner: Dp = 12.dp): Modifier = drawBehind {
     if (!focused) return@drawBehind
     val gap = 3.dp.toPx()
@@ -188,8 +215,22 @@ internal fun SettingsRow(
     val landing = settingsRowLanding(title)
     Column(modifier.fillMaxWidth()) {
         if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(SettingsGroupLine))
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp)
+        Layout(
+            content = {
+                Box { leading?.invoke() }
+                Column {
+                    Text(settingsSearchMarked(title, highlight), style = redesignText(14.5.sp, FontWeight.Medium))
+                    if (description != null) {
+                        Text(
+                            settingsSearchMarked(description, highlight),
+                            style = redesignText(12.5.sp, color = RedesignColors.textMuted, lineHeight = 17.sp),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) { control() }
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
                 .then(landing)
                 .settingsFocusRing(focused, 12.dp)
                 .background(hoverFill)
@@ -204,21 +245,47 @@ internal fun SettingsRow(
                 .then(tag?.let { Modifier.testTag(it) } ?: Modifier)
                 .graphicsLayer { alpha = contentAlpha }
                 .padding(horizontal = 18.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            leading?.invoke()
-            Column(Modifier.weight(1f)) {
-                Text(settingsSearchMarked(title, highlight), style = redesignText(14.5.sp, FontWeight.Medium))
-                if (description != null) {
-                    Text(
-                        settingsSearchMarked(description, highlight),
-                        style = redesignText(12.5.sp, color = RedesignColors.textMuted, lineHeight = 17.sp),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-            control()
+            measurePolicy = SettingsRowMeasurePolicy,
+        )
+    }
+}
+
+/** Narrowest the label column may get beside its control before the control moves under it. */
+internal val SettingsRowMinLabelWidth = 160.dp
+private val SettingsRowGap = 16.dp
+private val SettingsRowStackedGap = 10.dp
+
+/**
+ * Leading logo, label column and control on one line, centred. When a wide control (a segmented
+ * group with long labels, as in Russian) would leave the label narrower than
+ * [SettingsRowMinLabelWidth], the control goes under the label instead: it once squeezed the
+ * label into a ~30 px column that wrapped one letter per line (NUVIO-BUG-71).
+ */
+private val SettingsRowMeasurePolicy = MeasurePolicy { measurables, constraints ->
+    val gap = SettingsRowGap.roundToPx()
+    val maxWidth = constraints.maxWidth
+    val leading = measurables[0].measure(Constraints(maxWidth = maxWidth))
+    val leadingSpace = if (leading.width > 0) leading.width + gap else 0
+    val control = measurables[2].measure(Constraints(maxWidth = (maxWidth - leadingSpace).coerceAtLeast(0)))
+    val controlSpace = if (control.width > 0) control.width + gap else 0
+    val stacked = control.width > 0 && maxWidth - leadingSpace - controlSpace < SettingsRowMinLabelWidth.roundToPx()
+    val labelWidth = (maxWidth - leadingSpace - if (stacked) 0 else controlSpace).coerceAtLeast(0)
+    val label = measurables[1].measure(Constraints(minWidth = labelWidth, maxWidth = labelWidth))
+    if (!stacked) {
+        val height = maxOf(constraints.minHeight, leading.height, label.height, control.height)
+        layout(maxWidth, height) {
+            leading.placeRelative(0, (height - leading.height) / 2)
+            label.placeRelative(leadingSpace, (height - label.height) / 2)
+            control.placeRelative(maxWidth - control.width, (height - control.height) / 2)
+        }
+    } else {
+        val top = maxOf(leading.height, label.height)
+        val stackedGap = SettingsRowStackedGap.roundToPx()
+        val height = maxOf(constraints.minHeight, top + stackedGap + control.height)
+        layout(maxWidth, height) {
+            leading.placeRelative(0, (top - leading.height) / 2)
+            label.placeRelative(leadingSpace, (top - label.height) / 2)
+            control.placeRelative(leadingSpace, top + stackedGap)
         }
     }
 }

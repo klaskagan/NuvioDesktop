@@ -60,18 +60,39 @@ class SeasonalSpotlightTest {
         failure = IllegalStateException("offline")
         assertEquals(first, cache.get("halloween"))
         assertFailsWith<IllegalStateException> { cache.get("christmas") }
+        time = 10 + 2 * 60 * 1000L
         failure = CancellationException("home hidden")
         assertFailsWith<CancellationException> { cache.get("halloween") }
     }
 
     @Test
+    fun `a failed or empty load waits out its backoff before asking again`() = runTest {
+        var requests = 0
+        var time = 0L
+        var failure: Exception? = IllegalStateException("HTTP 401")
+        val cache = SeasonalPageCache<String>(now = { time }, failureBackoffMs = 1_000) {
+            requests++
+            failure?.let { throw it }
+            CatalogPage(emptyList(), 0, null)
+        }
+        repeat(50) { assertFailsWith<IllegalStateException> { cache.get("christmas") } }
+        assertEquals(1, requests, "Home visits inside the backoff must not ask again")
+        time = 1_000
+        failure = null
+        repeat(50) { assertTrue(cache.get("christmas").items.isEmpty()) }
+        assertEquals(2, requests)
+    }
+
+    @Test
     fun `empty results can be retried and cache stays bounded`() = runTest {
         var requests = 0
-        val cache = SeasonalPageCache<String>(capacity = 1) {
+        var time = 0L
+        val cache = SeasonalPageCache<String>(now = { time }, capacity = 1, failureBackoffMs = 100) {
             requests++
             if (requests == 1) CatalogPage(emptyList(), 0, null) else page(it)
         }
         assertTrue(cache.get("a").items.isEmpty())
+        time = 100
         assertTrue(cache.get("a").items.isNotEmpty())
         cache.get("b")
         cache.get("a")

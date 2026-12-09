@@ -46,6 +46,8 @@ data class SearchUiState(
     val featuredPerson: com.nuvio.app.features.details.PersonDetail? = null,
     val emptyStateReason: SearchEmptyStateReason? = null,
     val errorMessage: String? = null,
+    /** Results found but hidden by "Hide unplayable results"; lets an empty search say so instead of "no matches". */
+    val hiddenUnplayableCount: Int = 0,
 ) {
     val hasContent: Boolean
         get() = results.isNotEmpty() || people.isNotEmpty()

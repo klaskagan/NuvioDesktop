@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
 import nuvio.composeapp.generated.resources.player_ui_still_watching_text
@@ -10,6 +11,7 @@ import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.streams.epochMs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Sleep timer and "Still watching?" (Player design · Moments → Sleep). The controls page sends
@@ -33,6 +35,23 @@ internal fun PlayerScreenRuntime.BindPlayerSleepTimerEffects() {
             }
             sleepTimerPhase = timer.phase(remaining)
             delay(250L)
+        }
+    }
+    // A fired timer resumed by Space, the play button or a media key (not its own Resume) used to
+    // stay fired: its card stayed up and autoplay stayed held (NUVIO-BUG-110).
+    LaunchedEffect(sleepTimer.fired) {
+        if (!sleepTimer.fired) return@LaunchedEffect
+        val watcher = FiredSleepTimerResumeWatcher()
+        launch {
+            delay(1_500L)
+            watcher.settle()
+        }
+        snapshotFlow { playbackSnapshot.isPlaying to playbackSnapshot.isLoading }.collect { (playing, loading) ->
+            when (watcher.next(isPlaying = playing, isLoading = loading)) {
+                FiredSleepTimerResumeWatcher.Step.PauseAgain -> applyNativePlaybackState(play = false)
+                FiredSleepTimerResumeWatcher.Step.Resumed -> setSleepTimerOption(PlayerSleepTimerOption.Off)
+                FiredSleepTimerResumeWatcher.Step.Wait -> Unit
+            }
         }
     }
 }
@@ -90,7 +109,10 @@ internal val PlayerScreenRuntime.sleepTimerHoldsAutoPlay: Boolean
  */
 internal fun PlayerScreenRuntime.allowAutomaticNextEpisode(): Boolean {
     if (!PlayerPlatformFeatures.sleepTimer) return true
-    episodesWithoutInput += 1
+    // Seeking back over the Up next point and reaching it again is the same episode (NUVIO-BUG-115).
+    val episode = activeVideoId ?: "$activeSeasonNumber:$activeEpisodeNumber"
+    episodesWithoutInput = countEpisodeWithoutInput(episodesWithoutInput, episodeCountedWithoutInput, episode)
+    episodeCountedWithoutInput = episode
     if (!shouldAskStillWatching(episodesWithoutInput, playerSettingsUiState.stillWatchingAfterEpisodes)) return true
     stillWatchingPrompt = true
     return false
@@ -105,6 +127,7 @@ internal fun PlayerScreenRuntime.handleSleepTimerEvent(type: String, value: Doub
         }
         "userInput" -> {
             episodesWithoutInput = 0
+            episodeCountedWithoutInput = null
             // Any mouse movement or key in the last 30 s keeps watching.
             if (sleepTimerPhase == PlayerSleepTimerPhase.Ending) setSleepTimerOption(PlayerSleepTimerOption.Off)
         }
@@ -117,11 +140,13 @@ internal fun PlayerScreenRuntime.handleSleepTimerEvent(type: String, value: Doub
         "stillWatchingKeep" -> {
             stillWatchingPrompt = false
             episodesWithoutInput = 0
+            episodeCountedWithoutInput = null
             if (nextEpisodeInfo?.hasAired == true && !partyBlocksControl()) playNextEpisode()
         }
         "stillWatchingStop" -> {
             stillWatchingPrompt = false
             episodesWithoutInput = 0
+            episodeCountedWithoutInput = null
             nextEpisodeCardDismissed = true
             applyNativePlaybackState(play = false)
         }

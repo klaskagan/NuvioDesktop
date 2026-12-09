@@ -335,7 +335,7 @@ object CollectionRepository {
                 "Dropped ${collections.size - normalized.size} duplicate collection IDs from $source"
             }
         }
-        return normalized.map(SeasonalCollection::restoreFolderThemes)
+        return normalized.map { SeasonalCollection.localizeDefaultTitles(SeasonalCollection.restoreFolderThemes(it)) }
     }
 
     private fun ensureLoaded() {
@@ -355,7 +355,7 @@ object CollectionRepository {
         }
 
     private fun mergedCollectionsJson(): JsonArray =
-        CollectionJsonPreserver.merge(json, rawCollectionsJson, _collections.value).also {
+        CollectionJsonPreserver.merge(json, rawCollectionsJson, _collections.value.map(SeasonalCollection::storedDefaultTitles)).also {
             rawCollectionsJson = it
         }
 }

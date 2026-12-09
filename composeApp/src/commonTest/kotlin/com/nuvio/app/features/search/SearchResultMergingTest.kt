@@ -448,6 +448,17 @@ class SearchResultMergingTest {
     }
 
     @Test
+    fun `hiding every result as unplayable is told apart from no matches`() {
+        val state = SearchUiState(results = listOf(meta(id = "tmdb:1", name = "The Bear"), meta(id = "tmdb:2", name = "Bear")))
+
+        val filtered = state.withFilteredResults(emptyList())
+
+        assertEquals(2, filtered.hiddenUnplayableCount)
+        assertTrue(filtered.allResultsHiddenAsUnplayable)
+        assertEquals(false, SearchUiState(emptyStateReason = SearchEmptyStateReason.NoResults).allResultsHiddenAsUnplayable)
+    }
+
+    @Test
     fun `stale search generation can no longer publish`() {
         val generations = SearchGeneration()
         val first = generations.next()

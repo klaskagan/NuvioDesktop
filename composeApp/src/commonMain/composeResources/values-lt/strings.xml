@@ -550,6 +550,10 @@
     <string name="compose_search_empty_failed_title">Paieška nepavyko</string>
     <string name="compose_search_empty_no_active_addons_message">Prieš ieškodami įjunkite arba pridėkite priedą.</string>
     <string name="compose_search_empty_no_active_addons_title">Aktyvių priedų nėra</string>
+    <string name="search_hidden_unplayable_title">Nėra paleidžiamų rezultatų pagal „%1$s“</string>
+    <string name="search_hidden_unplayable_message">Pavadinimų rasta, bet nė vienas jūsų šaltinis negali jų paleisti, todėl jie paslėpti (Slėpti nepaleidžiamus rezultatus).</string>
+    <string name="search_show_unplayable">Rodyti nepaleidžiamus rezultatus</string>
+    <string name="search_sources_not_responding">Jūsų šaltiniai laiku neatsakė. Patikrinkite ryšį ir bandykite dar kartą.</string>
     <string name="compose_search_empty_no_results_message">Įdiegti katalogai su paieška nerado atitikmenų šiai užklausai.</string>
     <string name="compose_search_empty_no_results_title">Rezultatų nerasta</string>
     <string name="compose_search_empty_no_search_catalogs_message">Jūsų įjungti priedai nepalaiko paieškos kataloguose.</string>
@@ -2452,6 +2456,7 @@
     <string name="downloads_error_write_partial_failed">Nepavyko įrašyti dalinio atsisiuntimo failo</string>
     <string name="home_catalog_default_title">%1$s - %2$s</string>
     <string name="library_empty_message">Išsaugoti pavadinimai atsiras čia, kai išsamios informacijos ekrane paspausite „Išsaugoti“.</string>
+    <string name="library_empty_message_desktop">Išsaugoti pavadinimai atsiras čia, kai pavadinimo puslapyje paspausite „+ Biblioteka“.</string>
     <string name="library_empty_title">Jūsų biblioteka tuščia</string>
     <string name="library_filter_all_types">Visi tipai</string>
     <string name="library_filter_genre">Žanras</string>
@@ -2496,9 +2501,12 @@
     <string name="library_simkl_title">Simkl norimų žiūrėti sąrašas</string>
     <string name="cloud_library_connect_action">Prijungti paskyrą</string>
     <string name="cloud_library_connect_message">Prijunkite paskyrą prijungtų paslaugų nustatymuose, kad naršytumėte atkuriamus failus iš debesies bibliotekos.</string>
+    <string name="cloud_library_connect_message_desktop">Prijunkite paskyrą skiltyje Nustatymai › Debrid, kad naršytumėte atkuriamus failus iš debesies bibliotekos.</string>
     <string name="cloud_library_connect_title">Debesies paskyra neprijungta</string>
     <string name="cloud_library_disabled_action">Atidaryti prijungtas paslaugas</string>
+    <string name="cloud_library_disabled_action_desktop">Atidaryti Debrid nustatymus</string>
     <string name="cloud_library_disabled_message">Įjunkite debesies biblioteką prijungtų paslaugų nustatymuose, kad naršytumėte prijungtų paskyrų failus.</string>
+    <string name="cloud_library_disabled_message_desktop">Įjunkite debesies biblioteką skiltyje Nustatymai › Debrid, kad naršytumėte prijungtų paskyrų failus.</string>
     <string name="cloud_library_disabled_title">Debesies biblioteka išjungta</string>
     <string name="cloud_library_empty_message">Prijungtose debesies paskyrose atkuriamų failų nerasta.</string>
     <string name="cloud_library_empty_title">Čia kol kas nieko nėra</string>

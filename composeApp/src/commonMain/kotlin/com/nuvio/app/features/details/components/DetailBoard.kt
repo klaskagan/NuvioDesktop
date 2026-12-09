@@ -771,7 +771,9 @@ internal fun DetailUpNextTile(
     Box(modifier.boardTile(border).boardClickable(interaction, onClick, onLongClick).testTag("detail_board_up_next")) {
         NuvioAsyncImage(model = artwork, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(tileScrim))
-        Row(
+        // No Play pill when nothing can play it: the main button already says "Playback
+        // unavailable" and the tile isn't clickable then (NUVIO-BUG-79).
+        if (onClick != null) Row(
             Modifier.align(Alignment.TopEnd).padding(12.dp).clip(CircleShape).background(RedesignColors.textPrimary)
                 .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,

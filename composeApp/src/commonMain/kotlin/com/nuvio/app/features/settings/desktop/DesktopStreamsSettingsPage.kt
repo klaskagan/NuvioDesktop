@@ -190,24 +190,28 @@ internal fun DesktopStreamsSettingsPage(eyebrow: String, topInset: Dp, scrollToT
                     onSelect = PlayerSettingsRepository::setStreamAutoPlayTimeoutSeconds, tag = "streams_wait",
                 )
             }
-            SettingsRow(sSources, description = sSourceDescription) {
-                SettingsDropdown(
-                    label = sourceOptions.firstOrNull { it.value == settings.streamAutoPlaySource }?.label.orEmpty(),
-                    options = sourceOptions, selected = settings.streamAutoPlaySource,
-                    onSelect = PlayerSettingsRepository::setStreamAutoPlaySource, tag = "streams_sources",
-                )
-            }
-            SettingsDependentRows(settings.streamAutoPlaySource != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
-                val count = settings.streamAutoPlaySelectedAddons.size
-                SettingsRow(sAllowedAddons, description = if (count == 0) allAddons else selected(count)) {
-                    SettingsButton(sEdit, { editor = StreamsEditor.Addons }, tag = "streams_allowed_addons")
+            // Sources and allowed addons only steer automatic picking: in Manual mode the list shows
+            // every source, and next-episode autoplay uses all of them (NUVIO-BUG-85).
+            SettingsDependentRows(settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
+                SettingsRow(sSources, description = sSourceDescription) {
+                    SettingsDropdown(
+                        label = sourceOptions.firstOrNull { it.value == settings.streamAutoPlaySource }?.label.orEmpty(),
+                        options = sourceOptions, selected = settings.streamAutoPlaySource,
+                        onSelect = PlayerSettingsRepository::setStreamAutoPlaySource, tag = "streams_sources",
+                    )
                 }
-            }
-            if (pluginsEnabled) {
-                SettingsDependentRows(settings.streamAutoPlaySource != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY) {
-                    val count = settings.streamAutoPlaySelectedPlugins.size
-                    SettingsRow(sAllowedPlugins, description = if (count == 0) allPlugins else selected(count)) {
-                        SettingsButton(sEdit, { editor = StreamsEditor.Plugins }, tag = "streams_allowed_plugins")
+                SettingsDependentRows(settings.streamAutoPlaySource != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
+                    val count = settings.streamAutoPlaySelectedAddons.size
+                    SettingsRow(sAllowedAddons, description = if (count == 0) allAddons else selected(count)) {
+                        SettingsButton(sEdit, { editor = StreamsEditor.Addons }, tag = "streams_allowed_addons")
+                    }
+                }
+                if (pluginsEnabled) {
+                    SettingsDependentRows(settings.streamAutoPlaySource != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY) {
+                        val count = settings.streamAutoPlaySelectedPlugins.size
+                        SettingsRow(sAllowedPlugins, description = if (count == 0) allPlugins else selected(count)) {
+                            SettingsButton(sEdit, { editor = StreamsEditor.Plugins }, tag = "streams_allowed_plugins")
+                        }
                     }
                 }
             }

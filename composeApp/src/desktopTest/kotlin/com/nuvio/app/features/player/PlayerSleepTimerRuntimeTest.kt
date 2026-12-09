@@ -8,23 +8,40 @@ import kotlin.test.assertTrue
 
 /** Player design · Moments → Sleep: the events the controls page sends and Still watching's count. */
 class PlayerSleepTimerRuntimeTest {
+    /** Playback reached the Up next point of episode [n]: the next episode would autoplay. */
+    private fun PlayerScreenRuntime.reachUpNext(n: Int): Boolean {
+        activeVideoId = "show:1:$n"
+        return allowAutomaticNextEpisode()
+    }
+
     @Test
     fun stillWatchingAsksOnTheThirdEpisodeWithoutInputAndInputResetsTheCount() {
         val runtime = PlayerScreenRuntime(args())
         assertEquals(3, runtime.playerSettingsUiState.stillWatchingAfterEpisodes)
-        assertTrue(runtime.allowAutomaticNextEpisode())
-        assertTrue(runtime.allowAutomaticNextEpisode())
-        assertFalse(runtime.allowAutomaticNextEpisode())
+        assertTrue(runtime.reachUpNext(1))
+        assertTrue(runtime.reachUpNext(2))
+        assertFalse(runtime.reachUpNext(3))
         assertTrue(runtime.stillWatchingPrompt)
 
         assertTrue(runtime.handlePlayerControlsEvent("stillWatchingKeep", 0.0))
         assertFalse(runtime.stillWatchingPrompt)
         assertEquals(0, runtime.episodesWithoutInput)
 
-        assertTrue(runtime.allowAutomaticNextEpisode())
+        assertTrue(runtime.reachUpNext(4))
         runtime.handlePlayerControlsEvent("userInput", 0.0)
-        assertTrue(runtime.allowAutomaticNextEpisode())
-        assertTrue(runtime.allowAutomaticNextEpisode())
+        assertTrue(runtime.reachUpNext(5))
+        assertTrue(runtime.reachUpNext(6))
+        assertFalse(runtime.stillWatchingPrompt)
+    }
+
+    // NUVIO-BUG-115: seeking back over the Up next point and reaching it again is the same episode.
+    @Test
+    fun reachingTheSameEpisodesUpNextAgainCountsItOnce() {
+        val runtime = PlayerScreenRuntime(args())
+        assertTrue(runtime.reachUpNext(1))
+        assertTrue(runtime.reachUpNext(1))
+        assertTrue(runtime.reachUpNext(1))
+        assertEquals(1, runtime.episodesWithoutInput)
         assertFalse(runtime.stillWatchingPrompt)
     }
 

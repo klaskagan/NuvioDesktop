@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import nuvio.composeapp.generated.resources.search_sources_not_responding
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -356,7 +357,14 @@ object SearchRepository {
             }
         }
         val closeChannelJob = launch {
-            (jobs + peopleJob + franchiseJob).joinAll()
+            // A source that never answers once held the skeleton up for the HTTP client's 60 s
+            // timeouts, 45 s to 2 min in all (NUVIO-BUG-74): past the deadline it counts as failed.
+            val slow = cancelSlowSearchJobs(jobs, listOf(peopleJob, franchiseJob), SEARCH_SOURCES_DEADLINE_MS)
+            if (slow.isNotEmpty()) {
+                log.w { "Search \"$normalizedQuery\": ${slow.size} of ${jobs.size} sources silent after ${SEARCH_SOURCES_DEADLINE_MS}ms" }
+                val error = SearchSourcesNotRespondingException(getString(Res.string.search_sources_not_responding))
+                slow.forEach { index -> resultChannel.trySend(IndexedSearchResult(index = index, error = error)) }
+            }
             resultChannel.close()
         }
         // A slow addon must not hold every result back: after this, show what is ready and
@@ -1000,6 +1008,23 @@ private const val SEARCH_FIRST_PUBLISH_MS = 2_000L
 internal class SearchCatalogEmptyException(message: String) : com.nuvio.app.core.i18n.UserFacingException(message)
 
 /** Providers whose search really failed; an empty answer is not a failure. */
+/** Sources that did not answer before [SEARCH_SOURCES_DEADLINE_MS]. */
+internal class SearchSourcesNotRespondingException(message: String) : com.nuvio.app.core.i18n.UserFacingException(message)
+
+internal const val SEARCH_SOURCES_DEADLINE_MS = 20_000L
+
+/**
+ * Waits up to [deadlineMs] for every job, then cancels the ones still running and returns the
+ * indexes of [providerJobs] that had not finished.
+ */
+internal suspend fun cancelSlowSearchJobs(providerJobs: List<Job>, otherJobs: List<Job>, deadlineMs: Long): List<Int> {
+    val all = providerJobs + otherJobs
+    if (withTimeoutOrNull(deadlineMs) { all.joinAll() } != null) return emptyList()
+    val slow = providerJobs.indices.filter { providerJobs[it].isActive }
+    all.forEach { if (it.isActive) it.cancel() }
+    return slow
+}
+
 internal fun countFailedSearchProviders(errors: List<Throwable?>): Int =
     errors.count { it != null && it !is SearchCatalogEmptyException }
 

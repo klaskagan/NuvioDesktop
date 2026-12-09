@@ -111,6 +111,11 @@ internal class ControllerFocusNode(
     var rowItemIndex: Int = -1,
     var rowTotalCount: Int = 0,
     var coroutineScope: CoroutineScope? = null,
+    /**
+     * Nodes that replace each other in place share this key (a carousel's per-slide button): when
+     * the focused one leaves, focus passes to the next one with the key instead of the nearest node.
+     */
+    var successorKey: String? = null,
 ) {
     val isVisibleAndValid: Boolean
         get() = enabled && (
@@ -234,6 +239,8 @@ object ControllerFocusEngine {
 
     private val routeFocusHistory = mutableMapOf<String, RouteFocusMemory>()
     private var pendingRestoredNodeId: String? = null
+    /** A focused node with this successor key left; the next node with the key takes focus. */
+    private var pendingSuccessorKey: String? = null
     private var pendingRestoreFallbackJob: Job? = null
     private var isInternalCleanupFocus: Boolean = false
 
@@ -397,6 +404,7 @@ object ControllerFocusEngine {
                 }
             } else {
                 pendingRestoredNodeId = null
+                pendingSuccessorKey = null
                 _focusedNodeId.value = null
                 _focusedNodeSnapshot.value = null
                 lastFocusedByZone.clear()
@@ -420,6 +428,13 @@ object ControllerFocusEngine {
         nodes[node.id] = node
         updateInteractiveContentStatus()
         val currentId = _focusedNodeId.value
+        if (pendingSuccessorKey != null && node.successorKey == pendingSuccessorKey && currentId == null &&
+            node.isVisibleAndValid
+        ) {
+            pendingSuccessorKey = null
+            focusNodeInternal(node, triggerScroll = false)
+            return
+        }
         val activeOverlayNodes = nodes.values.filter { it.zone == ControllerFocusZone.Overlay && it.isVisibleAndValid }
         if (activeOverlayNodes.isNotEmpty()) {
             val currentNode = currentId?.let { nodes[it] }
@@ -522,6 +537,18 @@ object ControllerFocusEngine {
                         return
                     }
                 }
+                val successorKey = removed?.successorKey
+                if (successorKey != null) {
+                    val successor = nodes.values.firstOrNull { it.successorKey == successorKey && it.isVisibleAndValid }
+                    if (successor != null) {
+                        focusNodeInternal(successor, triggerScroll = false)
+                    } else {
+                        // The next slide registers after this one leaves: leave the selection empty
+                        // until it does (an arrow press meanwhile still finds a node).
+                        pendingSuccessorKey = successorKey
+                    }
+                    return
+                }
                 if (pendingRestoredNodeId == null) {
                     ensureValidFocus(preferBounds = removed?.boundsInRoot, preferZone = removed?.zone)
                 }
@@ -530,6 +557,19 @@ object ControllerFocusEngine {
             }
         }
         updateInteractiveContentStatus()
+    }
+
+    /**
+     * The first arrow press on a screen whose selection was placed for it (Home's View details)
+     * shows that selection instead of moving past it unseen (NUVIO-BUG-69). False when the user
+     * already moved on this screen or nothing is selected.
+     */
+    fun revealInitialSelection(): Boolean {
+        if (hasUserNavigatedOnCurrentRoute || deferNavigationToCompose) return false
+        val current = _focusedNodeId.value?.let { nodes[it] }?.takeIf { it.isVisibleAndValid } ?: return false
+        if (current.zone != ControllerFocusZone.Content) return false
+        hasUserNavigatedOnCurrentRoute = true
+        return true
     }
 
     fun requestFocus(id: String, triggerScroll: Boolean = true): Boolean {
@@ -662,6 +702,7 @@ object ControllerFocusEngine {
         suppressHorizontalScroll: Boolean = false,
         direction: ControllerDirection? = null,
     ) {
+        pendingSuccessorKey = null
         val previousId = _focusedNodeId.value
         _focusedNodeId.value = node.id
         _focusedNodeSnapshot.value = node.toSnapshot()
@@ -1026,6 +1067,24 @@ object ControllerFocusEngine {
                 rowLazyListState = sample.rowLazyListState,
             )
         }.sortedBy { it.centerY }
+    }
+
+    /**
+     * The nearest node of the same group stacked above or below [current] (a group laid out in
+     * columns, such as Home's board: the featured button beside a Resume tile over Up next rows).
+     * Shelves lay their group out side by side, so they never have one (NUVIO-BUG-69).
+     */
+    private fun stackedGroupNeighbour(current: ControllerFocusNode, direction: ControllerDirection): ControllerFocusNode? {
+        val group = current.groupKey ?: return null
+        val from = current.boundsInRoot
+        return nodes.values.filter { candidate ->
+            if (candidate.id == current.id || candidate.groupKey != group || !candidate.isVisibleAndValid) return@filter false
+            if (candidate.zone != ControllerFocusZone.Content) return@filter false
+            val to = candidate.boundsInRoot
+            val overlap = min(from.right, to.right) - max(from.left, to.left)
+            if (overlap < min(from.width, to.width) * 0.5f) return@filter false
+            if (direction == ControllerDirection.Down) to.center.y > from.center.y + 8f else to.center.y < from.center.y - 8f
+        }.minByOrNull { abs(it.boundsInRoot.center.y - from.center.y) }
     }
 
     private fun selectBestTargetNodeInRow(
@@ -1504,6 +1563,11 @@ object ControllerFocusEngine {
 
         if (direction == ControllerDirection.Up && current.groupKey == "folder_tabs") {
             // Category tabs sit at the very top of a catalog; Up must not scroll the grid below.
+            return true
+        }
+
+        stackedGroupNeighbour(current, direction)?.let { target ->
+            focusNodeInternal(target, triggerScroll = true, direction = direction)
             return true
         }
 
@@ -2329,6 +2393,7 @@ fun Modifier.controllerFocusable(
     onMoveDown: (() -> Boolean)? = null,
     onMoveLeft: (() -> Boolean)? = null,
     onMoveRight: (() -> Boolean)? = null,
+    successorKey: String? = null,
     onSelect: () -> Unit,
 ): Modifier = composed {
     val effectiveId = remember(id) {
@@ -2385,6 +2450,7 @@ fun Modifier.controllerFocusable(
     node.onMoveDown = latestMoveDown
     node.onMoveLeft = latestMoveLeft
     node.onMoveRight = latestMoveRight
+    node.successorKey = successorKey
     node.rowLazyListState = ambientRowState
     node.coroutineScope = coroutineScope
     node.onFocusedWithOption = { _ ->

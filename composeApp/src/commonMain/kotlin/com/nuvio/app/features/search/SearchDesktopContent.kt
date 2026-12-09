@@ -137,6 +137,9 @@ import nuvio.composeapp.generated.resources.compose_search_clear
 import nuvio.composeapp.generated.resources.compose_search_empty_failed_message
 import nuvio.composeapp.generated.resources.compose_search_empty_failed_title
 import nuvio.composeapp.generated.resources.compose_search_empty_no_results_message
+import nuvio.composeapp.generated.resources.search_hidden_unplayable_message
+import nuvio.composeapp.generated.resources.search_hidden_unplayable_title
+import nuvio.composeapp.generated.resources.search_show_unplayable
 import nuvio.composeapp.generated.resources.compose_search_empty_no_search_catalogs_message
 import nuvio.composeapp.generated.resources.compose_search_empty_no_search_catalogs_title
 import nuvio.composeapp.generated.resources.home_empty_no_sources_title
@@ -689,6 +692,7 @@ internal fun SearchDesktopEmptyState(
     onClear: () -> Unit,
     onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onShowUnplayable: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(top = 96.dp, bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -711,7 +715,10 @@ internal fun SearchDesktopEmptyState(
             if (onRetry != null) {
                 SearchPillButton(stringResource(Res.string.action_retry), primary = true, onClick = onRetry)
             }
-            SearchPillButton(stringResource(Res.string.compose_search_clear), primary = onRetry == null, onClick = onClear)
+            if (onShowUnplayable != null) {
+                SearchPillButton(stringResource(Res.string.search_show_unplayable), primary = true, onClick = onShowUnplayable)
+            }
+            SearchPillButton(stringResource(Res.string.compose_search_clear), primary = onRetry == null && onShowUnplayable == null, onClick = onClear)
         }
     }
 }
@@ -970,6 +977,7 @@ internal fun LazyListScope.searchDesktopList(
                     message = message,
                     onClear = { onQueryChange("") },
                     onRetry = onRetrySearch.takeIf { uiState.emptyStateReason == SearchEmptyStateReason.RequestFailed },
+                    onShowUnplayable = { SearchRepository.setHideUnplayable(false) }.takeIf { uiState.allResultsHiddenAsUnplayable },
                     modifier = Modifier.padding(horizontal = gutter),
                 )
             }
@@ -1007,10 +1015,18 @@ private fun searchEmptyCopy(state: SearchUiState, query: String): Pair<String, S
     SearchEmptyStateReason.RequestFailed ->
         stringResource(Res.string.compose_search_empty_failed_title) to
             (state.errorMessage ?: stringResource(Res.string.compose_search_empty_failed_message))
-    SearchEmptyStateReason.NoResults, null ->
+    SearchEmptyStateReason.NoResults, null -> if (state.allResultsHiddenAsUnplayable) {
+        stringResource(Res.string.search_hidden_unplayable_title, query) to
+            stringResource(Res.string.search_hidden_unplayable_message)
+    } else {
         stringResource(Res.string.search_no_results_for, query) to
             stringResource(Res.string.compose_search_empty_no_results_message)
+    }
 }
+
+/** Every title the catalogs found was hidden by "Hide unplayable results" (NUVIO-BUG-66). */
+internal val SearchUiState.allResultsHiddenAsUnplayable: Boolean
+    get() = results.isEmpty() && hiddenUnplayableCount > 0 && emptyStateReason == SearchEmptyStateReason.NoResults
 
 // ---------- Dropdown ----------
 

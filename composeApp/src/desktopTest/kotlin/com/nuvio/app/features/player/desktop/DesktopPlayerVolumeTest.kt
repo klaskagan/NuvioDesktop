@@ -51,4 +51,11 @@ class DesktopPlayerVolumeTest {
             ),
         )
     }
+
+    @Test
+    fun `played volume during the sleep fade maps back to the user's level`() {
+        assertEquals(1f, desktopPlayerVolumeLevelFromPlayed(100f, sleepFade = 1f, fallbackLevel = 0.3f))
+        assertEquals(0.8f, desktopPlayerVolumeLevelFromPlayed(40f, sleepFade = 0.5f, fallbackLevel = 0.3f), 0.0001f)
+        assertEquals(0.3f, desktopPlayerVolumeLevelFromPlayed(0f, sleepFade = 0f, fallbackLevel = 0.3f))
+    }
 }

@@ -1429,7 +1429,7 @@ compose.desktop {
         jvmArgs += listOfNotNull(
             devProfile?.let { "-Dnuvio.desktop.profile=$it" },
             devLanguage?.let { "-Dnuvio.desktop.language=$it" },
-            devName?.let { "-Xdock:name=Nuvio · $it" },
+            devName?.takeIf { isMacHost }?.let { "-Xdock:name=Nuvio · $it" },
             devName?.let { "-Dapple.awt.application.name=Nuvio · $it" },
             devName?.let { "-Dnuvio.desktop.devName=$it" },
             devStart?.let { "-Dnuvio.desktop.start=$it" },

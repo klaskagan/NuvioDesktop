@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.ui.LocalScreenActive
@@ -1099,6 +1100,19 @@ private fun DesktopHeroContentBlock(
                     modifier = Modifier
                         .height(48.dp)
                         .nuvioFocusBorder(RoundedCornerShape(40.dp))
+                        // The arrow keys' first stop on Home (NUVIO-BUG-69): without a spatial
+                        // node here the engine had none above the rows, and Compose focus fell
+                        // on the carousel dots, unseen, with Down unable to leave them.
+                        .controllerFocusable(
+                            id = "home_hero_details_${item.id}",
+                            isDefaultFocus = true,
+                            // Each slide has its own button: a focused one hands focus to the next
+                            // slide's instead of the nearest card (NUVIO-BUG-69).
+                            successorKey = "home_hero_details",
+                            cornerRadius = 40.dp,
+                            selectLabel = "Open",
+                            onSelect = { onItemClick(item) },
+                        )
                         .clickable { onItemClick(item) },
                     color = colorScheme.onBackground,
                     contentColor = colorScheme.background,

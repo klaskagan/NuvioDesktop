@@ -210,7 +210,10 @@ fun ProfileSelectionScreen(
                 Spacer(modifier = Modifier.height(if (isTabletLayout) 28.dp else 48.dp))
 
                 val profiles = profileState.profiles
-                val items = profiles.size + if (isEditMode && profiles.size < MAX_PROFILES) 1 else 0
+                // With no profiles yet (a fresh Continue without account) the Add tile shows right
+                // away; otherwise it appears in Manage mode (NUVIO-BUG-78).
+                val showAddCard = (isEditMode || profiles.isEmpty()) && profiles.size < MAX_PROFILES
+                val items = profiles.size + if (showAddCard) 1 else 0
 
                 if (isTabletLayout) {
                     Box(

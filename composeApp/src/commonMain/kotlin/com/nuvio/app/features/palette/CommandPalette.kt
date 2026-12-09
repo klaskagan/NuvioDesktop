@@ -837,7 +837,7 @@ private fun PaletteFooter(
         // Only while a title or person is highlighted, and it reads Copied for a moment after ⌘C.
         AnimatedVisibility(showCopyHint, enter = fadeIn(tween(140)), exit = fadeOut(tween(140))) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { KeyCap("⌘"); KeyCap("C") }
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { KeyCap(com.nuvio.app.shortcutModifierKeyCap); KeyCap("C") }
                 val hint = when {
                     copied -> Res.string.palette_hint_copied
                     copyName -> Res.string.palette_hint_copy_name
@@ -857,12 +857,12 @@ private fun PaletteFooter(
         // Only while a setting the palette can change is highlighted (owner, 6 Dec 2026).
         AnimatedVisibility(showChangeHint, enter = fadeIn(tween(140)), exit = fadeOut(tween(140))) {
             Box(Modifier.testTag("command_palette_change_hint")) {
-                FooterHint(listOf("⌘", "↵"), stringResource(Res.string.palette_hint_change))
+                FooterHint(listOf(com.nuvio.app.shortcutModifierKeyCap, "↵"), stringResource(Res.string.palette_hint_change))
             }
         }
         if (canSearchEverything) FooterHint(listOf("⇥"), stringResource(Res.string.palette_hint_search_everything))
         Spacer(Modifier.weight(1f))
-        FooterHint(listOf("⌘", "K"), stringResource(Res.string.palette_hint_anywhere))
+        FooterHint(listOf(com.nuvio.app.shortcutModifierKeyCap, "K"), stringResource(Res.string.palette_hint_anywhere))
     }
 }
 
@@ -917,7 +917,7 @@ private fun paletteTrailing(item: PaletteItem, selected: Boolean, resumeText: St
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { KeyCap("⌘"); KeyCap("↵") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { KeyCap(com.nuvio.app.shortcutModifierKeyCap); KeyCap("↵") }
                     Text(item.resumeLabel, style = redesignText(12.5.sp, FontWeight.SemiBold, RedesignColors.textPrimary), maxLines = 1)
                 }
             }

@@ -169,7 +169,7 @@ internal fun DesktopAdvancedSettingsPage(eyebrow: String, topInset: Dp, scrollTo
     DesktopSettingsPageLayout(
         eyebrow = eyebrow,
         title = sAdvanced,
-        description = stringResource(Res.string.settings_dest_advanced_description),
+        description = stringResource(advancedDestinationDescriptionRes()),
         sections = sections,
         topInset = topInset,
         scrollToTopRequests = scrollToTopRequests,

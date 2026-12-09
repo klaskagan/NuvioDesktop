@@ -484,6 +484,10 @@
     <string name="compose_search_empty_failed_title">Поиск не удался</string>
     <string name="compose_search_empty_no_active_addons_message">Включите или добавьте дополнение перед поиском.</string>
     <string name="compose_search_empty_no_active_addons_title">Нет активных дополнений</string>
+    <string name="search_hidden_unplayable_title">Нет доступных для просмотра результатов по запросу «%1$s»</string>
+    <string name="search_hidden_unplayable_message">Совпадения найдены, но ни один из ваших источников не может их воспроизвести, поэтому они скрыты.</string>
+    <string name="search_show_unplayable">Показать недоступные результаты</string>
+    <string name="search_sources_not_responding">Источники не ответили вовремя. Проверьте подключение и повторите попытку.</string>
     <string name="compose_search_empty_no_results_message">Установленные каталоги с возможностью поиска не дали ни одного совпадения по этому запросу.</string>
     <string name="compose_search_empty_no_results_title">Результаты не найдены</string>
     <string name="compose_search_empty_no_search_catalogs_message">Ваши включенные дополнения не поддерживают поиск по каталогу.</string>
@@ -701,7 +705,7 @@
     <string name="settings_homescreen_section_collections">КОЛЛЕКЦИИ</string>
     <string name="settings_homescreen_section_hero">МАКЕТ ГЛАВНОЙ</string>
     <string name="settings_homescreen_section_hero_sources">КАТАЛОГИ ВИТРИНЫ</string>
-    <string name="settings_homescreen_selected_count">%1$d из %2$d выбран</string>
+    <string name="settings_homescreen_selected_count">Выбрано %1$d из %2$d</string>
     <string name="settings_homescreen_show_hero">Показывать витрину</string>
     <string name="settings_homescreen_show_hero_description">Показывать карусель витрины вверху главной.</string>
     <string name="layout_hide_unreleased">Скрыть невыпущенный контент</string>
@@ -1314,7 +1318,7 @@
     <string name="source_mal">MyAnimeList</string>
     <string name="subtitle_language_unknown">Неизвестно</string>
     <string name="theme_amber">Янтарь</string>
-    <string name="theme_crimson">малиновый</string>
+    <string name="theme_crimson">Малиновый</string>
     <string name="theme_emerald">Изумрудный</string>
     <string name="theme_ocean">Океан</string>
     <string name="theme_rose">Роза</string>
@@ -1510,7 +1514,7 @@
     <string name="profile_choose_avatar_below">Выберите аватар ниже.</string>
     <string name="profile_create_profile">Создать профиль</string>
     <string name="profile_custom_avatar_selected">Выбран собственный аватар URL.</string>
-    <string name="profile_custom_avatar_url">Пользовательский аватар URL</string>
+    <string name="profile_custom_avatar_url">Ссылка на свой аватар</string>
     <string name="profile_custom_avatar_url_description">Вставьте ссылку на изображение или оставьте это поле пустым, чтобы использовать встроенный каталог аватаров.</string>
     <string name="profile_custom_avatar_url_placeholder">https://example.com/avatar.png</string>
     <string name="profile_delete_confirm_message">Все данные для «%1$s» будут безвозвратно удалены.</string>
@@ -1791,6 +1795,7 @@
     <string name="downloads_error_write_partial_failed">Не удалось записать файл частичной загрузки.</string>
     <string name="home_catalog_default_title">%1$s - %2$s</string>
     <string name="library_empty_message">Сохраненные заголовки появятся здесь после того, как вы нажмете «Сохранить» на экране сведений.</string>
+    <string name="library_empty_message_desktop">Сохранённые тайтлы появятся здесь, когда вы нажмёте «+ Библиотека» на странице тайтла.</string>
     <string name="library_empty_title">Ваша библиотека пуста</string>
     <string name="library_filter_all_types">Все типы</string>
     <string name="library_filter_list">Выбрать список</string>
@@ -1818,9 +1823,12 @@
     <string name="library_simkl_title">Simkl Список наблюдения</string>
     <string name="cloud_library_connect_action">Подключить аккаунт</string>
     <string name="cloud_library_connect_message">Подключите учетную запись в настройках подключенных служб, чтобы просматривать воспроизводимые файлы из вашей облачной библиотеки.</string>
+    <string name="cloud_library_connect_message_desktop">Подключите аккаунт в разделе Настройки › Debrid, чтобы просматривать воспроизводимые файлы из облачной библиотеки.</string>
     <string name="cloud_library_connect_title">Облачный аккаунт не подключен</string>
     <string name="cloud_library_disabled_action">Открытые подключенные службы</string>
+    <string name="cloud_library_disabled_action_desktop">Открыть настройки Debrid</string>
     <string name="cloud_library_disabled_message">Включите облачную библиотеку в настройках подключенных служб, чтобы просматривать файлы из подключенных учетных записей.</string>
+    <string name="cloud_library_disabled_message_desktop">Включите облачную библиотеку в разделе Настройки › Debrid, чтобы просматривать файлы подключённых аккаунтов.</string>
     <string name="cloud_library_disabled_title">Облачная библиотека отключена</string>
     <string name="cloud_library_empty_message">В подключенных облачных учетных записях не обнаружено воспроизводимых файлов.</string>
     <string name="cloud_library_empty_title">Здесь пока ничего</string>

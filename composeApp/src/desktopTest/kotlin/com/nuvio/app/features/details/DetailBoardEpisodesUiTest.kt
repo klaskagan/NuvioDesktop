@@ -4,6 +4,7 @@ import androidx.compose.ui.test.*
 import com.nuvio.app.AppEnvironment
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
+import com.nuvio.app.features.streams.StreamsEmptyStateReason
 import com.nuvio.app.features.streams.StreamsRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import kotlin.test.assertEquals
@@ -94,9 +95,30 @@ class DetailBoardEpisodesUiTest {
                 onNodeWithTag("stream_quick_pick").assertExists()
                 onNodeWithText("S1 E2 · Second episode", substring = true, useUnmergedTree = true).assertExists()
                 assertTrue(played.isEmpty())
-                onNodeWithTag("stream_quick_pick_all").performClick()
+                val episode2 = StreamsRepository.requestToken("series", "board-episodes-fixture:1:2", 1, 2, manualSelection = true)
+                waitUntil(timeoutMillis = 5_000) {
+                    StreamsRepository.uiState.value.let { state ->
+                        state.requestToken == episode2 && !state.isAnyLoading && state.groups.none { it.isLoading }
+                    }
+                }
                 waitForIdle()
-                assertEquals(listOf("board-episodes-fixture:1:2"), chosen)
+                if (StreamsRepository.uiState.value.emptyStateReason in setOf(
+                        StreamsEmptyStateReason.NoAddonsInstalled,
+                        StreamsEmptyStateReason.NoCompatibleAddons,
+                    )
+                ) {
+                    // No addon can serve streams: the panel says so and offers no dead-end "All sources" (NUVIO-BUG-68).
+                    onNodeWithTag("stream_quick_pick_no_addon").assertExists()
+                    onNodeWithText("No stream addon available", substring = true, useUnmergedTree = true).assertExists()
+                    onNodeWithTag("stream_quick_pick_all").assertDoesNotExist()
+                    onNodeWithTag("stream_quick_pick_close").performClick()
+                    waitForIdle()
+                    assertTrue(chosen.isEmpty())
+                } else {
+                    onNodeWithTag("stream_quick_pick_all").performClick()
+                    waitForIdle()
+                    assertEquals(listOf("board-episodes-fixture:1:2"), chosen)
+                }
                 // The panel fades out holding episode 2's request. It once re-fetched the primary
                 // episode (S1 E1) into the shared results, so "All sources" listed E1's files.
                 mainClock.advanceTimeBy(1_000)

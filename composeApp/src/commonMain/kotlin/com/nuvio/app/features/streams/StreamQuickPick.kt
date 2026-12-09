@@ -55,6 +55,9 @@ import nuvio.composeapp.generated.resources.streams_quick_all
 import nuvio.composeapp.generated.resources.streams_quick_all_count
 import nuvio.composeapp.generated.resources.streams_quick_found
 import nuvio.composeapp.generated.resources.streams_quick_none
+import nuvio.composeapp.generated.resources.streams_empty_no_addons_message
+import nuvio.composeapp.generated.resources.streams_empty_no_stream_addon_message
+import nuvio.composeapp.generated.resources.streams_empty_no_stream_addon_title
 import nuvio.composeapp.generated.resources.streams_quick_title
 import nuvio.composeapp.generated.resources.streams_sheet_best_match
 import nuvio.composeapp.generated.resources.streams_sheet_faster_start
@@ -116,6 +119,9 @@ internal fun StreamQuickPickPanel(
         streamQuickPicks(rows, preferredLanguages, learnedPick) { it.isSelectableForPlayback(debridEnabled) }
     }
     val loading = current.requestToken == null || current.isAnyLoading || current.groups.any { it.isLoading }
+    // No addon can serve streams for this title: the full list would be empty too, so say why
+    // instead of offering "All sources" (NUVIO-BUG-68).
+    val noStreamAddon = !loading && rows.isEmpty() && current.emptyStateReason in NoStreamAddonReasons
     val shape = RoundedCornerShape(22.dp)
 
     Column(
@@ -136,6 +142,7 @@ internal fun StreamQuickPickPanel(
                         when {
                             rows.isNotEmpty() -> stringResource(Res.string.streams_quick_found, rows.size)
                             loading -> stringResource(Res.string.streams_sheet_searching)
+                            noStreamAddon -> stringResource(Res.string.streams_empty_no_stream_addon_title)
                             else -> stringResource(Res.string.streams_quick_none)
                         },
                     ).joinToString(" · "),
@@ -152,6 +159,18 @@ internal fun StreamQuickPickPanel(
             )
         }
         Spacer(Modifier.height(14.dp))
+        if (noStreamAddon) {
+            Text(
+                stringResource(
+                    if (current.emptyStateReason == StreamsEmptyStateReason.NoAddonsInstalled) Res.string.streams_empty_no_addons_message
+                    else Res.string.streams_empty_no_stream_addon_message,
+                ),
+                style = redesignText(14.sp, color = RedesignColors.textSecondary, lineHeight = 20.sp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(RedesignColors.fill)
+                    .padding(horizontal = 16.dp, vertical = 14.dp).testTag("stream_quick_pick_no_addon"),
+            )
+            return@Column
+        }
         Row(Modifier.fillMaxWidth().height(QuickPickCardHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val cards = listOf(
                 Res.string.streams_sheet_best_match to picks.best,
@@ -180,6 +199,8 @@ internal fun StreamQuickPickPanel(
         }
     }
 }
+
+private val NoStreamAddonReasons = setOf(StreamsEmptyStateReason.NoAddonsInstalled, StreamsEmptyStateReason.NoCompatibleAddons)
 
 @Composable
 private fun QuickPickCard(label: String, row: StreamRowInfo, preferredLanguages: List<String>, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {

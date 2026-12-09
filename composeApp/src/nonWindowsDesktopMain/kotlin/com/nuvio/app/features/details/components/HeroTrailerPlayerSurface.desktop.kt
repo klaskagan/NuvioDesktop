@@ -223,11 +223,13 @@ private fun rememberDesktopTrailerSession(
         // Whole seconds are all the expanded tile's times show, so the clock moves once a second.
         LaunchedEffect(player, clock) {
             clock.reset()
-            snapshotFlow { (player.currentTime * 1_000).toLong() / 1_000 * 1_000 to (player.duration * 1_000).toLong() }
-                .collect { (position, duration) ->
-                    clock.positionMs = position.coerceAtLeast(0L)
-                    clock.durationMs = duration.coerceAtLeast(0L)
-                }
+            // Polled: the Linux player's currentTime and duration are plain getters, not Compose
+            // state, so a snapshotFlow never saw them move and the time stayed 0:00 (NUVIO-BUG-67).
+            while (true) {
+                clock.positionMs = ((player.currentTime * 1_000).toLong() / 1_000 * 1_000).coerceAtLeast(0L)
+                clock.durationMs = (player.duration * 1_000).toLong().coerceAtLeast(0L)
+                kotlinx.coroutines.delay(250)
+            }
         }
         DisposableEffect(player, clock) {
             // compose-media-player seeks on a 0..1000 scale of the clip's length.

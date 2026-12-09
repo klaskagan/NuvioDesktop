@@ -13,6 +13,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.network_empty_response_body
 import nuvio.composeapp.generated.resources.network_request_failed_http
 import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -168,7 +169,17 @@ private suspend fun executeTextRequest(
     }
 }
 
-private fun buildDesktopRequest(
+/**
+ * Signed-in calls (an Authorization or Cookie header) skip the shared HTTP cache: entries are keyed
+ * by URL alone, so a cached answer for one account could be served after switching accounts or
+ * profiles (NUVIO-BUG-114). Addon catalogs and metas, which carry no credentials, stay cached.
+ */
+internal fun desktopRequestCarriesCredentials(headers: Map<String, String>): Boolean =
+    headers.any { (key, value) ->
+        value.isNotBlank() && (key.equals("Authorization", ignoreCase = true) || key.equals("Cookie", ignoreCase = true))
+    }
+
+internal fun buildDesktopRequest(
     method: String,
     url: String,
     headers: Map<String, String>,
@@ -183,6 +194,7 @@ private fun buildDesktopRequest(
             builder.header(key, value)
         }
     }
+    if (desktopRequestCarriesCredentials(sanitizedHeaders)) builder.cacheControl(CacheControl.Builder().noStore().build())
 
     return if (requestAllowsBody(normalizedMethod)) {
         val contentType = sanitizedHeaders.getHeaderIgnoreCase("Content-Type")

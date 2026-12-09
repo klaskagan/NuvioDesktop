@@ -144,6 +144,8 @@
     <string name="settings_dest_paired_tvs_description">Continue on Android TV or LG webOS.</string>
     <string name="settings_dest_advanced">Advanced</string>
     <string name="settings_dest_advanced_description">Diagnostics, graphics and caches.</string>
+    <string name="settings_dest_advanced_description_no_graphics">Diagnostics and caches.</string>
+    <string name="settings_dest_advanced_description_cache_only">Continue Watching cache.</string>
     <string name="settings_dest_about">About</string>
     <string name="settings_dest_about_description">Version, updates and credits.</string>
 
@@ -488,8 +490,8 @@
     <string name="settings_integrations_go3_reset_message">This clears this player’s saved Go3 login. You will need to sign in again.</string>
     <string name="settings_integrations_lineups_key">PitchAPI key</string>
     <string name="settings_integrations_lineups_validating">Checking the key…</string>
-    <string name="settings_integrations_lineups_saved">Validated and saved, stored on this Mac only</string>
-    <string name="settings_integrations_lineups_none">Free key from pitchapi.dev, stored on this Mac only</string>
+    <string name="settings_integrations_lineups_saved">Validated and saved, stored on this computer only</string>
+    <string name="settings_integrations_lineups_none">Free key from pitchapi.dev, stored on this computer only</string>
     <string name="settings_integrations_lineups_remove">Remove key</string>
     <string name="settings_tmdb_enrichment_row">TMDB enrichment</string>
     <string name="settings_tmdb_enrichment_row_description">Use TMDB to fill in and improve your addons’ metadata</string>

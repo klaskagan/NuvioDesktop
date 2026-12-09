@@ -102,3 +102,33 @@ fun sleepTimerEpisodeEndMs(
  */
 fun shouldAskStillWatching(episodesWithoutInput: Int, askAfterEpisodes: Int): Boolean =
     askAfterEpisodes > 0 && episodesWithoutInput >= askAfterEpisodes
+
+/** [episodesWithoutInput] after [episode] reaches its end: one more, unless it was the last one counted. */
+fun countEpisodeWithoutInput(episodesWithoutInput: Int, lastCounted: String?, episode: String): Int =
+    if (episode == lastCounted) episodesWithoutInput else episodesWithoutInput + 1
+
+/**
+ * Tells when a fired sleep timer's pause was undone by other means (NUVIO-BUG-110). The pause
+ * takes a moment to reach the engine, and a timer that fires during a seek sees the seek's own
+ * buffering and restart, which the engine may play through. So a resume counts only after the
+ * engine settled into the pause (paused and not loading). Until then, playing means the pause was
+ * missed and is applied again.
+ */
+internal class FiredSleepTimerResumeWatcher {
+    enum class Step { Wait, PauseAgain, Resumed }
+
+    private var settledPause = false
+
+    /** After a moment the pause counts as settled even if the engine still reports loading. */
+    fun settle() {
+        settledPause = true
+    }
+
+    fun next(isPlaying: Boolean, isLoading: Boolean): Step {
+        if (!settledPause) {
+            if (!isPlaying && !isLoading) settledPause = true
+            return if (isPlaying) Step.PauseAgain else Step.Wait
+        }
+        return if (isPlaying) Step.Resumed else Step.Wait
+    }
+}

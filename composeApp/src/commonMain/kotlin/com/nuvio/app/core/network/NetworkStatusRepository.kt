@@ -51,9 +51,16 @@ fun NetworkCondition.titleForEmptyState(): String =
 fun NetworkCondition.messageForEmptyState(): String =
     when (this) {
         NetworkCondition.ServersUnreachable -> stringResource(Res.string.details_servers_unreachable)
-        NetworkCondition.NoInternet -> stringResource(Res.string.details_check_connection)
+        NetworkCondition.NoInternet -> stringResource(noInternetHint)
         else -> stringResource(Res.string.network_please_check_connection)
     }
+
+/**
+ * What to check with no internet: phones name Wi-Fi or mobile data, desktop just the connection
+ * (NUVIO-BUG-104: Search's offline card told desktop users to check their mobile network).
+ */
+val noInternetHint: org.jetbrains.compose.resources.StringResource
+    get() = if (com.nuvio.app.isDesktop) Res.string.network_please_check_connection else Res.string.details_check_connection
 
 object NetworkStatusRepository {
     private const val REQUEST_TIMEOUT_MS = 4_500L
