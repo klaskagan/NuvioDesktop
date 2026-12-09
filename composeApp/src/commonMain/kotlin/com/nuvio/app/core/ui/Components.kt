@@ -229,11 +229,9 @@ fun NuvioScreenHeader(
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FullscreenActionButton(
-                    buttonSize = 48.dp,
-                    iconSize = 24.dp,
-                    contentColor = tokens.colors.textPrimary,
-                )
+                // No window fullscreen button here: redesigned pages have none, and it read as a stray
+                // icon on Add profile and Collections (NUVIO-BUG-108). The ⌘K Fullscreen action and
+                // the window's own button still toggle it.
                 actions()
             }
         }
