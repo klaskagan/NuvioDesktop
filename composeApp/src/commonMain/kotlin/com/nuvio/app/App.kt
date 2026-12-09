@@ -122,7 +122,28 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
             desktopUiScale = desktopUiScaleForWindow(maxWidth.value, maxHeight.value),
         ) {
             PlatformKeyboardNavigationHost()
-            ProvideControllerLabels(content)
+            ProvideLanguageAwareResources { ProvideControllerLabels(content) }
         }
     }
 }
+
+/**
+ * Compose resources read the locale only when a string recomposes, so after a language change any
+ * screen that didn't happen to recompose (the Settings rail, the update banner) kept the old
+ * language until it was rebuilt (NUVIO-BUG-96). The resource environment also reads LocalDensity,
+ * so a fresh, equal-valued density per language recomposes every string at once without
+ * resetting navigation or other remembered state.
+ */
+@Composable
+private fun ProvideLanguageAwareResources(content: @Composable () -> Unit) {
+    val language by ThemeSettingsRepository.selectedAppLanguage.collectAsStateWithLifecycle()
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    val density = remember(language, base) { LanguageDensity(base) }
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides density,
+        content = content,
+    )
+}
+
+/** The same density under a new identity, so providing it invalidates its readers. */
+private class LanguageDensity(base: androidx.compose.ui.unit.Density) : androidx.compose.ui.unit.Density by base
