@@ -1823,9 +1823,12 @@
     <string name="library_simkl_title">Simkl Список наблюдения</string>
     <string name="cloud_library_connect_action">Подключить аккаунт</string>
     <string name="cloud_library_connect_message">Подключите учетную запись в настройках подключенных служб, чтобы просматривать воспроизводимые файлы из вашей облачной библиотеки.</string>
+    <string name="cloud_library_connect_message_desktop">Подключите аккаунт в разделе Настройки › Debrid, чтобы просматривать воспроизводимые файлы из облачной библиотеки.</string>
     <string name="cloud_library_connect_title">Облачный аккаунт не подключен</string>
     <string name="cloud_library_disabled_action">Открытые подключенные службы</string>
+    <string name="cloud_library_disabled_action_desktop">Открыть настройки Debrid</string>
     <string name="cloud_library_disabled_message">Включите облачную библиотеку в настройках подключенных служб, чтобы просматривать файлы из подключенных учетных записей.</string>
+    <string name="cloud_library_disabled_message_desktop">Включите облачную библиотеку в разделе Настройки › Debrid, чтобы просматривать файлы подключённых аккаунтов.</string>
     <string name="cloud_library_disabled_title">Облачная библиотека отключена</string>
     <string name="cloud_library_empty_message">В подключенных облачных учетных записях не обнаружено воспроизводимых файлов.</string>
     <string name="cloud_library_empty_title">Здесь пока ничего</string>

@@ -225,11 +225,12 @@ internal fun LazyListScope.libraryCloudItems(
 ) {
     when (view.state) {
         LibraryCloudView.Kind.Loading -> libraryCloudPlaceholders()
+        // Desktop Settings names the page Debrid, not Connected Services (NUVIO-BUG-101).
         LibraryCloudView.Kind.Disabled -> item(key = "cloud-disabled") {
             RedesignMessageTile(tag = "library-message", 
                 title = stringResource(Res.string.cloud_library_disabled_title),
-                message = stringResource(Res.string.cloud_library_disabled_message),
-                actionLabel = stringResource(Res.string.cloud_library_disabled_action),
+                message = stringResource(Res.string.cloud_library_disabled_message_desktop),
+                actionLabel = stringResource(Res.string.cloud_library_disabled_action_desktop),
                 onAction = actions.onConnectCloudClick,
                 icon = Icons.Rounded.CloudOff,
                 modifier = libraryDesktopItemModifier(),
@@ -238,7 +239,7 @@ internal fun LazyListScope.libraryCloudItems(
         LibraryCloudView.Kind.NotConnected -> item(key = "cloud-connect") {
             RedesignMessageTile(tag = "library-message", 
                 title = stringResource(Res.string.cloud_library_connect_title),
-                message = stringResource(Res.string.cloud_library_connect_message),
+                message = stringResource(Res.string.cloud_library_connect_message_desktop),
                 actionLabel = stringResource(Res.string.cloud_library_connect_action),
                 onAction = actions.onConnectCloudClick,
                 icon = Icons.Rounded.CloudOff,
