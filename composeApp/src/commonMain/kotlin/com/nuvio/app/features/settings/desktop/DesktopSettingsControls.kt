@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.State
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -131,6 +135,26 @@ internal val SettingsGroupFill = Color(0xFF18191D).copy(alpha = 0.62f)
 internal val SettingsGroupLine = Color.White.copy(alpha = 0.08f)
 
 /** One focus ring everywhere: 2 dp white at 70%, 3 dp outside the control's shape. */
+/**
+ * Focus that should show a ring: keyboard focus only. A mouse click also focuses a clickable, and
+ * the ring then stayed on the clicked item (NUVIO-BUG-87). After a press the ring stays hidden
+ * until the item loses focus, so Tab and the arrow keys still show it.
+ */
+@Composable
+internal fun MutableInteractionSource.collectIsKeyboardFocusedAsState(): State<Boolean> {
+    val focused = collectIsFocusedAsState()
+    val pressedSinceFocus = remember { mutableStateOf(false) }
+    LaunchedEffect(this) {
+        interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> pressedSinceFocus.value = true
+                is FocusInteraction.Unfocus -> pressedSinceFocus.value = false
+            }
+        }
+    }
+    return remember { derivedStateOf { focused.value && !pressedSinceFocus.value } }
+}
+
 internal fun Modifier.settingsFocusRing(focused: Boolean, corner: Dp = 12.dp): Modifier = drawBehind {
     if (!focused) return@drawBehind
     val gap = 3.dp.toPx()

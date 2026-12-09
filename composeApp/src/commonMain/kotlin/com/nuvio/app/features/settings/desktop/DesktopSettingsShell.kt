@@ -389,7 +389,7 @@ private fun RailEntry(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val fill by animateColorAsState(
         when {
             selected -> RailSelectedFill
