@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.foundation.layout.widthIn
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -279,8 +280,10 @@ private fun ThemeSwatchRow(
                 },
                 tween(160), label = "theme_ring",
             )
+            // At least the swatch's usual width, wider when a translated name needs it, so
+            // "Smaragdinė" or "Фиолетовый" isn't cut short; the flow row wraps (NUVIO-BUG-98).
             Column(
-                Modifier.width(62.dp)
+                Modifier.widthIn(min = 62.dp)
                     .settingsFocusRing(focused, 12.dp)
                     .hoverable(interaction)
                     .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton) { onSelect(choice.theme) }
@@ -317,7 +320,7 @@ private fun ThemeSwatchRow(
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp).fillMaxWidth(),
+                    modifier = Modifier.padding(top = 6.dp).padding(horizontal = 4.dp),
                 )
             }
         }
