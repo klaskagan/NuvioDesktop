@@ -1313,6 +1313,15 @@ object WatchedRepository {
         if (changed) persist()
     }
 
+    /**
+     * Nuvio Sync needs a signed-in account. A guest (Continue without account, or an anonymous
+     * session) keeps watched state locally, as refresh already does, instead of sending a request
+     * per change that fails with "valid session required" (NUVIO-BUG-100). Unsent marks stay
+     * unacknowledged.
+     */
+    private fun hasNuvioSyncSession(): Boolean =
+        AuthRepository.state.value.let { it is AuthState.Authenticated && !it.isAnonymous }
+
     private suspend fun pushToTargetsForSource(
         profileId: Int,
         items: Collection<WatchedItem>,
@@ -1324,7 +1333,7 @@ object WatchedRepository {
         if (items.isEmpty()) return WatchedPushOutcome(nuvioSyncSucceeded = true)
         var nuvioSyncSucceeded = false
         val succeededTrackerProviderIds = linkedSetOf<TrackingProviderId>()
-        if (source.providerId == null) {
+        if (source.providerId == null && hasNuvioSyncSession()) {
             try {
                 syncAdapter.push(profileId = profileId, items = items)
                 nuvioSyncSucceeded = true
@@ -1361,7 +1370,7 @@ object WatchedRepository {
         val (serverItems, items) = items.partition(ServerWatched::isServerItem)
         ServerWatched.apply(serverItems, played = false)
         if (items.isEmpty()) return
-        if (source.providerId == null) {
+        if (source.providerId == null && hasNuvioSyncSession()) {
             try {
                 syncAdapter.delete(profileId = profileId, items = items)
             } catch (error: CancellationException) {
