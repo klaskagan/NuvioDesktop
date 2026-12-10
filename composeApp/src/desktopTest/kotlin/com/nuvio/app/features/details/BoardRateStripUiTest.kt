@@ -157,11 +157,12 @@ class BoardRateStripUiTest {
             }
         }
         waitForIdle()
-        onNodeWithTag("detail_board_rate_remove").assertIsDisplayed()
+        onNodeWithTag("detail_board_rate_cancel").assertIsDisplayed()
+        onNodeWithTag("detail_board_rate_clear").assertIsDisplayed()
         onNodeWithTag("detail_board_rate_save").assertIsDisplayed()
         val column = onRoot().fetchSemanticsNode().boundsInWindow
         // ✕ ends the strip ("Rate B · states": stars, number, ♥, ✓, ✕); both are 30dp discs.
-        listOf("detail_board_rate_save", "detail_board_rate_remove").forEach { tag ->
+        listOf("detail_board_rate_save", "detail_board_rate_cancel").forEach { tag ->
             val bounds = onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
             kotlin.test.assertTrue(bounds.width >= 29f, "$tag is clipped: $bounds in $column")
         }
