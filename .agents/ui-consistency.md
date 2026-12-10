@@ -526,6 +526,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 
 ## Gesture ownership
 
+- A control that opens or reflows under a still pointer (a hover-opened strip, a row whose
+  buttons fold to icons) must not treat that pointer as aimed at what slid under it. Ignore the
+  mouse until it moves a few dp in window terms; a touch counts at once. Details Rate previewed
+  and then picked the star that slid under the click meant for Rate (NUVIO-BUG-116,
+  `BoardRateControl`, regression `DetailsRateUiTest`). A close control (✕) only closes: removing
+  saved data is its own labelled control (Rate's Clear).
 - A swipe preview follows the user's contact. Commit only when the contact ends
   and meets the accepted threshold; cancellation restores the original page.
   Do not let momentum commit a second page from the same gesture.
