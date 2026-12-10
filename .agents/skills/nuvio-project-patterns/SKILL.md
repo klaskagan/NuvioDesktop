@@ -1051,6 +1051,11 @@ window open for user review before handoff. Tests, screenshots and probe windows
 do not substitute for this launch. Skip only on explicit user opt-out or a concrete
 blocker reported in the handoff.
 
+**Common-only API check on Linux.** `scripts/gradle-locked.sh :composeApp:compileCommonMainKotlinMetadata`
+runs on Linux and catches commonMain calls that only the JVM/native typealiases accept, such as
+`CancellationException()` (common needs a message: `CancellationException("Stale …")`,
+NUVIO-BUG-62). The iOS metadata and native tasks are SKIPPED on Linux, so iOS still needs the Mac.
+
 **Screenshot tests (Roborazzi) are Linux-only.** Tests in `com.nuvio.app.screenshot`
 (`composeApp/src/desktopTest`) capture a composable with `captureRoboImage` and compare it, pixel
 for pixel, with a reference PNG in `composeApp/src/desktopTest/screenshots`. macOS font

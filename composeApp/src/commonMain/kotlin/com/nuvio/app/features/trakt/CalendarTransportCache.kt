@@ -34,12 +34,12 @@ internal class CalendarTransportCache(
             val end = calendarDatePlusDays(start, days)
             val results = mutableListOf<CalendarBatch>()
             while (cursor < end) {
-                if (account() != owner || synchronized(lock) { generation != version }) throw CancellationException()
+                if (account() != owner || synchronized(lock) { generation != version }) throw CancellationException("Stale calendar fetch")
                 val key = Key(owner, shows, cursor)
                 val cached = synchronized(lock) { batches[key]?.takeIf { now() - it.time < 600_000 } }
                 val batch = cached?.batch ?: fetch(shows, cursor, 7).also { result ->
                     synchronized(lock) {
-                        if (account() != owner || generation != version) throw CancellationException()
+                        if (account() != owner || generation != version) throw CancellationException("Stale calendar fetch")
                         batches[key] = Cached(result, now())
                         while (batches.size > 120) batches.remove(batches.keys.first())
                     }

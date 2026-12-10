@@ -112,7 +112,7 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
                 check(preparedChoice.url.isNotBlank())
                 qualityStatus = getString(Res.string.player_quality_loading_background, if (height == 2160) "4K" else "${height}p")
                 staged = playerController?.prepareBufferedQuality(preparedChoice, checkpoint.playback)
-                if (generation != qualityGeneration || activeVideoId != checkpoint.videoId || qualityDisposed) throw CancellationException()
+                if (generation != qualityGeneration || activeVideoId != checkpoint.videoId || qualityDisposed) throw CancellationException("Stale quality switch")
                 flushWatchProgress(if (staged == null) com.nuvio.app.features.tracking.TrackingScrobbleAction.PAUSE else com.nuvio.app.features.tracking.TrackingScrobbleAction.START)
                 qualityReplacing = true
                 val restored = staged?.promote() ?: checkpoint.playback
@@ -142,7 +142,7 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
                     }
                     initialSeekApplied = true
                 }
-                if (generation != qualityGeneration || activeVideoId != checkpoint.videoId) throw CancellationException()
+                if (generation != qualityGeneration || activeVideoId != checkpoint.videoId) throw CancellationException("Stale quality switch")
             }
             override suspend fun rollback(checkpoint: RuntimeQualityCheckpoint) {
                 // Navigation or explicit source selection owns any newer source.
@@ -218,7 +218,7 @@ private suspend fun PlayerScreenRuntime.awaitQualitySource(url: String, checkpoi
     // Allow Compose to dispose/recreate the old source before observing readiness.
     delay(100)
     while (true) {
-        if (activeSourceUrl != url) throw CancellationException()
+        if (activeSourceUrl != url) throw CancellationException("Source changed")
         if (qualityLoadError != null) error("Native load failed")
         val controller = playerController
         if (playerControllerSourceUrl == url && controller != null && !playbackSnapshot.isLoading) {

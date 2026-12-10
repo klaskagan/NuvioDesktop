@@ -119,7 +119,7 @@ object TraktCalendarRepository {
         fetch = { shows, start, days ->
             val owner = TraktAuthRepository.uiState.value.calendarAccountKey
             val headers = TraktAuthRepository.authorizedHeaders() ?: throw CalendarAuthenticationException()
-            if (owner != TraktAuthRepository.uiState.value.calendarAccountKey) throw CancellationException()
+            if (owner != TraktAuthRepository.uiState.value.calendarAccountKey) throw CancellationException("Calendar account changed")
             val response = httpRequestRaw("GET",
                 "https://api.trakt.tv/calendars/my/${if (shows) "shows" else "movies"}/$start/$days?extended=full,images",
                 mapOf("Accept" to "application/json") + headers, "")
