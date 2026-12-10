@@ -407,7 +407,7 @@ internal fun CalendarAgendaDatePicker(
                         ) { month ->
                             val date = "$month-01"
                             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(CalendarPlatform.dateLabel(date, "MMMM"), style = redesignText(20.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking))
+                                Text(CalendarPlatform.monthNameLabel(date), style = redesignText(20.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking))
                                 Text(CalendarPlatform.dateLabel(date, "yyyy"), style = redesignText(20.sp, color = RedesignColors.textMuted, letterSpacing = RedesignTightTracking))
                             }
                         }
@@ -486,7 +486,7 @@ internal fun calendarToday() = EpisodeReleaseDatePlatform.localIsoDateAtEpochMs(
             modifier = Modifier.widthIn(min = 40.dp))
         Column {
             Text(CalendarPlatform.dateLabel(date, "EEEE"), style = redesignText(16.sp, FontWeight.SemiBold))
-            Text(CalendarPlatform.dateLabel(date, "MMMM"), style = redesignText(12.sp, color = RedesignColors.textMuted))
+            Text(CalendarPlatform.monthNameLabel(date), style = redesignText(12.sp, color = RedesignColors.textMuted))
         }
         if (today) TodayPill(Modifier.testTag("calendar-today"))
         Spacer(Modifier.weight(1f))

@@ -11,7 +11,8 @@ internal actual object CalendarPlatform {
         return NSDateFormatter().apply { dateFormat = pattern }.stringFromDate(value)
     }
     actual fun shortMonthLabel(date: String): String = label(date, "MMM")
-    actual fun monthLabel(date: String): String = label(date, "LLLL yyyy")
+    actual fun monthLabel(date: String): String = label(date, "LLLL yyyy").headingCase()
+    actual fun monthNameLabel(date: String): String = label(date, "LLLL").headingCase()
     actual fun dayLabel(date: String): String = label(date, "EEEE, d MMMM yyyy")
     actual fun weekdayLabel(date: String): String = label(date, "EEE")
 }
