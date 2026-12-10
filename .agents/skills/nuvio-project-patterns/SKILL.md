@@ -887,6 +887,13 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   catalogs/metas honour their `Cache-Control: max-age`. Don't build an `OkHttpClient` per call
   (use `newBuilder()` once, lazily). A user-forced refresh sends `Cache-Control: no-cache`
   (`fetchAddonResponseText`). Measure with `HttpClientBenchmarkTest` (`NUVIO_HTTP_BENCH=1`).
+- Never wrap a blocking HTTP call in `withContext(Dispatchers.IO)` (`execute()`, a socket read).
+  On a network that accepts connections and never answers, each call held an IO thread for the
+  60 s timeouts and ignored cancellation, so a busy Home used up all 64 IO threads and everything
+  else on IO stalled; Search giving up on its sources didn't free them (NUVIO-BUG-74). Use
+  `Call.awaitResponse()` (OkHttp's own threads, cancelling the coroutine cancels the call) and keep
+  the client's timeouts at 15 s connect / 30 s read, like `ApiHttpClient`. `DesktopHungRequestTest`
+  runs 80 requests against a server that never answers.
 
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:

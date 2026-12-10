@@ -5,7 +5,10 @@ import com.nuvio.app.core.i18n.UserFacingException
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.network.DesktopIPv4FirstDns
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -13,6 +16,10 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.network_empty_response_body
 import nuvio.composeapp.generated.resources.network_request_failed_http
 import okhttp3.Cache
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Dispatcher
+import okhttp3.Response
 import okhttp3.CacheControl
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,8 +29,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import org.jetbrains.compose.resources.getString
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
 
 internal actual object AddonStorage {
     private val store = DesktopStorage.store("nuvio_addons")
@@ -57,15 +66,26 @@ private const val DesktopHttpCacheBytes = 50L * 1024L * 1024L
  */
 private const val DesktopHttpIdleConnections = 32
 
+/**
+ * A network that accepts connections and never answers (a stalled proxy or captive Wi-Fi) used to
+ * hold each request for 60 s (NUVIO-BUG-74). Same limits as the Ktor API client
+ * (`ApiHttpClient.desktop.kt`): a server silent this long is down for the user.
+ */
+private const val DesktopHttpConnectTimeoutSeconds = 15L
+private const val DesktopHttpReadTimeoutSeconds = 30L
+
 internal val desktopHttpClient = OkHttpClient.Builder()
     .dns(DesktopIPv4FirstDns())
     .connectionPool(ConnectionPool(DesktopHttpIdleConnections, 5, TimeUnit.MINUTES))
+    // Calls run on OkHttp's own threads (see awaitResponse), so these bound them instead of the
+    // number of Dispatchers.IO threads. OkHttp's default of 5 per host would queue a Home load.
+    .dispatcher(Dispatcher().apply { maxRequests = 128; maxRequestsPerHost = 32 })
     // Addons ask clients to keep catalogs and metas (Cache-Control max-age), as Android already
     // does. A forced refresh sends Cache-Control: no-cache (fetchAddonResponseText).
     .cache(Cache(DesktopStorage.cacheDir.resolve("addon_http").toFile(), DesktopHttpCacheBytes))
-    .connectTimeout(60, TimeUnit.SECONDS)
-    .readTimeout(60, TimeUnit.SECONDS)
-    .writeTimeout(60, TimeUnit.SECONDS)
+    .connectTimeout(DesktopHttpConnectTimeoutSeconds, TimeUnit.SECONDS)
+    .readTimeout(DesktopHttpReadTimeoutSeconds, TimeUnit.SECONDS)
+    .writeTimeout(DesktopHttpReadTimeoutSeconds, TimeUnit.SECONDS)
     .followRedirects(true)
     .followSslRedirects(true)
     .build()
@@ -76,6 +96,27 @@ private val desktopNoRedirectHttpClient: OkHttpClient by lazy {
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
+}
+
+/**
+ * Runs the call on OkHttp's dispatcher and suspends until the response headers arrive. A blocking
+ * `execute()` inside `withContext(Dispatchers.IO)` held an IO thread for as long as the server
+ * stayed silent and ignored cancellation: on a network that never answers, Home's requests used
+ * up all 64 IO threads and everything else on IO (images, storage) stalled (NUVIO-BUG-74).
+ * Cancelling the coroutine cancels the call and closes its connection.
+ * `DesktopHungRequestTest` covers both.
+ */
+internal suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { this@awaitResponse.cancel() }
+    enqueue(object : Callback {
+        override fun onResponse(call: Call, response: Response) {
+            continuation.resume(response) { _, value, _ -> value.close() }
+        }
+
+        override fun onFailure(call: Call, e: IOException) {
+            continuation.resumeWithException(e)
+        }
+    })
 }
 
 private const val truncationSuffix = "\n...[truncated]"
@@ -131,11 +172,12 @@ actual suspend fun httpRequestRaw(
     followRedirects: Boolean,
     maxResponseBodyBytes: Int,
     bodyBytes: ByteArray?,
-): RawHttpResponse = withContext(Dispatchers.IO) {
+): RawHttpResponse {
     val client = if (followRedirects) desktopHttpClient else desktopNoRedirectHttpClient
     val request = buildDesktopRequest(method, url, headers, body, bodyBytes)
-
-    client.newCall(request).execute().use { response ->
+    val call = client.newCall(request)
+    val response = call.awaitResponse()
+    return readOnIo(call, response) { response.use {
         RawHttpResponse(
             status = response.code,
             statusText = response.message,
@@ -147,7 +189,7 @@ actual suspend fun httpRequestRaw(
                 name.lowercase()
             },
         )
-    }
+    } }
 }
 
 private suspend fun executeTextRequest(
@@ -155,17 +197,28 @@ private suspend fun executeTextRequest(
     url: String,
     headers: Map<String, String> = emptyMap(),
     body: String = "",
-): String = withContext(Dispatchers.IO) {
-    val request = buildDesktopRequest(method, url, headers, body)
-    desktopHttpClient.newCall(request).execute().use { response ->
-        val payload = readResponseBody(response.body)
-        if (!response.isSuccessful) {
-            userError(runBlocking { getString(Res.string.network_request_failed_http, response.code) })
-        }
-        if (payload.isBlank()) {
-            throw UserFacingException(runBlocking { getString(Res.string.network_empty_response_body) })
-        }
-        payload
+): String {
+    val call = desktopHttpClient.newCall(buildDesktopRequest(method, url, headers, body))
+    val response = call.awaitResponse()
+    val (code, payload) = readOnIo(call, response) { response.use { it.code to readResponseBody(it.body) } }
+    if (code !in 200..299) userError(getString(Res.string.network_request_failed_http, code))
+    if (payload.isBlank()) throw UserFacingException(getString(Res.string.network_empty_response_body))
+    return payload
+}
+
+/**
+ * Reads a response body on IO. The read blocks and does not see cancellation, so the caller
+ * waits for it here and, when cancelled, cancels the call: that fails the read at once instead
+ * of after the read timeout.
+ */
+private suspend fun <T> readOnIo(call: Call, response: Response, read: () -> T): T = coroutineScope {
+    val reader = async(Dispatchers.IO) { read() }
+    try {
+        reader.await()
+    } catch (cancelled: CancellationException) {
+        call.cancel()
+        runCatching { response.close() }
+        throw cancelled
     }
 }
 
