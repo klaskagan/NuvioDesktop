@@ -217,7 +217,7 @@ class CalendarScreenUiTest {
         onNodeWithText("Release $target").assertIsDisplayed()
         onNodeWithTag("calendar-day-heading-$target").assertIsDisplayed()
         onNode(hasText(CalendarPlatform.dateLabel(target, "EEEE")) and hasAnyAncestor(hasTestTag("calendar-day-heading-$target"))).assertExists()
-        onNode(hasText(CalendarPlatform.dateLabel(target, "MMMM")) and hasAnyAncestor(hasTestTag("calendar-day-heading-$target"))).assertExists()
+        onNode(hasText(CalendarPlatform.monthNameLabel(target)) and hasAnyAncestor(hasTestTag("calendar-day-heading-$target"))).assertExists()
         onNodeWithText("Load earlier dates").assertDoesNotExist()
         onNodeWithText("Load later dates").assertDoesNotExist()
         onNodeWithContentDescription("Next").assertDoesNotExist()

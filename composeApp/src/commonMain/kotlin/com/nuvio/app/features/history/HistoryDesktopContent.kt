@@ -92,7 +92,7 @@ internal fun HistoryTileHeading(date: String, count: Int, today: Boolean) {
                 style = redesignText(11.sp, FontWeight.Medium, if (today) RedesignColors.textPrimary else RedesignColors.textMuted, letterSpacing = 0.1.em),
                 maxLines = 1,
             )
-            Text(CalendarPlatform.dateLabel(date, "MMMM yyyy"), style = redesignText(13.sp, color = RedesignColors.textSecondary), maxLines = 1)
+            Text(CalendarPlatform.monthLabel(date), style = redesignText(13.sp, color = RedesignColors.textSecondary), maxLines = 1)
         }
         Spacer(Modifier.weight(1f))
         Text(

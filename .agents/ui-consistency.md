@@ -701,6 +701,11 @@ branch integration. `settingsCategoryForName` preserves saved names;
   formatting. Preserve date-only releases without inventing a time or shifting
   their date. Distinguish today from selection/focus; skipping an empty date does
   not make the next visible date today. Follow locale week boundaries and labels.
+- A month shown as a heading or on its own line uses `CalendarPlatform.monthLabel` /
+  `monthNameLabel`: the standalone form (`LLLL`), capitalised. Lithuanian and Russian month
+  names are lower case and `MMMM` alone is the genitive ("gruodžio", "декабря"), so Calendar
+  read "gruodis 2026" (NUVIO-BUG-120). Dates inside a phrase ("d MMMM yyyy") keep the
+  platform's form. Regression: `CalendarMonthHeadingLocaleTest`.
 
 Ambient screen backdrops show one stable artwork per screen state. The desktop
 Search redesign first crossfaded the blurred backdrop to each hovered poster;

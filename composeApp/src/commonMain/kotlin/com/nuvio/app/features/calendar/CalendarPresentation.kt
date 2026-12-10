@@ -56,10 +56,20 @@ internal expect object CalendarPlatform {
     fun firstWeekday(): Int
     fun localeKey(): String
     fun shortMonthLabel(date: String): String
+    /** Heading month and year ("Gruodis 2026", "Декабрь 2026"): standalone form, capitalised. */
     fun monthLabel(date: String): String
+    /** Heading month alone ("Gruodis", "Декабрь"): standalone form, capitalised. Not for mid-sentence dates. */
+    fun monthNameLabel(date: String): String
     fun dayLabel(date: String): String
     fun weekdayLabel(date: String): String
 }
+
+/**
+ * Lithuanian and Russian month names are lower case, and "MMMM" alone gives the genitive form
+ * ("gruodžio", "декабря") that only fits inside a date. Headings use the standalone "LLLL" form
+ * with a capital first letter. Mid-sentence dates ("d MMMM yyyy") keep the platform's case.
+ */
+internal fun String.headingCase(): String = replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
 /** Relative weeks are anchored to the device's current local date and first weekday. */
 internal fun calendarRelativeWeek(start: String, today: String, firstWeekday: Int): Int? =
