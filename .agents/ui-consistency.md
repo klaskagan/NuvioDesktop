@@ -53,6 +53,15 @@ Person Details opening with no transition). Apply these to every redesigned scre
   looks like a vignette.
 - **Lists move, they don't jump:** give list items `Modifier.animateItem()` (fade plus
   placement), so inserted or removed sections slide instead of shifting the page.
+- **A selection thumb or underline is placed, not slid, when it first appears.** Animate it from
+  its current spot only on a selection change. One that animates from x = 0 slides in every time
+  its item is recomposed: a pill group in a lazy grid tile scrolled back into view ("Cinematic" on
+  Settings Overview's Background card jumped, 2026-12-12). `RedesignPillGroupThumbTest`,
+  `TopBarIndicatorTest`.
+- **No placement animation in a staggered grid outside reordering.** `LazyVerticalStaggeredGrid`
+  re-places items while scrolling back up, and `animateItem()`'s placement spring (the reorder
+  library's `ReorderableItem` default) made Overview tiles glide over each other. Pass
+  `animateItem(placementSpec = if (editing) … else null)`, as `DesktopSettingsOverview` does.
 - **Exceptions the user chose (2026-12-08): desktop Home tab switches and a resizing hero.**
   Switching For you / Movies / Shows / My lists shows the new tab at once: hero, board side column
   (Resume, Up next), rows and the Continue Watching cards, with no fade, fold, crossfade or slide.

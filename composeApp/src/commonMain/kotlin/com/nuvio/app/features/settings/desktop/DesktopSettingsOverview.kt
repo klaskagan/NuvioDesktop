@@ -8,6 +8,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -111,6 +115,12 @@ private val StartPadding = 36.dp
 private val EndPadding = 40.dp
 private val Gap = 14.dp
 private val ThreeLanesMinWidth = 900.dp
+/**
+ * Tiles and cards slide only in Edit (drag and drop, Option+arrows). A staggered grid re-places items
+ * while scrolling back up, and a placement animation outside Edit made tiles glide over each other.
+ * Added and removed items still fade. Same spring as the reorder library's default.
+ */
+private val PlacementSpring = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 private val GlowMint = Color(0xFFBFE6D4)
 
 /** Strings resolved once in the page's composition (lazy items must not load resources). */
@@ -218,7 +228,7 @@ internal fun DesktopSettingsOverview(
                 }
                 items(shownTiles, key = { it }, span = { if (model.tiles.getValue(it).fullLine) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane }) { id ->
                     val spec = model.tiles.getValue(id)
-                    ReorderableItem(reorder, key = id, enabled = editing) { dragging ->
+                    ReorderableItem(reorder, key = id, enabled = editing, animateItemModifier = Modifier.animateItem(placementSpec = if (editing) PlacementSpring else null)) { dragging ->
                         OverviewEditable(
                             editing = editing,
                             dragging = dragging,
@@ -239,7 +249,7 @@ internal fun DesktopSettingsOverview(
                 }
                 items(shownCards, key = { it }) { id ->
                     val spec = model.cards.getValue(id)
-                    ReorderableItem(reorder, key = id, enabled = editing) { dragging ->
+                    ReorderableItem(reorder, key = id, enabled = editing, animateItemModifier = Modifier.animateItem(placementSpec = if (editing) PlacementSpring else null)) { dragging ->
                         OverviewEditable(
                             editing = editing,
                             dragging = dragging,

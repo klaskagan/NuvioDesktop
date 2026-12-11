@@ -46,6 +46,9 @@ import com.nuvio.app.OverlayEscapeHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,6 +104,7 @@ internal val RedesignOnLight = Color(0xFF0B0C0E)
 
 private val PillHeight = 36.dp
 private const val PillMotionMillis = 220
+internal const val RedesignPillThumbTag = "redesign_pill_thumb"
 
 /**
  * Single-choice pill group for the redesign: a frosted track with a light thumb that slides to
@@ -125,8 +129,20 @@ internal fun <T> RedesignPillGroup(
     val bounds = remember { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
     val selectedIndex = options.indexOf(selected)
     val target = bounds[selectedIndex]
-    val thumbX by animateDpAsState(target?.first ?: 0.dp, tween(PillMotionMillis, easing = FastOutSlowInEasing), label = "pill_x")
-    val thumbW by animateDpAsState(target?.second ?: 0.dp, tween(PillMotionMillis, easing = FastOutSlowInEasing), label = "pill_w")
+    // The thumb appears where it belongs: it slides only when the selection changes, never from
+    // the track's start when the group is first measured (a tile scrolled back into a lazy grid).
+    var placed by remember { mutableStateOf(false) }
+    val thumbSpec = if (placed) tween<Dp>(PillMotionMillis, easing = FastOutSlowInEasing) else snap()
+    val animatedX by animateDpAsState(target?.first ?: 0.dp, thumbSpec, label = "pill_x")
+    val animatedW by animateDpAsState(target?.second ?: 0.dp, thumbSpec, label = "pill_w")
+    val thumbX = if (placed) animatedX else target?.first ?: 0.dp
+    val thumbW = if (placed) animatedW else target?.second ?: 0.dp
+    LaunchedEffect(target != null) {
+        if (target != null) {
+            withFrameNanos { }
+            placed = true
+        }
+    }
     Box(
         modifier.height(PillHeight).clip(CircleShape).background(RedesignColors.fill)
             .border(1.dp, RedesignColors.hairline, CircleShape).padding(3.dp),
@@ -134,7 +150,7 @@ internal fun <T> RedesignPillGroup(
         if (target != null) {
             Box(
                 Modifier.offset(x = thumbX).width(thumbW).fillMaxHeight().clip(CircleShape)
-                    .background(RedesignColors.textPrimary),
+                    .background(RedesignColors.textPrimary).testTag(RedesignPillThumbTag),
             )
         }
         val optionsContent: @Composable () -> Unit = {
