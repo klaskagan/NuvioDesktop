@@ -13,6 +13,10 @@ internal class UpdatePreferences(versionName: String = AppUpdaterPlatform.curren
     }
     private val _channel = MutableStateFlow(defaultChannel)
     val channel = _channel.asStateFlow()
+    private val _autoCheck = MutableStateFlow(AppUpdaterPlatform.getAutoCheckEnabled())
+
+    /** Off: no check at launch and no update banner. Settings → About → Check now still works. */
+    val autoCheck = _autoCheck.asStateFlow()
 
     init {
         if (AppUpdaterPlatform.isSupported && (storedChannel == null || storedChannel != defaultChannel)) {
@@ -26,6 +30,12 @@ internal class UpdatePreferences(versionName: String = AppUpdaterPlatform.curren
         AppUpdaterPlatform.setUpdateChannel(selectedChannel.storedValue)
         AppUpdaterPlatform.setIgnoredTag(null)
         _channel.value = selectedChannel
+    }
+
+    fun setAutoCheck(enabled: Boolean) {
+        if (_autoCheck.value == enabled) return
+        AppUpdaterPlatform.setAutoCheckEnabled(enabled)
+        _autoCheck.value = enabled
     }
 
     companion object {

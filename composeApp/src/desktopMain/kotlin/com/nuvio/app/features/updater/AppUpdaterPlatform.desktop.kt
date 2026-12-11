@@ -28,6 +28,7 @@ import kotlin.system.exitProcess
 private const val desktopUpdaterPreferencesName = "nuvio_updater"
 private const val ignoredTagKey = "ignored_release_tag"
 private const val updateChannelKey = "update_channel"
+private const val autoCheckKey = "auto_check_updates"
 
 private val desktopUpdaterHttpClient: HttpClient = HttpClient.newBuilder()
     .connectTimeout(Duration.ofSeconds(60))
@@ -82,6 +83,12 @@ actual object AppUpdaterPlatform {
 
     actual fun setUpdateChannel(channel: String) {
         store.putString(updateChannelKey, channel)
+    }
+
+    actual fun getAutoCheckEnabled(): Boolean = store.getBoolean(autoCheckKey) ?: true
+
+    actual fun setAutoCheckEnabled(enabled: Boolean) {
+        store.putBoolean(autoCheckKey, enabled)
     }
 
     actual fun deleteDownloadedUpdate(path: String) {

@@ -40,6 +40,10 @@ actual object AppUpdaterPlatform {
 
     actual fun setUpdateChannel(channel: String) = Unit
 
+    actual fun getAutoCheckEnabled(): Boolean = true
+
+    actual fun setAutoCheckEnabled(enabled: Boolean) = Unit
+
     actual fun deleteDownloadedUpdate(path: String) = Unit
 
     actual fun canInstallDownloadedUpdate(): Boolean = false

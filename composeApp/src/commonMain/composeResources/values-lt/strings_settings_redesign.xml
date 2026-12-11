@@ -508,6 +508,8 @@
     <string name="settings_about_section_version">Versija</string>
     <string name="settings_about_version_title">Nuvio %1$s (%2$s)</string>
     <string name="settings_about_check_now">Tikrinti dabar</string>
+    <string name="settings_about_auto_check_title">Tikrinti atnaujinimus automatiškai</string>
+    <string name="settings_about_auto_check_description">Paleidus programą rodo juostą, kai išleidžiama nauja versija. „Tikrinti dabar“ veikia visada.</string>
     <string name="settings_about_section_credits">Padėkos</string>
     <string name="settings_about_section_developer">Kūrėjas</string>
     <string name="settings_about_show">Rodyti</string>

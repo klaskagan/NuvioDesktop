@@ -39,6 +39,12 @@ actual object AppUpdaterPlatform {
         AndroidAppUpdaterPlatform.setUpdateChannel(channel)
     }
 
+    actual fun getAutoCheckEnabled(): Boolean = AndroidAppUpdaterPlatform.getAutoCheckEnabled()
+
+    actual fun setAutoCheckEnabled(enabled: Boolean) {
+        AndroidAppUpdaterPlatform.setAutoCheckEnabled(enabled)
+    }
+
     actual fun deleteDownloadedUpdate(path: String) {
         AndroidAppUpdaterPlatform.deleteDownloadedUpdate(path)
     }

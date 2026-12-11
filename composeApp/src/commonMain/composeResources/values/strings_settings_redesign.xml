@@ -549,6 +549,8 @@
     <string name="settings_about_section_version">Version</string>
     <string name="settings_about_version_title">Nuvio %1$s (%2$s)</string>
     <string name="settings_about_check_now">Check now</string>
+    <string name="settings_about_auto_check_title">Check for updates automatically</string>
+    <string name="settings_about_auto_check_description">Shows a banner at launch when a new version is out. Check now works either way.</string>
     <string name="settings_about_section_credits">Credits</string>
     <string name="settings_about_section_developer">Developer</string>
     <string name="settings_about_show">Show</string>

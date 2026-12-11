@@ -69,6 +69,24 @@ class AppUpdaterControllerTest {
     }
 
     @Test
+    fun automaticChecksOffHidesBannerButCheckNowStillShowsIt() {
+        val controller = controller { Result.success(update("999.0.0")) }
+        controller.checkForUpdates(force = false, showNoUpdateFeedback = false)
+        assertTrue(controller.uiState.value.showDialog)
+
+        preferences.setAutoCheck(false)
+        assertFalse(controller.uiState.value.showDialog)
+        assertFalse(AppUpdaterPlatform.getAutoCheckEnabled())
+
+        controller.checkForUpdates(force = false, showNoUpdateFeedback = false)
+        assertFalse(controller.uiState.value.showDialog)
+        assertTrue(controller.uiState.value.isUpdateAvailable)
+
+        controller.checkForUpdates(force = true, showNoUpdateFeedback = false)
+        assertTrue(controller.uiState.value.showDialog)
+    }
+
+    @Test
     fun channelChangeDiscardsPendingUpdate() {
         val controller = controller { Result.success(update("999.0.0")) }
         controller.checkForUpdates(force = true, showNoUpdateFeedback = false)

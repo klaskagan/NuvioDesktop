@@ -36,6 +36,11 @@ expect object AppUpdaterPlatform {
 
     fun setUpdateChannel(channel: String)
 
+    /** Whether the app looks for a new release at launch and shows the update banner. On by default. */
+    fun getAutoCheckEnabled(): Boolean
+
+    fun setAutoCheckEnabled(enabled: Boolean)
+
     fun deleteDownloadedUpdate(path: String)
 
     suspend fun downloadUpdateAsset(

@@ -195,8 +195,8 @@ private fun SettingsValueText(value: String) {
  * Check now, the update channel as a segmented control (moved here from its dialog, the chosen
  * channel's description underneath), Credits (Supporters and contributors, Privacy policy, Licenses
  * and attribution), Developer (the update banner test, development builds only) and today's footer
- * with Made with ❤ at the bottom of this page only. Not built: automatic update checks and release
- * notes, which the app doesn't have.
+ * with Made with ❤ at the bottom of this page only. Check for updates automatically turns the launch
+ * check and its banner off. Not built: release notes, which the app doesn't have.
  */
 @Composable
 internal fun DesktopAboutSettingsPage(
@@ -211,6 +211,7 @@ internal fun DesktopAboutSettingsPage(
 ) {
     val uriHandler = LocalUriHandler.current
     val channel by UpdatePreferences.shared.channel.collectAsState()
+    val autoCheck by UpdatePreferences.shared.autoCheck.collectAsState()
     val showChannel = onCheckForUpdatesClick != null && !AppUpdaterPlatform.hasSingleUpdateChannel
     val channels = UpdateChannel.entries.filter { it != UpdateChannel.ALL_RELEASES }
     val channelLabels = channels.associateWith { updateChannelLabel(it) }
@@ -226,6 +227,8 @@ internal fun DesktopAboutSettingsPage(
     val sBasedOn = AppVersionPolicy.basedOnVersionName?.let { stringResource(Res.string.compose_about_based_on_version_format, it) }
     val sCheckNow = stringResource(Res.string.settings_about_check_now)
     val sChannel = stringResource(Res.string.updates_channel_title)
+    val sAutoCheck = stringResource(Res.string.settings_about_auto_check_title)
+    val sAutoCheckDescription = stringResource(Res.string.settings_about_auto_check_description)
     val sCredits = stringResource(Res.string.settings_about_section_credits)
     val sSupporters = stringResource(Res.string.compose_settings_page_supporters_contributors)
     val sSupportersDescription = stringResource(Res.string.about_supporters_contributors_subtitle)
@@ -248,6 +251,10 @@ internal fun DesktopAboutSettingsPage(
                 SettingsRow(sChannel, description = sChannelDescription, tag = "about_channel") {
                     SettingsSegmented(channels, channel, { channelLabels.getValue(it) }, UpdatePreferences.shared::setChannel, tag = "about_channel")
                 }
+            }
+            if (onCheckForUpdatesClick != null) {
+                SettingsToggleRow(sAutoCheck, autoCheck, UpdatePreferences.shared::setAutoCheck,
+                    description = sAutoCheckDescription, tag = "about_auto_check")
             }
         })
         add(DesktopSettingsSection("credits", sCredits) {

@@ -65,17 +65,24 @@ class AppUpdaterController internal constructor(
                     downloadJob?.cancel()
                     _uiState.value.downloadedUpdatePath?.let(AppUpdaterPlatform::deleteDownloadedUpdate)
                     _uiState.value = AppUpdaterUiState(updateChannel = channel)
-                    if (!AppUpdaterPlatform.isDebugBuild) {
+                    if (!AppUpdaterPlatform.isDebugBuild && preferences.autoCheck.value) {
                         checkForUpdates(force = true, showNoUpdateFeedback = false)
                     }
                 }
+            }
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            // Turning automatic checks off hides a banner that is already up, unless a download runs.
+            preferences.autoCheck.collect { enabled ->
+                if (!enabled && !_uiState.value.isDownloading) dismissDialog()
             }
         }
     }
 
     fun ensureAutoCheckStarted() {
         if (autoCheckStarted || !AppFeaturePolicy.inAppUpdaterEnabled ||
-            !AppUpdaterPlatform.isSupported || AppUpdaterPlatform.isDebugBuild
+            !AppUpdaterPlatform.isSupported || AppUpdaterPlatform.isDebugBuild ||
+            !preferences.autoCheck.value
         ) {
             return
         }
@@ -118,7 +125,7 @@ class AppUpdaterController internal constructor(
                     VersionUtils.isRemoteNewer(update.tag, AppUpdaterPlatform.currentVersionName)
                 }
                 val ignored = ignoredTag != null && ignoredTag == update.tag
-                val shouldShowDialog = remoteNewer && (force || !ignored)
+                val shouldShowDialog = remoteNewer && (force || (!ignored && preferences.autoCheck.value))
 
                 _uiState.update { state ->
                     state.copy(

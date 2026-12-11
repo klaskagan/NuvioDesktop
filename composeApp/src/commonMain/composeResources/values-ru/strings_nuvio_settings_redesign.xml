@@ -508,6 +508,8 @@
     <string name="settings_about_section_version">Версия</string>
     <string name="settings_about_version_title">Nuvio %1$s (%2$s)</string>
     <string name="settings_about_check_now">Проверить</string>
+    <string name="settings_about_auto_check_title">Проверять обновления автоматически</string>
+    <string name="settings_about_auto_check_description">Показывает баннер при запуске, когда выходит новая версия. Кнопка «Проверить» работает всегда.</string>
     <string name="settings_about_section_credits">Благодарности</string>
     <string name="settings_about_section_developer">Разработчик</string>
     <string name="settings_about_show">Показать</string>

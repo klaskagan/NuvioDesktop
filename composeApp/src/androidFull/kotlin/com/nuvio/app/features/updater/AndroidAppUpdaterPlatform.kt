@@ -27,6 +27,7 @@ object AndroidAppUpdaterPlatform {
     private const val preferencesName = "nuvio_updater"
     private const val ignoredTagKey = "ignored_release_tag"
     private const val updateChannelKey = "update_channel"
+    private const val autoCheckKey = "auto_check_updates"
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(60, TimeUnit.SECONDS)
@@ -62,6 +63,12 @@ object AndroidAppUpdaterPlatform {
 
     fun setUpdateChannel(channel: String) {
         preferences().edit().putString(updateChannelKey, channel).apply()
+    }
+
+    fun getAutoCheckEnabled(): Boolean = preferences().getBoolean(autoCheckKey, true)
+
+    fun setAutoCheckEnabled(enabled: Boolean) {
+        preferences().edit().putBoolean(autoCheckKey, enabled).apply()
     }
 
     fun deleteDownloadedUpdate(path: String) {
