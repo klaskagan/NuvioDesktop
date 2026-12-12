@@ -1,6 +1,7 @@
 # More like this at the end (movies and a show's latest episode)
 
-Settings → Playback → Player interface → **More Like This at the End** (formerly Movie
+Settings → Playback → Player interface → **More Like This at the End** (desktop Settings:
+"More like this at the end", sentence case like that page; formerly Movie
 Recommendations; the string keys and the saved `movie_recommendations_enabled` preference are unchanged)
 is on by default for each profile. It covers movies and the latest available episode of a show.
 
