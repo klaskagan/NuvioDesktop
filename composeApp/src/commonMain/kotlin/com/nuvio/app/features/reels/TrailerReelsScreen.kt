@@ -1081,8 +1081,9 @@ private fun ReelRail(
     onDetails: (PreparedReel) -> Unit,
     onNotInterested: (ReelItem, PreparedReel?) -> Unit,
 ) {
-    // With MDBList on, the scores and their vote counts come from it, as on Home's hero (the addon's
-    // IMDb score carries no votes). Without it, IMDb's score shows bare and TMDB's with its own votes.
+    // The rail shows IMDb alone: its logo and score, with the vote count to the right. The addon's IMDb
+    // score carries no votes, so with MDBList on, IMDb's score and votes come from it. Without MDBList,
+    // IMDb's score shows bare (or TMDB's, with its votes, when there is no IMDb score).
     val mdbList by remember {
         com.nuvio.app.features.mdblist.MdbListSettingsRepository.ensureLoaded()
         com.nuvio.app.features.mdblist.MdbListSettingsRepository.uiState
@@ -1108,7 +1109,11 @@ private fun ReelRail(
             emptyList()
         }
     }
-    val preview = reel?.preview()?.let { base -> if (mdbRatings.isNotEmpty()) base.copy(externalRatings = mdbRatings) else base }
+    val imdb = mdbRatings.firstOrNull { it.source == com.nuvio.app.features.mdblist.MdbListMetadataService.PROVIDER_IMDB && it.value > 0.0 }
+    val preview = reel?.preview()?.let { base ->
+        if (imdb == null) base
+        else base.copy(imdbRating = com.nuvio.app.features.details.components.formatOneDecimal(imdb.value), externalRatings = emptyList())
+    }
     val trailerFallback = stringResource(Res.string.reels_trailer_fallback)
     Column(modifier) {
         // The text takes the height the pinned actions leave: anchored above them while it fits,
@@ -1149,7 +1154,7 @@ private fun ReelRail(
                 )
             }
             if (preview != null) {
-                HomeHeroMetaRows(item = preview, isTablet = true, showImdbRating = true, showMdbListRatings = true, allGenresOnOwnLine = true, wrapRatings = true)
+                HomeHeroMetaRows(item = preview, isTablet = true, showImdbRating = true, showMdbListRatings = true, allGenresOnOwnLine = true, imdbVotes = imdb?.votes)
                 Spacer(Modifier.height(12.dp))
             }
             Text(

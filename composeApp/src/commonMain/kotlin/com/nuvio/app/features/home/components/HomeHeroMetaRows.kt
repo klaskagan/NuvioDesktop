@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +48,8 @@ internal fun HomeHeroMetaRows(
     showMdbListRatings: Boolean,
     /** Every genre on a line of its own that wraps instead of ellipsizing (the Trailer reels rail). */
     allGenresOnOwnLine: Boolean = false,
-    /** A narrow column (Trailer reels' rail): the scores wrap onto more lines instead of running off its edge. */
-    wrapRatings: Boolean = false,
+    /** IMDb's vote count, shown to the right of its score (Trailer reels' rail). */
+    imdbVotes: Long? = null,
 ) {
     val type = item.type.trim().lowercase()
     val isSeries = type == "series" || type == "tv"
@@ -102,7 +103,7 @@ internal fun HomeHeroMetaRows(
             }
             primaryImdbRating?.let {
                 HeroMetaDot()
-                HeroImdbRating(rating = it)
+                HeroImdbRating(rating = it, votes = imdbVotes)
             }
         }
 
@@ -131,7 +132,7 @@ internal fun HomeHeroMetaRows(
                 }
                 secondaryImdbRating?.let {
                     if (badges.isNotEmpty()) HeroMetaDot()
-                    HeroImdbRating(rating = it)
+                    HeroImdbRating(rating = it, votes = imdbVotes)
                 }
                 language?.let {
                     if (badges.isNotEmpty() || secondaryImdbRating != null) HeroMetaDot()
@@ -144,14 +145,13 @@ internal fun HomeHeroMetaRows(
             RatingsRow(
                 ratings = ratings,
                 maxItems = if (isDesktop) Int.MAX_VALUE else HERO_RATINGS_LIMIT,
-                wrap = wrapRatings,
             )
         }
     }
 }
 
 @Composable
-private fun HeroImdbRating(rating: String) {
+private fun HeroImdbRating(rating: String, votes: Long? = null) {
     val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     Row(verticalAlignment = Alignment.CenterVertically) {
         ImdbRatingSourceLabel(storeTextStyle = textStyle)
@@ -162,6 +162,18 @@ private fun HeroImdbRating(rating: String) {
             color = ImdbYellow,
             maxLines = 1,
         )
+        if (votes != null && votes > 0) {
+            // A people icon says what the number is without a word (design: Reel · IMDb score and votes, B).
+            Spacer(modifier = Modifier.width(8.dp))
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.People,
+                contentDescription = null,
+                tint = com.nuvio.app.features.details.components.detailsSecondaryTextColor(),
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(modifier = Modifier.width(3.dp))
+            com.nuvio.app.features.details.components.RatingVotes(votes)
+        }
     }
 }
 

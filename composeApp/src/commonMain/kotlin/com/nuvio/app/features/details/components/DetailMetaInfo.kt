@@ -294,7 +294,7 @@ private fun RatingScore(visuals: RatingVisuals, rating: MetaExternalRating, modi
 }
 
 @Composable
-private fun RatingVotes(votes: Long?) {
+internal fun RatingVotes(votes: Long?) {
     formatRatingVotes(
         votes,
         thousands = stringResource(Res.string.rating_votes_thousands, "%1\$s"),
