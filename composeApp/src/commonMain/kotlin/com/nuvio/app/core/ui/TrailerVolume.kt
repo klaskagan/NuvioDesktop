@@ -100,11 +100,12 @@ internal expect object TrailerVolumeStorage {
 private val SliderTrackHeight = 112.dp
 private const val SliderCloseDelayMs = 260L
 private const val SliderMotionMillis = 180
+private const val ButtonHandoverGrow = 0.04f
 
 /**
  * A trailer's sound button with a vertical volume slider, after YouTube's Shorts control but upright, so the
  * button never moves: on hover the button's own pill grows downwards with the slider inside it (one pill,
- * the button's colour and edge, never a separate bubble), and a click on the icon mutes or unmutes. The
+ * the button's resting colour and edge, never a separate bubble, and no hover tint: user, 12 Dec), and a click on the icon mutes or unmutes. The
  * slider sets the shared [TrailerVolume]; picking a level on a muted trailer unmutes it, and dragging to the
  * bottom mutes it.
  */
@@ -166,8 +167,11 @@ internal fun TrailerVolumeButton(
             onClick = if (enabled) toggle else null,
             size = size,
             // While the open pill lies over it, the button itself steps aside so the two fills never stack.
+            // It steps aside only once the pill has started to grow (the popup is on screen by then), and
+            // comes back just before the pill goes: hiding it the moment the pill was asked for left a frame
+            // with neither, a flicker on hover.
             modifier = Modifier.hoverable(buttonHover)
-                .graphicsLayer { alpha = if (pillShown) 0f else 1f }
+                .graphicsLayer { alpha = if (grow > ButtonHandoverGrow) 0f else 1f }
                 .then(if (tag != null) Modifier.testTag(tag) else Modifier),
             content = icon,
         )
@@ -178,7 +182,7 @@ internal fun TrailerVolumeButton(
                 Column(
                     Modifier
                         .width(size).height(size + SliderTrackHeight * grow)
-                        .clip(shape).background(RedesignColors.fillStrong).border(1.dp, RedesignColors.hairline, shape)
+                        .clip(shape).background(RedesignColors.fill).border(1.dp, RedesignColors.hairline, shape)
                         .hoverable(panelHover),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
