@@ -911,6 +911,10 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   same `PlayerScreenRuntime` state. A new overlay feature needs a Compose
   equivalent or an explicit desktop-only flag. `PlayerMovieRecommendationShelf.kt`
   is the reference.
+- An end-of-playback overlay that can cover a scene folds down to a strip the user can reopen,
+  never a one-way Close: the desktop More like this shelf folded for post-credits scenes after
+  Close hid it for good (`docs/movie-recommendations.md`, test
+  `MovieRecommendationRulesTest.theShelfFoldsForThePostCreditsSceneAndOpensAgainAtTheEnd`).
 - Implement new `PlayerSettingsStorage` keys on iOS with the desktop key name and
   the sync payload, so the setting syncs across devices.
 - Regression check: `NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:compileKotlinIosSimulatorArm64`.
