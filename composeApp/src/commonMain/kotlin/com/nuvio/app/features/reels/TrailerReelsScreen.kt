@@ -69,6 +69,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -961,10 +963,13 @@ private fun ReelVideoTile(
         ) { overlay ->
             when (overlay) {
                 1 -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).testTag("reel_loading"), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NuvioLoadingIndicator(size = 38.dp, color = RedesignColors.textPrimary)
-                        Text(stringResource(Res.string.reels_loading_trailer), style = redesignText(13.sp, FontWeight.SemiBold, RedesignColors.textPrimary))
-                    }
+                    // The spinner alone (user, 12 Dec): the words stay only for screen readers.
+                    val loadingLabel = stringResource(Res.string.reels_loading_trailer)
+                    NuvioLoadingIndicator(
+                        size = 38.dp,
+                        color = RedesignColors.textPrimary,
+                        modifier = Modifier.semantics { contentDescription = loadingLabel },
+                    )
                 }
                 2 -> ReelBlocked(
                     hovered = hovered,
