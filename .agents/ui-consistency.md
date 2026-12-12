@@ -318,8 +318,8 @@ Person Details opening with no transition). Apply these to every redesigned scre
   - Reviews read from `TrackingComments` (Settings → Tracking → Reviews source), never a tracker's
     types: optimistic likes roll back on refusal; the reader and composer are frosted popups.
     `BoardReviewsUiTest`.
-  - More like this "Unwatched only" and the player's end-credits strip share
-    `UnwatchedRecommendations`; Gallery is a section (`GALLERY`, after Trailers) with a
+  - More like this "Unwatched only" and the player's end-credits strip (movies, and a show's
+    latest aired episode: docs/movie-recommendations.md) share `UnwatchedRecommendations`; Gallery is a section (`GALLERY`, after Trailers) with a
     full-window viewer (TMDB episode stills for the first 60 episodes, Kinopoisk for films and
     series); Behind the film reads Wikidata once per IMDb id.
 - **Desktop stream selection is Quick pick plus the Sources sheet** (windows ≥ `StreamsSheetMinWidth`).
