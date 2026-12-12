@@ -3576,7 +3576,10 @@ const syncSkipPromptPlacement = showSkip => {
     skipPrompt.style.getPropertyValue("--skip-prompt-lift"),
   ) || 0);
   let targetLift = 0;
-  if (showSkip && root.classList.contains("next-episode-showing") && state.controlsVisible && (title.textContent || episode.textContent)) {
+  // The title block is hidden under the end shelf (folded too): nothing to clear, and a hidden
+  // block measures at the top of the page, which would send Skip there.
+  if (showSkip && root.classList.contains("next-episode-showing") && state.controlsVisible &&
+      (title.textContent || episode.textContent) && playbackMetadata.getClientRects().length > 0) {
     const rootTop = root.getBoundingClientRect().top;
     const metadataTop = playbackMetadata.getBoundingClientRect().top - rootTop;
     const promptBottom = skipPrompt.offsetTop + skipPrompt.offsetHeight + currentLift;

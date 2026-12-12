@@ -47,6 +47,9 @@ get it back:
   session starts it open.
 - Folded, the strip lifts the timeline and Skip by its own height and fades with the controls
   while they are hidden, and the "Airs …" Up next card comes back above it.
+  The title block stays hidden under it, so Skip moves left without the lift that clears that
+  block (`syncSkipPromptPlacement` skips a hidden block, which measures at the top of the page and
+  sent Skip to the top-left corner).
 
 Kotlin owns the state (`movieRecommendationsCollapsed`, session-qualified, `syncMovieRecommendationCollapse`
 reacts only to entering the post-credits scene and to the end of the file), the page sends
