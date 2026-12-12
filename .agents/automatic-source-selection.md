@@ -10,6 +10,15 @@ source/addon/plugin restrictions ahead of preference ranking.
   Explicit NOT_CACHED results and debrid client-resolve `isCached=false` are also
   download-only. An UNKNOWN local debrid check cannot fall through to P2P while
   that resolver is enabled. Ordinary direct links and configured P2P remain eligible.
+- An addon's cached marker is a claim, not proof. Torrentio marks debrid results
+  `[TB+]` (cached) or `[TB download]` (same for RD, AD, PM, DL, ED, OC), but a `[TB+]`
+  link can still answer with the 30 s "Torrent is being downloaded to debrid" clip
+  (NUVIO-BUG-122). When the auto-selected source's duration is a short placeholder
+  (`isShortPlaceholderDuration`) and it is a debrid link (`isDebridServiceLink`),
+  `tryFallbackFromDebridStatusClip` plays the next ready source once, even with
+  fallback on failure off. Manual picks, Manual mode and the external player are
+  untouched. With no other ready source the clip keeps playing. Reuse last link
+  never reuses a saved `[.. download]` link. Regression: `PlayerDebridStatusClipFallbackTest`.
 - Prefer Binge Group tries the current source profile before normal autoplay
   rules, including regex. Reuse Binge Group remembers that profile across sessions
   when enabled together with Prefer Binge Group. Do not make regex override a
@@ -28,7 +37,7 @@ source/addon/plugin restrictions ahead of preference ranking.
   Guard asynchronous source preparation with the request generation and playback
   identity so a late result cannot override a newer choice or reopen a closed panel.
 
-Regression references: `StreamAutoPlaySelectorTest`,
+Regression references: `StreamAutoPlaySelectorTest`, `PlayerDebridStatusClipFallbackTest`,
 `PlayerScreenRuntimeStateTest`, `PlayerEpisodeSelectionIntegrationTest`, and
 `PlayerNextEpisodeStreamSelectionTest`. Run desktop checks with the isolated
 profile/authentication init script through `scripts/gradle-locked.sh`.
@@ -50,7 +59,8 @@ scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle :composeApp:des
   --tests 'com.nuvio.app.features.player.PlayerEpisodeSelectionIntegrationTest' \
   --tests 'com.nuvio.app.features.player.PlayerScreenRuntimeStateTest' \
   --tests 'com.nuvio.app.features.player.PlayerNextEpisodeStreamSelectionTest' \
-  --tests 'com.nuvio.app.features.player.QuickQualitySourcesTest'
+  --tests 'com.nuvio.app.features.player.QuickQualitySourcesTest' \
+  --tests 'com.nuvio.app.features.player.PlayerDebridStatusClipFallbackTest'
 ./gradlew :composeApp:compileKotlinIosSimulatorArm64
 ```
 

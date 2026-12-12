@@ -421,6 +421,48 @@ class StreamAutoPlaySelectorTest {
         assertNull(result)
     }
 
+    @Test
+    fun `torrentio debrid results pick the first instant one for every debrid service (NUVIO-BUG-122)`() {
+        // Shaped like a Torrentio response with a debrid configured: cached results keep their
+        // place with "[XX+]", uncached ones are listed as "[XX download]" HTTP links. The 4K
+        // download sits first, shares the remembered binge group and filename, and still loses.
+        for (service in listOf("TB", "RD", "AD", "PM", "DL", "ED", "OC")) {
+            val download4k = stream(
+                "Torrentio TB",
+                url = "https://torrentio.example/resolve/x/key/hash4k/null/0/ep1.mkv",
+                name = "[$service download] Torrentio\n4k DV",
+                bingeGroup = "torrentio|4k|DV",
+            )
+            val download1080 = stream(
+                "Torrentio TB",
+                url = "https://torrentio.example/resolve/x/key/hash1080dv/null/0/ep1.mkv",
+                name = "[$service download] Torrentio\n1080p DV",
+                bingeGroup = "torrentio|1080p|DV",
+            )
+            val instant = stream(
+                "Torrentio TB",
+                url = "https://torrentio.example/resolve/x/key/hash1080/null/0/ep1.mkv",
+                name = "[$service+] Torrentio\n1080p",
+                bingeGroup = "torrentio|1080p",
+            )
+            val result = StreamAutoPlaySelector.evaluateAutoPlayStream(
+                streams = listOf(download4k, download1080, instant),
+                mode = StreamAutoPlayMode.FIRST_STREAM,
+                regexPattern = "",
+                source = StreamAutoPlaySource.ALL_SOURCES,
+                installedAddonNames = setOf("Torrentio TB"),
+                selectedAddons = emptySet(),
+                selectedPlugins = emptySet(),
+                preferredBingeGroup = "torrentio|1080p|DV",
+                preferBingeGroupInSelection = true,
+            )
+
+            assertEquals(instant, result.stream, service)
+            assertEquals(listOf(instant), result.readyStreams, service)
+            assertTrue(instant.isDebridServiceLink && download1080.isDebridServiceLink, service)
+        }
+    }
+
     private fun stream(
         addonName: String,
         url: String? = null,

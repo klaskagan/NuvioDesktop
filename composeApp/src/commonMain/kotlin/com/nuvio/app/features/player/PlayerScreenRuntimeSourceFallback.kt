@@ -7,8 +7,11 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.isDebridServiceLink
+import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import kotlinx.coroutines.delay
@@ -83,6 +86,39 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
     if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
+    return launchSourceFallback(failedUrl, message)
+}
+
+/**
+ * When the source auto source selection picked turns out to be a debrid "downloading" status clip
+ * (Torrentio's "Torrent is being downloaded to debrid"), it is not instant whatever its "[TB+]"
+ * marker said, so the next ready source is played in its place (NUVIO-BUG-122). This applies even
+ * with fallback on failure off: auto selection only ever means instant sources. A source the user
+ * picked, Manual mode and the external player are left alone. When no other ready source exists
+ * the clip keeps playing, as before.
+ *
+ * Returns `true` when a search for another source was started.
+ */
+internal fun PlayerScreenRuntime.tryFallbackFromDebridStatusClip(): Boolean {
+    if (sourceFallbackJob?.isActive == true) return false
+    if (!isShortPlaceholderDuration(playbackSnapshot.durationMs)) return false
+    val clipUrl = activeSourceUrl
+    if (clipUrl.isBlank() || clipUrl != autoSelectedSourceUrl || clipUrl == statusClipFallbackUrl) return false
+    val settings = playerSettingsUiState
+    if (settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL || settings.externalPlayerEnabled) return false
+    if (activeStream?.isDebridServiceLink != true) return false
+    if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
+    statusClipFallbackUrl = clipUrl
+    log.i { "Auto-selected source is a debrid download status clip, trying the next ready source" }
+    return launchSourceFallback(clipUrl, failureMessage = null)
+}
+
+/**
+ * Searches for and plays the next source auto selection would pick after [failedUrl]. When none
+ * plays, [failureMessage] is shown as the error, or with null the current playback stays.
+ */
+private fun PlayerScreenRuntime.launchSourceFallback(failedUrl: String, failureMessage: String?): Boolean {
+    val message = failureMessage
     val videoId = activeVideoId ?: return false
 
     activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
@@ -94,7 +130,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     val failedName = activeStream?.addonName?.takeIf { it.isNotBlank() }
         ?: activeProviderName.takeIf { it.isNotBlank() }
         ?: activeStreamTitle
-    errorMessage = null
+    if (message != null) errorMessage = null
 
     sourceFallbackJob = scope.launch {
         sourceFallbackStatus = getString(Res.string.compose_player_source_fallback_searching, failedName)
@@ -164,8 +200,10 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
         sourceFallbackStatus = ""
-        errorMessage = message
-        controlsVisible = !playerControlsLocked
+        if (message != null) {
+            errorMessage = message
+            controlsVisible = !playerControlsLocked
+        }
     }
     return true
 }

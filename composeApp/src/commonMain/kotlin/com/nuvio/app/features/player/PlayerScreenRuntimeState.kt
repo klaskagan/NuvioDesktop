@@ -332,6 +332,8 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+    /** The auto-selected source already found to be a debrid status clip, so it is skipped once. */
+    var statusClipFallbackUrl: String? = null
     /** The opening's status line while the fallback replaces a source that failed before the first frame. */
     var sourceFallbackStatus by mutableStateOf("")
 

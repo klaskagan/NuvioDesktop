@@ -772,6 +772,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     if (!updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
                     refreshAudioTracksIfChanged()
                     if (!snapshot.isLoading) initialLoadCompleted = true
+                    tryFallbackFromDebridStatusClip()
                     handlePlaybackEnded(wasEnded)
                 },
                 onError = { message ->

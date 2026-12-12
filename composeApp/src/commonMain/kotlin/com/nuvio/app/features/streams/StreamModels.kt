@@ -205,6 +205,20 @@ internal val StreamItem.requiresDebridDownload: Boolean
         (clientResolve?.type.equals("debrid", ignoreCase = true) && clientResolve?.isCached == false) ||
         debridDownloadMarker.containsMatchIn(name.orEmpty())
 
+// Torrentio-style debrid markers: "[TB+]", "[RD+]", "[TB download]", "[AD download]"...
+private val debridServiceMarker = Regex("""\[[A-Za-z0-9]{2,5}(?:\+|\s+download)]""", RegexOption.IGNORE_CASE)
+
+/**
+ * A link a debrid service serves: an addon's "[TB+]" / "[TB download]" result, a debrid
+ * client-resolve, a cache-checked torrent or one Nuvio's own resolver produced. Such a link can
+ * answer with a short "downloading" status clip instead of the title.
+ */
+val StreamItem.isDebridServiceLink: Boolean
+    get() = debridResolved ||
+        debridCacheStatus != null ||
+        clientResolve?.type.equals("debrid", ignoreCase = true) ||
+        debridServiceMarker.containsMatchIn(name.orEmpty())
+
 fun StreamItem.isSelectableForPlayback(debridEnabled: Boolean): Boolean =
     playableDirectUrl != null ||
         serverTarget != null ||
