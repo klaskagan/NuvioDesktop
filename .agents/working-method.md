@@ -59,10 +59,14 @@ explain, a timing tweak that makes it pass.
 ## Independent spec review before handoff
 
 For a change bigger than a small fix, before the review launch and handoff, spawn one
-fresh, read-only subagent:
+fresh `nuvio-spec-reviewer` subagent (`.claude/agents/nuvio-spec-reviewer.md`: it can only
+read files). Codex, or a tool without that agent, uses a read-only subagent with the same
+instructions:
 
-- Give it the diff (`git diff <base>...HEAD`) and the spec text: the design frame's
-  content or the bug's description and acceptance. Paste the frame content yourself.
+- Write the diff to a file first (`git log --oneline <base>..HEAD`, `git diff --stat` and
+  `git diff -U10 <base>...HEAD`, in the scratchpad) and give it that path and the spec
+  text: the design frame's content or the bug's description and acceptance. Paste the
+  frame content yourself.
   The subagent must not open the design artifact (a session that reads one is woken
   by every new comment on it). Do not give it your own conclusions.
 - It runs no Gradle and edits nothing. It lists what the spec asks for that the diff

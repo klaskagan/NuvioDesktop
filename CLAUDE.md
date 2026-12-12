@@ -21,10 +21,16 @@ Run full-app desktop UI tests with `-I scripts/desktop-ui-tests.init.gradle`; th
 `scripts/gradle-locked.sh` adds that init script to any `desktopTest` run that lacks it, and the task fails after 40 min
 (`-Pnuvio.tests.timeoutMin`), so a hung test can't hold the shared lock.
 
-Project hooks (`.claude/settings.json`, scripts in `.claude/hooks/`) enforce three of these rules:
+Project hooks (`.claude/settings.json`, scripts in `.claude/hooks/`) enforce four of these rules:
 raw `./gradlew` is refused (use `scripts/gradle-locked.sh`), added `composeResources` strings are
-checked for `;` (English) and `%%` (all languages), and worktrees under `.claude/worktrees` get the
-main checkout's `local.properties`. Fix the rule, not the hook, when a convention changes.
-The Gradle guard ignores quoted text, heredoc bodies and comments. Add a case to
-`.claude/hooks/tests/gradle-lock-guard.cases` for any wrong call, then run
-`.claude/hooks/tests/run-gradle-lock-guard-tests.sh`.
+checked for `;` (English) and `%%` (all languages), worktrees under `.claude/worktrees` get the
+main checkout's `local.properties`, and `git add` / `git commit` are refused when they would stage
+a secret (`local.properties`, `.env`, keys, keystores, device signing) or commit changed strings
+that fail `check-locales.py --require-complete ru,lt`. Fix the rule, not the hook, when a
+convention changes. The guards ignore quoted text, heredoc bodies and comments
+(`.claude/hooks/lib/runnable-command.pl`). For any wrong call, add a case to
+`.claude/hooks/tests/gradle-lock-guard.cases` or `run-commit-guard-tests.sh`, then run
+`.claude/hooks/tests/run-gradle-lock-guard-tests.sh` and `run-commit-guard-tests.sh`.
+
+The spec review before handoff and the `nuvio-subagent-build` reviews use the read-only
+`nuvio-spec-reviewer` agent (`.claude/agents/`).

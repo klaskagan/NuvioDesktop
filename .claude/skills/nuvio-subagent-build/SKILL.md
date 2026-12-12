@@ -44,7 +44,8 @@ in the controller skips review.
 
 ## Models
 
-Subagents run on `opus` with effort `medium`. The whole-branch review and a round-4
+Subagents run on `opus` with effort `medium` (reviewers get it from the
+`nuvio-spec-reviewer` agent definition). The whole-branch review and a round-4
 fixer run on `opus` with effort `high`. Always pass the model: an omitted one inherits
 the controller's.
 
@@ -64,13 +65,15 @@ the controller's.
    - `BLOCKED`: give more context, split the task, or re-dispatch on effort `high`. If the
      plan itself is broken, stop and ask the user.
 4. **Review.** Write `git log --oneline BASE..HEAD`, `git diff --stat BASE..HEAD` and
-   `git diff -U10 BASE..HEAD` into `task-N-diff.txt`. Dispatch a fresh reviewer with the
-   reviewer prompt below. Do not tell it what to ignore.
+   `git diff -U10 BASE..HEAD` into `task-N-diff.txt`. Dispatch a fresh reviewer
+   (`subagent_type: nuvio-spec-reviewer`, which can only read files) with the reviewer prompt
+   below. Do not tell it what to ignore.
 5. **Fix loop** when the review has spec ❌, a Critical or an Important finding:
    - Rounds 1 to 3: resume the same implementer with the open findings word for word.
    - Round 4: a fresh implementer on effort `high`, told "a prior implementer tried this
      3 times, read the report file for what was tried".
-   - Each round ends with a scoped re-review of the fix diff only (`FIX_BASE..HEAD`):
+   - Each round ends with a scoped re-review by a fresh `nuvio-spec-reviewer`, given the
+     open findings and the fix diff only (`FIX_BASE..HEAD`):
      each finding ADDRESSED or NOT ADDRESSED, plus new breakage in the fix diff.
    - After round 4, stop the loop: rule on each open finding (fix later, accept, or ask
      the user) and park it in the ledger.
@@ -90,7 +93,7 @@ way on is a guess.
 ## Finish
 
 1. **Whole-branch review.** Diff from `git merge-base nuvio-redesign HEAD` to `HEAD` into a
-   file. One reviewer on effort `high` with the reviewer prompt, the full Global
+   file. One `nuvio-spec-reviewer` on effort `high` with the reviewer prompt, the full Global
    constraints, and the ledger's deferred and parked lines to triage.
 2. **One fix wave** if it finds anything: a single fixer with the whole list, then one
    scoped re-review. No second wave. What is left is parked with a ruling.
@@ -136,8 +139,7 @@ one-line test summary, and concerns.
 ## Reviewer prompt
 
 ```
-You review one task of a NuvioDesktop plan. Read-only: change nothing, run no
-Gradle, dispatch no subagents.
+You review one task of a NuvioDesktop plan (your agent definition has the rules).
 Read: the brief <ledger>/task-N-brief.md, the implementer's report
 <ledger>/task-N-report.md (claims, not facts), and the diff
 <ledger>/task-N-diff.txt (commit list, stat, full diff, read it once).
