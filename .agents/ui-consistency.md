@@ -723,6 +723,19 @@ plurals that are wrong in both languages.
   placeholders, `%%`, `;`, plural forms, missing keys). `--export lt --out <dir>` writes
   the missing keys as a worklist.
 
+Writing the English copy (the words themselves, before translation):
+- Name the result, not the mechanism: "Remove from list", not "Delete entry". A button says
+  what happens when it is pressed. Keep the same verb for the same action on every screen.
+- Sentence case everywhere ("Watch it your way"). No ";" (the strings hook refuses it), no
+  "please", no exclamation marks, no trailing full stop on a label or button.
+- An error says what happened and what the user can do next ("Couldn't load sources. Try
+  again or pick another addon."), never a code or a library message (see `userMessage()`).
+- An empty state says why it is empty and offers the one action that fills it.
+- A destructive confirmation names the thing and the consequence ("Remove 12 titles from
+  Watchlist? This can't be undone."), and its button repeats the verb ("Remove"), not "OK".
+- Keep labels short enough for Russian, which runs about 30 % longer: prefer one or two words
+  on pills, buttons and tabs, and check the `ru` launch above.
+
 A redrawn input keeps the old input's privacy: API keys, tokens, PINs and passwords
 show as dots with a reveal eye, never clear text. Before replacing a field, check
 whether it used `SettingsSecretTextField` or a password transformation. Settings'
@@ -983,6 +996,29 @@ a scoped navigation local so the shared back component remains visible; do not
 replace it with an ad hoc control. Explicit user references take precedence over
 prior feature-specific layout choices. `Go3IntegrationTest` checks the viewport
 backdrop, 48 dp Back control, and actual navigation actions.
+
+## Keyboard and accessibility checklist
+
+Run this for a new or redrawn screen, window, panel or control (design frame, then the review
+launch). Each line points to the rule that owns the detail.
+- **Keyboard reach:** with "Arrow-key and controller navigation" on, every action can be reached
+  with the arrows and activated with Return, in a sensible order ("Arrow keys and the focus
+  engine"). Nothing is reachable only by hover or right click.
+- **Visible focus:** the focused control shows the focus ring and nothing else draws a second
+  selection.
+- **Esc:** every layer that opens (menu, sheet, panel, overlay) closes on Esc with
+  `OverlayEscapeHandler` and returns focus to what opened it ("Esc closes the innermost open
+  layer").
+- **Names and state:** icon-only buttons and toggles have a localized content description, and a
+  toggle reports its current state. A neighbouring text label is not an accessible name
+  ("Styling, meaning, and settings").
+- **Contrast:** text keeps at least 4.5:1 (3:1 for large text and muted labels) on its real
+  background, including bright artwork. Fix it in the backdrop, not by restyling labels
+  ("Backdrop contrast adapts to the artwork").
+- **Targets:** a clickable target is at least 32 dp on desktop, even when its icon is smaller.
+- **Motion:** state changes animate smoothly ("Smooth transitions"), and nothing flashes.
+- **Long words:** labels survive Russian and Lithuanian without cutting mid-word (the `ru`
+  launch in "Every visible word is a string resource").
 
 ## macOS accessibility and native UI bridges
 

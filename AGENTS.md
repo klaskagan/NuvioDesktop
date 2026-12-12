@@ -73,6 +73,13 @@ skill is not in the session catalog, read that file directly.
   launch" in the handoff. Run focused tests as appropriate. Do not package a standalone
   `.app` or DMG unless explicitly requested; never replace the installed app.
 
+## Working method
+
+Debugging, test-first, verification, plans and the spec review before handoff follow
+`.agents/working-method.md`. Read it before fixing a bug or starting multi-step work.
+Do not install process plugins (Superpowers and similar) for this repo: they clash with
+these routines.
+
 ## Bugs and work tracking
 
 Known bugs and features in flight live in two Notion databases outside the repo
