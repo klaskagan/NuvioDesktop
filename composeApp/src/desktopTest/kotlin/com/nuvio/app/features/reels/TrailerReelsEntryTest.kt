@@ -129,7 +129,7 @@ class TrailerReelsEntryTest {
         waitForIdle()
         val secondReel = player.played[1]
         val counter = onNodeWithTag("reels_counter").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
-        assertTrue(counter.startsWith("2/"), counter)
+        assertTrue(counter == "2", counter)
 
         onNodeWithTag("reel_details").performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("reels_screen").fetchSemanticsNodes().isEmpty() }

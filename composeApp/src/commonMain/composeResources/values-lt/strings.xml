@@ -3533,6 +3533,7 @@
     <string name="reels_key_leave">Išeiti</string>
     <string name="reels_mute">Nutildyti</string>
     <string name="reels_unmute">Įjungti garsą</string>
+    <string name="trailer_volume">Treilerio garsumas</string>
     <string name="reels_trailer_fallback">Anonsas</string>
     <string name="reels_key_space">Tarpas</string>
 </resources>

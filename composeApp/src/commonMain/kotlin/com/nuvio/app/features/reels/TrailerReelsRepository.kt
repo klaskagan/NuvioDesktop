@@ -91,6 +91,12 @@ internal interface TrailerReelsBackend {
 
     /** The TMDB id of a Home item (the featured title), or null. */
     suspend fun tmdbIdOf(item: MetaPreview): Int?
+
+    /**
+     * More candidates for a feed that is running out: page [page] (2, 3, …) of the lists behind each
+     * source, so the feed keeps going as long as TMDB has films. Empty when there is nothing more.
+     */
+    suspend fun moreSources(context: ReelsSourceContext, page: Int): Map<ReelSource, List<ReelCandidate>> = emptyMap()
 }
 
 /** The user's own titles the mix starts from. */
@@ -108,6 +114,8 @@ internal data class ReelsDayState(
     val day: String,
     val feed: List<ReelCandidate> = emptyList(),
     val position: Int = 0,
+    /** How many pages of the sources the feed holds: 1 for the day's mix, one more for each [TrailerReelsRepository.extend]. */
+    val pages: Int = 1,
 )
 
 /** What the user told the feed, kept across days per profile. */
@@ -138,6 +146,9 @@ internal object TrailerReelsRepository {
     private const val DayKey = "day"
     private const val MemoryKey = "memory"
     private const val SeenLimit = 3_000
+
+    /** A day's feed stops growing after this many pages (several hundred films, hours of trailers). */
+    internal const val MaxPages = 15
 
     /** Tests: the TMDB side of the feed. */
     internal var backendOverride: TrailerReelsBackend? = null
@@ -192,6 +203,35 @@ internal object TrailerReelsRepository {
         val result = if (startOver) state.copy(position = 0) else state
         saveDay(profile, result)
         result
+    }
+
+    /**
+     * Grows today's feed when the user nears its end: the next page of every source, mixed like the day's
+     * mix (same quotas, a seed of its own) without anything already in the feed. Returns the films added,
+     * empty once the sources have nothing more (the end card then shows), or after [MaxPages] pages.
+     */
+    suspend fun extend(): List<ReelCandidate> = mutex.withLock {
+        val profile = ProfileRepository.activeProfileId
+        ensureLoaded(profile)
+        var current = day ?: return@withLock emptyList()
+        // A page whose films are all watched, seen or already in the feed moves on to the next one.
+        while (current.pages < MaxPages) {
+            val page = current.pages + 1
+            val sources = runCatching { backend.moreSources(sourceContext(current.day), page) }
+                .onFailure { if (it is CancellationException) throw it; log.w { "Trailer reels page $page failed: ${it.message}" } }
+                .getOrNull()
+            // Nothing came back (offline, or TMDB has no such page): stop here, a later visit tries again.
+            if (sources.isNullOrEmpty() || sources.values.all { it.isEmpty() }) return@withLock emptyList()
+            val inFeed = current.feed.mapTo(HashSet()) { it.tmdbId }
+            val fresh = sources.mapValues { (_, list) -> list.filter { it.tmdbId !in inFeed } }
+            val watched = watchedTmdbIds(fresh)
+            val usual = usualGenres(current.feed.filter { it.source == ReelSource.BecauseYouWatched }.map { it.genreIds })
+            val added = buildReelsMix(fresh, memory.exclusions(watched), reelsDailySeed(current.day, profile) + page, usual)
+            current = current.copy(feed = current.feed + added, pages = page)
+            saveDay(profile, current)
+            if (added.isNotEmpty()) return@withLock added
+        }
+        emptyList()
     }
 
     /** Remembers [position] in today's feed, so a second visit today carries on there. */
@@ -341,6 +381,35 @@ internal object TmdbTrailerReelsBackend : TrailerReelsBackend {
         )
     }
 
+    /**
+     * The next page of each source. New takes the next page of now playing and upcoming films (their newest
+     * trailer, however old), Because you watched the next page of each seed's recommendations, and the
+     * wildcard this week's trending and the popular list. Your lists has no more pages.
+     */
+    override suspend fun moreSources(context: ReelsSourceContext, page: Int): Map<ReelSource, List<ReelCandidate>> = coroutineScope {
+        val newFilms = async {
+            listOf("movie/now_playing", "movie/upcoming").map { async { list(it, page) } }.awaitAll().flatten()
+                .distinctBy { it.tmdbId }.map { it.toCandidate(ReelSource.New) }
+        }
+        val because = async {
+            context.recentlyWatched.map { film ->
+                async {
+                    val tmdbId = requests.withPermit { TmdbService.ensureTmdbId(film.id, "movie") }?.toIntOrNull() ?: return@async emptyList()
+                    list("movie/$tmdbId/recommendations", page).map { it.toCandidate(ReelSource.BecauseYouWatched, becauseOf = film.name) }
+                }
+            }.awaitAll().flatten()
+        }
+        val wildcard = async {
+            listOf("trending/movie/week", "movie/popular").map { async { list(it, page) } }.awaitAll().flatten()
+                .map { it.toCandidate(ReelSource.Wildcard) }
+        }
+        mapOf(
+            ReelSource.New to newFilms.await(),
+            ReelSource.BecauseYouWatched to because.await(),
+            ReelSource.Wildcard to wildcard.await(),
+        )
+    }
+
     /** Upcoming, now playing and today's trending films with a trailer posted in the last two weeks. */
     private suspend fun newTrailers(today: String): List<ReelCandidate> = coroutineScope {
         val films = listOf("movie/upcoming", "movie/now_playing", "trending/movie/day")
@@ -413,8 +482,8 @@ internal object TmdbTrailerReelsBackend : TrailerReelsBackend {
     override suspend fun moreLike(tmdbId: Int, title: String): List<ReelCandidate> =
         list("movie/$tmdbId/recommendations").take(10).map { it.toCandidate(ReelSource.MoreLikeThis, becauseOf = title) }
 
-    private suspend fun list(endpoint: String): List<TmdbMovieListItem> =
-        requests.withPermit { TmdbMetadataService.movieListPage(endpoint) }
+    private suspend fun list(endpoint: String, page: Int = 1): List<TmdbMovieListItem> =
+        requests.withPermit { TmdbMetadataService.movieListPage(endpoint, page) }
 
     private fun TmdbMovieListItem.toCandidate(source: ReelSource, becauseOf: String? = null) = ReelCandidate(
         tmdbId = tmdbId,

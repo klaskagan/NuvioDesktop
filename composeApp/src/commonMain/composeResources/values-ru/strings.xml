@@ -2319,6 +2319,7 @@
     <string name="reels_key_leave">Выйти</string>
     <string name="reels_mute">Выключить звук</string>
     <string name="reels_unmute">Включить звук</string>
+    <string name="trailer_volume">Громкость трейлера</string>
     <string name="reels_trailer_fallback">Трейлер</string>
     <string name="reels_key_space">Пробел</string>
 </resources>

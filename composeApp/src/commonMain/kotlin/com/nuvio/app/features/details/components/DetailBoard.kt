@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.TrailerVolumeButton
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicText
 import com.nuvio.app.core.i18n.localizedGenre
@@ -443,12 +444,13 @@ internal fun BoxScope.DetailFeatureTile(
                 .clip(CircleShape).background(Color.Black.copy(alpha = 0.34f)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RedesignIconButton(
+            TrailerVolumeButton(
+                muted = trailerMuted,
+                onToggleMute = onMuteToggle,
                 contentDescription = stringResource(if (trailerMuted) Res.string.detail_unmute_trailer else Res.string.detail_mute_trailer),
-                onClick = onMuteToggle.takeIf { trailerReady },
-                vector = if (trailerMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                 size = 40.dp,
-                modifier = Modifier.testTag("detail_board_mute"),
+                enabled = trailerReady,
+                tag = "detail_board_mute",
             )
             RedesignIconButton(
                 contentDescription = stringResource(if (expanded) Res.string.detail_board_collapse_trailer else Res.string.detail_board_expand_trailer),

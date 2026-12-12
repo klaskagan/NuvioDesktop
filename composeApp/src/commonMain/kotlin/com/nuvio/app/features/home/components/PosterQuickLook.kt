@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.TrailerVolumeButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -567,12 +568,12 @@ private fun QuickLookTrailer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (started) {
-                        RedesignIconButton(
+                        TrailerVolumeButton(
+                            muted = PosterQuickLook.muted,
+                            onToggleMute = { PosterQuickLook.muted = !PosterQuickLook.muted },
                             contentDescription = stringResource(if (PosterQuickLook.muted) Res.string.detail_unmute_trailer else Res.string.detail_mute_trailer),
-                            onClick = { PosterQuickLook.muted = !PosterQuickLook.muted },
-                            vector = if (PosterQuickLook.muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                             size = 40.dp,
-                            modifier = Modifier.testTag("poster_quick_look_mute"),
+                            tag = "poster_quick_look_mute",
                         )
                     }
                     RedesignIconButton(

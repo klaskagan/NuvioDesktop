@@ -69,6 +69,27 @@ class TrailerReelsRepositoryTest {
     }
 
     @Test
+    fun theFeedGrowsPageByPageAndKeepsItsPlace() = runBlocking {
+        TrailerReelsRepository.backendOverride = FakeReelsBackend(count = 10, morePages = 2)
+        val first = TrailerReelsRepository.today().feed
+        assertEquals(10, first.size)
+
+        val page2 = TrailerReelsRepository.extend()
+        assertEquals(10, page2.size)
+        assertTrue(page2.none { it.tmdbId in first.map(ReelCandidate::tmdbId) }, "Nothing already in the feed")
+        assertTrue(TrailerReelsRepository.extend().isNotEmpty(), "Page 3")
+        assertTrue(TrailerReelsRepository.extend().isEmpty(), "The sources ran out: the end card shows")
+
+        // The grown feed is the day's feed: a later visit today continues in it.
+        TrailerReelsRepository.savePosition(25)
+        reload()
+        val again = TrailerReelsRepository.today()
+        assertEquals(30, again.feed.size)
+        assertEquals(25, again.position)
+        assertEquals(30, again.feed.map { it.tmdbId }.toSet().size, "No film twice")
+    }
+
+    @Test
     fun muteIsRemembered() {
         TrailerReelsRepository.setMuted(true)
         reload()

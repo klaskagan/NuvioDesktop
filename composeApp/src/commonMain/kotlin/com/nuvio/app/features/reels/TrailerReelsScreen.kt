@@ -1,5 +1,6 @@
 package com.nuvio.app.features.reels
 
+import com.nuvio.app.core.ui.TrailerVolumeButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -205,6 +206,9 @@ private val IdleReelClock = DesktopHeroTrailerClock()
 /** "After 12 s without a picture it is treated as blocked" ("Reel · loading"). */
 internal const val ReelStartTimeoutMillis = 12_000L
 
+/** The next page joins the feed when this many reels or fewer are left after the current one. */
+internal const val ReelsExtendAhead = 6
+
 /** A blocked reel moves on by itself after this many seconds ("Reel · blocked"). */
 internal const val ReelBlockedCountdownSeconds = 5
 
@@ -377,6 +381,27 @@ internal fun TrailerReelsScreen(
             ?: if (feed.atEnd && feed.reels.isNotEmpty()) dayFeedSize else null
         if (daily != null) TrailerReelsRepository.savePosition(daily)
     }
+    // Endless: a few reels before the end, the next page of the day's mix joins the feed, saved with the day,
+    // so the feed keeps going for hours. The end card shows only once the sources have nothing more.
+    var extending by remember { mutableStateOf(false) }
+    var exhausted by remember { mutableStateOf(false) }
+    LaunchedEffect(feed.index, feed.reels.size, load, extending, exhausted) {
+        if (load != ReelsLoad.Ready || extending || exhausted) return@LaunchedEffect
+        if (feed.reels.size - feed.index > ReelsExtendAhead) return@LaunchedEffect
+        extending = true
+        try {
+            val added = TrailerReelsRepository.extend()
+            if (added.isEmpty()) {
+                exhausted = true
+            } else {
+                val start = dayFeedSize
+                feed.reels.addAll(added.mapIndexed { i, candidate -> ReelItem(candidate, start + i) })
+                dayFeedSize = start + added.size
+            }
+        } finally {
+            extending = false
+        }
+    }
 
     val current = feed.current
     val currentReel = current?.let { prepared[it.candidate.tmdbId] }
@@ -391,6 +416,10 @@ internal fun TrailerReelsScreen(
     val playableId = playable?.candidate?.tmdbId
     val latestPlayableId by rememberUpdatedState(playableId)
     val currentSlot = playableId?.let { slots[it] }
+    // The reel whose picture is on show: the settled one, kept through a move until the next settles.
+    // Every other tile shows its still backdrop, so a preloaded neighbour never changes picture in the peek.
+    var focusedId by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(playableId) { if (playableId != null) focusedId = playableId }
     val ready = currentSlot?.ready == true
     val clock = currentSlot?.clock ?: IdleReelClock
 
@@ -624,6 +653,7 @@ internal fun TrailerReelsScreen(
                     slots = slots,
                     surfaces = surfaces,
                     playableId = playableId,
+                    focusedId = focusedId,
                     paused = paused,
                     muted = muted,
                     onTogglePause = { if (ready) paused = !paused },
@@ -668,6 +698,7 @@ private fun ReelsFeed(
     slots: Map<Int, ReelSlot>,
     surfaces: Map<Int, @Composable (Modifier, Boolean) -> Unit>,
     playableId: Int?,
+    focusedId: Int?,
     paused: Boolean,
     muted: Boolean,
     onTogglePause: () -> Unit,
@@ -700,6 +731,7 @@ private fun ReelsFeed(
                     // during a move every tile shows its frame or its backdrop, never an empty tile.
                     val settledHere = id == playableId
                     val slotReady = slot?.ready == true
+                    val showVideo = slotReady && id == focusedId
                     val slotBlocked = slot?.blocked == true
                     ReelVideoTile(
                         item = item,
@@ -708,7 +740,7 @@ private fun ReelsFeed(
                         layer = layer,
                         peekFade = offset.coerceIn(0f, 1f),
                         playerSurface = surfaces[id].takeIf { !slotBlocked },
-                        frameReady = slotReady,
+                        frameReady = showVideo,
                         showLoading = settledHere && !slotReady && !slotBlocked,
                         controls = settledHere && slotReady,
                         paused = paused,
@@ -788,7 +820,8 @@ private fun ReelsFeed(
                 modifier = Modifier.testTag("reels_previous"),
             )
             Text(
-                if (count == 0) "" else "${(feed.index + 1).coerceAtMost(count)}/$count",
+                // The feed grows as it's watched, so a total would only keep changing: the reel's number alone.
+                if (count == 0) "" else "${(feed.index + 1).coerceAtMost(count)}",
                 style = redesignText(12.sp, FontWeight.SemiBold, RedesignColors.textMuted),
                 modifier = Modifier.testTag("reels_counter"),
             )
@@ -862,8 +895,9 @@ private fun ReelVideoTile(
             .testTag("reel_video_${item.candidate.tmdbId}"),
     ) {
         NuvioAsyncImage(model = art, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        // The picture fades in over the backdrop the first time; a preloaded reel has it from the start.
-        val videoAlpha by animateFloatAsState(if (frameReady) 1f else 0f, tween(300), label = "reel_video_alpha")
+        // The picture fades in over the backdrop once the reel is focused (a preloaded one at once, on
+        // settling), and back out to the still backdrop when it's no longer the focused reel.
+        val videoAlpha by animateFloatAsState(if (frameReady) 1f else 0f, tween(260), label = "reel_video_alpha")
         if (playerSurface != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = videoAlpha }) { playerSurface(Modifier.fillMaxSize(), false) }
         }
@@ -877,12 +911,14 @@ private fun ReelVideoTile(
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
             // While a trailer plays untouched its controls step back, so the picture leads.
             val controlsAlpha by animateFloatAsState(if (hovered || paused) 1f else 0.55f, tween(220), label = "reel_controls_alpha")
-            RedesignIconButton(
+            // The sound button, with the shared trailer volume slider opening under it on hover.
+            TrailerVolumeButton(
+                muted = muted,
+                onToggleMute = onToggleMute,
                 contentDescription = stringResource(if (muted) Res.string.reels_unmute else Res.string.reels_mute),
-                onClick = onToggleMute,
-                vector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                 size = 40.dp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).graphicsLayer { alpha = controlsAlpha }.testTag("reels_mute"),
+                tag = "reels_mute",
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).graphicsLayer { alpha = controlsAlpha },
             )
             ReelProgress(
                 clock = clock,

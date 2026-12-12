@@ -40,7 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** A feed of [count] films with one trailer each, answered at once, no network. */
-internal class FakeReelsBackend(private val count: Int = 8) : TrailerReelsBackend {
+internal class FakeReelsBackend(private val count: Int = 8, private val morePages: Int = 0) : TrailerReelsBackend {
     val resolved = mutableListOf<String>()
 
     override suspend fun sources(context: ReelsSourceContext) = mapOf(
@@ -60,6 +60,13 @@ internal class FakeReelsBackend(private val count: Int = 8) : TrailerReelsBacken
     override suspend fun moreLike(tmdbId: Int, title: String) = emptyList<ReelCandidate>()
 
     override suspend fun tmdbIdOf(item: MetaPreview): Int? = item.id.removePrefix("tmdb:").toIntOrNull()
+
+    /** Pages 2 to [morePages] + 1 hold [count] more films each (ids page * 1000 + n); later pages are empty. */
+    override suspend fun moreSources(context: ReelsSourceContext, page: Int): Map<ReelSource, List<ReelCandidate>> =
+        if (page > morePages + 1) emptyMap() else mapOf(
+            ReelSource.New to (1..count).map { n -> page * 1000 + n }
+                .map { ReelCandidate(it, "Reel $it", ReelSource.New, trailerKey = "k$it", genreIds = listOf(18)) },
+        )
 }
 
 /**
@@ -142,7 +149,7 @@ class TrailerReelsScreenTest {
         waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
         val titles = feedTitles()
         assertEquals(listOf(titles[0]), player.played)
-        onNodeWithTag("reels_counter").assertTextEquals("1/${titles.size}")
+        onNodeWithTag("reels_counter").assertTextEquals("1")
         val openedBeforeTheRun = player.started.toList()
 
         mainClock.autoAdvance = false
@@ -158,7 +165,7 @@ class TrailerReelsScreenTest {
         assertTrue(titles[2] !in openedBeforeTheRun && player.started.indexOf(titles[3]) < player.started.indexOf(titles[2]),
             "Reels passed during the run are opened only once it settles, after the reel it settled on")
         assertTrue(player.maxAlive <= ReelMaxDecoders, "At most ${ReelMaxDecoders} players, got ${player.maxAlive}")
-        onNodeWithTag("reels_counter").assertTextEquals("4/${titles.size}")
+        onNodeWithTag("reels_counter").assertTextEquals("4")
     }
 
     @Test
@@ -179,7 +186,7 @@ class TrailerReelsScreenTest {
             repeat(6) { scroll(1f, ScrollWheel.Vertical) }
         }
         waitForIdle()
-        onNodeWithTag("reels_counter").assertTextEquals("2/$count")
+        onNodeWithTag("reels_counter").assertTextEquals("2")
         assertEquals(0, page.value, "The feed keeps the wheel: the page behind it must not scroll")
     }
 
@@ -197,7 +204,7 @@ class TrailerReelsScreenTest {
             AppKeyboardShortcuts.handleMediaKey(Key.DirectionLeft)
         }
         onNodeWithTag("reel_position").assertTextEquals("0:20")
-        onNodeWithTag("reels_counter").assertTextEquals("1/$count")
+        onNodeWithTag("reels_counter").assertTextEquals("1")
         assertEquals(1, player.played.size, "Seeking never plays another reel")
     }
 
@@ -284,11 +291,11 @@ class TrailerReelsScreenTest {
         onNodeWithTag("reels_screen").performMouseInput { repeat(4) { scroll(1f, ScrollWheel.Vertical) } }
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
-        onNodeWithTag("reels_counter").assertTextEquals("2/$count")
+        onNodeWithTag("reels_counter").assertTextEquals("2")
         onNodeWithTag("reels_screen").performMouseInput { repeat(4) { scroll(1f, ScrollWheel.Vertical) } }
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
-        onNodeWithTag("reels_counter").assertTextEquals("3/$count")
+        onNodeWithTag("reels_counter").assertTextEquals("3")
     }
 
     @Test
@@ -321,12 +328,12 @@ class TrailerReelsScreenTest {
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
         assertTrue(scrolled() > 0f, "The wheel over the text scrolls the text")
-        onNodeWithTag("reels_counter").assertTextEquals("1/$count")
+        onNodeWithTag("reels_counter").assertTextEquals("1")
         // Far past its end: the text keeps the wheel, the reel stays.
         onNodeWithTag("reel_rail_scroll").performMouseInput { moveTo(center); repeat(60) { scroll(5f, ScrollWheel.Vertical) } }
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
-        onNodeWithTag("reels_counter").assertTextEquals("1/$count")
+        onNodeWithTag("reels_counter").assertTextEquals("1")
         assertEquals(1, player.played.size)
     }
 

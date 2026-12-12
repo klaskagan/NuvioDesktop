@@ -394,6 +394,11 @@ for that reason, and the user rejected it.
 - Loading must not move controls, resize content, or change a scroll anchor.
   Reserve a predictable indicator slot or use an overlay that preserves readable
   content. Removing an indicator must preserve the same geometry as showing it.
+- Every trailer's sound button is `TrailerVolumeButton` (`core/ui/TrailerVolume.kt`): a click mutes,
+  hovering opens a vertical volume slider under the button in a popup (so the button never moves and
+  a clipped plate can't cut it off), and the level is the one shared `TrailerVolume` every trailer player
+  reads (`TrailerVolume.playerVolume(muted)`). Mute stays each surface's own switch. Used by Trailer reels,
+  the Details board and Quick look, never a plain mute `RedesignIconButton`. Regression: `TrailerVolumeButtonTest`.
 - Hover-revealed actions keep their space while hidden (fade with `graphicsLayer` alpha, don't
   add them to the layout). The Sources rows added Download / Copy link on hover, which narrowed
   the chip column, re-wrapped the chips and moved the size column. Reference: `StreamSheetRow`;
