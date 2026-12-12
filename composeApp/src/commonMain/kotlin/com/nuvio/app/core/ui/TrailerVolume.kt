@@ -118,6 +118,12 @@ internal fun TrailerVolumeButton(
     size: Dp = 40.dp,
     enabled: Boolean = true,
     tag: String? = null,
+    /**
+     * Whether the pill is open. The pill is a popup, so the pointer on it counts as having left the surface
+     * under it: a surface that dims its controls when the pointer leaves keeps them up while this is true
+     * (Trailer reels' controls blinked on hover without it).
+     */
+    onOpenChange: (Boolean) -> Unit = {},
 ) {
     val level = TrailerVolume.level
     val shown = if (muted) 0f else level
@@ -160,6 +166,8 @@ internal fun TrailerVolumeButton(
         )
     }
     val pillShown = open || grow > 0f
+    val latestOpenChange by rememberUpdatedState(onOpenChange)
+    LaunchedEffect(pillShown) { latestOpenChange(pillShown) }
 
     Box(modifier) {
         RedesignIconButton(
