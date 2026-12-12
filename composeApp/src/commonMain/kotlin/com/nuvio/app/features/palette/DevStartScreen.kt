@@ -34,7 +34,7 @@ internal sealed interface DevStartScreen {
 /** What a start screen spec may say, for the message shown when it matches nothing. */
 internal const val DevStartScreenHelp =
     "home, home/<for-you|movies|shows|my-lists>, search, search/<text>, library, calendar, history, " +
-        "favorites, downloads, settings, settings/<page>, details/<movie|series>/<id>, service/<slug> (netflix, hbo-max…), " +
+        "favorites, downloads, reels, settings, settings/<page>, details/<movie|series>/<id>, service/<slug> (netflix, hbo-max…), " +
         "palette, or a nuvio:// link"
 
 /**
@@ -60,6 +60,7 @@ internal fun parseDevStartScreen(spec: String): DevStartScreen? {
         "search" -> if (rest.isEmpty()) palette(PaletteTarget.Tab(AppScreenTab.Search))
             else DevStartScreen.Search(rest.joinToString("/"))
         "downloads" -> if (rest.isEmpty()) palette(PaletteTarget.Downloads) else null
+        "reels", "trailerreels" -> if (rest.isEmpty()) palette(PaletteTarget.TrailerReels) else null
         "palette", "commandpalette" -> if (rest.isEmpty()) DevStartScreen.OpenPalette else null
         "settings" -> when (rest.size) {
             0 -> palette(PaletteTarget.Tab(AppScreenTab.Settings))

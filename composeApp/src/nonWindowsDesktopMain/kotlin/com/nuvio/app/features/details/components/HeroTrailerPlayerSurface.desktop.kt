@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.background
+import com.nuvio.app.core.ui.TrailerVolume
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -145,7 +146,7 @@ private fun rememberDesktopTrailerSession(
         terminalReported = false
         player.clearError()
         player.loop = false
-        player.volume = if (muted) 0f else 1f
+        player.volume = TrailerVolume.playerVolume(muted)
         TrailerExtractionPlatform.diagnostic(
             "compose player open ${TrailerExtractionPlatform.describeUrl(sourceUrl)} " +
                 "separateAudio=${!sourceAudioUrl.isNullOrBlank()} startMs=$startPositionMillis",
@@ -242,8 +243,10 @@ private fun rememberDesktopTrailerSession(
         }
     }
 
-    LaunchedEffect(player, muted) {
-        player.volume = if (muted) 0f else 1f
+    // Every trailer plays at the shared trailer volume (the slider beside its sound button).
+    val volume = TrailerVolume.playerVolume(muted)
+    LaunchedEffect(player, volume) {
+        player.volume = volume
     }
 
     LaunchedEffect(player) {

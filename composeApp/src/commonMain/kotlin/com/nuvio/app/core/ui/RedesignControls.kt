@@ -262,6 +262,11 @@ internal fun RedesignIconButton(
     modifier: Modifier = Modifier,
     size: Dp = PillHeight,
     active: Boolean = false,
+    /**
+     * Replaces the round fill and edge, for a button that is part of a larger surface its owner draws (the
+     * top of the trailer volume pill). Such a button gets no hover fill, only the brighter icon.
+     */
+    surface: Modifier? = null,
     content: @Composable (tint: Color) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -279,7 +284,7 @@ internal fun RedesignIconButton(
     )
     Box(
         modifier.size(size).graphicsLayer { alpha = if (enabled) 1f else 0f }
-            .clip(CircleShape).background(fill).border(1.dp, RedesignColors.hairline, CircleShape)
+            .then(surface ?: Modifier.clip(CircleShape).background(fill).border(1.dp, RedesignColors.hairline, CircleShape))
             .hoverable(interaction)
             .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick) else Modifier)
             // A hidden reserved slot (no action) exposes nothing to accessibility.

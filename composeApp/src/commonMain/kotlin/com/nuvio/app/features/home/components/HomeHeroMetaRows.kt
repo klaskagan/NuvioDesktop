@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,14 +46,19 @@ internal fun HomeHeroMetaRows(
     isTablet: Boolean,
     showImdbRating: Boolean,
     showMdbListRatings: Boolean,
+    /** Every genre on a line of its own that wraps instead of ellipsizing (the Trailer reels rail). */
+    allGenresOnOwnLine: Boolean = false,
+    /** IMDb's vote count, shown to the right of its score (Trailer reels' rail). */
+    imdbVotes: Long? = null,
 ) {
     val type = item.type.trim().lowercase()
     val isSeries = type == "series" || type == "tv"
     val typeLabel = localizedTypeSingular(item.type)
     // Up to two genres, like the Details hero (which shows up to three in a wider space), so the
     // two don't read as different titles (NUVIO-BUG-82).
-    val genre = item.genres.filter { it.isNotBlank() }.take(2).map { localizedGenre(it) }
-        .joinToString(", ").takeIf { it.isNotBlank() }
+    val genreNames = item.genres.filter { it.isNotBlank() }.map { localizedGenre(it) }
+    val genre = genreNames.take(2).joinToString(", ").takeIf { it.isNotBlank() && !allGenresOnOwnLine }
+    val genreLine = genreNames.joinToString(", ").takeIf { it.isNotBlank() && allGenresOnOwnLine }
     val runtime = formatRuntimeForDisplay(item.runtime)?.takeIf { it.isNotBlank() }
     val release = item.releaseInfo?.takeIf { it.isNotBlank() }
         ?.let { com.nuvio.app.features.home.releaseInfoForStatus(it, item.status) }
@@ -96,8 +103,18 @@ internal fun HomeHeroMetaRows(
             }
             primaryImdbRating?.let {
                 HeroMetaDot()
-                HeroImdbRating(rating = it)
+                HeroImdbRating(rating = it, votes = imdbVotes)
             }
+        }
+
+        genreLine?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.testTag("hero_meta_genres"),
+            )
         }
 
         if (badges.isNotEmpty() || secondaryImdbRating != null || language != null) {
@@ -115,7 +132,7 @@ internal fun HomeHeroMetaRows(
                 }
                 secondaryImdbRating?.let {
                     if (badges.isNotEmpty()) HeroMetaDot()
-                    HeroImdbRating(rating = it)
+                    HeroImdbRating(rating = it, votes = imdbVotes)
                 }
                 language?.let {
                     if (badges.isNotEmpty() || secondaryImdbRating != null) HeroMetaDot()
@@ -134,7 +151,7 @@ internal fun HomeHeroMetaRows(
 }
 
 @Composable
-private fun HeroImdbRating(rating: String) {
+private fun HeroImdbRating(rating: String, votes: Long? = null) {
     val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     Row(verticalAlignment = Alignment.CenterVertically) {
         ImdbRatingSourceLabel(storeTextStyle = textStyle)
@@ -145,6 +162,18 @@ private fun HeroImdbRating(rating: String) {
             color = ImdbYellow,
             maxLines = 1,
         )
+        if (votes != null && votes > 0) {
+            // A people icon says what the number is without a word (design: Reel · IMDb score and votes, B).
+            Spacer(modifier = Modifier.width(8.dp))
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.People,
+                contentDescription = null,
+                tint = com.nuvio.app.features.details.components.detailsSecondaryTextColor(),
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(modifier = Modifier.width(3.dp))
+            com.nuvio.app.features.details.components.RatingVotes(votes)
+        }
     }
 }
 

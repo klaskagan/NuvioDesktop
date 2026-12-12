@@ -391,13 +391,42 @@ for that reason, and the user rejected it.
 
 ## Stable layout through state changes
 
+- A keyed loop of composables (`for (...) { key(id) { ... } }`) never uses `continue` or `break`
+  before its `key` call: build the list first (`mapNotNull`) and loop over that. In Trailer reels a
+  `continue` ahead of `key(tmdbId)` made Compose rebuild every reel tile when a move settled, so each
+  backdrop reloaded and the tiles blanked on fast scrolls (12 Dec). Check with a temporary
+  `DisposableEffect` log in the item: moving one place should create and dispose only the items
+  entering and leaving. Swapping a picture's URL on a state change (list backdrop, then the prepared
+  banner) blanks it the same way: keep one image per item.
 - Loading must not move controls, resize content, or change a scroll anchor.
   Reserve a predictable indicator slot or use an overlay that preserves readable
   content. Removing an indicator must preserve the same geometry as showing it.
+- Every trailer's sound button is `TrailerVolumeButton` (`core/ui/TrailerVolume.kt`): a click mutes,
+  hovering grows the button's own pill downwards with a vertical slider inside (one pill in the button's
+  resting colour, no hover fill, never a separate bubble, and the button never moves), and the level is
+  the one shared `TrailerVolume` every trailer player reads (`TrailerVolume.playerVolume(muted)`). Mute
+  stays each surface's own switch. Used by Trailer reels, the Details board and Quick look, never a plain
+  mute `RedesignIconButton`. Regression: `TrailerVolumeButtonTest`.
+- A surface that grows out of a control into a popup is drawn in slices that never overlap, and the
+  control itself is never hidden, copied or covered. The volume pill was first one popup over the button,
+  with the button hidden under it: a `Popup` shows a frame after it is asked for (it waits for its
+  parent's bounds), so at each end of every hover two or three frames had both drawn (the see-through fill
+  35 % brighter) or neither, a flicker the user saw through three attempts to time the handover (12 Dec
+  2026). Now the button draws the pill's top (`RedesignIconButton(surface = …)`), the popup under it draws
+  only what is below, and both cut the same shape to their own bounds (`volumePillSlice`). A blink of a
+  few frames can't be seen in screenshots: step a paused test clock frame by frame and compare pixels.
+  Regression: `TrailerVolumeButtonTest.hoverNeverBlinksTheButtonOrThePill`.
 - Hover-revealed actions keep their space while hidden (fade with `graphicsLayer` alpha, don't
   add them to the layout). The Sources rows added Download / Copy link on hover, which narrowed
   the chip column, re-wrapped the chips and moved the size column. Reference: `StreamSheetRow`;
   regression `StreamsSheetUiTest.aPercentageResumeShowsItsTimeFromTheRuntime` (hover keeps bounds).
+  It recurred in Trailer reels' video bar (the play/pause button pushed the time and seek bar
+  right): `ReelProgress` keeps the button's slot, regression
+  `TrailerReelsScreenTest.playPauseNeverMovesTheTimeOrTheBar`.
+- Actions under text of varying length stay pinned: give the text the remaining height
+  (`weight(1f)`), clip it with a soft fade at the foot, and reserve optional slots below the
+  actions. Reference: Trailer reels' `ReelRailText`; regression
+  `TrailerReelsScreenTest.theRailActionsStayPutWhateverTheTextLength`.
 - A sticky header's own focusable controls can trigger parent scrolling: the
   framework's sticky-header focus adjustment also applies to those descendants.
   Test dropdown opening as well as selection. `PinnedFilterBringIntoViewSpec` in
@@ -431,6 +460,13 @@ month presentation in `CalendarScreen.kt` are references. Its six-row policy is
 documented in `CALENDAR.md`, not a requirement for every grid in the app.
 
 ## Data state and scroll position
+
+- A page that keeps its own position (a feed, a pager) and can open Details over itself saves that
+  position with `rememberSaveable`: plain `remember` is lost when the route leaves composition, and
+  Back rebuilds it from the start (Trailer reels went back to reel 1 and put the featured film
+  first again). Restore the saved list as it was; don't rerun filters such as "already seen" on
+  items the visit already reached, or the current one drops out. Reference: `ReelsVisit` in
+  `TrailerReelsScreen.kt`; regression `TrailerReelsEntryTest.detailsAndBackReturnToTheSameReel`.
 
 - Distinguish not-yet-loaded from loaded-empty for the requested range/selection.
   Do not flash an empty message or a zero count while replacement data is pending.
@@ -544,6 +580,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 - A swipe preview follows the user's contact. Commit only when the contact ends
   and meets the accepted threshold; cancellation restores the original page.
   Do not let momentum commit a second page from the same gesture.
+- A "one step per wheel gesture" control also needs the native contact phase: on macOS the first
+  flick's momentum keeps sending scroll events, so a quiet-gap split never ends the gesture and a
+  second flick right after it does nothing. Reset on `HistoryGesturePhase.Began` through
+  `ObserveHistoryGesturePhases` (Trailer reels' `ReelWheelGesture.onContactBegan`). Headless tests
+  can't produce momentum: `TrailerReelsScreenTest.twoWheelGesturesAtTheSameSpotMoveTwoReels` covers
+  the gap path only, so check flicks on the Mac trackpad.
 - Reuse native contact phases for desktop trackpads. A fallback wheel timeout
   must not end a native gesture while fingers are still down.
 - Decide a swipe's axis only after it has travelled a little. Latching "vertical" on the first

@@ -1393,6 +1393,46 @@ object TmdbMetadataService {
         recommendationPage(tmdbId, "movie", page)
 
     /**
+     * A film's trailers, as Details gets them ([fetchTrailers] and its cache): the preferred audio
+     * languages ranked, each video with its published date. Trailer reels pick one with
+     * `rankDesktopHeroTrailers`.
+     */
+    internal suspend fun movieTrailers(tmdbId: Int): List<MetaTrailer> {
+        val language = normalizeTmdbLanguage(TmdbSettingsRepository.snapshot().language)
+        return fetchTrailers(tmdbId, "movie", language, includeSeasons = false)
+    }
+
+    /**
+     * One page of a TMDB film list (`movie/upcoming`, `movie/now_playing`, `trending/movie/day`,
+     * `trending/movie/week`, `movie/{id}/recommendations`), with genre ids, for Trailer reels' daily mix.
+     */
+    internal suspend fun movieListPage(endpoint: String, page: Int = 1): List<TmdbMovieListItem> {
+        val language = normalizeTmdbLanguage(TmdbSettingsRepository.snapshot().language)
+        val response = fetch<TmdbMovieListResponse>(
+            endpoint = endpoint,
+            query = mapOf("language" to language, "page" to page.toString()),
+        ) ?: return emptyList()
+        return response.results.filter { it.id > 0 && (it.mediaType == null || it.mediaType == "movie") }
+            .mapNotNull { item ->
+                val title = item.title?.trim()?.takeIf(String::isNotBlank)
+                    ?: item.originalTitle?.trim()?.takeIf(String::isNotBlank)
+                    ?: return@mapNotNull null
+                TmdbMovieListItem(
+                    tmdbId = item.id,
+                    title = title,
+                    genreIds = item.genreIds,
+                    backdrop = buildImageUrl(item.backdropPath, "w1280"),
+                    poster = buildImageUrl(item.posterPath, "w500"),
+                    overview = item.overview?.trim()?.takeIf(String::isNotBlank),
+                    releaseDate = item.releaseDate?.takeIf(String::isNotBlank),
+                    voteAverage = item.voteAverage,
+                    voteCount = item.voteCount,
+                    popularity = item.popularity ?: 0.0,
+                )
+            }
+    }
+
+    /**
      * A title's backdrops and posters for the Details gallery. Text-free images (no language) and
      * English ones; [mediaType] is "movie" or "tv".
      */
@@ -2111,6 +2151,41 @@ private data class TmdbDetailsResponse(
 @Serializable
 private data class TmdbVideosResponse(
     val results: List<TmdbVideoResult> = emptyList(),
+)
+
+/** A film from a TMDB list page ([TmdbMetadataService.movieListPage]). */
+internal data class TmdbMovieListItem(
+    val tmdbId: Int,
+    val title: String,
+    val genreIds: List<Int> = emptyList(),
+    val backdrop: String? = null,
+    val poster: String? = null,
+    val overview: String? = null,
+    val releaseDate: String? = null,
+    val voteAverage: Double? = null,
+    val voteCount: Int? = null,
+    val popularity: Double = 0.0,
+)
+
+@Serializable
+private data class TmdbMovieListResponse(
+    val results: List<TmdbMovieListResult> = emptyList(),
+)
+
+@Serializable
+private data class TmdbMovieListResult(
+    val id: Int = 0,
+    val title: String? = null,
+    @SerialName("original_title") val originalTitle: String? = null,
+    @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
+    val overview: String? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("vote_count") val voteCount: Int? = null,
+    val popularity: Double? = null,
+    @SerialName("media_type") val mediaType: String? = null,
 )
 
 @Serializable

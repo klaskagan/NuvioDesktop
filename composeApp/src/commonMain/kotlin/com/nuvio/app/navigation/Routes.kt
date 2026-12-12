@@ -166,3 +166,23 @@ data class PlayerRoute(
     override val hidesNavigationBar: Boolean
         get() = true
 }
+
+/**
+ * Trailer reels (Home design, "Trailer reels"): a full-window feed of official trailers. The featured
+ * title it was opened on (Home's board pill) plays first; ⌘K, nuvio://reels and the dev start screen
+ * open it without one.
+ */
+@Serializable
+data class TrailerReelsRoute(
+    val featuredId: String? = null,
+    val featuredType: String? = null,
+    val featuredName: String? = null,
+    val featuredBanner: String? = null,
+    val featuredPoster: String? = null,
+    val featuredDescription: String? = null,
+    val featuredRelease: String? = null,
+    val featuredTmdbId: Int? = null,
+) : AppRoute {
+    override val hidesNavigationBar: Boolean
+        get() = true
+}

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.TrailerVolumeButton
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicText
 import com.nuvio.app.core.i18n.localizedGenre
@@ -78,6 +79,7 @@ import com.nuvio.app.core.ui.RedesignMenuSurface
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -442,12 +444,14 @@ internal fun BoxScope.DetailFeatureTile(
                 .clip(CircleShape).background(Color.Black.copy(alpha = 0.34f)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RedesignIconButton(
+            TrailerVolumeButton(
+                muted = trailerMuted,
+                onToggleMute = onMuteToggle,
                 contentDescription = stringResource(if (trailerMuted) Res.string.detail_unmute_trailer else Res.string.detail_mute_trailer),
-                onClick = onMuteToggle.takeIf { trailerReady },
-                vector = if (trailerMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                 size = 40.dp,
-                modifier = Modifier.testTag("detail_board_mute"),
+                enabled = trailerReady,
+                tag = "detail_board_mute",
+                surroundingAlpha = { trailerAlpha },
             )
             RedesignIconButton(
                 contentDescription = stringResource(if (expanded) Res.string.detail_board_collapse_trailer else Res.string.detail_board_expand_trailer),
@@ -602,14 +606,25 @@ private fun BoxScope.ExpandedTrailerOverlay(meta: MetaDetails, trailer: DetailEx
 /**
  * The expanded clip's progress bar. It stays the frame's quiet 3dp line until hovered; then, like
  * the player's seek bar, it thickens, shows its handle and the time under the pointer, and a click
- * or drag seeks there. Without [onSeek] it only shows progress.
+ * or drag seeks there. Without [onSeek] it only shows progress. [onScrub] gets the time under a
+ * drag while it lasts (null when it ends), so a time label beside the bar can follow it. Trailer
+ * reels' video bar uses it too.
  */
 @Composable
-private fun BoardSeekBar(positionMs: Long, durationMs: Long, onSeek: ((Long) -> Unit)?, modifier: Modifier = Modifier) {
+internal fun BoardSeekBar(
+    positionMs: Long,
+    durationMs: Long,
+    onSeek: ((Long) -> Unit)?,
+    modifier: Modifier = Modifier,
+    tag: String = "detail_board_trailer_seek",
+    onScrub: (Long?) -> Unit = {},
+) {
     val latestOnSeek by rememberUpdatedState(onSeek)
+    val latestOnScrub by rememberUpdatedState(onScrub)
     var widthPx by remember { mutableStateOf(0) }
     var pointerX by remember { mutableStateOf<Float?>(null) }
     var dragMs by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { snapshotFlow { dragMs }.collect { latestOnScrub(it) } }
     val seekable = onSeek != null && durationMs > 0L
     fun msAt(x: Float): Long = if (widthPx <= 0) 0L else ((x / widthPx).coerceIn(0f, 1f) * durationMs).toLong()
     val active = seekable && (pointerX != null || dragMs != null)
@@ -622,7 +637,7 @@ private fun BoardSeekBar(positionMs: Long, durationMs: Long, onSeek: ((Long) -> 
     Box(
         modifier.height(20.dp).onSizeChanged { widthPx = it.width }
             .semantics { contentDescription = seekDescription }
-            .testTag("detail_board_trailer_seek")
+            .testTag(tag)
             .then(
                 if (!seekable) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand).pointerInput(durationMs) {
                     awaitPointerEventScope {
@@ -671,7 +686,7 @@ private fun BoardSeekBar(positionMs: Long, durationMs: Long, onSeek: ((Long) -> 
                     .onSizeChanged { bubbleWidth = it.width }
                     .clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.72f))
                     .padding(horizontal = 7.dp, vertical = 3.dp)
-                    .testTag("detail_board_trailer_seek_time"),
+                    .testTag("${tag}_time"),
             )
         }
     }
