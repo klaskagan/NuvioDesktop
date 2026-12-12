@@ -70,8 +70,11 @@ fresh, read-only subagent:
   tests, transitions. Visual fidelity stays with the review launch and the user.
 - Check each finding against the code before acting on it, then fix what is real.
 
-The full implement → review loop with a subagent per task is not a default here.
-Parallel work runs as separate worktree sessions (nuvio-bug-batch, server task runs).
+The full implement → review loop with a subagent per task (Superpowers'
+subagent-driven development) is not a default here. It runs only when the user
+explicitly asks for it, through the `nuvio-subagent-build` skill
+(`.claude/skills/nuvio-subagent-build/SKILL.md`). Parallel, independent work runs as
+separate worktree sessions (nuvio-bug-batch, server task runs).
 
 ## Receiving review feedback
 
