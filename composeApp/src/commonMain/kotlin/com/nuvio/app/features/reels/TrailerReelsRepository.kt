@@ -49,7 +49,7 @@ internal data class PreparedReel(
     private fun tmdbFallbackRating(): List<MetaExternalRating> {
         if (!meta?.imdbRating.isNullOrBlank()) return emptyList()
         val average = candidate.voteAverage?.takeIf { it > 0.0 } ?: return emptyList()
-        return listOf(MetaExternalRating(MdbListMetadataService.PROVIDER_TMDB, average * 10))
+        return listOf(MetaExternalRating(MdbListMetadataService.PROVIDER_TMDB, average * 10, votes = candidate.voteCount?.takeIf { it > 0 }?.toLong()))
     }
 
     /** The title as a Home item, for Home's meta rows, Details, Play and the library toggle. */
@@ -495,6 +495,7 @@ internal object TmdbTrailerReelsBackend : TrailerReelsBackend {
         overview = overview,
         releaseDate = releaseDate,
         voteAverage = voteAverage,
+        voteCount = voteCount,
         becauseOf = becauseOf,
     )
 }

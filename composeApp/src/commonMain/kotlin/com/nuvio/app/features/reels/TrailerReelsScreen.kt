@@ -52,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -405,7 +406,9 @@ internal fun TrailerReelsScreen(
 
     val current = feed.current
     val currentReel = current?.let { prepared[it.candidate.tmdbId] }
-    val ambient = currentReel?.preview()?.banner ?: current?.candidate?.backdrop
+    // The feed's own backdrop first: swapping to the prepared reel's banner on settling reloaded the
+    // picture, which blanked the tile for a few frames (a flicker on every reel change).
+    val ambient = current?.candidate?.backdrop ?: currentReel?.preview()?.banner
     LaunchedEffect(ambient) { if (ambient != null) backdrop.base = ambient }
 
     // ---- playback: a player per reel for the settled reel and its neighbours (ReelSlot). Only the
@@ -863,7 +866,8 @@ private fun ReelVideoTile(
 ) {
     val density = LocalDensity.current
     val fadePx = with(density) { 210.dp.toPx() }
-    val art = reel?.preview()?.banner ?: item.candidate.backdrop
+    // Never swap the picture under a tile: see the ambient backdrop above.
+    val art = item.candidate.backdrop ?: reel?.preview()?.banner
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     Box(
@@ -1077,7 +1081,34 @@ private fun ReelRail(
     onDetails: (PreparedReel) -> Unit,
     onNotInterested: (ReelItem, PreparedReel?) -> Unit,
 ) {
-    val preview = reel?.preview()
+    // With MDBList on, the scores and their vote counts come from it, as on Home's hero (the addon's
+    // IMDb score carries no votes). Without it, IMDb's score shows bare and TMDB's with its own votes.
+    val mdbList by remember {
+        com.nuvio.app.features.mdblist.MdbListSettingsRepository.ensureLoaded()
+        com.nuvio.app.features.mdblist.MdbListSettingsRepository.uiState
+    }.collectAsState()
+    var mdbRatings by remember(reel?.contentId) { mutableStateOf<List<com.nuvio.app.features.details.MetaExternalRating>>(emptyList()) }
+    LaunchedEffect(reel?.contentId, mdbList) {
+        val r = reel ?: return@LaunchedEffect
+        if (!mdbList.isActive) {
+            mdbRatings = emptyList()
+            return@LaunchedEffect
+        }
+        mdbRatings = try {
+            kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                com.nuvio.app.features.mdblist.MdbListMetadataService.enrichMeta(
+                    meta = r.meta ?: com.nuvio.app.features.details.MetaDetails(id = r.contentId, type = "movie", name = r.candidate.title),
+                    fallbackItemId = r.contentId,
+                    settings = mdbList,
+                ).externalRatings
+            }.orEmpty()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    val preview = reel?.preview()?.let { base -> if (mdbRatings.isNotEmpty()) base.copy(externalRatings = mdbRatings) else base }
     val trailerFallback = stringResource(Res.string.reels_trailer_fallback)
     Column(modifier) {
         // The text takes the height the pinned actions leave: anchored above them while it fits,

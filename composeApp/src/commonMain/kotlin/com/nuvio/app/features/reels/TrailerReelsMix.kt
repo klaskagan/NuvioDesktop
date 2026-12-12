@@ -45,6 +45,7 @@ internal data class ReelCandidate(
     val overview: String? = null,
     val releaseDate: String? = null,
     val voteAverage: Double? = null,
+    val voteCount: Int? = null,
     val trailerKey: String? = null,
     /** For [ReelSource.BecauseYouWatched] and [ReelSource.MoreLikeThis]: the film it is like. */
     val becauseOf: String? = null,

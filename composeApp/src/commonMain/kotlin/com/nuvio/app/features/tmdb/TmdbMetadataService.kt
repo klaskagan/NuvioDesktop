@@ -1426,6 +1426,7 @@ object TmdbMetadataService {
                     overview = item.overview?.trim()?.takeIf(String::isNotBlank),
                     releaseDate = item.releaseDate?.takeIf(String::isNotBlank),
                     voteAverage = item.voteAverage,
+                    voteCount = item.voteCount,
                     popularity = item.popularity ?: 0.0,
                 )
             }
@@ -2162,6 +2163,7 @@ internal data class TmdbMovieListItem(
     val overview: String? = null,
     val releaseDate: String? = null,
     val voteAverage: Double? = null,
+    val voteCount: Int? = null,
     val popularity: Double = 0.0,
 )
 
@@ -2181,6 +2183,7 @@ private data class TmdbMovieListResult(
     val overview: String? = null,
     @SerialName("release_date") val releaseDate: String? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("vote_count") val voteCount: Int? = null,
     val popularity: Double? = null,
     @SerialName("media_type") val mediaType: String? = null,
 )

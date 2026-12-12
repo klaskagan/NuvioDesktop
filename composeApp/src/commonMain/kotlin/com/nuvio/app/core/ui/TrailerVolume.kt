@@ -1,12 +1,11 @@
 package com.nuvio.app.core.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -98,16 +97,16 @@ internal expect object TrailerVolumeStorage {
     fun save(payload: String)
 }
 
-private val SliderPanelWidth = 40.dp
-private val SliderPanelHeight = 120.dp
-private val SliderGap = 8.dp
+private val SliderTrackHeight = 112.dp
 private const val SliderCloseDelayMs = 260L
 private const val SliderMotionMillis = 180
 
 /**
  * A trailer's sound button with a vertical volume slider, after YouTube's Shorts control but upright, so the
- * button never moves: hovering it opens the slider under it, a click mutes or unmutes. The slider sets the
- * shared [TrailerVolume]; picking a level on a muted trailer unmutes it, and dragging to the bottom mutes it.
+ * button never moves: on hover the button's own pill grows downwards with the slider inside it (one pill,
+ * the button's colour and edge, never a separate bubble), and a click on the icon mutes or unmutes. The
+ * slider sets the shared [TrailerVolume]; picking a level on a muted trailer unmutes it, and dragging to the
+ * bottom mutes it.
  */
 @Composable
 internal fun TrailerVolumeButton(
@@ -126,14 +125,15 @@ internal fun TrailerVolumeButton(
     val buttonHovered by buttonHover.collectIsHoveredAsState()
     val panelHovered by panelHover.collectIsHoveredAsState()
     var dragging by remember { androidx.compose.runtime.mutableStateOf(false) }
-    val open = remember { MutableTransitionState(false) }
-    // The slider stays while the pointer is on the button, on the slider or dragging, and closes a moment
-    // after it leaves both, so crossing the gap between them never closes it.
+    var open by remember { androidx.compose.runtime.mutableStateOf(false) }
+    // The pill stays open while the pointer is on the button, on the pill or dragging, and closes a moment
+    // after it leaves them all.
     LaunchedEffect(buttonHovered, panelHovered, dragging, enabled) {
         val want = enabled && (buttonHovered || panelHovered || dragging)
         if (!want) delay(SliderCloseDelayMs)
-        open.targetState = want
+        open = want
     }
+    val grow by animateFloatAsState(if (open) 1f else 0f, tween(SliderMotionMillis), label = "trailer_volume_grow")
     val latestMuted by rememberUpdatedState(muted)
     val latestToggle by rememberUpdatedState(onToggleMute)
     val setLevel: (Float) -> Unit = { value ->
@@ -142,49 +142,61 @@ internal fun TrailerVolumeButton(
         if (next <= 0f && !latestMuted) latestToggle()
         if (next > 0f && latestMuted) latestToggle()
     }
+    val toggle: () -> Unit = {
+        if (muted && TrailerVolume.level <= 0f) TrailerVolume.level = TrailerVolume.UnmuteFloor
+        onToggleMute()
+    }
+    val icon: @Composable (Color) -> Unit = { tint ->
+        Icon(
+            when {
+                muted || level <= 0f -> Icons.AutoMirrored.Rounded.VolumeOff
+                level < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
+                else -> Icons.AutoMirrored.Rounded.VolumeUp
+            },
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    val pillShown = open || grow > 0f
 
     Box(modifier) {
         RedesignIconButton(
             contentDescription = contentDescription,
-            onClick = if (enabled) ({
-                if (muted && TrailerVolume.level <= 0f) TrailerVolume.level = TrailerVolume.UnmuteFloor
-                onToggleMute()
-            }) else null,
+            onClick = if (enabled) toggle else null,
             size = size,
-            modifier = Modifier.hoverable(buttonHover).then(if (tag != null) Modifier.testTag(tag) else Modifier),
-        ) { tint ->
-            Icon(
-                when {
-                    muted || level <= 0f -> Icons.AutoMirrored.Rounded.VolumeOff
-                    level < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
-                    else -> Icons.AutoMirrored.Rounded.VolumeUp
-                },
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        if (open.currentState || open.targetState) {
-            val density = LocalDensity.current
-            val offsetX = with(density) { ((size - SliderPanelWidth) / 2).roundToPx() }
-            val offsetY = with(density) { (size + SliderGap).roundToPx() }
-            Popup(
-                alignment = Alignment.TopStart,
-                offset = IntOffset(offsetX, offsetY),
-                properties = PopupProperties(focusable = false),
-            ) {
-                AnimatedVisibility(
-                    visibleState = open,
-                    enter = fadeIn(tween(SliderMotionMillis)) + expandVertically(tween(SliderMotionMillis), expandFrom = Alignment.Top),
-                    exit = fadeOut(tween(SliderMotionMillis)) + shrinkVertically(tween(SliderMotionMillis), shrinkTowards = Alignment.Top),
+            // While the open pill lies over it, the button itself steps aside so the two fills never stack.
+            modifier = Modifier.hoverable(buttonHover)
+                .graphicsLayer { alpha = if (pillShown) 0f else 1f }
+                .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+            content = icon,
+        )
+        if (pillShown) {
+            // A popup, so the pill can grow past a tile that clips its content (Quick look, the board).
+            Popup(alignment = Alignment.TopStart, properties = PopupProperties(focusable = false)) {
+                val shape = RoundedCornerShape(size / 2)
+                Column(
+                    Modifier
+                        .width(size).height(size + SliderTrackHeight * grow)
+                        .clip(shape).background(RedesignColors.fillStrong).border(1.dp, RedesignColors.hairline, shape)
+                        .hoverable(panelHover),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TrailerVolumeSlider(
-                        value = shown,
-                        onValue = setLevel,
-                        onDragging = { dragging = it },
-                        hover = panelHover,
-                        tag = tag?.let { "${it}_slider" },
-                    )
+                    Box(
+                        Modifier.size(size).clickable(interactionSource = null, indication = null, role = Role.Button, onClick = toggle),
+                        contentAlignment = Alignment.Center,
+                    ) { icon(RedesignColors.textPrimary) }
+                    Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = grow }) {
+                        if (grow > 0.2f) {
+                            TrailerVolumeSlider(
+                                value = shown,
+                                onValue = setLevel,
+                                onDragging = { dragging = it },
+                                width = size,
+                                tag = tag?.let { "${it}_slider" },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -197,19 +209,15 @@ private fun TrailerVolumeSlider(
     value: Float,
     onValue: (Float) -> Unit,
     onDragging: (Boolean) -> Unit,
-    hover: MutableInteractionSource,
+    width: Dp,
     tag: String?,
 ) {
     val label = stringResource(Res.string.trailer_volume)
     val latestOnValue by rememberUpdatedState(onValue)
     BoxWithConstraints(
         Modifier
-            .width(SliderPanelWidth).height(SliderPanelHeight)
-            .clip(RoundedCornerShape(SliderPanelWidth / 2))
-            .background(Color.Black.copy(alpha = 0.62f))
-            .border(1.dp, RedesignColors.hairline, RoundedCornerShape(SliderPanelWidth / 2))
-            .hoverable(hover)
-            .padding(vertical = 16.dp)
+            .width(width).height(SliderTrackHeight)
+            .padding(top = 6.dp, bottom = width / 2 - 2.dp)
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f)
@@ -227,7 +235,7 @@ private fun TrailerVolumeSlider(
             event.changes.forEach { it.consume() }
         }
         Box(
-            Modifier.fillMaxHeight().width(SliderPanelWidth)
+            Modifier.fillMaxHeight().width(width)
                 .then(wheel)
                 .pointerInput(trackPx) { detectTapGestures { latestOnValue(at(it.y)) } }
                 .pointerInput(trackPx) {
