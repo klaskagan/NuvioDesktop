@@ -717,6 +717,10 @@ private fun ReelsFeed(
     val count = feed.reels.size
     val first = floor(position).toInt() - 1
     val last = ceil(position).toInt() + 1
+    // The reel a move is heading to shows its picture as soon as the move starts, so it fades in while
+    // it slides into place: fading it in only once the move had settled blinked (backdrop, then the
+    // trailer's first frame). A peek at rest stays on its still backdrop.
+    val targetId = feed.reels.getOrNull(feed.index)?.candidate?.tmdbId
     Box(Modifier.fillMaxSize()) {
         // Videos (and the peek under the current one).
         for (i in first.coerceAtLeast(0)..minOf(last, count - 1)) {
@@ -731,7 +735,7 @@ private fun ReelsFeed(
                     // during a move every tile shows its frame or its backdrop, never an empty tile.
                     val settledHere = id == playableId
                     val slotReady = slot?.ready == true
-                    val showVideo = slotReady && id == focusedId
+                    val showVideo = slotReady && (id == focusedId || id == targetId)
                     val slotBlocked = slot?.blocked == true
                     ReelVideoTile(
                         item = item,
