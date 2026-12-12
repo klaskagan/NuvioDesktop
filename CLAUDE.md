@@ -32,5 +32,13 @@ convention changes. The guards ignore quoted text, heredoc bodies and comments
 `.claude/hooks/tests/gradle-lock-guard.cases` or `run-commit-guard-tests.sh`, then run
 `.claude/hooks/tests/run-gradle-lock-guard-tests.sh` and `run-commit-guard-tests.sh`.
 
-The spec review before handoff and the `nuvio-subagent-build` reviews use the read-only
-`nuvio-spec-reviewer` agent (`.claude/agents/`).
+Project agents (`.claude/agents/`): the spec review before handoff and the `nuvio-subagent-build`
+reviews use the read-only `nuvio-spec-reviewer`. After adding or changing English strings, hand the
+keys to `nuvio-translator` for Russian and Lithuanian, then check its diff before committing.
+
+Library docs: the project's `context7` MCP server (`.mcp.json`) has current docs for Compose
+Multiplatform, Kotlin, Ktor, Coil, kotlinx and supabase-kt. Look an API up there before relying on
+memory, especially for Compose Multiplatform 1.13 and Kotlin 2.4 APIs.
+
+Builds outside the review launch (install on this Mac, Windows test MSI, DMGs, version bump) follow
+the `nuvio-release` skill, only when the user asks.
