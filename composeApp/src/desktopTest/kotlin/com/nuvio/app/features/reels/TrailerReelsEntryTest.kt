@@ -28,11 +28,21 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.getOrNull
+import com.nuvio.app.core.ui.DesktopEscapeShortcut
 
 /** How the feed is opened: the board's Trailer reels pill and ⌘K, and Back returns to the same Home tab. */
 @OptIn(ExperimentalTestApi::class)
 class TrailerReelsEntryTest {
     private val player = FakeReelPlayer()
+    private val reelsPaletteRow = SemanticsMatcher("the palette's Trailer reels row") { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag)?.let { it.startsWith("command_palette_row_") && it.endsWith("reels") } == true
+    }
 
     @Before
     fun setUp() {
@@ -84,13 +94,52 @@ class TrailerReelsEntryTest {
         onNodeWithContentDescription("Movies").assertIsSelected()
 
         runOnIdle { AppKeyboardShortcuts.toggleCommandPalette() }
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("command_palette_row_goto:reels").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("command_palette_row_goto:reels").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(reelsPaletteRow).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(reelsPaletteRow).onFirst().performClick()
         waitUntil(timeoutMillis = 10_000) { player.started.isNotEmpty() }
         onNodeWithTag("reels_screen").assertExists()
 
         onNodeWithTag("reels_back").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("reels_screen").fetchSemanticsNodes().isEmpty() }
         onNodeWithContentDescription("Movies").assertIsSelected()
+    }
+
+    @Test
+    fun detailsAndBackReturnToTheSameReel() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        ThemeSettingsRepository.ensureLoaded()
+        ThemeSettingsRepository.setDesktopNavigationLayout(DesktopNavigationLayout.TopBar)
+        HomeCatalogSettingsRepository.setSeasonalCollectionsEnabled(false)
+        setContent {
+            CompositionLocalProvider(LocalReelPlayer provides player) {
+                AppEnvironment { MainAppContent(ownsAppRuntime = false, showLaunchOverlay = false) }
+            }
+        }
+        waitForIdle()
+        onNodeWithContentDescription("Movies").performClick()
+        waitForIdle()
+        runOnIdle { AppKeyboardShortcuts.toggleCommandPalette() }
+        // An earlier pick turns the Go to row into a Recent row.
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(reelsPaletteRow).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(reelsPaletteRow).onFirst().performClick()
+        waitUntil(timeoutMillis = 10_000) { player.started.isNotEmpty() }
+        val firstReel = player.started.first()
+
+        runOnIdle { AppKeyboardShortcuts.handleMediaKey(Key.DirectionDown) }
+        waitUntil(timeoutMillis = 10_000) { player.started.size >= 2 }
+        waitForIdle()
+        val secondReel = player.started[1]
+        val counter = onNodeWithTag("reels_counter").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+        assertTrue(counter.startsWith("2/"), counter)
+
+        onNodeWithTag("reel_details").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("reels_screen").fetchSemanticsNodes().isEmpty() }
+
+        runOnIdle { checkNotNull(DesktopEscapeShortcut.onBack).invoke() }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("reels_screen").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { player.started.size >= 3 }
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals(counter)
+        assertEquals(secondReel, player.started[2], "Back from Details plays the reel Details was opened from")
+        assertTrue(firstReel != secondReel)
     }
 }

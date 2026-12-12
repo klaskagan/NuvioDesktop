@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,14 +45,17 @@ internal fun HomeHeroMetaRows(
     isTablet: Boolean,
     showImdbRating: Boolean,
     showMdbListRatings: Boolean,
+    /** Every genre on a line of its own that wraps instead of ellipsizing (the Trailer reels rail). */
+    allGenresOnOwnLine: Boolean = false,
 ) {
     val type = item.type.trim().lowercase()
     val isSeries = type == "series" || type == "tv"
     val typeLabel = localizedTypeSingular(item.type)
     // Up to two genres, like the Details hero (which shows up to three in a wider space), so the
     // two don't read as different titles (NUVIO-BUG-82).
-    val genre = item.genres.filter { it.isNotBlank() }.take(2).map { localizedGenre(it) }
-        .joinToString(", ").takeIf { it.isNotBlank() }
+    val genreNames = item.genres.filter { it.isNotBlank() }.map { localizedGenre(it) }
+    val genre = genreNames.take(2).joinToString(", ").takeIf { it.isNotBlank() && !allGenresOnOwnLine }
+    val genreLine = genreNames.joinToString(", ").takeIf { it.isNotBlank() && allGenresOnOwnLine }
     val runtime = formatRuntimeForDisplay(item.runtime)?.takeIf { it.isNotBlank() }
     val release = item.releaseInfo?.takeIf { it.isNotBlank() }
         ?.let { com.nuvio.app.features.home.releaseInfoForStatus(it, item.status) }
@@ -98,6 +102,16 @@ internal fun HomeHeroMetaRows(
                 HeroMetaDot()
                 HeroImdbRating(rating = it)
             }
+        }
+
+        genreLine?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.testTag("hero_meta_genres"),
+            )
         }
 
         if (badges.isNotEmpty() || secondaryImdbRating != null || language != null) {

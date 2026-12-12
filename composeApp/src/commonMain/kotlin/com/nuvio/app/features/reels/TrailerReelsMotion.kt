@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sign
@@ -80,6 +81,7 @@ internal fun reelRailLayer(offset: Float, distance: Float, style: ReelTransition
 // ---------------------------------------------------------------- the feed's position
 
 /** A reel in this visit's feed: the film and, for the daily mix, its place in today's feed. */
+@Serializable
 internal data class ReelItem(
     val candidate: ReelCandidate,
     /** Index in today's saved feed; null for the featured title. */

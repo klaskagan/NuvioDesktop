@@ -39,11 +39,13 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +57,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -79,6 +83,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -119,6 +125,9 @@ import com.nuvio.app.features.home.components.WithPosterLibraryToggle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.action_play
@@ -189,6 +198,33 @@ internal const val ReelStartTimeoutMillis = 12_000L
 /** A blocked reel moves on by itself after this many seconds ("Reel · blocked"). */
 internal const val ReelBlockedCountdownSeconds = 5
 
+/**
+ * This visit's feed as it stood when the screen left composition (Details opened over it). The route
+ * stays on the back stack, so Back restores it from saved state: the same reel, the same order, the
+ * featured film not put first again, and the trailer resumed where it was.
+ */
+@Serializable
+internal data class ReelsVisit(
+    val reels: List<ReelItem>,
+    val index: Int,
+    val dayFeedSize: Int,
+    val positionMs: Long,
+    val notInterested: List<Int> = emptyList(),
+)
+
+/** Holds the restored [ReelsVisit]; [capture] reads the live feed when the saved state is written. */
+private class ReelsVisitMemory(val restored: ReelsVisit?) {
+    var capture: () -> ReelsVisit? = { null }
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        val saver = Saver<ReelsVisitMemory, String>(
+            save = { memory -> memory.capture()?.let { json.encodeToString(ReelsVisit.serializer(), it) } },
+            restore = { saved -> ReelsVisitMemory(runCatching { json.decodeFromString(ReelsVisit.serializer(), saved) }.getOrNull()) },
+        )
+    }
+}
+
 /** A started trailer, tied to the move ([generation]) it was started for. */
 private class ReelAttempt(val generation: Int, val tmdbId: Int, val attempt: DesktopHeroTrailerAttempt)
 
@@ -245,6 +281,9 @@ internal fun TrailerReelsScreen(
     val wheel = remember { ReelWheelGesture() }
     val focus = remember { FocusRequester() }
     val uriHandler = LocalUriHandler.current
+    val visit = rememberSaveable(saver = ReelsVisitMemory.saver) { ReelsVisitMemory(null) }
+    // A trailer to resume at a position once it plays (coming back from Details): tmdb id to ms.
+    var resumeAt by remember { mutableStateOf<Pair<Int, Long>?>(null) }
 
     suspend fun open(startOver: Boolean) {
         load = ReelsLoad.Loading
@@ -268,7 +307,21 @@ internal fun TrailerReelsScreen(
             else -> ReelsLoad.Failed
         }
     }
-    LaunchedEffect(Unit) { open(startOver = false) }
+    fun restore(saved: ReelsVisit) {
+        dayFeedSize = saved.dayFeedSize
+        saved.notInterested.forEach { notInterested[it] = true }
+        skipped.clear()
+        feed.reels.clear()
+        // Reels this visit already reached were marked seen as they played: they stay playable here.
+        feed.reels.addAll(saved.reels.mapIndexed { i, item -> if (i <= saved.index) item.copy(allowSeen = true) else item })
+        feed.jumpTo(saved.index)
+        resumeAt = feed.current?.takeIf { saved.positionMs > 0 }?.let { it.candidate.tmdbId to saved.positionMs }
+        load = ReelsLoad.Ready
+    }
+    LaunchedEffect(Unit) {
+        val saved = visit.restored?.takeIf { it.reels.isNotEmpty() }
+        if (saved != null) restore(saved) else open(startOver = false)
+    }
 
     // Trailers and details for the current reel and the next three, so the rail is complete before
     // its trailer starts and the peek knows what it shows.
@@ -348,6 +401,29 @@ internal fun TrailerReelsScreen(
             attempt = null
             blockedGeneration = generation
         }
+    }
+    // Coming back from Details: the reel it was opened from continues where it was.
+    LaunchedEffect(ready, generation) {
+        val (id, ms) = resumeAt ?: return@LaunchedEffect
+        if (!ready) return@LaunchedEffect
+        if (playable?.candidate?.tmdbId != id) {
+            resumeAt = null
+            return@LaunchedEffect
+        }
+        withTimeoutOrNull(3_000) { snapshotFlow { clock.canSeek }.first { it } }
+        clock.seekTo(ms)
+        resumeAt = null
+    }
+    visit.capture = {
+        if (load == ReelsLoad.Ready && feed.reels.isNotEmpty()) {
+            ReelsVisit(
+                reels = feed.reels.toList(),
+                index = feed.index,
+                dayFeedSize = dayFeedSize,
+                positionMs = if (ready) clock.positionMs else 0L,
+                notInterested = notInterested.keys.toList(),
+            )
+        } else null
     }
     // The next reels' streams are fetched while this one plays, so the move is instant.
     LaunchedEffect(ready, generation) {
@@ -431,7 +507,7 @@ internal fun TrailerReelsScreen(
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0B0D))
+            .background(MaterialTheme.colorScheme.background)
             .testTag("reels_screen")
             .focusRequester(focus)
             .focusable()
@@ -717,15 +793,23 @@ private fun ReelVideoTile(
         if (ready) {
             Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onTogglePause).testTag("reel_pause_area"))
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99060607)))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
+            // While a trailer plays untouched its controls step back, so the picture leads.
+            val controlsAlpha by animateFloatAsState(if (hovered || paused) 1f else 0.55f, tween(220), label = "reel_controls_alpha")
             RedesignIconButton(
                 contentDescription = stringResource(if (muted) Res.string.reels_unmute else Res.string.reels_mute),
                 onClick = onToggleMute,
                 vector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                 size = 40.dp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).testTag("reels_mute"),
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).graphicsLayer { alpha = controlsAlpha }.testTag("reels_mute"),
             )
-            ReelProgress(clock, paused, Modifier.align(Alignment.BottomCenter).padding(start = 18.dp, end = 18.dp, bottom = 14.dp))
+            ReelProgress(
+                clock = clock,
+                paused = paused,
+                showButton = hovered || paused,
+                onTogglePause = onTogglePause,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 18.dp, bottom = 12.dp),
+            )
         }
         AnimatedContent(
             targetState = when {
@@ -738,10 +822,10 @@ private fun ReelVideoTile(
             label = "reel_overlay",
         ) { overlay ->
             when (overlay) {
-                1 -> Box(Modifier.fillMaxSize().background(Color(0x59060607)), contentAlignment = Alignment.Center) {
+                1 -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         NuvioLoadingIndicator(size = 38.dp, color = RedesignColors.textPrimary)
-                        Text(stringResource(Res.string.reels_loading_trailer), style = redesignText(13.sp, FontWeight.SemiBold, Color(0xFFE6E8EA)))
+                        Text(stringResource(Res.string.reels_loading_trailer), style = redesignText(13.sp, FontWeight.SemiBold, RedesignColors.textPrimary))
                     }
                 }
                 2 -> ReelBlocked(
@@ -755,13 +839,30 @@ private fun ReelVideoTile(
     }
 }
 
+/**
+ * The video's bottom bar. The play/pause button's slot is always there and the button only fades in
+ * (paused or hovered), so the time and the bar never move.
+ */
 @Composable
-private fun ReelProgress(clock: DesktopHeroTrailerClock, paused: Boolean, modifier: Modifier) {
+private fun ReelProgress(
+    clock: DesktopHeroTrailerClock,
+    paused: Boolean,
+    showButton: Boolean,
+    onTogglePause: () -> Unit,
+    modifier: Modifier,
+) {
     val duration = clock.durationMs
     val fraction = if (duration > 0) (clock.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (paused) Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFFE6E8EA), modifier = Modifier.size(16.dp))
-        val style = redesignText(12.5.sp, FontWeight.SemiBold, Color(0xFFE6E8EA))
+    val buttonAlpha by animateFloatAsState(if (showButton) 1f else 0f, tween(180), label = "reel_play_pause_alpha")
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        RedesignIconButton(
+            contentDescription = stringResource(if (paused) Res.string.action_play else Res.string.reels_key_pause),
+            onClick = onTogglePause,
+            vector = if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+            size = ReelPlayPauseSlot,
+            modifier = Modifier.graphicsLayer { alpha = buttonAlpha }.testTag("reel_play_pause"),
+        )
+        val style = redesignText(12.5.sp, FontWeight.SemiBold, RedesignColors.textPrimary)
         Text(formatReelTime(clock.positionMs), style = style, modifier = Modifier.testTag("reel_position"))
         Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
             Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(RedesignColors.textPrimary))
@@ -769,6 +870,9 @@ private fun ReelProgress(clock: DesktopHeroTrailerClock, paused: Boolean, modifi
         Text(formatReelTime(duration), style = style)
     }
 }
+
+/** The play/pause button's fixed slot at the start of the bottom bar. */
+private val ReelPlayPauseSlot = 32.dp
 
 internal fun formatReelTime(ms: Long): String {
     val total = (ms / 1_000).coerceAtLeast(0)
@@ -794,15 +898,13 @@ private fun ReelBlocked(hovered: Boolean, onOpenYouTube: () -> Unit, onNext: () 
         }
         next()
     }
-    Box(Modifier.fillMaxSize().background(Color(0xB8060607)).testTag("reel_blocked"), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)).testTag("reel_blocked"), contentAlignment = Alignment.Center) {
         Column(
             Modifier.width(420.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(RedesignColors.fillStrong), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.WarningAmber, null, tint = RedesignColors.textSecondary, modifier = Modifier.size(22.dp))
-            }
+            Icon(Icons.Rounded.WarningAmber, null, tint = RedesignColors.textSecondary, modifier = Modifier.size(28.dp))
             Text(stringResource(Res.string.detail_trailers_cant_play), style = redesignText(18.sp, FontWeight.Bold), textAlign = TextAlign.Center)
             Text(
                 stringResource(Res.string.reels_blocked_message),
@@ -848,49 +950,55 @@ private fun ReelRail(
 ) {
     val preview = reel?.preview()
     val trailerFallback = stringResource(Res.string.reels_trailer_fallback)
-    Column(modifier, verticalArrangement = Arrangement.Bottom) {
-        val eyebrow = listOfNotNull(
-            reel?.trailer?.name ?: trailerFallback,
-            formatReelTime(durationMs).takeIf { durationMs > 0 },
-        ).joinToString(" · ")
-        Text(
-            eyebrow.uppercase(),
-            style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 1.1.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-        val logo = preview?.logo
-        var logoFailed by remember(logo) { mutableStateOf(false) }
-        if (logo != null && !logoFailed) {
-            NuvioAsyncImage(
-                model = logo,
-                contentDescription = preview.name,
-                modifier = Modifier.padding(bottom = 14.dp).width(250.dp).height(92.dp),
-                alignment = Alignment.BottomStart,
-                contentScale = ContentScale.Fit,
-                onError = { logoFailed = true },
-            )
-        } else {
+    Column(modifier) {
+        // The text takes the height the pinned actions leave: anchored above them while it fits,
+        // from the top with a soft fade at the foot once it is longer than the space.
+        ReelRailText(Modifier.weight(1f).fillMaxWidth().testTag("reel_rail_text")) {
+            Row(
+                Modifier.padding(bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    reel?.trailer?.name ?: trailerFallback,
+                    style = redesignText(12.5.sp, FontWeight.Medium, RedesignColors.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (durationMs > 0) {
+                    Text(formatReelTime(durationMs), style = redesignText(12.5.sp, FontWeight.Medium, RedesignColors.textMuted))
+                }
+            }
+            val logo = preview?.logo
+            var logoFailed by remember(logo) { mutableStateOf(false) }
+            if (logo != null && !logoFailed) {
+                NuvioAsyncImage(
+                    model = logo,
+                    contentDescription = preview.name,
+                    modifier = Modifier.padding(bottom = 14.dp).width(250.dp).height(92.dp),
+                    alignment = Alignment.BottomStart,
+                    contentScale = ContentScale.Fit,
+                    onError = { logoFailed = true },
+                )
+            } else {
+                Text(
+                    preview?.name ?: item.candidate.title,
+                    style = redesignText(30.sp, FontWeight.ExtraBold, lineHeight = 33.sp),
+                    modifier = Modifier.padding(bottom = 12.dp).testTag("reel_title"),
+                )
+            }
+            if (preview != null) {
+                HomeHeroMetaRows(item = preview, isTablet = true, showImdbRating = true, showMdbListRatings = true, allGenresOnOwnLine = true)
+                Spacer(Modifier.height(12.dp))
+            }
             Text(
-                preview?.name ?: item.candidate.title,
-                style = redesignText(30.sp, FontWeight.ExtraBold, lineHeight = 33.sp),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 12.dp).testTag("reel_title"),
+                preview?.description ?: item.candidate.overview.orEmpty(),
+                style = redesignText(14.sp, color = RedesignColors.textSecondary, lineHeight = 21.sp),
+                modifier = Modifier.testTag("reel_overview"),
             )
         }
-        if (preview != null) {
-            HomeHeroMetaRows(item = preview, isTablet = true, showImdbRating = true, showMdbListRatings = true)
-            Spacer(Modifier.height(10.dp))
-        }
-        Text(
-            preview?.description ?: item.candidate.overview.orEmpty(),
-            style = redesignText(14.sp, color = Color(0xFFE1E3E6), lineHeight = 21.sp),
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 20.dp),
-        )
+        Spacer(Modifier.height(20.dp))
         val enabled = interactive && reel != null
         RedesignPillButton(
             label = stringResource(Res.string.action_play),
@@ -935,22 +1043,70 @@ private fun ReelRail(
             enabled = interactive,
             modifier = Modifier.height(40.dp).fillMaxWidth().testTag("reel_not_interested"),
         )
-        if (next != null) {
-            val (nextItem, nextReel) = next
-            Box(Modifier.padding(top = 22.dp).fillMaxWidth().height(1.dp).background(RedesignColors.hairline))
-            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(Res.string.reels_next_label).uppercase(),
-                    style = redesignText(11.sp, FontWeight.Medium, RedesignColors.textMuted, letterSpacing = 1.1.sp),
-                )
-                Text(
-                    listOfNotNull(nextReel?.preview()?.name ?: nextItem.candidate.title, nextReel?.trailer?.name).joinToString(" · "),
-                    style = redesignText(13.5.sp, FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("reel_next_name"),
-                )
+        // The next reel's name; its slot is kept when there is none, so the actions never move.
+        Box(Modifier.height(ReelRailNextHeight).fillMaxWidth().testTag("reel_next_slot")) {
+            if (next != null) {
+                val (nextItem, nextReel) = next
+                Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(1.dp).background(RedesignColors.hairline))
+                Row(
+                    Modifier.padding(top = 35.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(stringResource(Res.string.reels_next_label), style = redesignText(12.5.sp, FontWeight.Medium, RedesignColors.textMuted))
+                    Text(
+                        nextReel?.preview()?.name ?: nextItem.candidate.title,
+                        style = redesignText(13.5.sp, FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).testTag("reel_next_name"),
+                    )
+                }
             }
+        }
+    }
+}
+
+/** Height of the rail's foot that names the next reel (reserved even at the last reel). */
+private val ReelRailNextHeight = 56.dp
+
+/** How tall the fade is when the rail's text is cut at the foot. */
+private val ReelRailFade = 48.dp
+
+private class RailOverflow { var cut = false }
+
+/**
+ * The rail's text column in the height left above the actions. Text that fits sits at the bottom,
+ * next to the actions; text that doesn't starts at the top and fades out at the foot.
+ */
+@Composable
+private fun ReelRailText(modifier: Modifier, content: @Composable () -> Unit) {
+    val overflow = remember { RailOverflow() }
+    val fadePx = with(LocalDensity.current) { ReelRailFade.toPx() }
+    Layout(
+        content = { Column { content() } },
+        modifier = modifier
+            .clipToBounds()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (overflow.cut) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Black,
+                            ((size.height - fadePx) / size.height).coerceIn(0f, 1f) to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            },
+    ) { measurables, constraints ->
+        val placeable = measurables.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height
+        overflow.cut = placeable.height > height
+        layout(placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth), height) {
+            placeable.place(0, if (overflow.cut) 0 else height - placeable.height)
         }
     }
 }
@@ -969,8 +1125,8 @@ private fun ReelKeysHint(modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
                     cap,
-                    style = redesignText(11.5.sp, FontWeight.SemiBold),
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(RedesignColors.fillStrong).padding(horizontal = 7.dp, vertical = 4.dp),
+                    style = redesignText(11.5.sp, FontWeight.SemiBold, RedesignColors.textSecondary),
+                    modifier = Modifier.border(1.dp, RedesignColors.hairline, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
                 )
                 Text(label, style = redesignText(12.5.sp, FontWeight.Medium, RedesignColors.textMuted))
             }
