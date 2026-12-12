@@ -16,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ScrollWheel
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performMouseInput
@@ -236,6 +239,29 @@ class TrailerReelsScreenTest {
         mainClock.advanceTimeBy(500)
         waitForIdle()
         assertEquals(playing, timeX(), "Playing again, the time stays put")
+    }
+
+    /**
+     * The sound button keeps one colour: it was dimmed on an untouched reel, so it changed colour as the
+     * pointer entered the tile, well before reaching the button (user, 12 Dec 2026).
+     */
+    @Test
+    fun theSoundButtonKeepsItsColourWhenThePointerEntersTheReel() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        setContent { AppEnvironment { Screen() } }
+        waitUntil(timeoutMillis = 5_000) { player.started.isNotEmpty() }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        fun buttonBrightness(): Float {
+            val pixels = onNodeWithTag("reels_mute").captureToImage().toPixelMap()
+            var sum = 0f
+            for (y in 0 until pixels.height) for (x in 0 until pixels.width) sum += pixels[x, y].luminance()
+            return sum / (pixels.width * pixels.height) * 255f
+        }
+        val untouched = buttonBrightness()
+        onNodeWithTag("reel_video_${feedIds().first()}").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(500)
+        waitForIdle()
+        assertEquals(untouched, buttonBrightness(), 0.3f, "The pointer on the reel, away from the button")
     }
 
     @Test

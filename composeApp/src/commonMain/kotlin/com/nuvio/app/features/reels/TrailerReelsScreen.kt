@@ -934,17 +934,18 @@ private fun ReelVideoTile(
             }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
-            // While a trailer plays untouched its controls step back, so the picture leads.
-            val controlsAlpha by animateFloatAsState(if (hovered || volumeOpen || paused) 1f else 0.55f, tween(220), label = "reel_controls_alpha")
-            // The sound button, with the shared trailer volume slider opening under it on hover.
+            // The sound button, with the shared trailer volume slider opening under it on hover. It keeps one
+            // colour whether or not the pointer is on the reel: dimmed to 55 % on an untouched reel, it changed
+            // colour as the pointer entered the tile, before reaching the button (user, 12 Dec).
             TrailerVolumeButton(
                 muted = muted,
                 onToggleMute = onToggleMute,
                 contentDescription = stringResource(if (muted) Res.string.reels_unmute else Res.string.reels_mute),
                 size = 40.dp,
                 tag = "reels_mute",
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).graphicsLayer { alpha = controlsAlpha },
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
                 onOpenChange = { volumeOpen = it },
+                surroundingAlpha = { controlsIn },
             )
             ReelProgress(
                 clock = clock,

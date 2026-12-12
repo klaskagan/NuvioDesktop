@@ -451,6 +451,7 @@ internal fun BoxScope.DetailFeatureTile(
                 size = 40.dp,
                 enabled = trailerReady,
                 tag = "detail_board_mute",
+                surroundingAlpha = { trailerAlpha },
             )
             RedesignIconButton(
                 contentDescription = stringResource(if (expanded) Res.string.detail_board_collapse_trailer else Res.string.detail_board_expand_trailer),
