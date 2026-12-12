@@ -737,10 +737,10 @@ private fun ReelsFeed(
                     // during a move every tile shows its frame or its backdrop, never an empty tile.
                     val settledHere = id == playableId
                     val slotReady = slot?.ready == true
-                    // The picture shows only on the focused reel, and only once its trailer has played past
-                    // the opening (usually black, or a rating card): a preloaded reel holds that first frame,
-                    // and showing it on landing or during the move flashed backdrop, black, then the trailer.
-                    // Until then the still backdrop stays, while the sound already plays.
+                    // The picture shows only on the focused reel, and only once its trailer is really playing:
+                    // a preloaded reel holds its first frame (often black, or a rating card), and showing that
+                    // on landing or during the move flashed backdrop, black, then the trailer. A moment of live
+                    // playback replaces it, then the picture crossfades in over the still backdrop.
                     val focused = id == focusedId
                     var revealed by remember(id, focused) { mutableStateOf(false) }
                     val pastIntro = focused && slotReady && (slot?.clock?.positionMs ?: 0L) >= ReelIntroHiddenMs
@@ -911,7 +911,7 @@ private fun ReelVideoTile(
         NuvioAsyncImage(model = art, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         // The picture fades in over the backdrop once the reel is focused (a preloaded one at once, on
         // settling), and back out to the still backdrop when it's no longer the focused reel.
-        val videoAlpha by animateFloatAsState(if (frameReady) 1f else 0f, tween(if (frameReady) 420 else 260), label = "reel_video_alpha")
+        val videoAlpha by animateFloatAsState(if (frameReady) 1f else 0f, tween(if (frameReady) 280 else 260), label = "reel_video_alpha")
         if (playerSurface != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = videoAlpha }) { playerSurface(Modifier.fillMaxSize(), false) }
         }
@@ -1317,5 +1317,5 @@ private fun ReelKeysHint(modifier: Modifier) {
     }
 }
 
-/** How long a reel's trailer plays under its still backdrop before the picture crossfades in. */
-private const val ReelIntroHiddenMs = 1_500L
+/** How long a reel's trailer plays under its still backdrop before the picture crossfades in (1.5 s felt slow). */
+private const val ReelIntroHiddenMs = 250L
