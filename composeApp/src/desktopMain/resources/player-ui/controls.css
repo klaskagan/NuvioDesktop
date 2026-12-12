@@ -5332,6 +5332,17 @@ button.tracks-step-value:disabled {
   cursor: pointer;
 }
 
+/* An unaired episode can't play: no play ring, and a readable, quiet "Unaired" button. */
+.next-episode-card:not(.playable) .next-episode-ring {
+  display: none;
+}
+
+.next-episode-card .pop-button.primary:disabled {
+  opacity: 1;
+  background: rgba(255, 255, 255, .12);
+  color: rgba(255, 255, 255, .72);
+}
+
 .next-episode-ring .next-episode-play {
   width: 24px;
   height: 24px;

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import androidx.compose.runtime.SideEffect
 import com.nuvio.app.features.details.MoreLikeThisSource
@@ -999,7 +1000,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 hasAired = PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released),
                 isWatched = isWatched,
                 unairedMessage = if (!PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released)) {
-                    "$airsPrefix ${nextVideo.released ?: tbaLabel}"
+                    "$airsPrefix ${nextVideo.released?.let(::formatReleaseDateForDisplay) ?: tbaLabel}"
                 } else null,
             )
         } else null

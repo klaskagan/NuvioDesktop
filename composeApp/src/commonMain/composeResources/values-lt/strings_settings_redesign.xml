@@ -330,7 +330,7 @@
     <string name="settings_player_hold_to_speed">Laikyti, kad pagreitėtų</string>
     <string name="settings_player_hold_to_speed_description">Paspauskite ir laikykite vaizdą, kad trumpam leistumėte greičiau</string>
     <string name="settings_player_hold_speed">Greitis laikant</string>
-    <string name="settings_player_section_end">Filmo pabaiga</string>
+    <string name="settings_player_section_end">Peržiūros pabaiga</string>
     <string name="settings_player_recommendations">Panašūs pabaigoje</string>
     <string name="settings_player_recommendations_timing">Rekomendacijų laikas</string>
     <string name="settings_player_section_lineups">Komandų sudėtys</string>
