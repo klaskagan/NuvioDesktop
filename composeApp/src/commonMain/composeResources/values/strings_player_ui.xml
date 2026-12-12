@@ -10,6 +10,8 @@
     <string name="player_ui_buffering">Buffering</string>
     <string name="player_ui_previous_recommendations">Previous recommendations</string>
     <string name="player_ui_next_recommendations">Next recommendations</string>
+    <string name="player_ui_expand_recommendations">Expand recommendations</string>
+    <string name="player_ui_collapse_recommendations">Collapse recommendations</string>
     <string name="player_ui_playback_progress">Playback progress</string>
     <string name="player_ui_playback_metadata">Playback metadata</string>
     <string name="player_ui_seek">Seek</string>

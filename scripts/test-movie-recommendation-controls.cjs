@@ -67,32 +67,48 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.recommendationKey), 'fixture:movie:19');
     await page.keyboard.press('Enter');
     assert.ok((await events()).includes('openMovieRecommendation:fixture:movie:19'));
+    // The shelf folds to its header strip instead of closing: Esc, the chevron, or a click on the picture.
+    const collapsed = () => card.evaluate(el => el.classList.contains('collapsed'));
+    const header = card.locator('.movie-recommendation-header');
+    const toggle = page.locator('#movieRecommendationToggle');
     await page.keyboard.press('Escape');
-    assert.equal(await visible(), false);
+    assert.equal(await visible(), true, 'a folded shelf stays on screen');
+    assert.equal(await collapsed(), true, 'Esc folds the shelf');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'playerRoot');
-    await update({ movieRecommendationStage: 2, controlsVisible: true });
-    assert.equal(await visible(), false, 'dismissal survives milestones and control activity');
-    await update({ movieRecommendationStage: 3, movieRecommendationDismissed: true });
-    assert.equal(await visible(), false);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.ok(await card.locator('.movie-recommendation-row').evaluate(el => el.inert), 'folded posters are out of reach');
+    await update({ movieRecommendationStage: 2, controlsVisible: true, movieRecommendationCollapsed: true });
+    assert.equal(await collapsed(), true, 'the fold survives milestones and control activity');
+    await toggle.click();
+    assert.equal(await collapsed(), false, 'the chevron opens it');
+    await update({ movieRecommendationCollapsed: false });
+    await toggle.click();
+    assert.equal(await collapsed(), true, 'the chevron folds it');
+    await update({ movieRecommendationCollapsed: true });
+    await header.click({ position: { x: 400, y: 20 } });
+    assert.equal(await collapsed(), false, 'clicking the folded strip opens it');
+    await update({ movieRecommendationCollapsed: false });
+    await page.mouse.click(400, 130);
+    await page.clock.fastForward(300);
+    assert.equal(await collapsed(), true, 'clicking the video folds it');
+    assert.equal(await page.locator('#toggle').getAttribute('aria-label'), 'Pause', 'playback remains active');
+    await update({ movieRecommendationCollapsed: true });
+    await update({ movieRecommendationStage: 3, movieRecommendationCollapsed: false });
+    assert.equal(await collapsed(), false, 'the app opens it again at the end');
     const seekBack = async () => {
-      await update({ movieRecommendationStage: 0, movieRecommendationDismissed: false });
+      await update({ movieRecommendationStage: 0, movieRecommendationCollapsed: false });
       assert.equal(await visible(), false);
       await update({ movieRecommendationStage: 1 });
       assert.equal(await visible(), true);
+      assert.equal(await collapsed(), false);
     };
     await seekBack();
-    await page.mouse.click(400, 130);
-    await page.clock.fastForward(300);
-    assert.equal(await visible(), false, 'clicking the video dismisses');
-    assert.equal(await page.locator('#toggle').getAttribute('aria-label'), 'Pause', 'playback remains active');
-    await seekBack();
-    await card.locator('.movie-recommendation-header').click({ position: { x: 400, y: 20 } });
-    assert.equal(await visible(), false, 'clicking empty shelf space dismisses');
-    await seekBack();
-    await page.locator('#movieRecommendationClose').click();
-    assert.equal(await visible(), false);
     const actions = await events();
-    assert.equal(actions.filter(type => type === 'dismissMovieRecommendations:fixture').length, 4);
+    assert.deepEqual(
+      await page.evaluate(() => window.cardEvents.filter(event => event.type === 'collapseMovieRecommendations:fixture').map(event => event.value)),
+      [1, 0, 1, 0, 1],
+    );
+    assert.ok(!actions.some(type => type.startsWith('dismissMovieRecommendations')), 'the desktop shelf no longer closes');
     for (const action of ['togglePlayback', 'setPlaybackStateQuiet', 'back', 'toggleFullscreen']) {
       assert.ok(!actions.includes(action), `shelf input never sends ${action}`);
     }
@@ -110,6 +126,6 @@ const { pathToFileURL } = require('node:url');
     await page.keyboard.press('Escape');
     assert.equal(await visible(), true);
     assert.deepEqual(errors, []);
-    console.log('Movie recommendation overlay: 20 posters, scrolling, controls, dismissal, keyboard, actions, focus, PiP, and resize passed.');
+    console.log('Movie recommendation overlay: 20 posters, scrolling, controls, folding, keyboard, actions, focus, PiP, and resize passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

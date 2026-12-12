@@ -628,6 +628,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         movieRecommendationStage = if (playerControlsLocked) 0 else movieRecommendationStage,
         movieRecommendationDismissed = movieRecommendationDismissedSession == movieRecommendationSessionKey &&
             movieRecommendationsDismissed,
+        movieRecommendationCollapsed = movieRecommendationsCollapsedNow,
         movieRecommendationLabel = stringResource(Res.string.details_more_like_this),
         movieRecommendationCloseLabel = stringResource(Res.string.action_close),
         nextEpisodeVisible = nextEpisodeForControls != null && !playerControlsLocked,
@@ -1199,6 +1200,13 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         movieRecommendationCandidates
             .firstOrNull { movieRecommendationActionKey(it.id, it.type) == key }
             ?.let(::openMovieRecommendation)
+        return true
+    }
+    if (type.startsWith("collapseMovieRecommendations:")) {
+        // "collapseMovieRecommendations:<session>" with value 1 to fold the shelf, 0 to open it.
+        if (type.removePrefix("collapseMovieRecommendations:") == movieRecommendationSessionKey) {
+            setMovieRecommendationsCollapsed(value >= 0.5)
+        }
         return true
     }
     if (type.startsWith("dismissMovieRecommendations:")) {

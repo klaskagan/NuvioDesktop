@@ -142,6 +142,8 @@ internal class PlayerScreenRuntime(
     var p2pStreamingState by mutableStateOf<P2pStreamingState>(P2pStreamingState.Idle)
     var metaScreenSettingsUiState: MetaScreenSettingsUiState = MetaScreenSettingsUiState()
     var watchedUiState: WatchedUiState = WatchedUiState()
+    /** Series whose every episode is watched (the poster ✓ rule), for the end recommendations. */
+    var fullyWatchedSeriesKeys: Set<String> = emptySet()
     var watchProgressUiState: WatchProgressUiState = WatchProgressUiState()
     var sourceStreamsState by mutableStateOf(StreamsUiState())
     var episodeStreamsRepoState by mutableStateOf(StreamsUiState())
@@ -300,6 +302,8 @@ internal class PlayerScreenRuntime(
     var movieRecommendationSessionGeneration = 0L
     var movieRecommendationsDismissed by mutableStateOf(false)
     var movieRecommendationDismissedSession by mutableStateOf("")
+    var movieRecommendationsCollapsed by mutableStateOf(false)
+    var movieRecommendationCollapsedSession by mutableStateOf("")
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)
     /** Up next autoplay already started for this pass over its point (it waits out a post-credits scene). */

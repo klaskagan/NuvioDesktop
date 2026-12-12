@@ -368,9 +368,9 @@
     <string name="settings_player_hold_to_speed">Hold to speed up</string>
     <string name="settings_player_hold_to_speed_description">Press and hold on the video to play faster for a moment</string>
     <string name="settings_player_hold_speed">Speed while held</string>
-    <string name="settings_player_section_end">End of a film</string>
-    <string name="settings_player_recommendations">Film recommendations</string>
-    <string name="settings_player_recommendations_timing">Show them</string>
+    <string name="settings_player_section_end">End of playback</string>
+    <string name="settings_player_recommendations">More like this at the end</string>
+    <string name="settings_player_recommendations_timing">Recommendation timing</string>
     <string name="settings_player_section_lineups">Football lineups</string>
     <string name="settings_player_preview_chapter">Chapter 3 · The Lobby</string>
     <string name="settings_player_preview_warning">16+ · Violence</string>
