@@ -558,6 +558,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 - A swipe preview follows the user's contact. Commit only when the contact ends
   and meets the accepted threshold; cancellation restores the original page.
   Do not let momentum commit a second page from the same gesture.
+- A "one step per wheel gesture" control also needs the native contact phase: on macOS the first
+  flick's momentum keeps sending scroll events, so a quiet-gap split never ends the gesture and a
+  second flick right after it does nothing. Reset on `HistoryGesturePhase.Began` through
+  `ObserveHistoryGesturePhases` (Trailer reels' `ReelWheelGesture.onContactBegan`). Headless tests
+  can't produce momentum: `TrailerReelsScreenTest.twoWheelGesturesAtTheSameSpotMoveTwoReels` covers
+  the gap path only, so check flicks on the Mac trackpad.
 - Reuse native contact phases for desktop trackpads. A fallback wheel timeout
   must not end a native gesture while fingers are still down.
 - Decide a swipe's axis only after it has travelled a little. Latching "vertical" on the first
