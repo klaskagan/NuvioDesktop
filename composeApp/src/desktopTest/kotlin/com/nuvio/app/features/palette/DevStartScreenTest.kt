@@ -17,6 +17,8 @@ class DevStartScreenTest {
         assertEquals(palette(PaletteTarget.HomeSection(HomeTab.MyLists)), parseDevStartScreen("home/my-lists"))
         assertEquals(palette(PaletteTarget.HomeSection(HomeTab.ForYou)), parseDevStartScreen("Home/For you"))
         assertEquals(palette(PaletteTarget.Downloads), parseDevStartScreen("downloads"))
+        assertEquals(palette(PaletteTarget.TrailerReels), parseDevStartScreen("reels"))
+        assertEquals(palette(PaletteTarget.TrailerReels), parseDevStartScreen("Trailer-Reels"))
     }
 
     @Test fun settingsPagesMatchByNameOrByTheEndOfTheirName() {

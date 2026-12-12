@@ -153,9 +153,10 @@ internal fun buildReelsMix(
             block += extra
         }
         if (block.isEmpty()) break
-        feed += block.shuffled(random)
+        // The last block keeps its best picks when it doesn't fit whole, then is shuffled.
+        feed += block.take(limit - feed.size).shuffled(random)
     }
-    return feed.take(limit)
+    return feed
 }
 
 /**

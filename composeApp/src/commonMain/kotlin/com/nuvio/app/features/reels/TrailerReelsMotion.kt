@@ -7,6 +7,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.CoroutineScope
@@ -104,8 +105,11 @@ internal class ReelsFeedState(private val scope: CoroutineScope) {
     private val motion = Animatable(0f)
     private var moveJob: Job? = null
 
+    /** True from a move until its motion comes to rest (state, so playback waits for it). */
+    var isMoving by mutableStateOf(false)
+        private set
+
     val position: Float get() = motion.value
-    val isMoving: Boolean get() = moveJob?.isActive == true
     val atEnd: Boolean get() = index >= reels.size
     val current: ReelItem? get() = reels.getOrNull(index)
 
@@ -120,9 +124,13 @@ internal class ReelsFeedState(private val scope: CoroutineScope) {
         generation++
         val myGeneration = generation
         moveJob?.cancel()
+        isMoving = true
         moveJob = scope.launch {
             motion.animateTo(target.toFloat(), tween(ReelMoveMillis, easing = ReelMoveEasing))
-            if (generation == myGeneration) settledIndex = target
+            if (generation == myGeneration) {
+                settledIndex = target
+                isMoving = false
+            }
         }
         return true
     }
@@ -131,6 +139,7 @@ internal class ReelsFeedState(private val scope: CoroutineScope) {
     fun jumpTo(target: Int) {
         moveJob?.cancel()
         moveJob = null
+        isMoving = false
         index = target.coerceIn(0, reels.size)
         settledIndex = index
         generation++

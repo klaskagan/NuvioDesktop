@@ -301,8 +301,11 @@ internal object TrailerReelsRepository {
         )
     }
 
-    /** Tests: forget the loaded profile and cached films. */
+    /** Tests: forget the loaded profile, cached films and what the active profile saved. */
     internal fun resetForTests() {
+        val profile = ProfileRepository.activeProfileId
+        TrailerReelsStorage.save(profile, DayKey, "")
+        TrailerReelsStorage.save(profile, MemoryKey, "")
         loadedFor = null
         day = null
         memory = ReelsMemory()
