@@ -720,14 +720,13 @@ private fun ReelsFeed(
     val count = feed.reels.size
     val first = floor(position).toInt() - 1
     val last = ceil(position).toInt() + 1
-    // The reel a move is heading to shows its picture as soon as the move starts, so it fades in while
-    // it slides into place: fading it in only once the move had settled blinked (backdrop, then the
-    // trailer's first frame). A peek at rest stays on its still backdrop.
-    val targetId = feed.reels.getOrNull(feed.index)?.candidate?.tmdbId
+    // The reels in view, listed first and looped without `continue`: a `continue` ahead of the keyed
+    // groups made Compose throw away and rebuild every tile when a move settled, so each backdrop
+    // reloaded and the tiles blanked for a moment (the flicker on fast scrolls, 12 Dec).
+    val inView = (first.coerceAtLeast(0)..minOf(last, count - 1)).mapNotNull { i -> feed.reels.getOrNull(i)?.let { i to it } }
     Box(Modifier.fillMaxSize()) {
         // Videos (and the peek under the current one).
-        for (i in first.coerceAtLeast(0)..minOf(last, count - 1)) {
-            val item = feed.reels.getOrNull(i) ?: continue
+        for ((i, item) in inView) {
             key(item.candidate.tmdbId) {
                 val offset = i - position
                 if (abs(offset) < 1.5f) {
@@ -738,7 +737,15 @@ private fun ReelsFeed(
                     // during a move every tile shows its frame or its backdrop, never an empty tile.
                     val settledHere = id == playableId
                     val slotReady = slot?.ready == true
-                    val showVideo = slotReady && (id == focusedId || id == targetId)
+                    // The picture shows only on the focused reel, and only once its trailer has played past
+                    // the opening (usually black, or a rating card): a preloaded reel holds that first frame,
+                    // and showing it on landing or during the move flashed backdrop, black, then the trailer.
+                    // Until then the still backdrop stays, while the sound already plays.
+                    val focused = id == focusedId
+                    var revealed by remember(id, focused) { mutableStateOf(false) }
+                    val pastIntro = focused && slotReady && (slot?.clock?.positionMs ?: 0L) >= ReelIntroHiddenMs
+                    LaunchedEffect(pastIntro) { if (pastIntro) revealed = true }
+                    val showVideo = slotReady && focused && revealed
                     val slotBlocked = slot?.blocked == true
                     ReelVideoTile(
                         item = item,
@@ -766,8 +773,7 @@ private fun ReelsFeed(
         Box(
             Modifier.offset(x = geometry.railX).width(geometry.railW).height(geometry.videoY + geometry.videoH).clipToBounds(),
         ) {
-            for (i in first.coerceAtLeast(0)..minOf(last, count - 1)) {
-                val item = feed.reels.getOrNull(i) ?: continue
+            for ((i, item) in inView) {
                 key(item.candidate.tmdbId) {
                     val offset = i - position
                     val layer = reelRailLayer(offset, stepPx)
@@ -905,7 +911,7 @@ private fun ReelVideoTile(
         NuvioAsyncImage(model = art, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         // The picture fades in over the backdrop once the reel is focused (a preloaded one at once, on
         // settling), and back out to the still backdrop when it's no longer the focused reel.
-        val videoAlpha by animateFloatAsState(if (frameReady) 1f else 0f, tween(260), label = "reel_video_alpha")
+        val videoAlpha by animateFloatAsState(if (frameReady) 1f else 0f, tween(if (frameReady) 420 else 260), label = "reel_video_alpha")
         if (playerSurface != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = videoAlpha }) { playerSurface(Modifier.fillMaxSize(), false) }
         }
@@ -1310,3 +1316,6 @@ private fun ReelKeysHint(modifier: Modifier) {
         }
     }
 }
+
+/** How long a reel's trailer plays under its still backdrop before the picture crossfades in. */
+private const val ReelIntroHiddenMs = 1_500L

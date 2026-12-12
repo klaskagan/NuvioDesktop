@@ -391,12 +391,19 @@ for that reason, and the user rejected it.
 
 ## Stable layout through state changes
 
+- A keyed loop of composables (`for (...) { key(id) { ... } }`) never uses `continue` or `break`
+  before its `key` call: build the list first (`mapNotNull`) and loop over that. In Trailer reels a
+  `continue` ahead of `key(tmdbId)` made Compose rebuild every reel tile when a move settled, so each
+  backdrop reloaded and the tiles blanked on fast scrolls (12 Dec). Check with a temporary
+  `DisposableEffect` log in the item: moving one place should create and dispose only the items
+  entering and leaving. Swapping a picture's URL on a state change (list backdrop, then the prepared
+  banner) blanks it the same way: keep one image per item.
 - Loading must not move controls, resize content, or change a scroll anchor.
   Reserve a predictable indicator slot or use an overlay that preserves readable
   content. Removing an indicator must preserve the same geometry as showing it.
 - Every trailer's sound button is `TrailerVolumeButton` (`core/ui/TrailerVolume.kt`): a click mutes,
-  hovering opens a vertical volume slider under the button in a popup (so the button never moves and
-  a clipped plate can't cut it off), and the level is the one shared `TrailerVolume` every trailer player
+  hovering grows the button's own pill downwards with a vertical slider inside, in a popup (one pill in
+  the button's colour, never a separate bubble, so the button never moves and a clipped plate can't cut it off), and the level is the one shared `TrailerVolume` every trailer player
   reads (`TrailerVolume.playerVolume(muted)`). Mute stays each surface's own switch. Used by Trailer reels,
   the Details board and Quick look, never a plain mute `RedesignIconButton`. Regression: `TrailerVolumeButtonTest`.
 - Hover-revealed actions keep their space while hidden (fade with `graphicsLayer` alpha, don't
