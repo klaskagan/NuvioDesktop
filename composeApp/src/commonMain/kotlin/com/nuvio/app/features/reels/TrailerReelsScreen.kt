@@ -743,8 +743,15 @@ private fun ReelsFeed(
                     // playback replaces it, then the picture crossfades in over the still backdrop.
                     val focused = id == focusedId
                     var revealed by remember(id, focused) { mutableStateOf(false) }
-                    val pastIntro = focused && slotReady && (slot?.clock?.positionMs ?: 0L) >= ReelIntroHiddenMs
-                    LaunchedEffect(pastIntro) { if (pastIntro) revealed = true }
+                    // Timed from the moment it plays, not read off the trailer clock: that one counts whole
+                    // seconds, which held the backdrop a full second.
+                    val playing = focused && slotReady && !paused
+                    LaunchedEffect(playing) {
+                        if (playing) {
+                            delay(ReelIntroHiddenMs)
+                            revealed = true
+                        }
+                    }
                     val showVideo = slotReady && focused && revealed
                     val slotBlocked = slot?.blocked == true
                     ReelVideoTile(
