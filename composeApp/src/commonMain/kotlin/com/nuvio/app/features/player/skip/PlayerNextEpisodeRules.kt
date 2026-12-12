@@ -175,6 +175,17 @@ object PlayerNextEpisodeRules {
 
     val OUTRO_SEGMENT_TYPES = setOf("outro", "ed", "mixed-ed")
 
+    /**
+     * Where the scene after the credits starts: a marked post-credits segment, or the tail of more
+     * than 5 s after the last outro (the cases where Skip reads "Skip to post credits"). Null if none.
+     */
+    fun postCreditsSceneStartMs(skipIntervals: List<SkipInterval>, durationMs: Long): Long? =
+        skipIntervals
+            .filter { it.type in OUTRO_SEGMENT_TYPES && it.startTime.isFinite() && it.startTime >= 0.0 }
+            .maxByOrNull { it.endTime }
+            ?.findFollowingPostCreditsScene(skipIntervals, durationMs)
+            ?.let { (it.startTime * 1_000.0).toLong() }
+
     private const val POST_CREDITS_GAP_MS = 5_000L
 
     private fun SkipInterval.findFollowingPostCreditsScene(

@@ -302,6 +302,8 @@ internal class PlayerScreenRuntime(
     var movieRecommendationSessionGeneration = 0L
     var movieRecommendationsDismissed by mutableStateOf(false)
     var movieRecommendationDismissedSession by mutableStateOf("")
+    var movieRecommendationsCollapsed by mutableStateOf(false)
+    var movieRecommendationCollapsedSession by mutableStateOf("")
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)
     /** Up next autoplay already started for this pass over its point (it waits out a post-credits scene). */

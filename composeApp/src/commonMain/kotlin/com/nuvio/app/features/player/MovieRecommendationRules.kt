@@ -30,6 +30,18 @@ internal object MovieRecommendationRules {
 
     const val LIMIT = 20
 
+    /** Whether a post-credits scene is playing: the end shelf folds down to its header for it. */
+    fun isInPostCreditsScene(
+        positionMs: Long,
+        durationMs: Long,
+        isEnded: Boolean,
+        skipIntervals: List<SkipInterval>,
+    ): Boolean {
+        if (isEnded || durationMs <= 0L) return false
+        val start = PlayerNextEpisodeRules.postCreditsSceneStartMs(skipIntervals, durationMs) ?: return false
+        return positionMs >= start
+    }
+
     /**
      * A show gets the end recommendations only on its last aired episode: no next episode in order,
      * or one that has not aired yet (a finale, or caught up on a running show). Whenever an aired
@@ -185,5 +197,33 @@ internal fun PlayerScreenRuntime.syncMovieRecommendationDismissal() {
     if (movieRecommendationSessionKey != movieRecommendationDismissedSession || movieRecommendationStage == 0) {
         movieRecommendationsDismissed = false
         movieRecommendationDismissedSession = movieRecommendationSessionKey
+    }
+}
+
+/** The desktop shelf folded down to its header (post-credits scene, or the user's chevron) for this session. */
+internal val PlayerScreenRuntime.movieRecommendationsCollapsedNow: Boolean
+    get() = movieRecommendationCollapsedSession == movieRecommendationSessionKey && movieRecommendationsCollapsed
+
+internal fun PlayerScreenRuntime.setMovieRecommendationsCollapsed(collapsed: Boolean) {
+    movieRecommendationCollapsedSession = movieRecommendationSessionKey
+    movieRecommendationsCollapsed = collapsed && movieRecommendationStage > 0
+}
+
+/**
+ * Folds the shelf when a post-credits scene starts and opens it again when the file ends, each on
+ * the change only, so the user's own chevron wins in between. Before the credits (stage 0) or in a
+ * new session it starts open again.
+ */
+internal fun PlayerScreenRuntime.syncMovieRecommendationCollapse(
+    inPostCredits: Boolean,
+    wasInPostCredits: Boolean,
+    ended: Boolean,
+    wasEnded: Boolean,
+) {
+    when {
+        movieRecommendationCollapsedSession != movieRecommendationSessionKey || movieRecommendationStage == 0 ->
+            setMovieRecommendationsCollapsed(inPostCredits)
+        ended && !wasEnded -> setMovieRecommendationsCollapsed(false)
+        inPostCredits && !wasInPostCredits -> setMovieRecommendationsCollapsed(true)
     }
 }

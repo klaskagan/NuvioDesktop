@@ -29,6 +29,8 @@
     <string name="player_ui_buffering">Буферизация</string>
     <string name="player_ui_previous_recommendations">Предыдущие рекомендации</string>
     <string name="player_ui_next_recommendations">Следующие рекомендации</string>
+    <string name="player_ui_expand_recommendations">Развернуть рекомендации</string>
+    <string name="player_ui_collapse_recommendations">Свернуть рекомендации</string>
     <string name="player_ui_playback_progress">Ход воспроизведения</string>
     <string name="player_ui_playback_metadata">Сведения о воспроизведении</string>
     <string name="player_ui_seek">Перемотка</string>

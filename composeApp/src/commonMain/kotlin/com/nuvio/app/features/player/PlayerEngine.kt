@@ -404,6 +404,7 @@ data class PlayerControlsState(
     val movieRecommendationSessionKey: String = "",
     val movieRecommendationStage: Int = 0,
     val movieRecommendationDismissed: Boolean = false,
+    val movieRecommendationCollapsed: Boolean = false,
     val movieRecommendationLabel: String = "More Like This",
     val movieRecommendationCloseLabel: String = "Close",
     val nextEpisodeVisible: Boolean = false,

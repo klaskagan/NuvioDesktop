@@ -2471,6 +2471,8 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRe
         append(',')
         appendJsonField("movieRecommendationDismissed", movieRecommendationDismissed)
         append(',')
+        appendJsonField("movieRecommendationCollapsed", movieRecommendationCollapsed)
+        append(',')
         appendJsonField("movieRecommendationLabel", movieRecommendationLabel)
         append(',')
         appendJsonField("movieRecommendationCloseLabel", movieRecommendationCloseLabel)

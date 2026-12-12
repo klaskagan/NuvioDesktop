@@ -110,7 +110,8 @@ const skipPromptProgress = document.getElementById("skipPromptProgress");
 const movieRecommendationCard = document.getElementById("movieRecommendationCard");
 const movieRecommendationItems = document.getElementById("movieRecommendationItems");
 const movieRecommendationLabel = document.getElementById("movieRecommendationLabel");
-const movieRecommendationClose = document.getElementById("movieRecommendationClose");
+const movieRecommendationToggle = document.getElementById("movieRecommendationToggle");
+const movieRecommendationRow = movieRecommendationCard.querySelector(".movie-recommendation-row");
 const nextEpisodeCard = document.getElementById("nextEpisodeCard");
 const nextEpisodeThumb = document.getElementById("nextEpisodeThumb");
 const nextEpisodeHeader = document.getElementById("nextEpisodeHeader");
@@ -406,6 +407,7 @@ let state = {
   movieRecommendationSessionKey: "",
   movieRecommendationStage: 0,
   movieRecommendationDismissed: false,
+  movieRecommendationCollapsed: false,
   movieRecommendationLabel: "More Like This",
   movieRecommendationCloseLabel: "Close",
   nextEpisodeVisible: false,
@@ -3599,6 +3601,8 @@ const movieRecommendationPrevious = document.getElementById("movieRecommendation
 const movieRecommendationNext = document.getElementById("movieRecommendationNext");
 let movieRecommendationSession = "";
 let movieRecommendationDismissedLocally = false;
+// The chevron's choice, shown at once until the app's state agrees (null: follow the app).
+let movieRecommendationCollapsedLocally = null;
 
 const syncMovieRecommendationScroll = () => {
   const { scrollLeft, scrollWidth, clientWidth } = movieRecommendationItems;
@@ -3632,17 +3636,22 @@ movieRecommendationCard.addEventListener("wheel", event => {
 let movieRecommendationListKey = "";
 
 
-const dismissMovieRecommendations = () => {
-  movieRecommendationDismissedLocally = true;
-  send(`dismissMovieRecommendations:${state.movieRecommendationSessionKey}`);
+const movieRecommendationsCollapsed = () =>
+  movieRecommendationCollapsedLocally ?? Boolean(state.movieRecommendationCollapsed);
+
+// The shelf folds down to its header instead of closing, so the chevron can always bring it back.
+const setMovieRecommendationsCollapsed = collapsed => {
+  movieRecommendationCollapsedLocally = collapsed;
+  send(`collapseMovieRecommendations:${state.movieRecommendationSessionKey}`, collapsed ? 1 : 0);
   renderMovieRecommendations();
-  focusShortcutRoot();
+  if (collapsed) focusShortcutRoot();
 };
 
 const renderMovieRecommendations = () => {
   const stage = Number(state.movieRecommendationStage) || 0;
   if (state.movieRecommendationSessionKey !== movieRecommendationSession || stage === 0) {
     movieRecommendationDismissedLocally = false;
+    movieRecommendationCollapsedLocally = null;
     if (state.movieRecommendationSessionKey !== movieRecommendationSession) {
       movieRecommendationItems.scrollLeft = 0;
     }
@@ -3678,22 +3687,39 @@ const renderMovieRecommendations = () => {
   }
   movieRecommendationLabel.textContent = t("player_ui_up_next_for_you", "Up next for you");
   movieRecommendationEyebrow.textContent = state.movieRecommendationLabel || "More like this";
-  movieRecommendationClose.setAttribute("aria-label", state.movieRecommendationCloseLabel || "Close");
+  if (movieRecommendationCollapsedLocally === Boolean(state.movieRecommendationCollapsed)) {
+    movieRecommendationCollapsedLocally = null;
+  }
+  const collapsed = movieRecommendationsCollapsed();
+  const toggleLabel = collapsed
+    ? t("player_ui_expand_recommendations", "Expand recommendations")
+    : t("player_ui_collapse_recommendations", "Collapse recommendations");
+  movieRecommendationToggle.setAttribute("aria-label", toggleLabel);
+  movieRecommendationToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  movieRecommendationToggle.title = toggleLabel;
   const visible = stage > 0 && items.length > 0 && !state.isInPip && !state.lineupsActive &&
     !activeModal && !playbackErrorText() && !isOpeningOverlayActive() &&
     !state.movieRecommendationDismissed && !movieRecommendationDismissedLocally;
   if (!visible && movieRecommendationCard.contains(document.activeElement)) focusShortcutRoot();
   movieRecommendationCard.inert = !visible;
   movieRecommendationCard.setAttribute("aria-hidden", visible ? "false" : "true");
+  if (collapsed && movieRecommendationRow.contains(document.activeElement)) movieRecommendationToggle.focus({ preventScroll: true });
+  movieRecommendationRow.inert = collapsed;
   movieRecommendationCard.classList.toggle("visible", visible);
+  movieRecommendationCard.classList.toggle("collapsed", collapsed);
   root.classList.toggle("recommendations-open", visible);
+  root.classList.toggle("recommendations-collapsed", visible && collapsed);
   if (visible) syncMovieRecommendationScroll();
 };
 
 movieRecommendationCard.addEventListener("click", event => {
   event.stopPropagation();
   const button = event.target.closest("button");
-  if (!button || button === movieRecommendationClose) dismissMovieRecommendations();
+  if (button === movieRecommendationToggle) {
+    setMovieRecommendationsCollapsed(!movieRecommendationsCollapsed());
+  } else if (!button && movieRecommendationsCollapsed()) {
+    setMovieRecommendationsCollapsed(false);
+  }
 });
 movieRecommendationCard.addEventListener("keydown", event => {
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -5501,9 +5527,11 @@ root.addEventListener("click", event => {
     event.preventDefault();
     return;
   }
-  if (root.classList.contains("recommendations-open") && !event.target.closest(chromeInteractionSelector)) {
+  // A click on the picture folds the open shelf down. A folded one leaves clicks to the player.
+  if (root.classList.contains("recommendations-open") && !movieRecommendationsCollapsed() &&
+      !event.target.closest(chromeInteractionSelector)) {
     window.clearTimeout(tapTimer);
-    dismissMovieRecommendations();
+    setMovieRecommendationsCollapsed(true);
     return;
   }
   if (playbackErrorText() || isControlsSurfaceEvent(event)) return;
@@ -5684,9 +5712,9 @@ document.addEventListener("keydown", event => {
     return;
   }
   if (event.key === "Escape" && state.lineupsActive) { send("lineups"); event.preventDefault(); return; }
-  if (event.key === "Escape" && root.classList.contains("recommendations-open")) {
+  if (event.key === "Escape" && root.classList.contains("recommendations-open") && !movieRecommendationsCollapsed()) {
     event.preventDefault();
-    dismissMovieRecommendations();
+    setMovieRecommendationsCollapsed(true);
     return;
   }
   if (event.key === "Escape" && streamInfoOn && !state.isInPip) {

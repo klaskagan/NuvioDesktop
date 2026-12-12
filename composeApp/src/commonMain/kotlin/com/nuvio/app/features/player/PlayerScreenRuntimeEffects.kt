@@ -153,6 +153,16 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     LaunchedEffect(movieRecommendationSessionKey, movieRecommendationStage) {
         syncMovieRecommendationDismissal()
     }
+    val inPostCreditsScene = MovieRecommendationRules.isInPostCreditsScene(
+        playbackSnapshot.positionMs, playbackSnapshot.durationMs, playbackSnapshot.isEnded, skipIntervals,
+    )
+    val playbackEnded = playbackSnapshot.isEnded
+    val previousCollapseInputs = remember { mutableStateOf(false to false) }
+    LaunchedEffect(movieRecommendationSessionKey, movieRecommendationStage == 0, inPostCreditsScene, playbackEnded) {
+        val (wasInPostCredits, wasEnded) = previousCollapseInputs.value
+        syncMovieRecommendationCollapse(inPostCreditsScene, wasInPostCredits, playbackEnded, wasEnded)
+        previousCollapseInputs.value = inPostCreditsScene to playbackEnded
+    }
     val networkCondition = rememberNetworkCondition()
     val currentFeedback = liveGestureFeedback ?: gestureFeedback
     LaunchedEffect(currentFeedback) {
@@ -1031,10 +1041,12 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         nextEpisodeCardDismissed,
         movieRecommendationStage,
         movieRecommendationsDismissed,
+        movieRecommendationsCollapsedNow,
     ) {
         // After a show's last aired episode the end recommendations take the card's place; the
-        // "Airs …" card comes back only if the shelf is closed.
+        // "Airs …" card comes back when the shelf is closed or folded down.
         val shelfReplacesCard = nextEpisodeInfo?.hasAired == false && movieRecommendationStage > 0 &&
+            !movieRecommendationsCollapsedNow &&
             !(movieRecommendationDismissedSession == movieRecommendationSessionKey && movieRecommendationsDismissed)
         val shouldShow = nextEpisodeInfo != null && !nextEpisodeCardDismissed && !shelfReplacesCard &&
             isAtNextEpisodeThreshold()

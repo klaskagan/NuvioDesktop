@@ -2368,7 +2368,7 @@ svg {
   bottom: calc(var(--slider-bottom) + var(--recommendation-lift));
   transition: opacity 160ms ease, bottom 300ms var(--ease-out);
 }
-.player.recommendations-open.chrome-hidden .progress {
+.player.recommendations-open:not(.recommendations-collapsed).chrome-hidden .progress {
   opacity: 1;
   pointer-events: auto;
 }
@@ -5339,8 +5339,8 @@ button.tracks-step-value:disabled {
 
 .next-episode-card .pop-button.primary:disabled {
   opacity: 1;
-  background: rgba(255, 255, 255, .12);
-  color: rgba(255, 255, 255, .72);
+  background: var(--rd-fill-strong);
+  color: var(--rd-text-72);
 }
 
 .next-episode-ring .next-episode-play {
@@ -5538,6 +5538,53 @@ button.tracks-step-value:disabled {
 .player {
   --recommendation-poster-height: min(225px, 28vh, 39vw);
   --recommendation-shelf-height: calc(var(--recommendation-poster-height) + 96px + env(safe-area-inset-bottom));
+}
+
+/* Folded down (a post-credits scene, the chevron, Esc or a click on the picture): only the header
+   strip stays, sliding with the controls' lift, so the scene plays clear and one click brings the
+   posters back. It fades with the controls while they are hidden. */
+.player {
+  --recommendation-collapsed-height: calc(68px + env(safe-area-inset-bottom));
+}
+
+.player.recommendations-open.recommendations-collapsed {
+  --recommendation-lift: var(--recommendation-collapsed-height);
+}
+
+.movie-recommendation-card.visible.collapsed {
+  transform: translateY(calc(100% - var(--recommendation-collapsed-height)));
+  background: linear-gradient(transparent, rgba(0, 0, 0, .45) 12%, rgba(0, 0, 0, .7));
+  cursor: pointer;
+}
+
+.player.chrome-hidden .movie-recommendation-card.visible.collapsed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A folded shelf lets the "Airs …" Up next card back: it rises above the strip. */
+.player.recommendations-collapsed .next-episode-card {
+  bottom: calc(var(--overlay-bottom) + var(--recommendation-lift) + env(safe-area-inset-bottom));
+}
+
+.movie-recommendation-row {
+  transition: opacity 220ms ease;
+}
+
+.movie-recommendation-card.collapsed .movie-recommendation-row {
+  opacity: 0;
+}
+
+.movie-recommendation-toggle svg {
+  transition: transform 300ms var(--ease-out);
+}
+
+.movie-recommendation-card.collapsed .movie-recommendation-toggle svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .movie-recommendation-row, .movie-recommendation-toggle svg { transition: none; }
 }
 
 .movie-recommendation-card {

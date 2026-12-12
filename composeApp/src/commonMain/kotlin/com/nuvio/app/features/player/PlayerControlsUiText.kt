@@ -60,6 +60,8 @@ import nuvio.composeapp.generated.resources.player_ui_mark_intro_or_recap
 import nuvio.composeapp.generated.resources.player_ui_more_opaque
 import nuvio.composeapp.generated.resources.player_ui_mute
 import nuvio.composeapp.generated.resources.player_ui_next_recommendations
+import nuvio.composeapp.generated.resources.player_ui_expand_recommendations
+import nuvio.composeapp.generated.resources.player_ui_collapse_recommendations
 import nuvio.composeapp.generated.resources.player_ui_opening_player
 import nuvio.composeapp.generated.resources.player_ui_parental_guide
 import nuvio.composeapp.generated.resources.player_ui_picture
@@ -141,6 +143,8 @@ internal fun playerControlsUiText(): Map<String, String> = mapOf(
     "player_ui_buffering" to stringResource(Res.string.player_ui_buffering),
     "player_ui_previous_recommendations" to stringResource(Res.string.player_ui_previous_recommendations),
     "player_ui_next_recommendations" to stringResource(Res.string.player_ui_next_recommendations),
+    "player_ui_expand_recommendations" to stringResource(Res.string.player_ui_expand_recommendations),
+    "player_ui_collapse_recommendations" to stringResource(Res.string.player_ui_collapse_recommendations),
     "player_ui_playback_progress" to stringResource(Res.string.player_ui_playback_progress),
     "player_ui_playback_metadata" to stringResource(Res.string.player_ui_playback_metadata),
     "player_ui_seek" to stringResource(Res.string.player_ui_seek),

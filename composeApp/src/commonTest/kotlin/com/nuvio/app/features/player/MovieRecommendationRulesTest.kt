@@ -252,6 +252,69 @@ class MovieRecommendationRulesTest {
         assertEquals(1, runtime.movieRecommendationStage)
     }
 
+    /** The post-credits scene is a marked segment, or a tail of more than 5 s after the last outro. */
+    @Test fun thePostCreditsSceneIsTheMarkedSegmentOrTheTailAfterTheCredits() {
+        val outro = SkipInterval(400.0, 500.0, "outro", "introdb")
+        assertEquals(500_000L, PlayerNextEpisodeRulesPostCredits(listOf(outro), 600_000L))
+        assertNull(PlayerNextEpisodeRulesPostCredits(listOf(SkipInterval(400.0, 597.0, "outro", "introdb")), 600_000L))
+        val marked = SkipInterval(540.0, 580.0, "post-credits", "introdb")
+        assertEquals(540_000L, PlayerNextEpisodeRulesPostCredits(listOf(outro, marked), 600_000L))
+        assertNull(PlayerNextEpisodeRulesPostCredits(listOf(SkipInterval(60.0, 90.0, "intro", "introdb")), 600_000L))
+        assertFalse(MovieRecommendationRules.isInPostCreditsScene(499_999L, 600_000L, false, listOf(outro)))
+        assertTrue(MovieRecommendationRules.isInPostCreditsScene(500_000L, 600_000L, false, listOf(outro)))
+        assertFalse(MovieRecommendationRules.isInPostCreditsScene(600_000L, 600_000L, true, listOf(outro)))
+    }
+
+    /**
+     * Skipping to the post-credits scene left the whole shelf over it, and Close hid it for good
+     * (12 Dec 2026). The shelf now folds to its header for the scene, the user's chevron wins until
+     * the next change, the end of the file opens it again, and seeking back before the credits resets it.
+     */
+    @Test fun theShelfFoldsForThePostCreditsSceneAndOpensAgainAtTheEnd() {
+        val runtime = runtime()
+        val session = runtime.movieRecommendationSessionKey
+        runtime.skipIntervals = listOf(SkipInterval(400.0, 500.0, "outro", "introdb"))
+        var post = false
+        var ended = false
+        fun sync() {
+            val nowPost = MovieRecommendationRules.isInPostCreditsScene(
+                runtime.playbackSnapshot.positionMs, runtime.playbackSnapshot.durationMs,
+                runtime.playbackSnapshot.isEnded, runtime.skipIntervals,
+            )
+            val nowEnded = runtime.playbackSnapshot.isEnded
+            runtime.syncMovieRecommendationCollapse(nowPost, post, nowEnded, ended)
+            post = nowPost
+            ended = nowEnded
+        }
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 450_000L)
+        sync()
+        assertFalse(runtime.movieRecommendationsCollapsedNow)
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 505_000L)
+        sync()
+        assertTrue(runtime.movieRecommendationsCollapsedNow)
+        runtime.handlePlayerControlsEvent("collapseMovieRecommendations:$session", 0.0)
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 520_000L)
+        sync()
+        assertFalse(runtime.movieRecommendationsCollapsedNow, "the user's chevron wins inside the scene")
+        runtime.handlePlayerControlsEvent("collapseMovieRecommendations:$session", 1.0)
+        assertTrue(runtime.movieRecommendationsCollapsedNow)
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 600_000L, isEnded = true)
+        sync()
+        assertFalse(runtime.movieRecommendationsCollapsedNow, "the end of the file opens the shelf")
+        runtime.handlePlayerControlsEvent("collapseMovieRecommendations:$session", 1.0)
+        sync()
+        assertTrue(runtime.movieRecommendationsCollapsedNow, "folding it at the end stays folded")
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 100_000L, isEnded = false)
+        sync()
+        assertFalse(runtime.movieRecommendationsCollapsedNow, "before the credits it starts open again")
+        runtime.args = runtime.args.copy(launchId = 2)
+        runtime.handlePlayerControlsEvent("collapseMovieRecommendations:$session", 1.0)
+        assertFalse(runtime.movieRecommendationsCollapsedNow, "an event from an earlier playback is ignored")
+    }
+
+    private fun PlayerNextEpisodeRulesPostCredits(intervals: List<SkipInterval>, durationMs: Long): Long? =
+        com.nuvio.app.features.player.skip.PlayerNextEpisodeRules.postCreditsSceneStartMs(intervals, durationMs)
+
     @Test fun moviesAreUnchanged() {
         val runtime = runtime()
         assertEquals("movie", runtime.endRecommendationType)

@@ -29,6 +29,8 @@
     <string name="player_ui_buffering">Įkeliama</string>
     <string name="player_ui_previous_recommendations">Ankstesnės rekomendacijos</string>
     <string name="player_ui_next_recommendations">Kitos rekomendacijos</string>
+    <string name="player_ui_expand_recommendations">Išskleisti rekomendacijas</string>
+    <string name="player_ui_collapse_recommendations">Suskleisti rekomendacijas</string>
     <string name="player_ui_playback_progress">Atkūrimo eiga</string>
     <string name="player_ui_playback_metadata">Atkūrimo informacija</string>
     <string name="player_ui_seek">Persukti</string>
