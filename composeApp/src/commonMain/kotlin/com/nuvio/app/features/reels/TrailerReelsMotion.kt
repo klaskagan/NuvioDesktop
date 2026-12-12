@@ -205,7 +205,11 @@ internal class ReelWheelGesture(
         return Result(0, consumes = true)
     }
 
-    /** A new finger contact on the trackpad starts a new gesture, even during the last one's momentum. */
+    /**
+     * A new finger contact on the trackpad starts a new gesture, even during the last one's momentum
+     * (the native phase, as history Back reads it). Momentum events never pause long enough for the
+     * quiet gap, so without this a second flick soon after the first did nothing.
+     */
     fun onContactBegan() {
         reset()
         lastTime = null

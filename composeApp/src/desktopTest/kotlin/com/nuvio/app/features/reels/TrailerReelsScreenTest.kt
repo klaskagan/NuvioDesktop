@@ -18,9 +18,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ScrollWheel
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import com.nuvio.app.AppEnvironment
 import com.nuvio.app.AppKeyboardShortcuts
 import com.nuvio.app.features.details.DesktopHeroTrailerEnd
@@ -59,9 +62,17 @@ internal class FakeReelsBackend(private val count: Int = 8) : TrailerReelsBacken
     override suspend fun tmdbIdOf(item: MetaPreview): Int? = item.id.removePrefix("tmdb:").toIntOrNull()
 }
 
-/** Stands in for the hero trailer player: ready at once, records which reels it started. */
+/**
+ * Stands in for the hero trailer player: ready at once. Records which reels it opened ([started]),
+ * which one played with sound ([played], the reel on screen: neighbours are always muted), and how
+ * many players were alive at once ([maxAlive]).
+ */
 internal class FakeReelPlayer : ReelPlayerFactory {
     val started = mutableListOf<String>()
+    val played = mutableListOf<String>()
+    private val alive = mutableSetOf<Any>()
+    var maxAlive = 0
+        private set
 
     @Composable
     override fun player(
@@ -73,6 +84,12 @@ internal class FakeReelPlayer : ReelPlayerFactory {
         clock: DesktopHeroTrailerClock,
     ): (@Composable (Modifier, Boolean) -> Unit)? {
         if (preview == null) return null
+        androidx.compose.runtime.DisposableEffect(preview.attemptIdentity) {
+            val token = Any()
+            alive += token
+            maxAlive = maxOf(maxAlive, alive.size)
+            onDispose { alive -= token }
+        }
         LaunchedEffect(preview.attemptIdentity) {
             started += preview.title
             clock.durationMs = 150_000
@@ -80,7 +97,13 @@ internal class FakeReelPlayer : ReelPlayerFactory {
             clock.seeker = {}
             onReady()
         }
-        return { modifier, _ -> Box(modifier) }
+        // Each time this player starts playing with sound (the reel on screen) counts once.
+        val audible = playWhenReady && !muted
+        LaunchedEffect(preview.attemptIdentity, audible) {
+            if (audible) played += preview.title
+        }
+        val title = preview.title
+        return { modifier, _ -> Box(modifier.testTag("fake_player_$title")) }
     }
 }
 
@@ -116,10 +139,11 @@ class TrailerReelsScreenTest {
     @Test
     fun aFastRunOfGesturesNeverStartsTheReelsInBetween() = runDesktopComposeUiTest(width = 1360, height = 850) {
         setContent { AppEnvironment { Screen() } }
-        waitUntil(timeoutMillis = 5_000) { player.started.isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
         val titles = feedTitles()
-        assertEquals(listOf(titles[0]), player.started)
+        assertEquals(listOf(titles[0]), player.played)
         onNodeWithTag("reels_counter").assertTextEquals("1/${titles.size}")
+        val openedBeforeTheRun = player.started.toList()
 
         mainClock.autoAdvance = false
         repeat(3) {
@@ -128,9 +152,12 @@ class TrailerReelsScreenTest {
         }
         mainClock.advanceTimeBy(2_000)
         mainClock.autoAdvance = true
-        waitUntil(timeoutMillis = 5_000) { player.started.size >= 2 }
+        waitUntil(timeoutMillis = 5_000) { player.played.size >= 2 }
         waitForIdle()
-        assertEquals(listOf(titles[0], titles[3]), player.started, "Only the reel the moves settled on starts")
+        assertEquals(listOf(titles[0], titles[3]), player.played, "Only the reel the moves settled on plays")
+        assertTrue(titles[2] !in openedBeforeTheRun && player.started.indexOf(titles[3]) < player.started.indexOf(titles[2]),
+            "Reels passed during the run are opened only once it settles, after the reel it settled on")
+        assertTrue(player.maxAlive <= ReelMaxDecoders, "At most ${ReelMaxDecoders} players, got ${player.maxAlive}")
         onNodeWithTag("reels_counter").assertTextEquals("4/${titles.size}")
     }
 
@@ -171,7 +198,7 @@ class TrailerReelsScreenTest {
         }
         onNodeWithTag("reel_position").assertTextEquals("0:20")
         onNodeWithTag("reels_counter").assertTextEquals("1/$count")
-        assertEquals(1, player.started.size, "Seeking never starts another reel")
+        assertEquals(1, player.played.size, "Seeking never plays another reel")
     }
 
     @Test
@@ -179,7 +206,7 @@ class TrailerReelsScreenTest {
         val featured = MetaPreview(id = "tmdb:5", type = "movie", name = "Reel 5")
         setContent { AppEnvironment { Screen(featured) } }
         waitUntil(timeoutMillis = 5_000) { player.started.isNotEmpty() }
-        assertEquals("Reel 5", player.started.first())
+        assertEquals("Reel 5", player.played.first())
     }
 
     @Test
@@ -215,12 +242,12 @@ class TrailerReelsScreenTest {
             )
         }
         setContent { AppEnvironment { Screen() } }
-        waitUntil(timeoutMillis = 5_000) { player.started.isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
         waitForIdle()
         fun playTop() = onNodeWithTag("reel_play").fetchSemanticsNode().boundsInRoot.top
         val first = playTop()
         runOnIdle { AppKeyboardShortcuts.handleMediaKey(Key.DirectionDown) }
-        waitUntil(timeoutMillis = 5_000) { player.started.size >= 2 }
+        waitUntil(timeoutMillis = 10_000) { player.played.size >= 2 }
         waitForIdle()
         assertEquals(first, playTop(), "Play sits in the same place for a short and a long overview")
         val text = onNodeWithTag("reel_rail_text").fetchSemanticsNode().boundsInRoot
@@ -244,4 +271,94 @@ class TrailerReelsScreenTest {
     }
 
     private fun feedIds(): List<Int> = kotlinx.coroutines.runBlocking { TrailerReelsRepository.today().feed.map { it.tmdbId } }
+
+    @Test
+    fun twoWheelGesturesAtTheSameSpotMoveTwoReels() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        setContent { AppEnvironment { Screen() } }
+        waitUntil(timeoutMillis = 5_000) { player.started.isNotEmpty() }
+        waitForIdle()
+        val count = feedTitles().size
+        // The pointer rests over the video and never moves between the two gestures.
+        val spot = androidx.compose.ui.geometry.Offset(400f, 300f)
+        onNodeWithTag("reels_screen").performMouseInput { moveTo(spot) }
+        onNodeWithTag("reels_screen").performMouseInput { repeat(4) { scroll(1f, ScrollWheel.Vertical) } }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("2/$count")
+        onNodeWithTag("reels_screen").performMouseInput { repeat(4) { scroll(1f, ScrollWheel.Vertical) } }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("3/$count")
+    }
+
+    @Test
+    fun aClickOnTheSeekBarJumpsThere() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        setContent { AppEnvironment { Screen() } }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
+        waitForIdle()
+        onNodeWithTag("reel_position").assertTextEquals("0:30")
+        onNodeWithTag("reel_seek").performMouseInput { click(center) }
+        waitForIdle()
+        onNodeWithTag("reel_position").assertTextEquals("1:15")
+    }
+
+    @Test
+    fun theWheelOverALongOverviewScrollsItAndKeepsTheReel() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        val long = List(60) { "A long overview sentence that goes on." }.joinToString(" ")
+        TrailerReelsRepository.backendOverride = object : TrailerReelsBackend by backend {
+            override suspend fun sources(context: ReelsSourceContext) = mapOf(
+                ReelSource.New to (1..4).map { ReelCandidate(it, "Reel $it", ReelSource.New, trailerKey = "k$it", overview = long) },
+            )
+        }
+        setContent { AppEnvironment { Screen() } }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
+        waitForIdle()
+        val count = feedTitles().size
+        fun scrolled() = onNodeWithTag("reel_rail_scroll").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+        assertEquals(0f, scrolled())
+        onNodeWithTag("reel_rail_scroll").performMouseInput { moveTo(center); repeat(3) { scroll(1f, ScrollWheel.Vertical) } }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        assertTrue(scrolled() > 0f, "The wheel over the text scrolls the text")
+        onNodeWithTag("reels_counter").assertTextEquals("1/$count")
+        // Far past its end: the text keeps the wheel, the reel stays.
+        onNodeWithTag("reel_rail_scroll").performMouseInput { moveTo(center); repeat(60) { scroll(5f, ScrollWheel.Vertical) } }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("1/$count")
+        assertEquals(1, player.played.size)
+    }
+
+    @Test
+    fun movesBothWaysShowPreparedFramesWithoutLoading() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        setContent { AppEnvironment { Screen() } }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
+        val titles = feedTitles()
+        // The next reel's player is opened (and holding its first frame) before any move.
+        waitUntil(timeoutMillis = 5_000) { titles[1] in player.started }
+        waitForIdle()
+
+        fun midMove(key: Key, outgoing: String, incoming: String) {
+            val opened = player.started.size
+            mainClock.autoAdvance = false
+            runOnIdle { AppKeyboardShortcuts.handleMediaKey(key) }
+            mainClock.advanceTimeBy(ReelMoveMillis / 2L)
+            // Both tiles draw their pictures halfway through, and nothing shows a loading veil.
+            onNodeWithTag("fake_player_$outgoing").assertExists()
+            onNodeWithTag("fake_player_$incoming").assertExists()
+            assertTrue(onAllNodesWithTag("reel_loading").fetchSemanticsNodes().isEmpty(), "No loading veil over a prepared reel")
+            assertEquals(opened, player.started.size, "Nothing is reopened during the move")
+            mainClock.autoAdvance = true
+            waitForIdle()
+        }
+
+        midMove(Key.DirectionDown, outgoing = titles[0], incoming = titles[1])
+        waitUntil(timeoutMillis = 5_000) { player.played.lastOrNull() == titles[1] }
+        // Back up to the reel already watched: it kept its player, so it shows at once too.
+        midMove(Key.DirectionUp, outgoing = titles[1], incoming = titles[0])
+        waitUntil(timeoutMillis = 5_000) { player.played.lastOrNull() == titles[0] }
+        assertEquals(1, player.started.count { it == titles[0] }, "Going back reuses the reel's player")
+        assertTrue(player.maxAlive <= ReelMaxDecoders)
+    }
 }

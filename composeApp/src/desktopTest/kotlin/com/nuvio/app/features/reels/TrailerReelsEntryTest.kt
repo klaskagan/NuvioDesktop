@@ -121,13 +121,13 @@ class TrailerReelsEntryTest {
         // An earlier pick turns the Go to row into a Recent row.
         waitUntil(timeoutMillis = 10_000) { onAllNodes(reelsPaletteRow).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(reelsPaletteRow).onFirst().performClick()
-        waitUntil(timeoutMillis = 10_000) { player.started.isNotEmpty() }
-        val firstReel = player.started.first()
+        waitUntil(timeoutMillis = 10_000) { player.played.isNotEmpty() }
+        val firstReel = player.played.first()
 
         runOnIdle { AppKeyboardShortcuts.handleMediaKey(Key.DirectionDown) }
-        waitUntil(timeoutMillis = 10_000) { player.started.size >= 2 }
+        waitUntil(timeoutMillis = 10_000) { player.played.size >= 2 }
         waitForIdle()
-        val secondReel = player.started[1]
+        val secondReel = player.played[1]
         val counter = onNodeWithTag("reels_counter").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
         assertTrue(counter.startsWith("2/"), counter)
 
@@ -136,10 +136,10 @@ class TrailerReelsEntryTest {
 
         runOnIdle { checkNotNull(DesktopEscapeShortcut.onBack).invoke() }
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("reels_screen").fetchSemanticsNodes().isNotEmpty() }
-        waitUntil(timeoutMillis = 10_000) { player.started.size >= 3 }
+        waitUntil(timeoutMillis = 10_000) { player.played.size >= 3 }
         waitForIdle()
         onNodeWithTag("reels_counter").assertTextEquals(counter)
-        assertEquals(secondReel, player.started[2], "Back from Details plays the reel Details was opened from")
+        assertEquals(secondReel, player.played[2], "Back from Details plays the reel Details was opened from")
         assertTrue(firstReel != secondReel)
     }
 }

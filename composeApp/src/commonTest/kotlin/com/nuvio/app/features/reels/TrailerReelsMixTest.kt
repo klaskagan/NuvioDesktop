@@ -190,4 +190,13 @@ class TrailerReelsMixTest {
         assertEquals(null, preview.imdbRating, "No IMDb rating is known, so none is shown")
         assertEquals(listOf("tmdb" to 74.0), preview.externalRatings.map { it.source to it.value }, "TMDB's score shows with its own label")
     }
+
+    @Test
+    fun playersStayWithTheSettledReelAndItsNeighbours() {
+        assertEquals(listOf(0, 1), reelSlotWindow(0, 8))
+        assertEquals(listOf(3, 4, 2), reelSlotWindow(3, 8))
+        assertEquals(listOf(7, 6), reelSlotWindow(7, 8))
+        assertEquals(listOf(7), reelSlotWindow(8, 8), "At the end card only the last reel keeps its player")
+        assertTrue(reelSlotWindow(4, 8).size <= ReelMaxDecoders)
+    }
 }

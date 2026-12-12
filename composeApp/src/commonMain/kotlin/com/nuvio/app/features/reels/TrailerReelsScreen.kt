@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,8 +86,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -95,10 +96,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.MediaKeysHandler
+import com.nuvio.app.navigation.HistoryGesturePhase
+import com.nuvio.app.navigation.ObserveHistoryGesturePhases
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.BackdropFocusController
 import com.nuvio.app.core.ui.LocalShellBackdropMode
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import com.nuvio.app.core.ui.containedScroll
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignIconButton
@@ -110,6 +115,7 @@ import com.nuvio.app.core.ui.ShellBackdropMode
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.details.DesktopHeroTrailerAttempt
 import com.nuvio.app.features.details.DesktopHeroTrailerEnd
+import com.nuvio.app.features.details.components.BoardSeekBar
 import com.nuvio.app.features.details.components.DesktopHeroTrailerClock
 import com.nuvio.app.features.details.components.DesktopHeroTrailerPreview
 import com.nuvio.app.features.details.components.TrailerKeySeekMs
@@ -122,6 +128,7 @@ import com.nuvio.app.features.home.components.HomeStateCard
 import com.nuvio.app.features.home.components.HomeStateKind
 import com.nuvio.app.features.home.components.HomeStateCardMaxWidth
 import com.nuvio.app.features.home.components.WithPosterLibraryToggle
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -192,6 +199,9 @@ private object HeroTrailerReelPlayer : ReelPlayerFactory {
 
 internal val LocalReelPlayer = staticCompositionLocalOf<ReelPlayerFactory> { HeroTrailerReelPlayer }
 
+/** The clock shown while no reel's player is up (all zero, can't seek). */
+private val IdleReelClock = DesktopHeroTrailerClock()
+
 /** "After 12 s without a picture it is treated as blocked" ("Reel · loading"). */
 internal const val ReelStartTimeoutMillis = 12_000L
 
@@ -225,8 +235,18 @@ private class ReelsVisitMemory(val restored: ReelsVisit?) {
     }
 }
 
-/** A started trailer, tied to the move ([generation]) it was started for. */
-private class ReelAttempt(val generation: Int, val tmdbId: Int, val attempt: DesktopHeroTrailerAttempt)
+private val reelsLog = Logger.withTag("TrailerReels")
+
+internal fun reelsNowMs(): Long = reelsClockOrigin.elapsedNow().inWholeMilliseconds
+
+private val reelsClockOrigin = kotlin.time.TimeSource.Monotonic.markNow()
+
+/** How long a settled move waited for its picture (0 when the reel was preloaded), for tuning on the Mac. */
+private fun logSettleToPicture(slot: ReelSlot, preloaded: Boolean) {
+    val settled = slot.settledAtMs ?: return
+    slot.settledAtMs = null
+    reelsLog.i { "settle_to_first_frame ms=${if (preloaded) 0 else reelsNowMs() - settled} preloaded=$preloaded tmdb=${slot.tmdbId}" }
+}
 
 private sealed interface ReelsLoad {
     data object Loading : ReelsLoad
@@ -276,7 +296,6 @@ internal fun TrailerReelsScreen(
     val notInterested = remember { mutableStateMapOf<Int, Boolean>() }
     var muted by remember { mutableStateOf(TrailerReelsRepository.muted()) }
     var paused by remember { mutableStateOf(false) }
-    val clock = remember { DesktopHeroTrailerClock() }
     val backdrop = remember { BackdropFocusController(featured?.banner) }
     val wheel = remember { ReelWheelGesture() }
     val focus = remember { FocusRequester() }
@@ -364,54 +383,86 @@ internal fun TrailerReelsScreen(
     val ambient = currentReel?.preview()?.banner ?: current?.candidate?.backdrop
     LaunchedEffect(ambient) { if (ambient != null) backdrop.base = ambient }
 
-    // ---- playback: only on the reel the move settled on, and only while it is still that reel.
-    var attempt by remember { mutableStateOf<ReelAttempt?>(null) }
-    var ready by remember { mutableStateOf(false) }
-    var blockedGeneration by remember { mutableStateOf<Int?>(null) }
+    // ---- playback: a player per reel for the settled reel and its neighbours (ReelSlot). Only the
+    // reel the move settled on plays; players are created only once a move settles, so a fast run of
+    // gestures never opens (let alone starts) the reels it passes.
+    val slots = remember { mutableStateMapOf<Int, ReelSlot>() }
     val playable = feed.playable
-    val playableReel = playable?.let { prepared[it.candidate.tmdbId] }
-    val generation = feed.generation
-    LaunchedEffect(playable?.candidate?.tmdbId, generation, playableReel != null) {
-        attempt = null
-        ready = false
-        blockedGeneration = null
+    val playableId = playable?.candidate?.tmdbId
+    val latestPlayableId by rememberUpdatedState(playableId)
+    val currentSlot = playableId?.let { slots[it] }
+    val ready = currentSlot?.ready == true
+    val clock = currentSlot?.clock ?: IdleReelClock
+
+    fun startSlot(slot: ReelSlot) {
+        slot.job = scope.launch {
+            val started = withTimeoutOrNull(ReelStartTimeoutMillis) {
+                startDesktopHeroTrailer(
+                    trailers = slot.reel.trailers.take(2),
+                    resolve = { TrailerReelsRepository.resolve(it) },
+                    tryRendition = { next ->
+                        // The slot was released (the feed moved on): never open its trailer.
+                        if (slots[slot.tmdbId] !== slot) return@startDesktopHeroTrailer false
+                        slot.ready = false
+                        slot.attempt = next
+                        var ok = false
+                        try {
+                            next.ready.await().also { ok = it }
+                        } finally {
+                            if (!ok && slot.attempt === next) slot.attempt = null
+                        }
+                    },
+                )
+            } ?: false
+            if (!started && slots[slot.tmdbId] === slot) {
+                slot.attempt = null
+                slot.blocked = true
+            }
+        }
+    }
+    // Once a move settles: keep the window's players, release the rest, open the missing ones.
+    val endedCount = slots.values.count { it.ended }
+    LaunchedEffect(playableId, feed.index, feed.reels.size, prepared.size, endedCount) {
+        val id = playableId ?: return@LaunchedEffect
         paused = false
-        clock.reset()
-        val reel = playableReel ?: return@LaunchedEffect
-        val started = withTimeoutOrNull(ReelStartTimeoutMillis) {
-            startDesktopHeroTrailer(
-                trailers = reel.trailers.take(2),
-                resolve = { TrailerReelsRepository.resolve(it) },
-                tryRendition = { next ->
-                    // A newer move owns the feed: never start this reel's trailer.
-                    if (feed.generation != generation) return@startDesktopHeroTrailer false
-                    ready = false
-                    val tagged = ReelAttempt(generation, reel.candidate.tmdbId, next)
-                    attempt = tagged
-                    var ok = false
-                    try {
-                        next.ready.await().also { ok = it }
-                    } finally {
-                        if (!ok && attempt === tagged) attempt = null
-                    }
-                },
-            )
-        } ?: false
-        if (!started && feed.generation == generation) {
-            attempt = null
-            blockedGeneration = generation
+        val wanted = reelSlotWindow(feed.index, feed.reels.size).map { feed.reels[it].candidate.tmdbId }
+        slots.keys.filter { it !in wanted }.forEach { slots.remove(it)?.job?.cancel() }
+        for (want in wanted) {
+            val existing = slots[want]
+            if (existing != null && !(existing.ended && want != id)) {
+                // A reel the feed moved away from holds its frame, paused.
+                if (want != id && existing.ready) existing.primed = true
+                continue
+            }
+            existing?.job?.cancel()
+            val reel = prepared[want] ?: continue
+            val slot = ReelSlot(want, reel).also { slots[want] = it }
+            startSlot(slot)
+        }
+        slots[id]?.let { slot ->
+            slot.primed = false
+            slot.settledAtMs = reelsNowMs()
+            if (slot.ready) logSettleToPicture(slot, preloaded = true)
+        }
+    }
+    // The current reel counts as seen once its picture is up.
+    LaunchedEffect(currentSlot, ready) {
+        val slot = currentSlot ?: return@LaunchedEffect
+        val attempt = slot.attempt
+        if (ready && !slot.seen && attempt != null) {
+            slot.seen = true
+            TrailerReelsRepository.markSeen(slot.tmdbId, attempt.trailer.key)
         }
     }
     // Coming back from Details: the reel it was opened from continues where it was.
-    LaunchedEffect(ready, generation) {
+    LaunchedEffect(currentSlot, ready) {
         val (id, ms) = resumeAt ?: return@LaunchedEffect
+        val slot = currentSlot ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
-        if (playable?.candidate?.tmdbId != id) {
-            resumeAt = null
-            return@LaunchedEffect
+        if (slot.tmdbId == id) {
+            withTimeoutOrNull(3_000) { snapshotFlow { slot.clock.canSeek }.first { it } }
+            slot.clock.seekTo(ms)
         }
-        withTimeoutOrNull(3_000) { snapshotFlow { clock.canSeek }.first { it } }
-        clock.seekTo(ms)
         resumeAt = null
     }
     visit.capture = {
@@ -425,14 +476,11 @@ internal fun TrailerReelsScreen(
             )
         } else null
     }
-    // The next reels' streams are fetched while this one plays, so the move is instant.
-    LaunchedEffect(ready, generation) {
+    // The stream after the next is resolved too, so its player opens quickly when it joins the window.
+    LaunchedEffect(ready, feed.generation) {
         if (!ready) return@LaunchedEffect
         delay(1_500)
-        for (i in feed.index + 1..feed.index + 2) {
-            val next = feed.reels.getOrNull(i)?.let { prepared[it.candidate.tmdbId] } ?: continue
-            next.trailer?.let { TrailerReelsRepository.resolve(it) }
-        }
+        feed.reels.getOrNull(feed.index + 2)?.let { prepared[it.candidate.tmdbId] }?.trailer?.let { TrailerReelsRepository.resolve(it) }
     }
 
     fun pullMoreLike(item: ReelItem) {
@@ -447,43 +495,58 @@ internal fun TrailerReelsScreen(
         }
     }
 
-    val live = attempt?.takeIf { it.generation == feed.generation && it.tmdbId == playable?.candidate?.tmdbId }
-    val player = LocalReelPlayer.current.player(
-        preview = live?.let { a ->
-            DesktopHeroTrailerPreview(
-                rendition = a.attempt.rendition,
-                title = playableReel?.candidate?.title.orEmpty(),
-                watchUrl = a.attempt.trailer.youtubePlaybackUrl(),
-                visible = ready,
-                attemptIdentity = a.attempt,
-            )
-        },
-        playWhenReady = live != null && !paused,
-        muted = muted,
-        onReady = {
-            val a = live
-            if (a != null && attempt === a && a.attempt.markReady()) {
-                ready = true
-                TrailerReelsRepository.markSeen(a.tmdbId, a.attempt.trailer.key)
-            }
-        },
-        onTerminal = { end ->
-            val a = live
-            if (a != null && attempt === a) {
-                a.attempt.finish(end)?.let { result ->
-                    ready = false
-                    if (result == DesktopHeroTrailerEnd.Completed) {
-                        playable?.let(::pullMoreLike)
-                        feed.move(1)
-                    } else {
-                        attempt = null
-                        blockedGeneration = a.generation
+    val factory = LocalReelPlayer.current
+    val surfaces = HashMap<Int, @Composable (Modifier, Boolean) -> Unit>()
+    for (slot in slots.values.toList()) {
+        key(slot) {
+            val attempt = slot.attempt
+            val isCurrent = slot.tmdbId == playableId
+            val surface = factory.player(
+                preview = attempt?.let { a ->
+                    DesktopHeroTrailerPreview(
+                        rendition = a.rendition,
+                        title = slot.reel.candidate.title,
+                        watchUrl = a.trailer.youtubePlaybackUrl(),
+                        visible = slot.ready,
+                        attemptIdentity = a,
+                    )
+                },
+                // A neighbour plays (muted) only until its first frame is up, then holds.
+                playWhenReady = attempt != null && if (isCurrent) !paused else !slot.primed,
+                muted = !isCurrent || muted,
+                onReady = {
+                    if (attempt != null && slot.attempt === attempt && attempt.markReady()) {
+                        slot.ready = true
+                        if (slot.tmdbId != latestPlayableId) {
+                            slot.primed = true
+                            slot.rewind()
+                        } else if (slot.settledAtMs != null) {
+                            logSettleToPicture(slot, preloaded = false)
+                        }
                     }
-                }
-            }
-        },
-        clock = clock,
-    )
+                },
+                onTerminal = { end ->
+                    if (attempt != null && slot.attempt === attempt) {
+                        attempt.finish(end)?.let { result ->
+                            if (result == DesktopHeroTrailerEnd.Completed) {
+                                slot.ended = true
+                                if (slot.tmdbId == latestPlayableId) {
+                                    feed.reels.getOrNull(feed.index)?.let(::pullMoreLike)
+                                    feed.move(1)
+                                }
+                            } else {
+                                slot.attempt = null
+                                slot.ready = false
+                                slot.blocked = true
+                            }
+                        }
+                    }
+                },
+                clock = slot.clock,
+            )
+            if (surface != null) surfaces[slot.tmdbId] = surface
+        }
+    }
 
     val toggleMute = {
         muted = !muted
@@ -501,6 +564,10 @@ internal fun TrailerReelsScreen(
         }
     }
     MediaKeysHandler { onKey(it) }
+    // A new finger on the trackpad is a new gesture, even while the last flick's momentum still
+    // scrolls: without this a second flick right after the first did nothing (macOS momentum keeps
+    // the scroll events coming, so the quiet gap that ends a gesture never came).
+    ObserveHistoryGesturePhases { phase -> if (phase == HistoryGesturePhase.Began) wheel.onContactBegan() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     val shellMode = LocalShellBackdropMode.current
@@ -520,6 +587,8 @@ internal fun TrailerReelsScreen(
                         val event = awaitPointerEvent()
                         if (event.type != PointerEventType.Scroll) continue
                         val change = event.changes.firstOrNull() ?: continue
+                        // The rail's text scrolled it (or kept it, at its end): not a move.
+                        if (event.changes.any { it.isConsumed }) continue
                         val result = wheel.onScroll(change.scrollDelta, change.uptimeMillis)
                         // The feed keeps every vertical scroll: nothing behind it may move.
                         if (result.consumes) event.changes.forEach { it.consume() }
@@ -552,12 +621,11 @@ internal fun TrailerReelsScreen(
                     feed = feed,
                     geometry = geometry,
                     prepared = prepared,
-                    playerSurface = player,
-                    ready = ready,
+                    slots = slots,
+                    surfaces = surfaces,
+                    playableId = playableId,
                     paused = paused,
                     muted = muted,
-                    blocked = blockedGeneration != null && blockedGeneration == feed.generation,
-                    clock = clock,
                     onTogglePause = { if (ready) paused = !paused },
                     onToggleMute = toggleMute,
                     onOpenYouTube = { trailer -> runCatching { uriHandler.openUri(trailer.youtubePlaybackUrl()) } },
@@ -597,12 +665,11 @@ private fun ReelsFeed(
     feed: ReelsFeedState,
     geometry: ReelsGeometry,
     prepared: Map<Int, PreparedReel>,
-    playerSurface: (@Composable (Modifier, Boolean) -> Unit)?,
-    ready: Boolean,
+    slots: Map<Int, ReelSlot>,
+    surfaces: Map<Int, @Composable (Modifier, Boolean) -> Unit>,
+    playableId: Int?,
     paused: Boolean,
     muted: Boolean,
-    blocked: Boolean,
-    clock: DesktopHeroTrailerClock,
     onTogglePause: () -> Unit,
     onToggleMute: () -> Unit,
     onOpenYouTube: (com.nuvio.app.features.details.MetaTrailer) -> Unit,
@@ -627,20 +694,27 @@ private fun ReelsFeed(
                 val offset = i - position
                 if (abs(offset) < 1.5f) {
                     val layer = reelVideoLayer(offset, stepPx)
-                    val isCurrent = i == feed.index
+                    val id = item.candidate.tmdbId
+                    val slot = slots[id]
+                    // Only the reel the move settled on shows the loading veil or the blocked card;
+                    // during a move every tile shows its frame or its backdrop, never an empty tile.
+                    val settledHere = id == playableId
+                    val slotReady = slot?.ready == true
+                    val slotBlocked = slot?.blocked == true
                     ReelVideoTile(
                         item = item,
-                        reel = prepared[item.candidate.tmdbId],
+                        reel = prepared[id],
                         geometry = geometry,
                         layer = layer,
                         peekFade = offset.coerceIn(0f, 1f),
-                        playerSurface = playerSurface.takeIf { isCurrent && !blocked },
-                        showLoading = isCurrent && !ready && !blocked,
-                        ready = isCurrent && ready,
+                        playerSurface = surfaces[id].takeIf { !slotBlocked },
+                        frameReady = slotReady,
+                        showLoading = settledHere && !slotReady && !slotBlocked,
+                        controls = settledHere && slotReady,
                         paused = paused,
                         muted = muted,
-                        blocked = isCurrent && blocked,
-                        clock = clock,
+                        blocked = settledHere && slotBlocked,
+                        clock = slot?.clock ?: IdleReelClock,
                         onTogglePause = onTogglePause,
                         onToggleMute = onToggleMute,
                         onOpenYouTube = onOpenYouTube,
@@ -664,7 +738,7 @@ private fun ReelsFeed(
                             item = item,
                             reel = prepared[item.candidate.tmdbId],
                             next = next?.let { it to prepared[it.candidate.tmdbId] },
-                            durationMs = if (i == feed.index && ready) clock.durationMs else 0L,
+                            durationMs = slots[item.candidate.tmdbId]?.takeIf { it.ready }?.clock?.durationMs ?: 0L,
                             modifier = Modifier.offset(y = geometry.videoY).height(geometry.videoH).fillMaxWidth()
                                 .graphicsLayer { translationY = layer.translationY; alpha = layer.alpha },
                             interactive = i == feed.index,
@@ -738,8 +812,9 @@ private fun ReelVideoTile(
     layer: ReelLayer,
     peekFade: Float,
     playerSurface: (@Composable (Modifier, Boolean) -> Unit)?,
+    frameReady: Boolean,
     showLoading: Boolean,
-    ready: Boolean,
+    controls: Boolean,
     paused: Boolean,
     muted: Boolean,
     blocked: Boolean,
@@ -764,7 +839,8 @@ private fun ReelVideoTile(
                 scaleX = layer.scale
                 scaleY = layer.scale
                 transformOrigin = TransformOrigin(0.5f, 0f)
-                compositingStrategy = if (peekFade > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                // Always offscreen: switching strategy as the peek reaches its place made the video blink.
+                compositingStrategy = CompositingStrategy.Offscreen
             }
             // The peek fades out towards the window's foot, and less so as it rises into place.
             .drawWithContent {
@@ -786,12 +862,17 @@ private fun ReelVideoTile(
             .testTag("reel_video_${item.candidate.tmdbId}"),
     ) {
         NuvioAsyncImage(model = art, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        val videoAlpha by animateFloatAsState(if (ready) 1f else 0f, tween(300), label = "reel_video_alpha")
+        // The picture fades in over the backdrop the first time; a preloaded reel has it from the start.
+        val videoAlpha by animateFloatAsState(if (frameReady) 1f else 0f, tween(300), label = "reel_video_alpha")
         if (playerSurface != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = videoAlpha }) { playerSurface(Modifier.fillMaxSize(), false) }
         }
-        if (ready) {
-            Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onTogglePause).testTag("reel_pause_area"))
+        // The controls belong to the settled reel; they fade with it instead of popping.
+        val controlsIn by animateFloatAsState(if (controls) 1f else 0f, tween(220), label = "reel_controls_in")
+        if (controls || controlsIn > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = controlsIn }) {
+            if (controls) {
+                Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onTogglePause).testTag("reel_pause_area"))
+            }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
             // While a trailer plays untouched its controls step back, so the picture leads.
@@ -822,7 +903,7 @@ private fun ReelVideoTile(
             label = "reel_overlay",
         ) { overlay ->
             when (overlay) {
-                1 -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                1 -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).testTag("reel_loading"), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         NuvioLoadingIndicator(size = 38.dp, color = RedesignColors.textPrimary)
                         Text(stringResource(Res.string.reels_loading_trailer), style = redesignText(13.sp, FontWeight.SemiBold, RedesignColors.textPrimary))
@@ -852,7 +933,8 @@ private fun ReelProgress(
     modifier: Modifier,
 ) {
     val duration = clock.durationMs
-    val fraction = if (duration > 0) (clock.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    // While the bar is dragged the time beside it follows the pointer.
+    var scrubMs by remember { mutableStateOf<Long?>(null) }
     val buttonAlpha by animateFloatAsState(if (showButton) 1f else 0f, tween(180), label = "reel_play_pause_alpha")
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RedesignIconButton(
@@ -863,10 +945,17 @@ private fun ReelProgress(
             modifier = Modifier.graphicsLayer { alpha = buttonAlpha }.testTag("reel_play_pause"),
         )
         val style = redesignText(12.5.sp, FontWeight.SemiBold, RedesignColors.textPrimary)
-        Text(formatReelTime(clock.positionMs), style = style, modifier = Modifier.testTag("reel_position"))
-        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
-            Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(RedesignColors.textPrimary))
-        }
+        Text(formatReelTime(scrubMs ?: clock.positionMs), style = style, modifier = Modifier.testTag("reel_position"))
+        // The Details trailer's seek bar: a 20 dp hit area round the thin line, the handle and the
+        // time under the pointer on hover, click or drag to seek (on release).
+        BoardSeekBar(
+            positionMs = clock.positionMs,
+            durationMs = duration,
+            onSeek = clock::seekTo.takeIf { clock.canSeek },
+            modifier = Modifier.weight(1f),
+            tag = "reel_seek",
+            onScrub = { scrubMs = it },
+        )
         Text(formatReelTime(duration), style = style)
     }
 }
@@ -1073,41 +1162,53 @@ private val ReelRailNextHeight = 56.dp
 /** How tall the fade is when the rail's text is cut at the foot. */
 private val ReelRailFade = 48.dp
 
-private class RailOverflow { var cut = false }
-
 /**
  * The rail's text column in the height left above the actions. Text that fits sits at the bottom,
- * next to the actions; text that doesn't starts at the top and fades out at the foot.
+ * next to the actions. Longer text scrolls on its own: the wheel over it scrolls the text and never
+ * moves a reel (not even at its end), a soft fade shows at each edge that has more text, and a slim
+ * scrollbar shows on hover.
  */
 @Composable
 private fun ReelRailText(modifier: Modifier, content: @Composable () -> Unit) {
-    val overflow = remember { RailOverflow() }
+    val scroll = rememberScrollState()
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val canScroll = scroll.maxValue > 0
     val fadePx = with(LocalDensity.current) { ReelRailFade.toPx() }
-    Layout(
-        content = { Column { content() } },
-        modifier = modifier
-            .clipToBounds()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                if (overflow.cut) {
-                    drawRect(
-                        Brush.verticalGradient(
-                            0f to Color.Black,
-                            ((size.height - fadePx) / size.height).coerceIn(0f, 1f) to Color.Black,
-                            1f to Color.Transparent,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
+    val topFade by animateFloatAsState(if (scroll.value > 0) 1f else 0f, tween(160), label = "reel_rail_top_fade")
+    val bottomFade by animateFloatAsState(if (scroll.value < scroll.maxValue) 1f else 0f, tween(160), label = "reel_rail_bottom_fade")
+    val barAlpha by animateFloatAsState(if (hovered && canScroll) 1f else 0f, tween(180), label = "reel_rail_bar")
+    Box(modifier.hoverable(hover)) {
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (topFade > 0f || bottomFade > 0f) {
+                        val edge = (fadePx / size.height).coerceIn(0f, 0.5f)
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 1f - topFade),
+                                edge to Color.Black,
+                                1f - edge to Color.Black,
+                                1f to Color.Black.copy(alpha = 1f - bottomFade),
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
                 }
-            },
-    ) { measurables, constraints ->
-        val placeable = measurables.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height
-        overflow.cut = placeable.height > height
-        layout(placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth), height) {
-            placeable.place(0, if (overflow.cut) 0 else height - placeable.height)
-        }
+                // Only a text that scrolls keeps the wheel; a short one lets it move the reels.
+                .then(if (canScroll) Modifier.containedScroll() else Modifier)
+                .verticalScroll(scroll)
+                .padding(end = 12.dp)
+                .testTag("reel_rail_scroll"),
+        ) { content() }
+        NuvioDesktopVerticalScrollbar(
+            state = scroll,
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight().graphicsLayer { alpha = barAlpha },
+        )
     }
 }
 
