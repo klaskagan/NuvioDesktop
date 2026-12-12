@@ -331,8 +331,8 @@
     <string name="settings_player_hold_to_speed_description">Нажмите и удерживайте видео, чтобы ненадолго ускорить воспроизведение</string>
     <string name="settings_player_hold_speed">Скорость при удержании</string>
     <string name="settings_player_section_end">Конец фильма</string>
-    <string name="settings_player_recommendations">Рекомендации фильмов</string>
-    <string name="settings_player_recommendations_timing">Когда показывать</string>
+    <string name="settings_player_recommendations">Похожие в конце</string>
+    <string name="settings_player_recommendations_timing">Время показа рекомендаций</string>
     <string name="settings_player_section_lineups">Составы команд</string>
     <string name="settings_player_preview_chapter">Глава 3 · Вестибюль</string>
     <string name="settings_player_preview_warning">16+ · Насилие</string>

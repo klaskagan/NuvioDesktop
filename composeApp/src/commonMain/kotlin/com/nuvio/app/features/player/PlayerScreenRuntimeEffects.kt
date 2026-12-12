@@ -108,8 +108,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     val recommendationMeta = playerMeta?.takeIf { it.id == parentMetaId && it.type == parentMetaType }
     val shouldPrefetchRecommendations = PlayerPlatformFeatures.movieRecommendations &&
         playerSettingsUiState.movieRecommendationsEnabled &&
-        parentMetaType.equals("movie", true) && (contentType ?: parentMetaType).equals("movie", true) &&
-        args.onOpenMetaDetails != null
+        endRecommendationType != null && args.onOpenMetaDetails != null
     LaunchedEffect(poolKey, recommendationMeta, shouldPrefetchRecommendations, watchedUiState.hasLoadedRemoteItems) {
         if (!shouldPrefetchRecommendations || recommendationMeta == null) return@LaunchedEffect
         movieRecommendationPoolLoadingKey = poolKey
@@ -138,7 +137,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         movieRecommendationCreditsLoaded = false
         if (playerSettingsUiState.movieRecommendationsEnabled &&
             playerSettingsUiState.movieRecommendationTiming == MovieRecommendationTiming.INTRODB &&
-            parentMetaType.equals("movie", true) && (contentType ?: parentMetaType).equals("movie", true) &&
+            // Episodes read their credits from the outro skip segment instead (endRecommendationCreditsStartMs).
+            endRecommendationType == "movie" &&
             args.onOpenMetaDetails != null && playbackSnapshot.durationMs > 0
         ) {
             val start = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
@@ -1028,8 +1028,15 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
         playerSettingsUiState.streamAutoPlayNextEpisodeEnabled,
         nextEpisodeCardDismissed,
+        movieRecommendationStage,
+        movieRecommendationsDismissed,
     ) {
-        val shouldShow = nextEpisodeInfo != null && !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
+        // After a show's last aired episode the end recommendations take the card's place; the
+        // "Airs …" card comes back only if the shelf is closed.
+        val shelfReplacesCard = nextEpisodeInfo?.hasAired == false && movieRecommendationStage > 0 &&
+            !(movieRecommendationDismissedSession == movieRecommendationSessionKey && movieRecommendationsDismissed)
+        val shouldShow = nextEpisodeInfo != null && !nextEpisodeCardDismissed && !shelfReplacesCard &&
+            isAtNextEpisodeThreshold()
         // The card comes up with the credits; autoplay waits until a post-credits scene has played.
         val shouldAutoPlay = shouldShow && playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
             isAtNextEpisodeAutoPlayPoint()

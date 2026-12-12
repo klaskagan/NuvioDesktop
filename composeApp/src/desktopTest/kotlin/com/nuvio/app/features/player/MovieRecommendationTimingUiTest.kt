@@ -27,7 +27,7 @@ class MovieRecommendationTimingUiTest {
                 }
             }
         }
-        onNodeWithText("Movie Recommendation Timing").performScrollTo().performClick()
+        onNodeWithText("Recommendation Timing").performScrollTo().performClick()
         onAllNodesWithText("IntroDB API").onLast().assertExists()
         onNodeWithText("Final 4 minutes").assertExists()
         val directory = File("build/qa/movie-recommendation-timing").apply { mkdirs() }
@@ -38,7 +38,7 @@ class MovieRecommendationTimingUiTest {
             PlayerSettingsRepository.onProfileChanged()
             assertEquals(MovieRecommendationTiming.FINAL_FOUR_MINUTES, PlayerSettingsRepository.uiState.value.movieRecommendationTiming)
         }
-        onNodeWithText("Movie Recommendation Timing").performScrollTo().performClick()
+        onNodeWithText("Recommendation Timing").performScrollTo().performClick()
         onAllNodesWithText("IntroDB API").onLast().performClick()
         runOnIdle {
             assertEquals(MovieRecommendationTiming.INTRODB, PlayerSettingsRepository.uiState.value.movieRecommendationTiming)

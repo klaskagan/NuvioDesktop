@@ -923,11 +923,11 @@
     <string name="seasonal_custom_artwork">Своя обложка</string>
     <string name="seasonal_background_help">Используется на Главной и внутри этого сезона. Оставьте URL пустым, чтобы использовать встроенное изображение.</string>
     <string name="seasonal_restore_artwork">Вернуть оригинальную обложку</string>
-    <string name="settings_playback_movie_recommendations">Рекомендации фильмов</string>
+    <string name="settings_playback_movie_recommendations">Похожие в конце</string>
     <string name="settings_playback_seek_preview">Миниатюры на шкале перемотки</string>
     <string name="settings_playback_seek_preview_description">Показывать кадр-превью над шкалой при наведении или перетаскивании. Кадры загружаются из потока только около места перемотки.</string>
-    <string name="settings_playback_movie_recommendations_description">Предлагать непросмотренные похожие фильмы, когда фильм доходит до финальных титров.</string>
-    <string name="settings_playback_movie_recommendation_timing">Когда показывать рекомендации</string>
+    <string name="settings_playback_movie_recommendations_description">Предлагать непросмотренные похожие названия, когда фильм или последняя вышедшая серия сериала доходит до финальных титров.</string>
+    <string name="settings_playback_movie_recommendation_timing">Время показа рекомендаций</string>
     <string name="settings_playback_movie_recommendation_introdb">IntroDB API</string>
     <string name="settings_playback_movie_recommendation_four_minutes">Последние 4 минуты</string>
     <string name="settings_playback_movie_recommendation_timing_description">IntroDB API использует финальные титры с introdb.app, запасной вариант — theintrodb.org. Если отметок нет, используются последние четыре минуты.</string>

@@ -142,6 +142,8 @@ internal class PlayerScreenRuntime(
     var p2pStreamingState by mutableStateOf<P2pStreamingState>(P2pStreamingState.Idle)
     var metaScreenSettingsUiState: MetaScreenSettingsUiState = MetaScreenSettingsUiState()
     var watchedUiState: WatchedUiState = WatchedUiState()
+    /** Series whose every episode is watched (the poster ✓ rule), for the end recommendations. */
+    var fullyWatchedSeriesKeys: Set<String> = emptySet()
     var watchProgressUiState: WatchProgressUiState = WatchProgressUiState()
     var sourceStreamsState by mutableStateOf(StreamsUiState())
     var episodeStreamsRepoState by mutableStateOf(StreamsUiState())

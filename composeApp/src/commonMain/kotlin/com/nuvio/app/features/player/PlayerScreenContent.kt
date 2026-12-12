@@ -81,6 +81,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
     }.collectAsStateWithLifecycle()
+    val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val watchProgressUiState by remember {
         WatchProgressRepository.ensureLoaded()
         WatchProgressRepository.uiState
@@ -203,6 +204,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.p2pStreamingState = p2pStreamingState
         runtime.metaScreenSettingsUiState = metaScreenSettingsUiState
         runtime.watchedUiState = watchedUiState
+        runtime.fullyWatchedSeriesKeys = fullyWatchedSeriesKeys
         runtime.watchProgressUiState = watchProgressUiState
         runtime.sourceStreamsState = sourceStreamsState
         runtime.episodeStreamsRepoState = episodeStreamsRepoState

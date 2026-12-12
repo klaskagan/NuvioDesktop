@@ -3166,11 +3166,11 @@
     <string name="seasonal_custom_artwork">Savas viršelis</string>
     <string name="seasonal_background_help">Naudojama pradžios ekrane ir šiame sezone. Palikite URL tuščią, kad būtų naudojamas įtaisytas paveikslėlis.</string>
     <string name="seasonal_restore_artwork">Atkurti originalų viršelį</string>
-    <string name="settings_playback_movie_recommendations">Filmų rekomendacijos</string>
+    <string name="settings_playback_movie_recommendations">Panašūs pabaigoje</string>
     <string name="settings_playback_seek_preview">Miniatiūros laiko juostoje</string>
     <string name="settings_playback_seek_preview_description">Rodyti peržiūros kadrą virš laiko juostos užvedus ar tempiant. Kadrai gaunami iš srauto tik aplink sukimo vietą.</string>
-    <string name="settings_playback_movie_recommendations_description">Siūlyti nežiūrėtus panašius filmus, kai filmas pasiekia pabaigos titrus.</string>
-    <string name="settings_playback_movie_recommendation_timing">Kada rodyti rekomendacijas</string>
+    <string name="settings_playback_movie_recommendations_description">Siūlyti nežiūrėtus panašius pavadinimus, kai filmas arba naujausia serialo serija pasiekia pabaigos titrus.</string>
+    <string name="settings_playback_movie_recommendation_timing">Rekomendacijų laikas</string>
     <string name="settings_playback_movie_recommendation_introdb">IntroDB API</string>
     <string name="settings_playback_movie_recommendation_four_minutes">Paskutinės 4 minutės</string>
     <string name="settings_playback_movie_recommendation_timing_description">IntroDB API naudoja introdb.app pabaigos titrus, atsarginis – theintrodb.org. Jei žymų nėra, naudojamos paskutinės keturios minutės.</string>

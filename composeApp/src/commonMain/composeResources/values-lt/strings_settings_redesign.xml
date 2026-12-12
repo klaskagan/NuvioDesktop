@@ -331,8 +331,8 @@
     <string name="settings_player_hold_to_speed_description">Paspauskite ir laikykite vaizdą, kad trumpam leistumėte greičiau</string>
     <string name="settings_player_hold_speed">Greitis laikant</string>
     <string name="settings_player_section_end">Filmo pabaiga</string>
-    <string name="settings_player_recommendations">Filmų rekomendacijos</string>
-    <string name="settings_player_recommendations_timing">Kada rodyti</string>
+    <string name="settings_player_recommendations">Panašūs pabaigoje</string>
+    <string name="settings_player_recommendations_timing">Rekomendacijų laikas</string>
     <string name="settings_player_section_lineups">Komandų sudėtys</string>
     <string name="settings_player_preview_chapter">3 skyrius · Vestibiulis</string>
     <string name="settings_player_preview_warning">16+ · Smurtas</string>

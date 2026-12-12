@@ -5,6 +5,9 @@ import com.nuvio.app.features.trakt.collectRelatedMoviePages
 import kotlinx.coroutines.test.runTest
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.player.skip.NextEpisodeInfo
+import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watched.watchedItemKeys
@@ -192,6 +195,92 @@ class MovieRecommendationRulesTest {
         runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(movieRecommendationTiming = MovieRecommendationTiming.INTRODB)
         assertEquals(0, runtime.movieRecommendationStage)
     }
+
+    /** VisionQuest: the user finished the last episode and got no suggestions (movies only). */
+    @Test fun aSeriesFinaleShowsTheShowsOwnMoreLikeThis() {
+        val runtime = seriesRuntime(episode = 3)
+        assertEquals("series", runtime.endRecommendationType)
+        assertEquals(listOf("tt-similar"), runtime.movieRecommendationCandidates.map { it.id })
+        assertEquals(1, runtime.movieRecommendationStage)
+    }
+
+    @Test fun aMidSeasonEpisodeKeepsUpNextAndShowsNoShelf() {
+        val runtime = seriesRuntime(episode = 2)
+        assertNull(runtime.endRecommendationType)
+        assertTrue(runtime.movieRecommendationCandidates.isEmpty())
+        assertEquals(0, runtime.movieRecommendationStage)
+    }
+
+    @Test fun anUnairedNextEpisodeCountsAsTheLastOne() {
+        val runtime = seriesRuntime(episode = 3, upcoming = "2999-01-01")
+        assertEquals("series", runtime.endRecommendationType)
+        assertEquals(1, runtime.movieRecommendationStage)
+        runtime.playerMetaVideos = episodes(upcoming = "2000-01-01")
+        assertNull(runtime.endRecommendationType)
+    }
+
+    @Test fun anAiredUpNextPickAndAnUnknownEpisodeListShowNoShelf() {
+        val runtime = seriesRuntime(episode = 3)
+        // Shuffle picks an aired episode even after the last one.
+        runtime.nextEpisodeInfo = NextEpisodeInfo("ep1", 1, 1, "One", null, null, null, hasAired = true, isWatched = false, unairedMessage = null)
+        assertTrue(runtime.movieRecommendationCandidates.isEmpty())
+        runtime.nextEpisodeInfo = null
+        runtime.playerMetaVideos = emptyList()
+        assertTrue(runtime.movieRecommendationCandidates.isEmpty())
+    }
+
+    @Test fun seriesSuggestionsAreSeriesAndDropFinishedShows() {
+        val runtime = seriesRuntime(episode = 3)
+        runtime.fullyWatchedSeriesKeys = watchedItemKeys("series", "tt-similar").toSet()
+        assertTrue(runtime.movieRecommendationCandidates.isEmpty())
+    }
+
+    @Test fun episodeTimingUsesTheOutroSegmentThenTheFinalFourMinutes() {
+        val runtime = seriesRuntime(episode = 3)
+        runtime.skipIntervals = listOf(
+            SkipInterval(60.0, 90.0, "intro", "introdb"),
+            SkipInterval(500.0, 590.0, "outro", "introdb"),
+        )
+        assertEquals(500_000L, runtime.endRecommendationCreditsStartMs)
+        assertEquals(0, runtime.movieRecommendationStage)
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 505_000L)
+        assertEquals(1, runtime.movieRecommendationStage)
+        runtime.skipIntervals = emptyList()
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 359_999L)
+        assertEquals(0, runtime.movieRecommendationStage)
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 360_000L)
+        assertEquals(1, runtime.movieRecommendationStage)
+    }
+
+    @Test fun moviesAreUnchanged() {
+        val runtime = runtime()
+        assertEquals("movie", runtime.endRecommendationType)
+        runtime.skipIntervals = listOf(SkipInterval(500.0, 590.0, "outro", "introdb"))
+        runtime.movieRecommendationCreditsStartMs = 550_000L
+        assertEquals(550_000L, runtime.endRecommendationCreditsStartMs)
+    }
+
+    private fun episodes(upcoming: String? = null) =
+        (1..3).map { MetaVideo("tt-show:1:$it", "Episode $it", released = "2024-01-0$it", season = 1, episode = it) } +
+            listOfNotNull(upcoming?.let { MetaVideo("tt-show:2:1", "Next season", released = it, season = 2, episode = 1) })
+
+    private fun seriesRuntime(episode: Int, upcoming: String? = null): PlayerScreenRuntime =
+        PlayerScreenRuntime(
+            args().copy(
+                onOpenMetaDetails = {}, contentType = "series", parentMetaType = "series", parentMetaId = "tt-show",
+                videoId = "tt-show:1:$episode", seasonNumber = 1, episodeNumber = episode,
+            ),
+        ).apply {
+            playerMeta = MetaDetails(
+                "tt-show", "series", "VisionQuest",
+                moreLikeThis = listOf(MetaPreview("tt-similar", "series", "Similar show"), MetaPreview("tt-film", "movie", "A film")),
+            )
+            playerMetaVideos = episodes(upcoming)
+            playbackSnapshot = PlayerPlaybackSnapshot(positionMs = 400_000L, durationMs = 600_000L)
+            playbackSnapshotKey = activePlaybackKey
+            movieRecommendationCreditsRequest = movieRecommendationLookupKey
+            movieRecommendationCreditsLoaded = true
+        }
 
     private fun runtime(): PlayerScreenRuntime = PlayerScreenRuntime(args().copy(onOpenMetaDetails = {})).apply {
         playerMeta = MetaDetails("tt1234567", "movie", "Current", moreLikeThis = listOf(MetaPreview("tt2", "movie", "Next")))
