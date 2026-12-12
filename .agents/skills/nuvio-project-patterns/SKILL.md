@@ -211,6 +211,7 @@ This routine applies to any change or bug on desktop Home:
 - collection rows, row styles and the Row style picker;
 - the right-click / press-and-hold menus;
 - the Seasonal spotlight;
+- Trailer reels (the featured tile's Trailer reels pill and the feed it opens, `features/reels/`);
 - the pages Home rows open: collection folders (with or without artwork, grid or rows), streaming service pages and their row grids, a catalog's See all, and the seasonal Explore folder.
 
 It applies even when the request only says "match the design".
@@ -1131,6 +1132,10 @@ with `MediaKeysHandler`; the AWT dispatcher offers them to
 window `onPreviewKeyEvent` hook runs too late: the dispatcher already used the
 arrows for focus. Check `DetailBoardExpandedTrailerUiTest`, then press → on an
 expanded Trailers clip: the time jumps 10 s and focus stays put.
+The dispatcher only offers keys listed in `trailerPlaybackKeys`
+(`PlatformKeyboardNavigation.desktop.kt`): a new letter shortcut (Trailer reels'
+J) does nothing in the app until it is added there, although a Compose UI test
+that calls `handleMediaKey` passes. Add the key to the map with the handler.
 
 When merging native player API changes, reconcile the Kotlin bridge, JNI exports,
 `NativePlayerCreate` callbacks, and embedded/staging adapters together. The RTX HDR
