@@ -1149,7 +1149,7 @@ private fun ReelRail(
                 )
             }
             if (preview != null) {
-                HomeHeroMetaRows(item = preview, isTablet = true, showImdbRating = true, showMdbListRatings = true, allGenresOnOwnLine = true)
+                HomeHeroMetaRows(item = preview, isTablet = true, showImdbRating = true, showMdbListRatings = true, allGenresOnOwnLine = true, wrapRatings = true)
                 Spacer(Modifier.height(12.dp))
             }
             Text(

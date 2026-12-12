@@ -47,6 +47,8 @@ internal fun HomeHeroMetaRows(
     showMdbListRatings: Boolean,
     /** Every genre on a line of its own that wraps instead of ellipsizing (the Trailer reels rail). */
     allGenresOnOwnLine: Boolean = false,
+    /** A narrow column (Trailer reels' rail): the scores wrap onto more lines instead of running off its edge. */
+    wrapRatings: Boolean = false,
 ) {
     val type = item.type.trim().lowercase()
     val isSeries = type == "series" || type == "tv"
@@ -142,6 +144,7 @@ internal fun HomeHeroMetaRows(
             RatingsRow(
                 ratings = ratings,
                 maxItems = if (isDesktop) Int.MAX_VALUE else HERO_RATINGS_LIMIT,
+                wrap = wrapRatings,
             )
         }
     }
