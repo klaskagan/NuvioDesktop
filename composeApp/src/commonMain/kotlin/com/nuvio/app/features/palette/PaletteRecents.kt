@@ -36,6 +36,7 @@ internal fun PaletteItem.toRecentPick(): PaletteRecentPick? {
         is PaletteTarget.Tab -> pick("tab", target.tab.name)
         is PaletteTarget.HomeSection -> pick("home", target.tab.name)
         PaletteTarget.Downloads -> pick("downloads")
+        PaletteTarget.TrailerReels -> pick("reels")
         is PaletteTarget.Folder -> pick("folder", target.collectionId, target.folderId, target.title)
         is PaletteTarget.SettingsRailPage -> pick("rail", target.page.name)
         is PaletteTarget.Setting -> when (val setting = target.target) {
@@ -58,6 +59,7 @@ internal fun PaletteRecentPick.target(): PaletteTarget? = runCatching {
         "tab" -> PaletteTarget.Tab(AppScreenTab.valueOf(id))
         "home" -> PaletteTarget.HomeSection(HomeTab.valueOf(id))
         "downloads" -> PaletteTarget.Downloads
+        "reels" -> PaletteTarget.TrailerReels
         "folder" -> PaletteTarget.Folder(id, type, extra)
         "rail" -> PaletteTarget.SettingsRailPage(SettingsPage.valueOf(id))
         "setting" -> PaletteTarget.Setting(SettingsSearchTarget.Page(SettingsPage.valueOf(id)), row = type, section = extra)

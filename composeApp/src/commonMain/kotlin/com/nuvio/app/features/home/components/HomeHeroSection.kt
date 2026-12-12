@@ -17,6 +17,13 @@ import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1130,6 +1137,12 @@ private fun DesktopHeroContentBlock(
                         )
                     }
                 }
+                com.nuvio.app.LocalTrailerReelsLauncher.current?.let { openReels ->
+                    TrailerReelsPill(onClick = {
+                        // Movies only for now: a show opens the daily mix without it.
+                        openReels(item.takeIf { it.type.equals("movie", ignoreCase = true) })
+                    })
+                }
             }
         }
     }
@@ -1443,5 +1456,42 @@ private fun resolveHeroTargetPage(
         totalDx > 0f -> (currentPage - 1).coerceAtLeast(0)
         totalDx < 0f -> (currentPage + 1).coerceAtMost(pageCount - 1)
         else -> currentPage
+    }
+}
+
+/**
+ * The featured tile's ghost Trailer reels pill, beside View Details (Home design "Reels · board button"):
+ * the same height and shape, a frosted fill with a hairline edge.
+ */
+@Composable
+private fun TrailerReelsPill(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val fill by androidx.compose.animation.animateColorAsState(
+        Color.White.copy(alpha = if (hovered) 0.16f else 0.10f),
+        androidx.compose.animation.core.tween(180),
+        label = "reels_pill_fill",
+    )
+    Row(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(40.dp))
+            .background(fill)
+            .border(1.dp, com.nuvio.app.core.ui.RedesignColors.hairline, RoundedCornerShape(40.dp))
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(start = 20.dp, end = 24.dp)
+            .testTag("home_hero_trailer_reels"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Rounded.SmartDisplay, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(18.dp))
+        Text(
+            text = stringResource(Res.string.reels_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+        )
     }
 }

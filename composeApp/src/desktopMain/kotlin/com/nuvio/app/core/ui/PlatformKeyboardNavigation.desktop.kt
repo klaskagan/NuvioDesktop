@@ -51,6 +51,7 @@ private val nativePlayerShortcutKeys = setOf(
 private val trailerPlaybackKeys = mapOf(
     KeyEvent.VK_SPACE to Key.Spacebar,
     KeyEvent.VK_K to Key.K,
+    KeyEvent.VK_J to Key.J,
     KeyEvent.VK_M to Key.M,
     KeyEvent.VK_LEFT to Key.DirectionLeft,
     KeyEvent.VK_RIGHT to Key.DirectionRight,

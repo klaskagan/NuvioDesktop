@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
@@ -268,9 +269,10 @@ private fun rememberGoToItems(historyAvailable: Boolean, favoritesAvailable: Boo
     val history = stringResource(Res.string.history_title)
     val favorites = stringResource(Res.string.favorites_title)
     val downloads = stringResource(Res.string.compose_settings_root_downloads_title)
+    val reels = stringResource(Res.string.reels_title)
     val settings = stringResource(Res.string.compose_nav_settings)
     val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
-    return remember(historyAvailable, favoritesAvailable, collections, homeTabs) {
+    return remember(historyAvailable, favoritesAvailable, collections, homeTabs, reels) {
         buildList {
             fun place(key: String, label: String, target: PaletteTarget, icon: androidx.compose.ui.graphics.vector.ImageVector, subtitle: String? = null) =
                 add(PaletteItem("goto:$key", label, PaletteGroup.GoTo, target, subtitle, icon, keywords = subtitle.orEmpty().lowercase()))
@@ -282,6 +284,7 @@ private fun rememberGoToItems(historyAvailable: Boolean, favoritesAvailable: Boo
             if (historyAvailable) place("history", history, PaletteTarget.Tab(AppScreenTab.History), Icons.Rounded.History)
             if (favoritesAvailable) place("favorites", favorites, PaletteTarget.Tab(AppScreenTab.Favorites), Icons.Rounded.FavoriteBorder)
             if (AppFeaturePolicy.downloadsEnabled) place("downloads", downloads, PaletteTarget.Downloads, Icons.Rounded.Download)
+            place("reels", reels, PaletteTarget.TrailerReels, Icons.Rounded.SmartDisplay)
             place("settings", settings, PaletteTarget.Tab(AppScreenTab.Settings), Icons.Rounded.Settings)
             // Collection folders and streaming service pages, under their collection's name.
             collections.forEach { collection ->

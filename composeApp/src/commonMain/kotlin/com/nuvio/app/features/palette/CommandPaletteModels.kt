@@ -53,6 +53,8 @@ internal sealed interface PaletteTarget {
     data class Tab(val tab: AppScreenTab) : PaletteTarget
     data class HomeSection(val tab: HomeTab) : PaletteTarget
     data object Downloads : PaletteTarget
+    /** Trailer reels, the feed of official trailers (Home design "Trailer reels"). */
+    data object TrailerReels : PaletteTarget
     data class Folder(val collectionId: String, val folderId: String, val title: String) : PaletteTarget
     /** A rail page of Settings. */
     data class SettingsRailPage(val page: SettingsPage) : PaletteTarget

@@ -23,6 +23,9 @@ internal sealed interface AppDeepLink {
 
     data object Downloads : AppDeepLink
 
+    /** nuvio://reels: Trailer reels. */
+    data object TrailerReels : AppDeepLink
+
     data class Party(
         val code: String,
     ) : AppDeepLink
@@ -101,6 +104,8 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
         "imdb", "tmdb" -> parseProviderMetaDeepLink(host, pathSegments, parsedUrl)
 
         "downloads" -> AppDeepLink.Downloads
+
+        "reels" -> AppDeepLink.TrailerReels
 
         "party" -> partyDeepLink(pathSegments.firstOrNull() ?: firstParameter(parsedUrl, "code"))
 

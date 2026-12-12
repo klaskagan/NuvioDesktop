@@ -939,6 +939,11 @@ internal fun MainAppContent(
                         AppDeepLinkRepository.markConsumed(deepLink)
                     }
 
+                    AppDeepLink.TrailerReels -> {
+                        if (isDesktop) navController.navigate(trailerReelsRoute(null)) { launchSingleTop = true }
+                        AppDeepLinkRepository.markConsumed(deepLink)
+                    }
+
                     AppDeepLink.Downloads -> {
                         if (AppFeaturePolicy.downloadsEnabled) {
                             activateTab(AppScreenTab.Library)
@@ -1680,6 +1685,11 @@ internal fun MainAppContent(
                     com.nuvio.app.features.favorites.LocalFavoritesAvailable provides favoritesAvailable.value,
                     LocalPosterZoomOverlayHost provides featurePosterOverlay,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
+                    LocalTrailerReelsLauncher provides if (isDesktop) {
+                        { item -> navController.navigate(trailerReelsRoute(item)) }
+                    } else {
+                        null
+                    },
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
                 ) {
                 val navigateBack = {
@@ -2393,6 +2403,15 @@ internal fun MainAppContent(
                         }
                     }
                 }
+                entry<TrailerReelsRoute>(
+                    // The feed covers the window (no top bar): it fades in over Home and back out.
+                    metadata = NavDisplay.transitionSpec { fadeIn(androidx.compose.animation.core.tween(260)) togetherWith ExitTransition.KeepUntilTransitionsFinished } +
+                        NavDisplay.popTransitionSpec { EnterTransition.None togetherWith fadeOut(androidx.compose.animation.core.tween(220)) },
+                ) { route ->
+                    CompositionLocalProvider(com.nuvio.app.core.ui.LocalShellBackdropMode provides shellBackdropMode) {
+                        TrailerReelsDestination(route = route, navController = navController, onPlay = onPlay)
+                    }
+                }
                 entry<FolderDetailRoute> { route ->
                     CollectionNavigationFrame(route) {
                         FolderDestination(
@@ -2986,6 +3005,7 @@ internal fun MainAppContent(
                             com.nuvio.app.features.palette.PaletteAction.ToggleFullscreen ->
                                 com.nuvio.app.core.ui.toggleFullscreenAction()
                         }
+                        com.nuvio.app.features.palette.PaletteTarget.TrailerReels -> navController.navigate(trailerReelsRoute(null))
                         // Chips fill the field inside the palette and never reach here.
                         is com.nuvio.app.features.palette.PaletteTarget.Query -> Unit
                     }
