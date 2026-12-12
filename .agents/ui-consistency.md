@@ -398,6 +398,13 @@ for that reason, and the user rejected it.
   add them to the layout). The Sources rows added Download / Copy link on hover, which narrowed
   the chip column, re-wrapped the chips and moved the size column. Reference: `StreamSheetRow`;
   regression `StreamsSheetUiTest.aPercentageResumeShowsItsTimeFromTheRuntime` (hover keeps bounds).
+  It recurred in Trailer reels' video bar (the play/pause button pushed the time and seek bar
+  right): `ReelProgress` keeps the button's slot, regression
+  `TrailerReelsScreenTest.playPauseNeverMovesTheTimeOrTheBar`.
+- Actions under text of varying length stay pinned: give the text the remaining height
+  (`weight(1f)`), clip it with a soft fade at the foot, and reserve optional slots below the
+  actions. Reference: Trailer reels' `ReelRailText`; regression
+  `TrailerReelsScreenTest.theRailActionsStayPutWhateverTheTextLength`.
 - A sticky header's own focusable controls can trigger parent scrolling: the
   framework's sticky-header focus adjustment also applies to those descendants.
   Test dropdown opening as well as selection. `PinnedFilterBringIntoViewSpec` in
@@ -431,6 +438,13 @@ month presentation in `CalendarScreen.kt` are references. Its six-row policy is
 documented in `CALENDAR.md`, not a requirement for every grid in the app.
 
 ## Data state and scroll position
+
+- A page that keeps its own position (a feed, a pager) and can open Details over itself saves that
+  position with `rememberSaveable`: plain `remember` is lost when the route leaves composition, and
+  Back rebuilds it from the start (Trailer reels went back to reel 1 and put the featured film
+  first again). Restore the saved list as it was; don't rerun filters such as "already seen" on
+  items the visit already reached, or the current one drops out. Reference: `ReelsVisit` in
+  `TrailerReelsScreen.kt`; regression `TrailerReelsEntryTest.detailsAndBackReturnToTheSameReel`.
 
 - Distinguish not-yet-loaded from loaded-empty for the requested range/selection.
   Do not flash an empty message or a zero count while replacement data is pending.
