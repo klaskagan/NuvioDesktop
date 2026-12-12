@@ -182,4 +182,12 @@ class TrailerReelsMixTest {
             com.nuvio.app.core.deeplink.parseAppDeepLink("nuvio://reels"),
         )
     }
+
+    @Test
+    fun aTmdbAverageIsNeverLabelledImdb() {
+        val candidate = ReelCandidate(1, "Reel", ReelSource.New, voteAverage = 7.4)
+        val preview = PreparedReel(candidate, emptyList()).preview()
+        assertEquals(null, preview.imdbRating, "No IMDb rating is known, so none is shown")
+        assertEquals(listOf("tmdb" to 74.0), preview.externalRatings.map { it.source to it.value }, "TMDB's score shows with its own label")
+    }
 }

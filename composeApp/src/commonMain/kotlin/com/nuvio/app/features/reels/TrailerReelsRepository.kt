@@ -29,6 +29,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
+import com.nuvio.app.features.details.MetaExternalRating
+import com.nuvio.app.features.mdblist.MdbListMetadataService
 import kotlinx.serialization.json.Json
 
 /** A film ready to play as a reel: its trailers (best first), TMDB details and the id addons know. */
@@ -44,6 +46,12 @@ internal data class PreparedReel(
     /** The id Details, Play and the library use: IMDb when known (what addons answer), else TMDB's. */
     val contentId: String get() = imdbId ?: "tmdb:${candidate.tmdbId}"
 
+    private fun tmdbFallbackRating(): List<MetaExternalRating> {
+        if (!meta?.imdbRating.isNullOrBlank()) return emptyList()
+        val average = candidate.voteAverage?.takeIf { it > 0.0 } ?: return emptyList()
+        return listOf(MetaExternalRating(MdbListMetadataService.PROVIDER_TMDB, average * 10))
+    }
+
     /** The title as a Home item, for Home's meta rows, Details, Play and the library toggle. */
     fun preview(): MetaPreview = MetaPreview(
         id = contentId,
@@ -55,7 +63,10 @@ internal data class PreparedReel(
         description = meta?.description ?: candidate.overview,
         releaseInfo = (meta?.releaseInfo ?: candidate.releaseDate)?.take(4),
         rawReleaseDate = candidate.releaseDate,
-        imdbRating = meta?.imdbRating ?: candidate.voteAverage?.takeIf { it > 0.0 }?.let { ((it * 10).toInt() / 10.0).toString() },
+        // Never a TMDB score under the IMDb label: without an IMDb rating, TMDB's average shows with
+        // its own TMDB label (Home's meta rows draw it through the ratings row).
+        imdbRating = meta?.imdbRating,
+        externalRatings = tmdbFallbackRating(),
         genres = meta?.genres.orEmpty(),
         runtime = meta?.runtime,
         ageRating = meta?.ageRating,
