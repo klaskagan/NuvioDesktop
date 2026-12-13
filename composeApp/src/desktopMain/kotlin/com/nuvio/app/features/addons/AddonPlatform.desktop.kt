@@ -177,7 +177,7 @@ actual suspend fun httpRequestRaw(
     val request = buildDesktopRequest(method, url, headers, body, bodyBytes)
     val call = client.newCall(request)
     val response = call.awaitResponse()
-    return readOnIo(call, response) { response.use {
+    return readOnIo(call) { response.use {
         RawHttpResponse(
             status = response.code,
             statusText = response.message,
@@ -200,7 +200,7 @@ private suspend fun executeTextRequest(
 ): String {
     val call = desktopHttpClient.newCall(buildDesktopRequest(method, url, headers, body))
     val response = call.awaitResponse()
-    val (code, payload) = readOnIo(call, response) { response.use { it.code to readResponseBody(it.body) } }
+    val (code, payload) = readOnIo(call) { response.use { it.code to readResponseBody(it.body) } }
     if (code !in 200..299) userError(getString(Res.string.network_request_failed_http, code))
     if (payload.isBlank()) throw UserFacingException(getString(Res.string.network_empty_response_body))
     return payload
@@ -210,14 +210,20 @@ private suspend fun executeTextRequest(
  * Reads a response body on IO. The read blocks and does not see cancellation, so the caller
  * waits for it here and, when cancelled, cancels the call: that fails the read at once instead
  * of after the read timeout.
+ *
+ * Only the reader closes the response (its `use`), never this cancelling thread. okio buffers are
+ * not thread-safe: closing the body while the reader is still in it let both threads recycle the
+ * same okio segment, and a segment that points at itself in okio's shared pool later made an
+ * unrelated HTTP cache read spin at 100 % CPU for good (NUVIO-BUG-123). `call.cancel()` is
+ * thread-safe and already ends a network read, after which the reader's `use` closes the body.
+ * `DesktopReadCancellationTest` covers this.
  */
-private suspend fun <T> readOnIo(call: Call, response: Response, read: () -> T): T = coroutineScope {
+internal suspend fun <T> readOnIo(call: Call, read: () -> T): T = coroutineScope {
     val reader = async(Dispatchers.IO) { read() }
     try {
         reader.await()
     } catch (cancelled: CancellationException) {
         call.cancel()
-        runCatching { response.close() }
         throw cancelled
     }
 }
