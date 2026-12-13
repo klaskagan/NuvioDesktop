@@ -977,7 +977,13 @@ solid, a 72% grey dim, see-through over Search's results). Keep these together:
 Desktop collection destinations lost their tab controls because their NavDisplay
 entries bypassed the shared frame used by Details and Streams. Wrap collection
 browsing and management entries in `DetailNavigationFrame`. The top bar overlays
-the page at its existing position. Only the sidebar reserves content space.
+the page at its existing position. Only the sidebar reserves content space, so a page in the
+frame starts below the bar itself. `NuvioScreen` does it for the older pages (Collections, its
+editor, Watch party): under the bar (`LocalDetailTopBarState` non-null) and without its own
+`topPadding`, its list gets `padding(top = DesktopMergedTopBarHeight)`, so the sticky
+`NuvioScreenHeader` pins under the bar. Collections drew its title and icons over the tabs
+(NUVIO-BUG-118). A page that places itself passes `topPadding`; don't add a second inset.
+Regression: `CollectionsHeaderTopBarTest`.
 `MainAppTabNavigationTest` exercises Settings → Collections → editor → Search
 in both desktop layouts. `SeasonalCollectionNavigationTest` covers Home →
 Explore collection and leaving the folder through the shared navigation.
@@ -1130,6 +1136,13 @@ clipped out of view, then to the last Continue Watching card).
   slide instead of the nearest card.
 - The first arrow press shows the selection the screen placed, and only the engine's ring
   shows while it has a selection (`nuvioFocusBorder` stays off).
+- The ring and its 1.07 lift wrap the whole card: `controllerFocusable` goes outside the card's
+  own `clip` / `border` / card depth, never after them in the chain. `posterCardClickable` once
+  applied it after the caller's modifiers, so the clip cut the ring's outer half and the border
+  painted over the inner half; Library's posters showed only the sheen (NUVIO-BUG-117). A list
+  that starts right at a selectable row leaves room for the lift (Library's grid has 12 dp of
+  top content padding). Regression: `LibraryControllerFocusRingTest` (window pixels at the
+  selected poster's edges, shelves and grid).
 - Regression check: `HomeBoardFocusNavigationTest` (bounds from the real window), and press
   the arrows in the review app.
 
