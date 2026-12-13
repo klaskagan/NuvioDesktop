@@ -1136,6 +1136,16 @@ clipped out of view, then to the last Continue Watching card).
   (Home's board, `HomeBoardFocusGroup`).
 - A node inside a scrolling list scrolls itself into view when focused (`onFocused` +
   `BringIntoViewRequester`, Home's Up next rows).
+- A page's vertical list registers with `RegisterControllerVerticalScroll` and applies the modifier
+  it returns (`NuvioScreen` does it for you). Without it the engine has no page to scroll: Down
+  stops at the last shelf in the window and a selected card stays half below it. Library's shelves
+  and grid lacked it (NUVIO-BUG-129).
+- One card, one node id. A poster's id comes from its image URL, and one title can show twice on a
+  screen (a board's lead and its shelf, two Home rows), so `controllerFocusable` claims ids and a
+  second live claim of the same id gets `id#2`. Two cards on one id made the engine keep a single
+  node: one card could never be selected and both drew the ring (NUVIO-BUG-129). Never compare a
+  card's raw requested id with `focusedNodeId`; read `isFocused` from the modifier's own node.
+  Regression: `LibraryLeadCardFocusTest`.
 - Per-slide nodes (a carousel's button) share a `successorKey`, so focus passes to the next
   slide instead of the nearest card.
 - The first arrow press shows the selection the screen placed, and only the engine's ring
