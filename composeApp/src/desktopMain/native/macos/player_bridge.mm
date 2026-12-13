@@ -16,12 +16,15 @@
 #include <mpv/render_gl.h>
 
 #include <atomic>
+#include <condition_variable>
 #include <array>
 #include <clocale>
 #include <cmath>
 #include <dlfcn.h>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #ifndef NX_SUBTYPE_AUX_CONTROL_BUTTONS
@@ -3659,6 +3662,75 @@ static void runOnMainAsync(dispatch_block_t block) {
     }
 }
 
+// A player handle is an id in this registry, never the object's address. Kotlin reads with a
+// handle it captured earlier (snapshot() makes a dozen calls with one) while a buffered quality
+// promotion disposes that handle on the teardown thread. Casting the handle back to the object
+// retained a freed player and killed the app in objc_retain (NUVIO-BUG-124's pools freed it
+// promptly, NUVIO-BUG-125). Every entry point resolves its handle through PlayerCall: a disposed
+// handle resolves to nil and the call returns its empty value, and dispose waits for the calls
+// already inside the player before mpv is destroyed. NativeBridgeDisposeRaceLiveTest covers it.
+namespace {
+struct PlayerSlot {
+    MpvWebPlayer *player;
+    int callsInFlight = 0;
+};
+// Never destroyed: a static destructor at exit would release live players off the main thread,
+// and a bridge call during JVM shutdown would lock a destroyed mutex.
+std::mutex &gPlayersLock = *new std::mutex;
+std::condition_variable &gPlayerCallsFinished = *new std::condition_variable;
+auto &gPlayers = *new std::unordered_map<jlong, std::shared_ptr<PlayerSlot>>;
+jlong gNextPlayerHandle = 1;
+}
+
+static jlong registerPlayer(MpvWebPlayer *player) {
+    auto slot = std::make_shared<PlayerSlot>();
+    slot->player = player;
+    std::lock_guard<std::mutex> guard(gPlayersLock);
+    jlong handle = gNextPlayerHandle++;
+    gPlayers[handle] = slot;
+    return handle;
+}
+
+// Holds a live player for the length of one JNI call. Declare it after the pool.
+class PlayerCall {
+public:
+    explicit PlayerCall(jlong handle) {
+        if (!handle) return;
+        std::lock_guard<std::mutex> guard(gPlayersLock);
+        auto found = gPlayers.find(handle);
+        if (found == gPlayers.end()) return;
+        slot_ = found->second;
+        slot_->callsInFlight++;
+        player = slot_->player;
+    }
+    ~PlayerCall() {
+        player = nil; // dropped before the count, so a finished call never frees the player itself
+        if (!slot_) return;
+        std::lock_guard<std::mutex> guard(gPlayersLock);
+        if (--slot_->callsInFlight == 0) gPlayerCallsFinished.notify_all();
+    }
+    PlayerCall(const PlayerCall &) = delete;
+    PlayerCall &operator=(const PlayerCall &) = delete;
+    MpvWebPlayer *player = nil;
+private:
+    std::shared_ptr<PlayerSlot> slot_;
+};
+
+// Removes the handle so no new call can reach the player, then waits for the calls already in it.
+// Called on Kotlin's teardown threads, never on the main thread: a call in flight may itself wait
+// for the main thread.
+static MpvWebPlayer *unregisterPlayer(jlong handle) {
+    std::unique_lock<std::mutex> lock(gPlayersLock);
+    auto found = gPlayers.find(handle);
+    if (found == gPlayers.end()) return nil;
+    auto slot = found->second;
+    gPlayers.erase(found);
+    gPlayerCallsFinished.wait(lock, [&] { return slot->callsInFlight == 0; });
+    MpvWebPlayer *player = slot->player;
+    slot->player = nil;
+    return player;
+}
+
 static void throwJavaError(JNIEnv *env, NSString *message) {
     jclass exceptionClass = env->FindClass("java/lang/IllegalStateException");
     if (exceptionClass) {
@@ -3809,7 +3881,7 @@ static jlong createNativePlayer(
         return 0;
     }
 
-    return (jlong)(intptr_t)CFBridgingRetain(player);
+    return registerPlayer(player);
 }
 
 extern "C" JNIEXPORT jlong JNICALL
@@ -3838,7 +3910,9 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setStaging(JNIEnv *, jobject, jlong handle, jboolean staging) {
     JniAutoreleasePool pool;
     if (!handle) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainSync(^{ [player setStaging:staging == JNI_TRUE]; });
 }
 
@@ -3862,7 +3936,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_updateEmbeddedBoun
     double values[5]; env->GetDoubleArrayRegion(input, 0, 5, values);
     // Copy into block storage; the JNI array is no longer valid when the UI block runs.
     NSArray<NSNumber *> *bounds = @[@(values[0]), @(values[1]), @(values[2]), @(values[3]), @(values[4])];
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         double copied[5]; for (int i = 0; i < 5; ++i) copied[i] = bounds[i].doubleValue;
         [player updateEmbeddedBounds:copied visible:visible == JNI_TRUE];
@@ -3873,7 +3949,9 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_videoFrameSignature(JNIEnv *, jobject, jlong handle) {
     JniAutoreleasePool pool;
     if (!handle) return 0;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return 0;
     return (jlong)[player videoFrameSignature];
 }
 
@@ -3882,8 +3960,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_embeddedBounds(JNI
     JniAutoreleasePool pool;
     __block NSRect frame = NSZeroRect;
     if (handle) {
-        MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
-        runOnMainSync(^{ frame = [player embeddedFrame]; });
+        PlayerCall call(handle);
+        MpvWebPlayer *player = call.player;
+        if (player) runOnMainSync(^{ frame = [player embeddedFrame]; });
     }
     double values[] = {frame.origin.x, frame.origin.y, frame.size.width, frame.size.height};
     jdoubleArray result = env->NewDoubleArray(4); env->SetDoubleArrayRegion(result, 0, 4, values); return result;
@@ -3893,7 +3972,9 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_controlsOverlayAvailable(JNIEnv *, jobject, jlong handle) {
     JniAutoreleasePool pool;
     if (!handle) return JNI_FALSE;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return JNI_FALSE;
     __block BOOL available = NO;
     runOnMainSync(^{ available = [player controlsOverlayAvailable]; });
     return available ? JNI_TRUE : JNI_FALSE;
@@ -3903,7 +3984,9 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setNativeControlsVisible(JNIEnv *, jobject, jlong handle, jboolean visible) {
     JniAutoreleasePool pool;
     if (!handle) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     // Compose invokes this from the EDT. Cocoa accessibility can be waiting for
     // that same EDT, so a synchronous main-thread dispatch would deadlock it.
     runOnMainAsync(^{ [player setNativeControlsVisible:visible == JNI_TRUE]; });
@@ -3917,7 +4000,8 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_dispose(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge_transfer MpvWebPlayer *)(void *)(intptr_t)handle;
+    MpvWebPlayer *player = unregisterPlayer(handle);
+    if (!player) return;
     runOnMainSync(^{
         [player shutdown];
     });
@@ -3933,7 +4017,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_updateControls(
     JniAutoreleasePool pool;
     if (handle == 0) return;
     std::string controls = jstringToString(env, controlsJson);
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player updateControlsJson:[NSString stringWithUTF8String:controls.c_str()]];
     });
@@ -3949,7 +4035,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_evaluateControlsSc
     JniAutoreleasePool pool;
     if (handle == 0) return;
     std::string text = jstringToString(env, script);
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player evaluateControlsScript:[NSString stringWithUTF8String:text.c_str()]];
     });
@@ -3969,7 +4057,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setNowPlayingMetad
     std::string titleText = jstringToString(env, title);
     std::string subtitleText = jstringToString(env, subtitle);
     std::string url = jstringToString(env, artworkUrl);
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player setNowPlayingTitle:[NSString stringWithUTF8String:titleText.c_str()]
                           subtitle:[NSString stringWithUTF8String:subtitleText.c_str()]
@@ -3985,7 +4075,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_requestFocus(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player requestFocus];
     });
@@ -4049,11 +4141,16 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_layoutNativeSubvie
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_reparentSurfaceNative(
-    JNIEnv *, jobject, jlong handle, jlong hostViewPtr
+    JNIEnv *env, jobject, jlong handle, jlong hostViewPtr
 ) {
     JniAutoreleasePool pool;
     if (handle == 0 || hostViewPtr == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) {
+        throwJavaError(env, @"The player was released before its surface moved.");
+        return;
+    }
     NSView *hostView = (__bridge NSView *)(void *)(intptr_t)hostViewPtr;
     // AWT can query Java focus while the PiP window becomes key. Its main thread
     // then waits in AWTRunLoopMode for the EDT, which is waiting here. GCD's main
@@ -4074,7 +4171,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setPaused(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player setPaused:paused == JNI_TRUE];
     });
@@ -4089,7 +4188,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_seekTo(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player seekToMilliseconds:positionMs];
     });
@@ -4104,7 +4205,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_seekBy(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player seekByMilliseconds:offsetMs];
     });
@@ -4119,7 +4222,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSpeed(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player setSpeed:speed];
     });
@@ -4134,7 +4239,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_adjustVolume(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player adjustVolume:delta];
     });
@@ -4149,7 +4256,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setVolume(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player setVolume:level];
     });
@@ -4163,7 +4272,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_durationMs(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return 0;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return 0;
     return [player durationMs];
 }
 
@@ -4175,7 +4286,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_positionMs(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return 0;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return 0;
     return [player positionMs];
 }
 
@@ -4187,7 +4300,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_bufferedPositionMs
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return 0;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return 0;
     return [player bufferedPositionMs];
 }
 
@@ -4199,7 +4314,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isLoading(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return JNI_TRUE;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return JNI_TRUE;
     return [player isLoading] ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -4211,7 +4328,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isEnded(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return JNI_FALSE;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return JNI_FALSE;
     return [player isEnded] ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -4223,7 +4342,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isPaused(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return JNI_TRUE;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return JNI_TRUE;
     return [player isPaused] ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -4235,7 +4356,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_speed(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return 1.0f;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return 1.0f;
     return (jfloat)[player speed];
 }
 
@@ -4247,7 +4370,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_volume(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return 1.0f;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return 1.0f;
     return (jfloat)[player volume];
 }
 
@@ -4260,7 +4385,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setResizeMode(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player setResizeMode:(int)mode];
     });
@@ -4274,7 +4401,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_audioTracksJson(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return env->NewStringUTF("[]");
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return env->NewStringUTF("[]");
     NSString *json = [player audioTracksJson] ?: @"[]";
     return env->NewStringUTF(json.UTF8String);
 }
@@ -4288,7 +4417,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_stringProperty(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0 || name == nullptr) return env->NewStringUTF("");
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return env->NewStringUTF("");
     const char *chars = env->GetStringUTFChars(name, nullptr);
     NSString *value = [player stringProperty:chars fallback:@""];
     env->ReleaseStringUTFChars(name, chars);
@@ -4303,7 +4434,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_subtitleTracksJson
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return env->NewStringUTF("[]");
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return env->NewStringUTF("[]");
     NSString *json = [player subtitleTracksJson] ?: @"[]";
     return env->NewStringUTF(json.UTF8String);
 }
@@ -4317,7 +4450,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectAudioTrack(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player selectAudioTrackId:(int)trackId];
     });
@@ -4332,7 +4467,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setAudioLanguages(
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     NSString *value = [NSString stringWithUTF8String:jstringToString(env, languages).c_str()] ?: @"";
     runOnMainAsync(^{
         [player setAudioLanguages:value];
@@ -4348,7 +4485,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectSubtitleTrac
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player selectSubtitleTrackId:(int)trackId];
     });
@@ -4364,7 +4503,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_addSubtitleUrl(
     JniAutoreleasePool pool;
     if (handle == 0) return;
     std::string subtitleUrl = jstringToString(env, url);
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player addSubtitleUrl:[NSString stringWithUTF8String:subtitleUrl.c_str()]];
     });
@@ -4378,7 +4519,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_clearExternalSubti
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player removeExternalSubtitles];
     });
@@ -4393,7 +4536,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_clearExternalSubti
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player removeExternalSubtitlesAndSelect:(int)trackId];
     });
@@ -4408,7 +4553,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleVisible
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player setSubtitleVisible:visible == JNI_TRUE];
     });
@@ -4423,7 +4570,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleDelayMs
 ) {
     JniAutoreleasePool pool;
     if (handle == 0) return;
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player setSubtitleDelayMs:(int)delayMs];
     });
@@ -4449,7 +4598,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_applySubtitleStyle
     std::string text = jstringToString(env, textColor);
     std::string background = jstringToString(env, backgroundColor);
     std::string outline = jstringToString(env, outlineColor);
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player applySubtitleStyleWithTextColor:[NSString stringWithUTF8String:text.c_str()]
                                 backgroundColor:[NSString stringWithUTF8String:background.c_str()]
@@ -4858,9 +5009,19 @@ Java_com_nuvio_app_features_trailer_YouTubeNativeBridge_pause(JNIEnv *,jobject,j
     runOnMainAsync(^{if (!player.closed) [player.webView evaluateJavaScript:@"window.pauseYouTube && window.pauseYouTube()" completionHandler:nil];});
 }
 
-static mpv_handle *qualityActiveMpv(jlong handle) {
-    if (!handle) return nullptr;
-    return [(__bridge MpvWebPlayer *)(void *)(intptr_t)handle qualityHandle];
+// Keeps the player's call in flight while quality_bridge.h uses its mpv handle, so dispose
+// cannot destroy that handle under it (NUVIO-BUG-125).
+class QualityMpv {
+public:
+    explicit QualityMpv(jlong handle) : call_(handle), mpv_(call_.player ? [call_.player qualityHandle] : nullptr) {}
+    operator mpv_handle *() const { return mpv_; }
+private:
+    PlayerCall call_;
+    mpv_handle *mpv_;
+};
+
+static QualityMpv qualityActiveMpv(jlong handle) {
+    return QualityMpv(handle);
 }
 #define Q_CREATE mpv_create
 #define Q_OPTION mpv_set_option_string
@@ -4890,7 +5051,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleAppeara
     std::string fontName = jstringToString(env, font);
     std::string dir = jstringToString(env, fontsDir);
     std::string shadow = jstringToString(env, shadowColor);
-    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return;
     runOnMainAsync(^{
         [player applySubtitleAppearanceWithFont:[NSString stringWithUTF8String:fontName.c_str()]
                                        fontsDir:[NSString stringWithUTF8String:dir.c_str()]
