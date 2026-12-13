@@ -321,6 +321,20 @@ object CollectionRepository {
         return collections.size
     }
 
+    /**
+     * Shown default titles (Seasonal and its season folders) follow a language switch at once
+     * (NUVIO-BUG-131); before, they changed only when collections loaded. Renamed titles stay. This
+     * changes only what is shown: nothing is saved or pushed, and storage keeps the English defaults
+     * ([SeasonalCollection.storedDefaultTitles]). The collection ids and order are unchanged, so Home
+     * keeps its rows in place. Call it after the new locale is applied.
+     */
+    fun onAppLanguageChanged() {
+        if (!hasLoaded) return
+        val current = _collections.value
+        val localized = current.map(SeasonalCollection::localizeDefaultTitles)
+        if (localized != current) _collections.value = localized
+    }
+
     internal fun onMobileSettingsChanged() {
         if (!hasLoaded) return
         _collections.value = CollectionMobileSettingsRepository.applyToCollections(

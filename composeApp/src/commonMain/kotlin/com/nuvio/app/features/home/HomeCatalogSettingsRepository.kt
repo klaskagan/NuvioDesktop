@@ -218,7 +218,7 @@ object HomeCatalogSettingsRepository {
             return
         }
         normalizePreferences()
-        reconcileCollectionOrder()
+        reconcileCollectionOrder(collections)
         enforcePinnedCollectionsAtTop()
         publish()
         persist()
@@ -247,7 +247,7 @@ object HomeCatalogSettingsRepository {
         }
         lastCollectionSync = syncInput
         normalizePreferences()
-        reconcileCollectionOrder()
+        reconcileCollectionOrder(collections)
         enforcePinnedCollectionsAtTop()
         publish()
         persist()
@@ -412,7 +412,7 @@ object HomeCatalogSettingsRepository {
         hideDroppedTitles = false
         preferences = emptyMap()
         normalizePreferences()
-        reconcileCollectionOrder()
+        reconcileCollectionOrder(CollectionRepository.collections.value)
         enforcePinnedCollectionsAtTop()
         publish()
         persist()
@@ -489,9 +489,34 @@ object HomeCatalogSettingsRepository {
         HomeCatalogSettingsSyncService.triggerPush()
     }
 
-    private fun reconcileCollectionOrder() {
+    /**
+     * Brings the collection rows in line with [collections] (NUVIO-BUG-132). Only the same collections
+     * in a new order (a reorder in Settings › Your collections, also synced from another device) re-sort
+     * the collection slots. When the set changes (import, new, deleted), the rows still there keep the
+     * order picked on Home, a new one is added at the end by [normalizePreferences], and the entries of
+     * deleted collections are dropped. The first sync, and the one after a reset, take the Settings order.
+     */
+    private fun reconcileCollectionOrder(collections: List<Collection>) {
+        dropDeletedCollectionEntries(collections)
         val keys = collectionDefinitions.map { it.key }
-        if (keys.isNotEmpty() && keys != appliedCollectionOrder) applyCollectionOrder(keys)
+        val applied = appliedCollectionOrder
+        when {
+            keys.isEmpty() || keys == applied -> Unit
+            applied == null || keys.toSet() == applied.toSet() -> applyCollectionOrder(keys)
+            else -> appliedCollectionOrder = keys
+        }
+    }
+
+    /**
+     * Drops the Home entries of collections that are no longer in [collections]. Collections with no
+     * folders are hidden from Home but still exist, so they keep their entry. An empty list means the
+     * collections have not loaded yet, so nothing is dropped.
+     */
+    private fun dropDeletedCollectionEntries(collections: List<Collection>) {
+        if (collections.isEmpty()) return
+        val existing = collections.mapTo(hashSetOf()) { "collection_${it.id}" }
+        val deleted = preferences.keys.filter { it.startsWith("collection_") && it !in existing }
+        if (deleted.isNotEmpty()) preferences = preferences - deleted.toSet()
     }
 
     private fun applyCollectionOrder(collectionKeys: List<String>) {
