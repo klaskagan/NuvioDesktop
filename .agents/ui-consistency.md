@@ -977,7 +977,13 @@ solid, a 72% grey dim, see-through over Search's results). Keep these together:
 Desktop collection destinations lost their tab controls because their NavDisplay
 entries bypassed the shared frame used by Details and Streams. Wrap collection
 browsing and management entries in `DetailNavigationFrame`. The top bar overlays
-the page at its existing position. Only the sidebar reserves content space.
+the page at its existing position. Only the sidebar reserves content space, so a page in the
+frame starts below the bar itself. `NuvioScreen` does it for the older pages (Collections, its
+editor, Watch party): under the bar (`LocalDetailTopBarState` non-null) and without its own
+`topPadding`, its list gets `padding(top = DesktopMergedTopBarHeight)`, so the sticky
+`NuvioScreenHeader` pins under the bar. Collections drew its title and icons over the tabs
+(NUVIO-BUG-118). A page that places itself passes `topPadding`; don't add a second inset.
+Regression: `CollectionsHeaderTopBarTest`.
 `MainAppTabNavigationTest` exercises Settings → Collections → editor → Search
 in both desktop layouts. `SeasonalCollectionNavigationTest` covers Home →
 Explore collection and leaving the folder through the shared navigation.

@@ -145,9 +145,8 @@ private fun PartyHome(
             if (isDesktop) PartyLobbyDesktop(onBack = onBack, onWatch = onWatch) else PartyRoom(onBack = onBack, onWatch = onWatch)
             return@AnimatedContent
         }
-        // On desktop the page sits under the merged top bar; its own header starts below it.
-        val topBarPad = if (com.nuvio.app.LocalDetailTopBarState.current != null) com.nuvio.app.core.ui.DesktopMergedTopBarHeight else 0.dp
-        NuvioScreen(modifier = Modifier.fillMaxSize().padding(top = topBarPad)) {
+        // On desktop the page sits under the merged top bar; NuvioScreen starts its list below it.
+        NuvioScreen(modifier = Modifier.fillMaxSize()) {
             stickyHeader {
                 NuvioScreenHeader(
                     title = stringResource(Res.string.party_title),

@@ -92,6 +92,11 @@ fun NuvioScreen(
     } else {
         Modifier
     }
+    // A page in DetailNavigationFrame has the merged top bar drawn over it (Top bar layout). The
+    // list starts below the bar, as padding rather than contentPadding, so its sticky header pins
+    // under the bar instead of behind it (NUVIO-BUG-118: Settings › Home › Collections). Pages
+    // that place themselves pass topPadding.
+    val underTopBar = topPadding == null && com.nuvio.app.LocalDetailTopBarState.current != null
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -101,6 +106,7 @@ fun NuvioScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (underTopBar) Modifier.padding(top = statusBarTop + DesktopMergedTopBarHeight) else Modifier)
                 .then(scrollViewportModifier),
             contentPadding = PaddingValues(
                 start = horizontalPadding,
@@ -115,6 +121,7 @@ fun NuvioScreen(
             state = listState,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
+                .then(if (underTopBar) Modifier.padding(top = statusBarTop + DesktopMergedTopBarHeight) else Modifier)
                 .fillMaxHeight()
                 .padding(vertical = 8.dp, horizontal = 4.dp),
         )
