@@ -60,6 +60,7 @@ import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.core.poster.withCustomPosterUrl
 import com.nuvio.app.core.ui.DisintegratingContainer
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.controller.RegisterControllerVerticalScroll
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.RedesignColors
@@ -101,9 +102,12 @@ internal fun LibraryShelvesPane(
     gutter: Dp,
 ) {
     val ui = model.uiState
+    // The arrow keys' engine scrolls this list: a selected card below the window comes into view
+    // and Down reaches the shelves below it (NUVIO-BUG-129).
+    val controllerScroll = RegisterControllerVerticalScroll(lazyListState = state)
     LazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize().testTag("library-shelves"),
+        modifier = Modifier.fillMaxSize().then(controllerScroll).testTag("library-shelves"),
         contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -369,7 +373,7 @@ internal fun LibraryGridPane(
         Spacer(Modifier.height(4.dp))
         LazyColumn(
             state = state,
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("library-grid"),
+            modifier = Modifier.weight(1f).fillMaxWidth().then(RegisterControllerVerticalScroll(lazyListState = state)).testTag("library-grid"),
             contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {

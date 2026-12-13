@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -172,6 +173,25 @@ fun ProvideControllerRowLazyListState(
 
 object ControllerFocusEngine {
     private val nodes = LinkedHashMap<String, ControllerFocusNode>()
+
+    /**
+     * Ids held by composed [controllerFocusable] nodes. Two cards may ask for the same id (a poster's
+     * id comes from its image URL, and one title can show twice on a screen). The first keeps it, the
+     * next gets `id#2` and so on: a shared id made the engine keep one node for two cards, so one of
+     * them could never be selected and both drew the ring (NUVIO-BUG-129).
+     */
+    private val claimedIds = HashSet<String>()
+
+    internal fun claimNodeId(requested: String): String {
+        var id = requested
+        var n = 2
+        while (!claimedIds.add(id)) id = "$requested#${n++}"
+        return id
+    }
+
+    internal fun releaseNodeId(id: String) {
+        claimedIds.remove(id)
+    }
 
     private val _focusedNodeId = MutableStateFlow<String?>(null)
     val focusedNodeId: StateFlow<String?> = _focusedNodeId.asStateFlow()
@@ -2221,6 +2241,14 @@ object ControllerFocusEngine {
 
 private var autoControllerNodeCounter = 0L
 
+/** A node id claimed for as long as its composition keeps it (see [ControllerFocusEngine.claimNodeId]). */
+private class ClaimedNodeId(requested: String) : RememberObserver {
+    val id = ControllerFocusEngine.claimNodeId(requested)
+    override fun onRemembered() = Unit
+    override fun onForgotten() = ControllerFocusEngine.releaseNodeId(id)
+    override fun onAbandoned() = ControllerFocusEngine.releaseNodeId(id)
+}
+
 /**
  * Registers global/screen-level controller action handlers for the active composition scope.
  */
@@ -2397,8 +2425,8 @@ fun Modifier.controllerFocusable(
     onSelect: () -> Unit,
 ): Modifier = composed {
     val effectiveId = remember(id) {
-        id.ifEmpty { "ctrl_node_${++autoControllerNodeCounter}" }
-    }
+        ClaimedNodeId(id.ifEmpty { "ctrl_node_${++autoControllerNodeCounter}" })
+    }.id
     val effectiveSelectLabel = actionLabel ?: selectLabel
     val effectiveFocusScale = scaleOnFocus ?: focusScale
     val isControllerActive by ControllerManager.isNavigationActive.collectAsState()
