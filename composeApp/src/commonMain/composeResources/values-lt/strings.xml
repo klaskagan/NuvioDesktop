@@ -2708,7 +2708,7 @@
     <string name="collections_editor_media_series_suffix">Serialai</string>
     <string name="cloud_library_playback_disabled">Debesies biblioteka išjungta.</string>
     <string name="settings_playback_introdb_invalid_api_key">Netinkamas API raktas arba ryšys nepavyko</string>
-    <string name="addons_manifest_missing_field">Manifeste trūksta \"%1$s\"</string>
+    <string name="addons_manifest_missing_field">Manifeste trūksta „%1$s“</string>
     <string name="collections_editor_tmdb_collection_title_format">TMDB kolekcija %1$s</string>
     <string name="collections_editor_tmdb_director_title_format">TMDB režisierius %1$s</string>
     <string name="collections_editor_tmdb_discover_title">TMDB atradimai</string>

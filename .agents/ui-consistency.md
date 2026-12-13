@@ -643,6 +643,10 @@ locale was cleaned of `%%` on 7 Dec 2026. `check-locales.py` fails on a new one 
 (English included; other locales with `--all`), and `DetailBoardSideColumnUiTest.resumedMovieTonightTileShowsASinglePercentSign`
 checks the rendered tile.
 
+Likewise never write `\"` in a string: Compose resources do not unescape it and show the
+backslash (Russian "Показать вкладку \"Все\"", NUVIO-BUG-130). Use the language's own quotes
+(« » ru, „ “ lt) or `&quot;`; `check-locales.py` fails on `\"` in ru/lt.
+
 ### Every visible word is a string resource (Russian and Lithuanian ship complete)
 
 The app ships English, Russian and Lithuanian complete, and CI fails if either

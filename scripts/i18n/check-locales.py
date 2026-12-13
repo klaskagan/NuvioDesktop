@@ -123,6 +123,13 @@ def check(english: Locale, locale: Locale, complete: bool) -> tuple[list[str], l
         for text in entry.texts.values():
             if "%%" in text:
                 errors.append(f"{locale.code}/{entry.file}: '{key}' has %% (write a single %)")
+            # Compose resources do not unescape \" : the backslash is shown (NUVIO-BUG-130).
+            # Use the language's own quotes (« » in ru, „ “ in lt) or &quot;.
+            if '\\"' in text:
+                errors.append(f"{locale.code}/{entry.file}: '{key}' has \\\" (Compose shows the backslash: use the language's quotation marks or &quot;)")
+            # ru and lt quote with « » and „ “, never a straight ".
+            if locale.code in ("ru", "lt") and '"' in text.replace('\\"', ""):
+                errors.append(f"{locale.code}/{entry.file}: '{key}' has a straight \" (use « » in ru, „ “ in lt)")
             # Compose only fills numbered placeholders: "%d titles" was shown as typed.
             if any(match.group(1) is None for match in PLACEHOLDER.finditer(text.replace("%%", ""))):
                 errors.append(f"{locale.code}/{entry.file}: '{key}' has a placeholder without a position (write %1$d, not %d)")
