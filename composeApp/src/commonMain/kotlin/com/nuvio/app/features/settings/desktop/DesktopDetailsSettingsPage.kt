@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,13 +55,14 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
+import com.nuvio.app.features.details.detailBoardPreviewTabs
+import com.nuvio.app.features.details.detailBoardTabLabel
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.settings.MetaSectionReorderableList
 import com.nuvio.app.features.settings.descriptionRes
 import com.nuvio.app.features.settings.labelRes
-import com.nuvio.app.features.settings.titleRes
 import com.nuvio.app.features.settings.visibleMetaSectionSettingsItems
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
 import com.nuvio.app.features.trailer.TrailerPlayerBackend
@@ -139,7 +142,7 @@ internal fun DesktopDetailsSettingsPage(
             background = meta.backgroundMode,
             cards = meta.episodeCardStyle,
             blurUnwatched = meta.blurUnwatchedEpisodes,
-            tabs = meta.items.visibleMetaSectionSettingsItems().filter { it.enabled }.take(4).map { stringResource(it.key.titleRes) },
+            tabs = detailBoardPreviewTabs(meta.items).map { it.name to detailBoardTabLabel(it, meta.items) },
             height = height,
         )
     }
@@ -225,15 +228,16 @@ internal fun DesktopDetailsSettingsPage(
 
 /**
  * The Details board in miniature, with your newest Continue Watching title: its backdrop (or a
- * plain or tinted page for Normal and Dominant color), logo, a Resume button, the first tabs in
+ * plain or tinted page for Normal and Dominant color), logo, a Resume button, the board's tabs in
  * their order, and episode stills as cards or a list, one blurred when unwatched ones are.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailsLivePreview(
     background: MetaScreenBackgroundMode,
     cards: MetaEpisodeCardStyle,
     blurUnwatched: Boolean,
-    tabs: List<String>,
+    tabs: List<Pair<String, String>>,
     height: Dp,
 ) {
     val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
@@ -252,7 +256,7 @@ private fun DetailsLivePreview(
         Modifier.fillMaxWidth().height(height).clip(shape).background(Color(0xFF0B0C0E))
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .testTag("details_live_preview")
-            .semantics { stateDescription = "background=$background cards=$cards blur=$blurUnwatched tabs=${tabs.joinToString("|")}" },
+            .semantics { stateDescription = "background=$background cards=$cards blur=$blurUnwatched tabs=${tabs.joinToString("|") { it.first }}" },
     ) {
         Crossfade(background, animationSpec = tween(160), label = "details_preview_background") { mode ->
             Box(Modifier.fillMaxSize()) {
@@ -285,12 +289,15 @@ private fun DetailsLivePreview(
                 Text(stringResource(Res.string.settings_details_preview_resume), style = redesignText(11.sp, FontWeight.SemiBold, Color(0xFF0B0C0E)))
             }
             Box(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                tabs.forEachIndexed { index, tab ->
-                    Text(
-                        tab, maxLines = 1,
-                        style = redesignText(11.5.sp, if (index == 0) FontWeight.Bold else FontWeight.Medium, if (index == 0) RedesignColors.textPrimary else RedesignColors.textSecondary),
-                    )
+            // The board's own tabs, in its order; a change of tabs crossfades like the rest of the preview.
+            Crossfade(tabs, animationSpec = tween(160), label = "details_preview_tabs", modifier = Modifier.padding(bottom = 10.dp)) { shown ->
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    shown.forEachIndexed { index, (_, label) ->
+                        Text(
+                            label, maxLines = 1,
+                            style = redesignText(11.5.sp, if (index == 0) FontWeight.Bold else FontWeight.Medium, if (index == 0) RedesignColors.textPrimary else RedesignColors.textSecondary),
+                        )
+                    }
                 }
             }
             Crossfade(cards, animationSpec = tween(160), label = "details_preview_cards") { style ->

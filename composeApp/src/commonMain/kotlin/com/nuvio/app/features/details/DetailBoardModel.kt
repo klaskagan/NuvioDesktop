@@ -47,6 +47,17 @@ internal fun detailBoardTabs(
     return ordered.toMutableList().apply { add(afterEpisodes, DetailBoardTab.Stats) }
 }
 
+/**
+ * The tabs the Settings → Details live preview shows: the board's own [detailBoardTabs] for a
+ * series whose every enabled section has content, so the preview follows the real page.
+ */
+internal fun detailBoardPreviewTabs(items: List<MetaScreenSectionItem>): List<DetailBoardTab> =
+    detailBoardTabs(
+        enabledSections = items.filter { it.enabled }.map { it.key },
+        hasContent = { true },
+        hasStats = true,
+    )
+
 /** The sections [tab] renders, in configured order (in the tab's own order when it is fixed). */
 internal fun detailBoardTabSections(
     tab: DetailBoardTab,

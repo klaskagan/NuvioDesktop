@@ -18,6 +18,7 @@ import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.core.ui.PosterHoverStyle
 import com.nuvio.app.core.ui.ShellBackdropMode
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
+import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.settings.desktop.DesktopDetailsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopNavigationSettingsPage
@@ -131,6 +132,12 @@ class DesktopLookPagesTest {
             assertEquals(MetaEpisodeCardStyle.List, MetaScreenSettingsRepository.uiState.value.episodeCardStyle)
             assertTrue(MetaScreenSettingsRepository.uiState.value.blurUnwatchedEpisodes)
             assertTrue("cards=List blur=true" in state("details_live_preview"), state("details_live_preview"))
+            // The preview lists the board's tabs (Episodes, Your stats, Cast ...), not section names, and follows a hidden section.
+            assertTrue("tabs=Episodes|Stats|" in state("details_live_preview"), state("details_live_preview"))
+            runOnIdle { MetaScreenSettingsRepository.setEnabled(MetaScreenSectionKey.EPISODES, false) }
+            settle()
+            assertTrue("Episodes" !in state("details_live_preview").substringAfter("tabs="), state("details_live_preview"))
+            assertTrue("Stats" !in state("details_live_preview").substringAfter("tabs="), state("details_live_preview"))
 
             // Tabs and order opens the section list as a sub-page with Back.
             onNodeWithTag("settings_toc_sections").performClick()
@@ -143,6 +150,7 @@ class DesktopLookPagesTest {
         } finally {
             MetaScreenSettingsRepository.setEpisodeCardStyle(original.episodeCardStyle)
             MetaScreenSettingsRepository.setBlurUnwatchedEpisodes(original.blurUnwatchedEpisodes)
+            MetaScreenSettingsRepository.setEnabled(MetaScreenSectionKey.EPISODES, original.items.first { it.key == MetaScreenSectionKey.EPISODES }.enabled)
         }
     }
 

@@ -20,6 +20,24 @@ class DetailBoardModelTest {
     }
 
     @Test
+    fun settingsPreviewListsTheBoardTabsInTheConfiguredOrder() {
+        fun items(vararg keys: MetaScreenSectionKey, off: Set<MetaScreenSectionKey> = emptySet()) =
+            keys.mapIndexed { i, key -> MetaScreenSectionItem(key = key, title = key.name, description = "", enabled = key !in off, order = i) }
+        val order = items(
+            MetaScreenSectionKey.EPISODES, MetaScreenSectionKey.PRODUCTION, MetaScreenSectionKey.CAST,
+            MetaScreenSectionKey.COMMENTS, MetaScreenSectionKey.DETAILS,
+        )
+        // Production and Cast are one tab, Your stats follows Episodes, no section name leaks in.
+        assertEquals(
+            listOf(DetailBoardTab.Episodes, DetailBoardTab.Stats, DetailBoardTab.Cast, DetailBoardTab.Reviews, DetailBoardTab.Details),
+            detailBoardPreviewTabs(order),
+        )
+        // A reorder moves the tab, hiding a section removes it, hiding Episodes drops Your stats too.
+        val reordered = items(MetaScreenSectionKey.DETAILS, MetaScreenSectionKey.CAST, MetaScreenSectionKey.EPISODES, off = setOf(MetaScreenSectionKey.EPISODES))
+        assertEquals(listOf(DetailBoardTab.Details, DetailBoardTab.Cast), detailBoardPreviewTabs(reordered))
+    }
+
+    @Test
     fun aTabNeedsAnEnabledSectionWithContent() {
         val tabs = detailBoardTabs(
             enabledSections = all - MetaScreenSectionKey.TRAILERS,
