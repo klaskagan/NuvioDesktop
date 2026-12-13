@@ -23,6 +23,12 @@ Paths are relative to the repository root:
 - A collection page uses the same dedicated artwork as its Home banner. Resolve
   artwork from the selected collection identity, independently of movie results.
   Do not choose the first movie's backdrop as the collection background.
+- A folder's `seasonalThemeId` only counts in a collection that shows configured artwork
+  (`usesConfiguredArtwork()`, in practice `nuvio-seasonal`). In any other collection (an
+  imported copy, say) the folder is an ordinary one: `FolderDetailRepository` gives it no
+  seasonal grid, so it opens on `HomeFolderPage`. With a seasonal grid but no artwork folder
+  it matched no page in `FolderDetailScreen` and fell through to the old layout, under the
+  merged top bar (NUVIO-BUG-127). `ThemedFolderOutsideSeasonalTest` covers it.
 - Seasonal Home Explore opens the configured season folder. Folder `seasonalThemeId`
   resolves bundled artwork and survives renaming/reordering. Collection sync can
   round-trip a folder without that field. Recover missing themes at the collection

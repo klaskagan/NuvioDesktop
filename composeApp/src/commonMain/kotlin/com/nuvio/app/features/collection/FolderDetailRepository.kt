@@ -240,20 +240,25 @@ object FolderDetailRepository {
             }
         }
 
+        val artworkFolder = collection.artworkFolder(folder.id)
+        // A seasonal theme only counts in a collection that shows configured artwork (Seasonal).
+        // Anywhere else (an imported copy, say) the folder is an ordinary one: with a seasonal grid
+        // but no artwork it matched no folder page and opened on the old layout (NUVIO-BUG-127).
+        val seasonal = folder.seasonalThemeId != null && artworkFolder != null
         _uiState.value = FolderDetailUiState(
             folder = folder,
             collectionTitle = collection.title,
             collectionId = collection.id,
-            artworkFolder = collection.artworkFolder(folder.id),
+            artworkFolder = artworkFolder,
             viewMode = collection.folderViewMode,
             tabs = tabs,
             selectedTabIndex = 0,
             isLoading = true,
             showAllTab = showAll,
-            seasonalGrid = if (folder.seasonalThemeId != null) SeasonalGridState() else null,
+            seasonalGrid = if (seasonal) SeasonalGridState() else null,
         )
 
-        if (folder.seasonalThemeId != null && collection.folderViewMode == FolderViewMode.TABBED_GRID) reloadSeasonalGrid()
+        if (seasonal && collection.folderViewMode == FolderViewMode.TABBED_GRID) reloadSeasonalGrid()
 
         // Load catalog data for each source
         sources.forEachIndexed { sourceIndex, source ->
