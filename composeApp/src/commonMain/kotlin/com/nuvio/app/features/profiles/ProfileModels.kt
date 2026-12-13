@@ -78,6 +78,15 @@ fun parseHexColor(hex: String): Color {
     }.getOrDefault(Color(0xFF1E88E5))
 }
 
+/**
+ * The avatar a new profile starts on: the first one in the catalog that no existing profile uses,
+ * or the first one when all are taken (NUVIO-BUG-78: every new profile used to get the first).
+ */
+fun defaultNewProfileAvatarId(avatars: List<AvatarCatalogItem>, profiles: List<NuvioProfile>): String? {
+    val taken = profiles.mapNotNullTo(HashSet()) { it.avatarId }
+    return (avatars.firstOrNull { it.id !in taken } ?: avatars.firstOrNull())?.id
+}
+
 val PROFILE_COLORS = listOf(
     "#1E88E5", "#E53935", "#43A047", "#FB8C00",
     "#8E24AA", "#00ACC1", "#F4511E", "#3949AB",

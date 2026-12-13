@@ -259,6 +259,8 @@ internal fun DesktopProfilesSettingsPage(
     scrollToTopRequests: Flow<Unit>,
     onProfileSelected: ((NuvioProfile) -> Unit)?,
     onManageProfiles: (() -> Unit)?,
+    /** Opens the add form directly (NUVIO-BUG-78); falls back to the manage picker when not given. */
+    onAddProfile: (() -> Unit)? = onManageProfiles,
 ) {
     val state by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
@@ -298,8 +300,8 @@ internal fun DesktopProfilesSettingsPage(
                                 onClick = { choose(profile) },
                             )
                         }
-                        if (state.profiles.size < MAX_PROFILES && onManageProfiles != null) {
-                            AddProfileButton(sAdd, onManageProfiles)
+                        if (state.profiles.size < MAX_PROFILES && onAddProfile != null) {
+                            AddProfileButton(sAdd, onAddProfile)
                         }
                     }
                     if (onManageProfiles != null) {

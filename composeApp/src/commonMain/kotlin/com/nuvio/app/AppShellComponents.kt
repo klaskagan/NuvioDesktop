@@ -208,6 +208,7 @@ internal data class AppTabActions(
     /** Movies' Up next: the library menu for a film from the Library source's Save list. */
     val onSavedFilmLongPress: ((com.nuvio.app.features.home.components.HomeSavedFilm) -> Unit)? = null,
     val onSwitchProfile: (() -> Unit)? = null,
+    val onAddProfile: (() -> Unit)? = null,
     val onDesktopSettingsPageChange: ((String) -> Unit)? = null,
     val onDesktopSettingsCategoryChange: ((String) -> Unit)? = null,
     val onDesktopSettingsBack: (() -> Unit)? = null,
@@ -381,6 +382,7 @@ internal fun AppTabHost(
                     onDesktopCategoryChange = actions.onDesktopSettingsCategoryChange,
                     onDesktopBack = actions.onDesktopSettingsBack,
                     onSwitchProfile = actions.onSwitchProfile,
+                    onAddProfile = actions.onAddProfile,
                     onHomescreenClick = actions.onHomescreenSettingsClick,
                     onMetaScreenClick = actions.onMetaScreenSettingsClick,
                     onContinueWatchingClick = actions.onContinueWatchingSettingsClick,

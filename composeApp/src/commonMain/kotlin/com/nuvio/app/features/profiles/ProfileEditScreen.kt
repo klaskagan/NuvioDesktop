@@ -100,7 +100,7 @@ fun ProfileEditScreen(
     }
     LaunchedEffect(isNew, avatars, selectedAvatarId, avatarUrl) {
         if (isNew && avatarUrl.isBlank() && selectedAvatarId == null && avatars.isNotEmpty()) {
-            selectedAvatarId = avatars.first().id
+            selectedAvatarId = defaultNewProfileAvatarId(avatars, profileState.profiles)
         }
     }
 
