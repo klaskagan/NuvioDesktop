@@ -78,7 +78,7 @@
     <string name="collections_copy_json">Копировать JSON</string>
     <string name="collections_copy_json_error">Собранные данные слишком велики для буфера обмена на этом устройстве.</string>
     <string name="collections_count_summary">%1$d коллекций, %2$d папок</string>
-    <string name="collections_delete_message">Удалить "%1$s"? Это невозможно отменить.</string>
+    <string name="collections_delete_message">Удалить «%1$s»? Это невозможно отменить.</string>
     <string name="collections_delete_title">Удалить коллекцию</string>
     <string name="collections_editor_add_catalog">Добавить каталог</string>
     <string name="collections_editor_add_folder">Добавить папку</string>
