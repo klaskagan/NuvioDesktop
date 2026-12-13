@@ -1797,14 +1797,17 @@ internal class NativePlayerController(
         if (secondaryHiddenOnHandle != current && qualitySet("secondary-sub-visibility", "no")) {
             secondaryHiddenOnHandle = current
         }
-        val tracks = readQualityTracks(::qualityGet).filter { it.type == "sub" }
+        // mpv's own track list, in the order getSubtitleTracks numbers it. This pass runs twice a
+        // second for as long as the player is open, so it must not go through the bridge's
+        // Objective-C track listing (NUVIO-BUG-124).
+        fun subtitleTracks() = readQualityTracks(::qualityGet).filter { it.type == "sub" }
         val wantedId = when (source) {
             is SecondarySubtitleSource.BuiltIn -> {
                 if (secondaryExternalTrackId >= 0) removeSecondaryExternalTrack()
-                resolveTrackId(source.trackIndex, decodeTracks { NativePlayerBridge.subtitleTracksJson(it) })
+                subtitleTracks().getOrNull(source.trackIndex)?.id
             }
             is SecondarySubtitleSource.External -> {
-                val loaded = tracks.lastOrNull { it.externalUrl == source.url }
+                val loaded = subtitleTracks().lastOrNull { it.externalUrl == source.url }
                 if (loaded == null) {
                     secondaryExternalTrackId = -1
                     // sub-add without "select" leaves the main subtitle alone; the next pass finds it.

@@ -1149,6 +1149,18 @@ pending-source event guards; compile desktop tests and the native bridge, then
 launch MainKt after the final build. `NativePlayerControllerTeardownTest` is the
 lifecycle regression reference.
 
+Every JNI entry point in `macos/player_bridge.mm` starts with `JniAutoreleasePool pool;`. A JVM
+thread never drains an Objective-C autorelease pool, so whatever a bridge call autoreleases on it
+(`NSJSONSerialization`, Foundation collections) stays until the thread ends. The second subtitle's
+half-second pass read the track list through `subtitleTracksJson`, and a player left paused
+overnight reached 13 GB of native heap that no Java heap flag bounds (NUVIO-BUG-124, 13 Dec 2026).
+Two rules: a new entry point gets the pool as its first statement (`PlayerBridgeAutoreleasePoolTest`
+fails without it), and code that polls for as long as the player is open reads mpv through
+`qualityGet` / `readQualityTracks` (plain C strings), not the bridge's Objective-C listings. When a
+Nuvio process is large, `footprint <pid>` tells native malloc from the Java heap and
+`heap <pid> -sortBySize` names the leaked classes. `NativeBridgeAutoreleaseLiveTest`
+(`NUVIO_QUALITY_NATIVE_TEST=1`) counts them in the real bridge.
+
 Native mpv initialization must set `LC_NUMERIC` to `C` immediately before
 `mpv_create`, following the Linux and macOS bridges. A regional numeric locale
 in a Gradle debug run can make creation fail before the stream opens. When
