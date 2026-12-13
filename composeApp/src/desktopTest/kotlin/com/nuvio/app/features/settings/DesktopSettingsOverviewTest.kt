@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.captureToImage
@@ -88,6 +89,9 @@ class DesktopSettingsOverviewTest {
         waitForIdle()
     }
 
+    private fun SkikoComposeUiTest.boardScroll(): Float =
+        onNodeWithTag("settings_overview_grid").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
     @Test fun defaultBoardShowsTheStartingTilesAndCards() = runDesktopComposeUiTest(width = 1360, height = 850) {
         requireIsolatedStorage()
         showSettings()
@@ -169,12 +173,17 @@ class DesktopSettingsOverviewTest {
         assertEquals(before.indexOf(autoplay) + 1, after.indexOf(autoplay))
 
         // The wheel still scrolls the board over a card in Edit (it was swallowed on 29 Nov).
-        val headerTop = onNodeWithTag("settings_overview_add").fetchSemanticsNode().boundsInRoot.top
+        // Read the grid's own scroll position, not the header's top: a wheel notch is 10 dp on
+        // macOS but viewport height^(2/3) px on Linux (Compose's LinuxGnomeConfig), so on Linux
+        // five notches reach the end of the board and the header item scrolls off and is
+        // disposed (NUVIO-BUG-121).
+        val scrolledBefore = boardScroll()
         onNodeWithTag("settings_overview_tile_Tracking").performMouseInput { scroll(5f) }
         settle()
-        assertTrue(onNodeWithTag("settings_overview_add").fetchSemanticsNode().boundsInRoot.top < headerTop)
+        assertTrue(boardScroll() > scrolledBefore)
         onNodeWithTag("settings_overview_tile_Tracking").performMouseInput { scroll(-5f) }
         settle()
+        assertEquals(scrolledBefore, boardScroll())
 
         onNodeWithTag("${frame}_remove").performClick()
         settle()
