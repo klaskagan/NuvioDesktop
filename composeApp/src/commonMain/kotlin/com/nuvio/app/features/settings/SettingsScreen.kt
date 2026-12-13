@@ -261,6 +261,7 @@ fun SettingsScreen(
     onDesktopBack: (() -> Unit)? = null,
     showInternalHeader: Boolean = true,
     onSwitchProfile: (() -> Unit)? = null,
+    onAddProfile: (() -> Unit)? = null,
     onHomescreenClick: () -> Unit = {},
     onMetaScreenClick: () -> Unit = {},
     onContinueWatchingClick: () -> Unit = {},
@@ -536,6 +537,7 @@ fun SettingsScreen(
                         continueWatchingPreferencesUiState = continueWatchingPreferencesUiState,
                         posterCardStyleUiState = posterCardStyleUiState,
                         onSwitchProfile = onSwitchProfile,
+                        onAddProfile = onAddProfile,
                         onSupportersContributorsClick = openSupportersContributors,
                         onLicensesAttributionsClick = openLicensesAttributions,
                         onCheckForUpdatesClick = onCheckForUpdatesClick,
@@ -1016,6 +1018,7 @@ private fun TabletSettingsScreen(
     continueWatchingPreferencesUiState: ContinueWatchingPreferencesUiState,
     posterCardStyleUiState: PosterCardStyleUiState,
     onSwitchProfile: (() -> Unit)? = null,
+    onAddProfile: (() -> Unit)? = null,
     onSupportersContributorsClick: () -> Unit = {},
     onLicensesAttributionsClick: () -> Unit = {},
     onCheckForUpdatesClick: (() -> Unit)? = null,
@@ -1318,6 +1321,7 @@ private fun TabletSettingsScreen(
                     scrollToTopRequests = scrollToTopRequests,
                     onProfileSelected = onProfileSelected,
                     onManageProfiles = onSwitchProfile,
+                    onAddProfile = onAddProfile ?: onSwitchProfile,
                 )
                 shown == SettingsPage.WatchParty && shown.usesDesktopRedesignLayout() -> DesktopWatchPartySettingsPage(
                     eyebrow = stringResource(Res.string.settings_rail_group_you),

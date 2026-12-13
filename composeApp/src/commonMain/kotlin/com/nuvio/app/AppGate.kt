@@ -149,6 +149,9 @@ internal fun AppGate(
             onSwitchProfile = appGateController?.let { controller ->
                 controller::requestProfileSelection
             } ?: {},
+            onAddProfile = appGateController?.let { controller ->
+                controller::requestAddProfile
+            } ?: {},
         )
         return
     }
@@ -200,6 +203,8 @@ internal fun AppGate(
 
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
+    // The add form was opened from the app (Settings, sidebar) rather than from the picker: Back returns there.
+    var addProfileOpenedFromMain by rememberSaveable { mutableStateOf(false) }
     var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
     var profileSelectionLoading by rememberSaveable { mutableStateOf(false) }
     var profileSelectionTransitionActive by rememberSaveable { mutableStateOf(false) }
@@ -271,6 +276,21 @@ internal fun AppGate(
             skipProfileSelectionEnterAnimation = true
             gateScreen = AppGateScreen.ProfileSelection.name
         }
+    }
+
+    fun openAddProfileForm() {
+        editingProfile = null
+        addProfileOpenedFromMain = true
+        autoSkipProfileSelection = false
+        profileSelectionLoading = false
+        profileSelectionTransitionActive = false
+        skipProfileSelectionEnterAnimation = false
+        gateScreen = AppGateScreen.ProfileEdit.name
+    }
+
+    LaunchedEffect(appGateController, renderMainContent) {
+        if (renderMainContent) return@LaunchedEffect
+        appGateController?.addProfileRequests?.collect { openAddProfileForm() }
     }
 
     LaunchedEffect(nativeProfileSwitcherController, appGateController, renderMainContent) {
@@ -515,13 +535,21 @@ internal fun AppGate(
                     )
                 }
                 AppGateScreen.ProfileEdit.name -> {
+                    val leaveEditBack = {
+                        val backToMain = addProfileOpenedFromMain
+                        addProfileOpenedFromMain = false
+                        gateScreen = if (backToMain) AppGateScreen.Main.name else AppGateScreen.ProfileSelection.name
+                    }
                     PlatformBackHandler(enabled = gateScreen == AppGateScreen.ProfileEdit.name) {
-                        gateScreen = AppGateScreen.ProfileSelection.name
+                        leaveEditBack()
                     }
                     ProfileEditScreen(
                         profile = editingProfile,
-                        onBack = { gateScreen = AppGateScreen.ProfileSelection.name },
-                        onSaved = { gateScreen = AppGateScreen.ProfileSelection.name },
+                        onBack = leaveEditBack,
+                        onSaved = {
+                            addProfileOpenedFromMain = false
+                            gateScreen = AppGateScreen.ProfileSelection.name
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -556,6 +584,7 @@ internal fun AppGate(
                                 skipProfileSelectionEnterAnimation = false
                                 gateScreen = AppGateScreen.ProfileSelection.name
                             },
+                            onAddProfile = ::openAddProfileForm,
                         )
                     }
                 }
@@ -650,6 +679,7 @@ internal fun AppGate(
                     },
                     onAddProfile = {
                         editingProfile = null
+                        addProfileOpenedFromMain = false
                         skipProfileSelectionEnterAnimation = false
                         gateScreen = AppGateScreen.ProfileEdit.name
                     },

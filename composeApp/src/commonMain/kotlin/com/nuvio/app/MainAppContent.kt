@@ -264,6 +264,7 @@ internal fun MainAppContent(
     appGateController: AppGateController? = null,
     onRootContentReady: ((Boolean) -> Unit)? = null,
     onSwitchProfile: () -> Unit = {},
+    onAddProfile: () -> Unit = onSwitchProfile,
 ) {
         val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
         val profileId = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
@@ -1603,7 +1604,7 @@ internal fun MainAppContent(
                 selectedTab = selectedTab,
                 onTabSelected = ::selectDetailNavigationTab,
                 onProfileSelected = selectNavigationProfile,
-                onAddProfileRequested = onSwitchProfile,
+                onAddProfileRequested = onAddProfile,
                 content = content,
             )
         }
@@ -1753,7 +1754,7 @@ internal fun MainAppContent(
                             selectedTab = selectedTab,
                             onTabSelected = ::selectDetailNavigationTab,
                             onProfileSelected = selectNavigationProfile,
-                            onAddProfileRequested = onSwitchProfile,
+                            onAddProfileRequested = onAddProfile,
                             frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
                             sidebarHandedOff = currentRoute is TabsRoute && selectedTab in com.nuvio.app.core.ui.ShellBackdropTabs,
                             content = content,
@@ -1943,6 +1944,7 @@ internal fun MainAppContent(
                                 onContinueWatchingDetails = onContinueWatchingDetails,
                                 onSavedFilmLongPress = onSavedFilmLongPress,
                                 onSwitchProfile = onSwitchProfile,
+                                onAddProfile = onAddProfile,
                                 onDesktopSettingsPageChange = if (desktopHistory != null) {
                                     { page -> navController.openDesktopSettings(page) }
                                 } else null,
@@ -2040,7 +2042,7 @@ internal fun MainAppContent(
                         },
                         onTabSelected = ::handleRootTabClick,
                         onProfileSelected = selectNavigationProfile,
-                        onAddProfileRequested = onSwitchProfile,
+                        onAddProfileRequested = onAddProfile,
                     )
                     }
                 }
@@ -2055,7 +2057,7 @@ internal fun MainAppContent(
                         selectedTab = selectedTab,
                         onTabSelected = ::selectDetailNavigationTab,
                         onProfileSelected = selectNavigationProfile,
-                        onAddProfileRequested = onSwitchProfile,
+                        onAddProfileRequested = onAddProfile,
                         frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
                         sidebarHandedOff = currentRoute is TabsRoute && selectedTab in com.nuvio.app.core.ui.ShellBackdropTabs,
                     ) {
@@ -2092,7 +2094,7 @@ internal fun MainAppContent(
                         selectedTab = selectedTab,
                         onTabSelected = ::selectDetailNavigationTab,
                         onProfileSelected = selectNavigationProfile,
-                        onAddProfileRequested = onSwitchProfile,
+                        onAddProfileRequested = onAddProfile,
                         frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
                         sidebarHandedOff = currentRoute is TabsRoute && selectedTab in com.nuvio.app.core.ui.ShellBackdropTabs,
                     ) {
@@ -2125,7 +2127,7 @@ internal fun MainAppContent(
                             selectedTab = selectedTab,
                             onTabSelected = ::selectDetailNavigationTab,
                             onProfileSelected = selectNavigationProfile,
-                            onAddProfileRequested = onSwitchProfile,
+                            onAddProfileRequested = onAddProfile,
                             frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
                             highlightHomeTab = false,
                         ) {
@@ -2177,7 +2179,7 @@ internal fun MainAppContent(
                         selectedTab = selectedTab,
                         onTabSelected = ::selectDetailNavigationTab,
                         onProfileSelected = selectNavigationProfile,
-                        onAddProfileRequested = onSwitchProfile,
+                        onAddProfileRequested = onAddProfile,
                         frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
                         topBarHidden = streamOpeningShown,
                     ) {
@@ -2389,7 +2391,7 @@ internal fun MainAppContent(
                             selectedTab = selectedTab,
                             onTabSelected = ::selectDetailNavigationTab,
                             onProfileSelected = selectNavigationProfile,
-                            onAddProfileRequested = onSwitchProfile,
+                            onAddProfileRequested = onAddProfile,
                             frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
                             sidebarHandedOff = currentRoute is TabsRoute && selectedTab in com.nuvio.app.core.ui.ShellBackdropTabs,
                             highlightHomeTab = false,

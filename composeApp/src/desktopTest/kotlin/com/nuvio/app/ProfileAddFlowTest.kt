@@ -1,0 +1,165 @@
+package com.nuvio.app
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.profiles.AvatarCatalogItem
+import com.nuvio.app.features.profiles.AvatarRepository
+import com.nuvio.app.features.profiles.NuvioProfile
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.ProfileState
+import com.nuvio.app.features.settings.DesktopNavigationLayout
+import com.nuvio.app.features.settings.ThemeSettingsRepository
+import kotlin.test.assertEquals
+import kotlin.time.TimeSource
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+/**
+ * NUVIO-BUG-78: the real app gate with isolated profile storage.
+ *
+ * - Settings -> Profiles -> Add Profile opens the add form, not the Who's watching picker.
+ * - A new profile starts on an avatar the existing profiles do not use.
+ * - With an empty profile folder the picker offers Add Profile at once and opens the same form.
+ *
+ * Run with -I scripts/desktop-ui-tests.init.gradle.
+ */
+@OptIn(ExperimentalTestApi::class)
+class ProfileAddFlowTest {
+    private val avatars = listOf(
+        AvatarCatalogItem(id = "bram", displayName = "Bram", category = "character", sortOrder = 1),
+        AvatarCatalogItem(id = "mila", displayName = "Mila", category = "character", sortOrder = 2),
+        AvatarCatalogItem(id = "otto", displayName = "Otto", category = "character", sortOrder = 3),
+    )
+    private val first = NuvioProfile(profileIndex = 1, name = "Viktoras", avatarColorHex = "#A95B6A", avatarId = "bram")
+    private val second = NuvioProfile(profileIndex = 2, name = "Kids", avatarColorHex = "#2F7D64", avatarId = "mila")
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> field(owner: Any, name: String): java.lang.reflect.Field =
+        owner.javaClass.getDeclaredField(name).apply { isAccessible = true }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> stateOf(owner: Any): MutableStateFlow<T> = field<T>(owner, "_state").get(owner) as MutableStateFlow<T>
+
+    /** An anonymous account (Continue without account) with the given local profiles and avatar catalog. */
+    private fun seed(profiles: List<NuvioProfile>) {
+        stateOf<AuthState>(AuthRepository).value = AuthState.Authenticated("bug78-user", null, isAnonymous = true)
+        if (profiles.isNotEmpty()) {
+            field<Any>(ProfileRepository, "loadedCacheForUserId").set(ProfileRepository, "bug78-user")
+            stateOf<ProfileState>(ProfileRepository).value = ProfileState(
+                profiles = profiles,
+                activeProfile = profiles.first(),
+                isLoaded = true,
+                hasEverSelectedProfile = true,
+                rememberLastProfileEnabled = true,
+            )
+        }
+        // A catalog the test owns: marked as cached and freshly refreshed so no fetch replaces it.
+        field<Any>(AvatarRepository, "standardCatalog").set(AvatarRepository, avatars)
+        field<Any>(AvatarRepository, "standardLoaded").set(AvatarRepository, true)
+        field<Any>(AvatarRepository, "cacheHydrated").set(AvatarRepository, true)
+        field<Any>(AvatarRepository, "lastStandardRefresh").set(AvatarRepository, TimeSource.Monotonic.markNow())
+        field<Any>(AvatarRepository, "_avatars").let {
+            @Suppress("UNCHECKED_CAST")
+            (it.get(AvatarRepository) as MutableStateFlow<List<AvatarCatalogItem>>).value = avatars
+        }
+    }
+
+    private fun SkikoComposeUiTest.showApp(initialTab: AppScreenTab) {
+        ThemeSettingsRepository.ensureLoaded()
+        ThemeSettingsRepository.setDesktopNavigationLayout(DesktopNavigationLayout.Sidebar)
+        HomeCatalogSettingsRepository.setSeasonalCollectionsEnabled(false)
+        setContent {
+            AppEnvironment {
+                AppGate(
+                    initialTab = initialTab,
+                    initialRoute = com.nuvio.app.navigation.TabsRoute,
+                    useNativeNavigation = false,
+                    useNativeTabBar = false,
+                    useTabletFloatingTabBar = false,
+                    ownsAppRuntime = false,
+                    bypassAppGate = false,
+                    renderMainContent = true,
+                    onNavigate = null,
+                    onGoBack = null,
+                    onReplace = null,
+                    onActivate = null,
+                    onAppReady = null,
+                    onMainContentMountChanged = null,
+                    onMainContentVisibleChanged = null,
+                    onTabTitles = null,
+                    nativeProfileSwitcherController = null,
+                    appGateController = null,
+                )
+            }
+        }
+    }
+
+    private fun SkikoComposeUiTest.waitForTag(tag: String) =
+        waitUntil(timeoutMillis = 180_000) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun SkikoComposeUiTest.waitForText(text: String) =
+        waitUntil(timeoutMillis = 180_000) { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun SkikoComposeUiTest.count(text: String) = onAllNodes(hasText(text)).fetchSemanticsNodes().size
+
+    private fun SkikoComposeUiTest.openSettingsAddProfile() {
+        waitForTag("settings_rail_Profiles")
+        onNodeWithTag("settings_rail_Profiles").performClick()
+        waitForTag("profiles_add")
+        onNodeWithTag("profiles_add").performClick()
+    }
+
+    private fun requireIsolatedStorage() = assumeTrue(
+        "Full app tests require isolated profile storage; use scripts/desktop-ui-tests.init.gradle",
+        System.getProperty("nuvio.test.isolatedHome") == "true",
+    )
+
+    @Test fun settingsAddProfileOpensTheAddFormNotThePicker() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        seed(listOf(first, second))
+        showApp(AppScreenTab.Settings)
+        openSettingsAddProfile()
+        // The add form shows its Create Profile button; the picker would show "Who's watching?".
+        waitUntil(timeoutMillis = 180_000) {
+            count("Create Profile") > 0 || count("Who's watching?") > 0
+        }
+        assertEquals(0, count("Who's watching?"), "Add Profile must not open the Who's watching picker")
+        assertEquals(1, count("Create Profile"))
+    }
+
+    @Test fun newProfileStartsOnAnAvatarTheExistingProfilesDoNotUse() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        seed(listOf(first, second))
+        showApp(AppScreenTab.Settings)
+        openSettingsAddProfile()
+        waitUntil(timeoutMillis = 180_000) {
+            count("Create Profile") > 0 || count("Who's watching?") > 0
+        }
+        assertEquals(1, count("Create Profile"), "The add form must be open")
+        // Bram and Mila are taken: the form starts on the next one.
+        waitForText("Avatar: Otto")
+    }
+
+    @Test fun emptyProfileFolderPickerOffersAddAndOpensTheForm() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        seed(emptyList())
+        showApp(AppScreenTab.Home)
+        waitForText("Who's watching?")
+        waitForText("Add Profile")
+        onNodeWithText("Add Profile").performClick()
+        waitForText("Create Profile")
+        assertEquals(0, count("Who's watching?"))
+        // Nothing is taken yet: the first avatar of the catalog.
+        waitForText("Avatar: Bram")
+    }
+}
