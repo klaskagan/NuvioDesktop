@@ -14,6 +14,8 @@
 #include <jni.h>
 #include <mpv/client.h>
 
+#include "../shared/player_registry.h"
+
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
 #include <webkit2/webkit2.h>
@@ -55,6 +57,7 @@ constexpr int kDirtyReportedSnapSkipTicks = 90;
 
 struct Player {
     mpv_handle *mpv = nullptr;
+    mpv_handle *qualityHandle() const { return mpv; }
     std::thread eventThread;
     std::atomic<bool> running{false};
     std::atomic<bool> ended{false};
@@ -354,7 +357,15 @@ std::string joinHeaderFields(const std::vector<std::string> &headers) {
     return joined;
 }
 
-Player *asPlayer(jlong handle) { return reinterpret_cast<Player *>(handle); }
+// ---- Player handles ------------------------------------------------------
+// A JNI player handle is an id in the shared live-player registry, never the Player's address:
+// see shared/player_registry.h (NUVIO-BUG-128). gLivePlayers above stays: it guards the GTK
+// thread's own callbacks, which hold a Player* and are not JNI calls. No entry point waits for the
+// GTK thread synchronously, so dispose's wait for calls in flight always ends.
+using PlayerRegistry = NuvioPlayerRegistry<Player *>;
+using PlayerCall = PlayerRegistry::Call;
+jlong registerPlayer(Player *player) { return PlayerRegistry::add(player); }
+Player *unregisterPlayer(jlong handle) { return PlayerRegistry::remove(handle); }
 
 // ---- WebKitGTK controls overlay -----------------------------------------
 // The controls are the SAME shared HTML page macOS/Windows use. JS talks to
@@ -1917,11 +1928,12 @@ JNIEXPORT jlong JNICALL NP(create)(
         g_main_context_invoke(nullptr, createWebviewOnGtk, setup);
     }
 
-    return reinterpret_cast<jlong>(player);
+    return registerPlayer(player);
 }
 
 JNIEXPORT void JNICALL NP(dispose)(JNIEnv *env, jobject, jlong handle) {
-    Player *player = asPlayer(handle);
+    // No new bridge call can reach the player after this, and the ones in it have returned.
+    Player *player = unregisterPlayer(handle);
     if (!player) return;
     // Mark not-live first so any in-flight GTK timer bails before we free it.
     // The erase doubles as an idempotency gate: a second dispose of the same
@@ -1946,12 +1958,14 @@ JNIEXPORT void JNICALL NP(dispose)(JNIEnv *env, jobject, jlong handle) {
 }
 
 JNIEXPORT void JNICALL NP(setPaused)(JNIEnv *, jobject, jlong handle, jboolean paused) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (p) mpvSetFlag(p->mpv, "pause", paused == JNI_TRUE);
 }
 
 JNIEXPORT void JNICALL NP(seekTo)(JNIEnv *, jobject, jlong handle, jlong positionMs) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     std::string target = std::to_string(positionMs / 1000.0);
     const char *cmd[] = {"seek", target.c_str(), "absolute", nullptr};
@@ -1962,7 +1976,8 @@ JNIEXPORT void JNICALL NP(seekTo)(JNIEnv *, jobject, jlong handle, jlong positio
 // Exact: mpv keeps relative seeks on keyframes by default, which can overshoot by
 // up to one GOP (often ~10 s).
 JNIEXPORT void JNICALL NP(seekBy)(JNIEnv *, jobject, jlong handle, jlong offsetMs) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     std::string delta = std::to_string(offsetMs / 1000.0);
     const char *cmd[] = {"seek", delta.c_str(), "relative+exact", nullptr};
@@ -1971,12 +1986,14 @@ JNIEXPORT void JNICALL NP(seekBy)(JNIEnv *, jobject, jlong handle, jlong offsetM
 }
 
 JNIEXPORT void JNICALL NP(setSpeed)(JNIEnv *, jobject, jlong handle, jfloat speed) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (p) mpvSetDouble(p->mpv, "speed", speed);
 }
 
 JNIEXPORT void JNICALL NP(setVolume)(JNIEnv *, jobject, jlong handle, jfloat level) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     double next = level * 100.0;
     if (next < 0) next = 0;
@@ -1985,7 +2002,8 @@ JNIEXPORT void JNICALL NP(setVolume)(JNIEnv *, jobject, jlong handle, jfloat lev
 }
 
 JNIEXPORT void JNICALL NP(adjustVolume)(JNIEnv *, jobject, jlong handle, jfloat delta) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     double current = mpvGetDouble(p->mpv, "volume");
     double next = current + delta * 100.0;
@@ -1995,25 +2013,29 @@ JNIEXPORT void JNICALL NP(adjustVolume)(JNIEnv *, jobject, jlong handle, jfloat 
 }
 
 JNIEXPORT jfloat JNICALL NP(volume)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return 0.0f;
     return static_cast<jfloat>(mpvGetDouble(p->mpv, "volume") / 100.0);
 }
 
 JNIEXPORT jlong JNICALL NP(durationMs)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return 0;
     return static_cast<jlong>(mpvGetDouble(p->mpv, "duration") * 1000.0);
 }
 
 JNIEXPORT jlong JNICALL NP(positionMs)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return 0;
     return static_cast<jlong>(mpvGetDouble(p->mpv, "time-pos") * 1000.0);
 }
 
 JNIEXPORT jlong JNICALL NP(bufferedPositionMs)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return 0;
     double pos = mpvGetDouble(p->mpv, "time-pos");
     double cache = mpvGetDouble(p->mpv, "demuxer-cache-time");
@@ -2022,13 +2044,15 @@ JNIEXPORT jlong JNICALL NP(bufferedPositionMs)(JNIEnv *, jobject, jlong handle) 
 }
 
 JNIEXPORT jboolean JNICALL NP(isLoading)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return JNI_TRUE;
     return playerLoading(p) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL NP(isEnded)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return JNI_FALSE;
     // keep-open=yes makes mpv PAUSE at EOF instead of unloading, so
     // MPV_EVENT_END_FILE never fires — the `eof-reached` property is what flips.
@@ -2038,19 +2062,22 @@ JNIEXPORT jboolean JNICALL NP(isEnded)(JNIEnv *, jobject, jlong handle) {
 }
 
 JNIEXPORT jboolean JNICALL NP(isPaused)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return JNI_FALSE;
     return mpvGetFlag(p->mpv, "pause") ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jfloat JNICALL NP(speed)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return 1.0f;
     return static_cast<jfloat>(mpvGetDouble(p->mpv, "speed"));
 }
 
 JNIEXPORT void JNICALL NP(setResizeMode)(JNIEnv *, jobject, jlong handle, jint mode) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     // 0 fit, 1 fill, 2 zoom, 3 stretch
     switch (mode) {
@@ -2070,25 +2097,29 @@ JNIEXPORT void JNICALL NP(setResizeMode)(JNIEnv *, jobject, jlong handle, jint m
 // ---- tracks & subtitles (mpv properties) --------------------------------
 
 JNIEXPORT jstring JNICALL NP(audioTracksJson)(JNIEnv *env, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return utf8ToJstring(env, "[]");
     return utf8ToJstring(env, buildTracksJson(p->mpv, "audio"));
 }
 
 JNIEXPORT jstring JNICALL NP(stringProperty)(JNIEnv *env, jobject, jlong handle, jstring name) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return utf8ToJstring(env, "");
     return utf8ToJstring(env, mpvGetStr(p->mpv, jstringToUtf8(env, name)));
 }
 
 JNIEXPORT jstring JNICALL NP(subtitleTracksJson)(JNIEnv *env, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return utf8ToJstring(env, "[]");
     return utf8ToJstring(env, buildTracksJson(p->mpv, "sub"));
 }
 
 JNIEXPORT void JNICALL NP(selectAudioTrack)(JNIEnv *, jobject, jlong handle, jint trackId) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     int64_t id = trackId;
     if (trackId < 0) mpv_set_property_string(p->mpv, "aid", "no");
@@ -2096,7 +2127,8 @@ JNIEXPORT void JNICALL NP(selectAudioTrack)(JNIEnv *, jobject, jlong handle, jin
 }
 
 JNIEXPORT void JNICALL NP(setAudioLanguages)(JNIEnv *env, jobject, jlong handle, jstring languages) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     std::string value = jstringToUtf8(env, languages);
     mpv_set_property_string(p->mpv, "alang", value.c_str());
@@ -2104,7 +2136,8 @@ JNIEXPORT void JNICALL NP(setAudioLanguages)(JNIEnv *env, jobject, jlong handle,
 }
 
 JNIEXPORT void JNICALL NP(selectSubtitleTrack)(JNIEnv *, jobject, jlong handle, jint trackId) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     int64_t id = trackId;
     if (trackId < 0) mpv_set_property_string(p->mpv, "sid", "no");
@@ -2112,7 +2145,8 @@ JNIEXPORT void JNICALL NP(selectSubtitleTrack)(JNIEnv *, jobject, jlong handle, 
 }
 
 JNIEXPORT void JNICALL NP(addSubtitleUrl)(JNIEnv *env, jobject, jlong handle, jstring url) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     std::string sub = jstringToUtf8(env, url);
     const char *cmd[] = {"sub-add", sub.c_str(), "select", nullptr};
@@ -2120,14 +2154,16 @@ JNIEXPORT void JNICALL NP(addSubtitleUrl)(JNIEnv *env, jobject, jlong handle, js
 }
 
 JNIEXPORT void JNICALL NP(clearExternalSubtitles)(JNIEnv *, jobject, jlong handle) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     const char *cmd[] = {"sub-remove", nullptr};
     mpv_command(p->mpv, cmd);
 }
 
 JNIEXPORT void JNICALL NP(clearExternalSubtitlesAndSelect)(JNIEnv *, jobject, jlong handle, jint trackId) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     const char *cmd[] = {"sub-remove", nullptr};
     mpv_command(p->mpv, cmd);
@@ -2137,12 +2173,14 @@ JNIEXPORT void JNICALL NP(clearExternalSubtitlesAndSelect)(JNIEnv *, jobject, jl
 }
 
 JNIEXPORT void JNICALL NP(setSubtitleVisible)(JNIEnv *, jobject, jlong handle, jboolean visible) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (p) mpv_set_property_string(p->mpv, "sub-visibility", visible ? "yes" : "no");
 }
 
 JNIEXPORT void JNICALL NP(setSubtitleDelayMs)(JNIEnv *, jobject, jlong handle, jint delayMs) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (p) mpvSetDouble(p->mpv, "sub-delay", delayMs / 1000.0);
 }
 
@@ -2150,7 +2188,8 @@ JNIEXPORT void JNICALL NP(applySubtitleStyle)(
     JNIEnv *env, jobject, jlong handle, jstring textColor, jstring backgroundColor,
     jstring outlineColor, jfloat outlineSize, jboolean bold, jfloat fontSize, jint subPos,
     jboolean useLibass, jboolean stripSdh) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     mpv_set_property_string(p->mpv, "sub-ass-override", "no");
     mpv_set_property_string(p->mpv, "sub-color", jstringToUtf8(env, textColor).c_str());
@@ -2175,7 +2214,8 @@ JNIEXPORT void JNICALL NP(applySubtitleStyle)(
 JNIEXPORT void JNICALL NP(setSubtitleAppearance)(
     JNIEnv *env, jobject, jlong handle, jstring font, jstring fontsDir, jstring shadowColor,
     jfloat shadowOffset, jfloat shadowBlur) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
     std::string dir = jstringToUtf8(env, fontsDir);
     if (!dir.empty()) mpv_set_property_string(p->mpv, "sub-fonts-dir", dir.c_str());
@@ -2190,7 +2230,8 @@ JNIEXPORT void JNICALL NP(setSubtitleAppearance)(
 // ---- Phase 2 stubs: webview controls / window chrome / focus ------------
 
 JNIEXPORT void JNICALL NP(updateControls)(JNIEnv *env, jobject, jlong handle, jstring controlsJson) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     // No webview check: the webview is created asynchronously after create()
     // returns, and the first (often only) payload with the loading-screen
     // metadata arrives in exactly that window. Buffer it; the flush delivers it
@@ -2206,9 +2247,10 @@ struct ControlsScript {
     std::string script;
 };
 JNIEXPORT void JNICALL NP(evaluateControlsScript)(JNIEnv *env, jobject, jlong handle, jstring script) {
-    Player *p = asPlayer(handle);
+    PlayerCall call(handle);
+    Player *p = call.player;
     if (!p) return;
-    auto *call = new ControlsScript{p, jstringToUtf8(env, script)};
+    auto *pending = new ControlsScript{p, jstringToUtf8(env, script)};
     g_main_context_invoke(nullptr,
                           +[](gpointer data) -> gboolean {
                               auto *c = static_cast<ControlsScript *>(data);
@@ -2216,13 +2258,14 @@ JNIEXPORT void JNICALL NP(evaluateControlsScript)(JNIEnv *env, jobject, jlong ha
                               delete c;
                               return G_SOURCE_REMOVE;
                           },
-                          call);
+                          pending);
 }
 // Re-grant the overlay X input focus (initial grab happens at webview
 // creation; Kotlin calls this on fullscreen changes and window refocus).
 // focusOverlay ignores it unless X focus is already inside Nuvio.
 JNIEXPORT void JNICALL NP(requestFocus)(JNIEnv *, jobject, jlong handle) {
-    auto *player = reinterpret_cast<Player *>(handle);
+    PlayerCall call(handle);
+    Player *player = call.player;
     if (!player) return;
     g_main_context_invoke(nullptr,
                           +[](gpointer data) -> gboolean {
@@ -2291,7 +2334,12 @@ JNIEXPORT void JNICALL NP(reparentSurfaceNative)(JNIEnv *, jobject, jlong, jlong
 #undef NP
 } // extern "C"
 
-static mpv_handle *qualityActiveMpv(jlong handle) { auto p = asPlayer(handle); return p ? p->mpv : nullptr; }
+// Keeps the player's call in flight while quality_bridge.h uses its mpv handle (NUVIO-BUG-128).
+using QualityMpv = PlayerRegistry::QualityMpv<mpv_handle>;
+
+static QualityMpv qualityActiveMpv(jlong handle) {
+    return QualityMpv(handle);
+}
 #define Q_CREATE mpv_create
 #define Q_OPTION mpv_set_option_string
 #define Q_INITIALIZE mpv_initialize
