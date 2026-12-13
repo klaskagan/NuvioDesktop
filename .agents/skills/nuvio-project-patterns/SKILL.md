@@ -477,9 +477,18 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   gaps, 20/15 sp line heights, 44 dp buttons at 32/28 dp) so the handoff is invisible; change both
   together. It renders at `LocalNuvioPlatformDensity` (the page ignores the app's desktop UI and
   font scale; with them the logo and text shrank at the handoff). The update banner stays (hiding
-  it re-laid out Home). The Compose opening is laid out up over it (`LocalAppBannerHeightPx`), but
-  `DesktopHistoryNavigationHost`'s `clipToBounds()` still clips it, so the banner shows until the
-  page covers it (open, see known bugs). The logo fill only moves forward
+  it re-laid out Home). The Compose opening is laid out up over it (`LocalAppBannerHeightPx`) and
+  asks `DesktopHistoryNavigationHost` for top overflow through `AllowDesktopHistoryTopOverflow`
+  (NUVIO-BUG-23: the host's clip cut it off and the banner's Release notes stayed clickable).
+  A clipped container that holds an opening (the player root) uses
+  `clipToBoundsAllowingOpeningOverflow()`, not `clipToBounds()`: every start pops the stream
+  screen, so the player's own opening is what covers the window until the native page paints.
+  Ordinary pages keep their clipping, overlapping openings keep coverage until the last one leaves,
+  and the opening's background tap detector blocks covered updater actions while its own Back and
+  Fullscreen keep their gestures. Keep the first-frame pixel, pointer and restoration checks in
+  `OpeningBannerCoverageTest` (real updater + `NavDisplay`, opts in with `nuvio.test.updaterBanner`
+  because UI tests turn the updater off), see `docs/opening-banner-coverage.md`. A review launch
+  shows the banner with `-Pnuvio.desktop.versionName=0.0.1`. The logo fill only moves forward
   across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
   rest with P2P progress or mpv's buffer percent; full once mpv is ready.
 - **The two openings must load the same logo file** (NUVIO-BUG-51, 5 Dec 2026). The Compose opening

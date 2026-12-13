@@ -20,17 +20,21 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.isDesktop
@@ -41,6 +45,40 @@ internal class HistoryGestureBlockers {
 }
 
 private val LocalHistoryGestureBlockers = staticCompositionLocalOf<HistoryGestureBlockers?> { null }
+
+private class HistoryTopOverflow {
+    val owners = mutableStateMapOf<Any, Int>()
+    val pixels: Int get() = owners.values.maxOrNull() ?: 0
+}
+
+private val LocalHistoryTopOverflow = staticCompositionLocalOf<HistoryTopOverflow?> { null }
+
+/** Full-window openings extend above the page over the updater without moving its layout. */
+@Composable
+internal fun AllowDesktopHistoryTopOverflow(pixels: Int) {
+    val viewport = LocalHistoryTopOverflow.current ?: return
+    val owner = remember { Any() }
+    DisposableEffect(viewport, owner, pixels) {
+        viewport.owners[owner] = pixels.coerceAtLeast(0)
+        onDispose { viewport.owners.remove(owner) }
+    }
+}
+
+/**
+ * `clipToBounds()`, except that while an opening asks for top overflow the area above is drawn
+ * too (sides and bottom stay clipped for drawing). Hit testing is unclipped meanwhile, so only
+ * the opaque opening, which sits on top, can be reached up there (NUVIO-BUG-23).
+ */
+private fun Modifier.clipToBoundsExceptTopOverflow(overflow: HistoryTopOverflow): Modifier =
+    graphicsLayer { clip = overflow.pixels == 0 }
+        .drawWithContent { clipRect(top = -overflow.pixels.toFloat()) { this@drawWithContent.drawContent() } }
+
+/** For a clipped container inside the history host that holds an opening (the player root). */
+@Composable
+internal fun Modifier.clipToBoundsAllowingOpeningOverflow(): Modifier {
+    val overflow = LocalHistoryTopOverflow.current ?: return clipToBounds()
+    return clipToBoundsExceptTopOverflow(overflow)
+}
 
 /** A modal owns input until dismissal, and cancels any gesture already in progress. */
 @Composable
@@ -70,12 +108,15 @@ internal fun DesktopHistoryNavigationHost(
     }
     val exclusions = remember { HistoryGestureExclusions() }
     val blockers = remember { HistoryGestureBlockers() }
+    val topOverflow = remember { HistoryTopOverflow() }
     val inputEnabled = enabled && blockers.count == 0 && LocalWindowInfo.current.isWindowFocused
     var preview by remember { mutableStateOf<HistorySwipePreview?>(null) }
     var lastPreview by remember { mutableStateOf(HistorySwipePreview(HistorySwipe.Back, 0f)) }
     val availableBack = canGoBack
     val availableForward = canGoForward
-    Box(Modifier.fillMaxSize().clipToBounds().desktopHistoryGestures(
+    Box(Modifier.fillMaxSize()
+        .clipToBoundsExceptTopOverflow(topOverflow)
+        .desktopHistoryGestures(
         enabled = inputEnabled,
         gestureResetKey = gestureResetKey to blockers.generation,
         exclusions = exclusions,
@@ -86,7 +127,11 @@ internal fun DesktopHistoryNavigationHost(
             if (it != null) lastPreview = it
         },
     )) {
-        CompositionLocalProvider(LocalHistoryGestureExclusions provides exclusions, LocalHistoryGestureBlockers provides blockers) { content() }
+        CompositionLocalProvider(
+            LocalHistoryGestureExclusions provides exclusions,
+            LocalHistoryGestureBlockers provides blockers,
+            LocalHistoryTopOverflow provides topOverflow,
+        ) { content() }
         val direction = preview?.direction ?: lastPreview.direction
         val back = direction == HistorySwipe.Back
         val available = if (back) canGoBack else canGoForward

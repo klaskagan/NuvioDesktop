@@ -394,7 +394,6 @@ private fun UnknownSourcesDialog(
     }
 }
 
-/** Screens that cover the whole window (playback and its opening) hide the update banner. */
 /**
  * Height of the update banner above the page, in pixels (0 when hidden). Full-window screens (the
  * desktop playback opening) extend up over it, so they cover the same area as the native player
