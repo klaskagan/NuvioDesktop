@@ -1,12 +1,28 @@
 name: Desktop checks
 
-# Builds the desktop app and runs its tests on every push to the working
-# branches, so a broken build or test shows up before a release is cut.
-# Two parallel jobs: the unit tests, and the full-app UI tests (real Compose
-# windows, which the macOS runner's logged-in session can open, no Xvfb needed).
+# Builds the desktop app and runs its tests, so a broken build or test shows up
+# before a release is cut. Two parallel jobs: the unit tests, and the full-app
+# UI tests (real Compose windows, which the macOS runner's logged-in session can
+# open, no Xvfb needed).
+# The unit job runs on every push and pull request to the working branches.
+# The UI job runs only for a push to develop or a manual run, to keep macOS
+# usage down so GitHub does not pause the fork again (see the 4 Dec note below,
+# decided 13 Dec 2026). Start it by hand on any branch with:
+#   gh workflow run desktop-checks.yml -R klaskagan/NuvioDesktop --ref <branch>
+# A push runs the workflow file of the branch that was pushed, so develop gets
+# the UI job only once this file is merged into develop.
+# A skipped UI job reports success and nothing needs it.
 # Runs without secrets: missing keys fall back to empty build constants.
 # Pushes that change only docs, agent guidance or .claude files are skipped.
 # A push that also changes code still runs.
+#
+# If a push starts no run at all (no Actions check on the commit, and scheduled
+# workflows stop too), look at the repository's Actions tab before this file.
+# On 4 Dec 2026 GitHub paused every workflow on this fork "due to the scale of
+# GitHub Actions usage" (the macOS jobs here). The API still reports Actions as
+# enabled, and a manual dispatch fails with HTTP 422 "Actions has been disabled
+# for this repository". Only a maintainer, signed in, can re-enable them from
+# the banner on the Actions tab. A file change cannot.
 
 on:
   push:
@@ -101,6 +117,8 @@ jobs:
 
   desktop-ui-tests:
     name: Full-app UI tests (macOS arm64)
+    # Only a push to develop or a manual run (any ref). See the header.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/develop')
     runs-on: macos-15
     # The 10-minute class watchdog bounds each test class, this bounds the whole job.
     timeout-minutes: 90
