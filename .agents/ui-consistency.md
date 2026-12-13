@@ -724,6 +724,12 @@ plurals that are wrong in both languages.
 - A setting that changes how metadata is built (TMDB language, its on switch, the "Use TMDB for"
   groups) calls `MetaDetailsRepository.invalidateCachedMeta()`, never only saves: Details kept
   its English copy until a restart (`DesktopServicesPagesTest.tmdbLanguageAndGroupChangesDropCachedDetails`).
+- Text a repository localizes when it loads must follow a language switch too, without a restart.
+  Seasonal and its season folders kept the previous language because `localizeDefaultTitles` ran
+  only in `CollectionRepository.normalizeCollections` (NUVIO-BUG-131). `ThemeSettingsRepository.setAppLanguage`
+  now calls `CollectionRepository.onAppLanguageChanged()` after the new locale is applied. Such a
+  relocalization changes only what is shown: it does not persist or push, and keeps ids and order so
+  Home rows stay put. `SeasonalLanguageSwitchTest` switches Lithuanian to Russian on Your collections.
   Use the terms in `docs/i18n/glossary-ru-lt.md`.
 - Check: `python3 scripts/i18n/check-locales.py --require-complete ru,lt` (duplicates,
   placeholders, `%%`, `;`, plural forms, missing keys). `--export lt --out <dir>` writes
