@@ -4,6 +4,7 @@ import com.nuvio.app.features.streams.requiresDebridDownload
 import com.nuvio.app.core.i18n.localizedString
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_quality_requires_download
+import nuvio.composeapp.generated.resources.player_quality_status_video
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.languageRank
@@ -34,14 +35,35 @@ internal fun reportedStreamQuality(stream: StreamItem): Int? {
     return dimensions?.let { standardQualityHeight(it.groupValues[1].toInt(), it.groupValues[2].toInt()) }
 }
 
+/** Localized reasons shown under a disabled Quality entry. */
+internal fun qualityDownloadRequiredReason(): String = localizedString(Res.string.player_quality_requires_download)
+internal fun qualityStatusVideoReason(): String = localizedString(Res.string.player_quality_status_video)
+
+internal class QualitySourceUnavailableException(val reason: String) : IllegalStateException(reason)
+
+/** Inspect only media already loaded for playback/preparation, never probe the source list. */
+internal fun isQualityStatusVideo(stream: StreamItem?, durationMs: Long, expectedDurationMs: Long = 0): Boolean {
+    if (!com.nuvio.app.features.watching.domain.isShortPlaceholderDuration(durationMs)) return false
+    return (expectedDurationMs > 0 && !com.nuvio.app.features.watching.domain.isShortPlaceholderDuration(expectedDurationMs)) ||
+        (stream != null && (quickQualityAvailability(stream) != 1 || stream.isAddonDebridCandidate ||
+            stream.addonName.contains("torrentio", ignoreCase = true)))
+}
+
 /** Rank the known source metadata within each tier without probing or reloading sources. */
 internal fun quickQualityChoices(
     streams: List<StreamItem>,
     current: StreamItem? = null,
     currentHeight: Int? = null,
     preferredAudioLanguages: List<String> = emptyList(),
+    rejectedSources: Map<String, String> = emptyMap(),
+    currentPlaybackVerified: Boolean = false,
 ): List<PlayerQualityChoice> {
     val preferredLanguages = preferredAudioLanguages.map { it.substringBefore('-') }.distinct()
+    // An active URL alone is not proof of availability: it can be a provider's short status clip (NUVIO-BUG-4).
+    fun rejection(stream: StreamItem): String? = stream.playableDirectUrl?.let(rejectedSources::get)
+        ?: stream.playerSourceIdentityKey()?.let(rejectedSources::get)
+        ?: qualityDownloadRequiredReason().takeIf { stream.requiresDebridDownload && !(stream == current && currentPlaybackVerified) }
+    fun availability(stream: StreamItem): Int = if (rejection(stream) != null) 2 else quickQualityAvailability(stream)
     return (streams + listOfNotNull(current?.takeIf { it.playableDirectUrl != null }))
         .mapNotNull { stream ->
             (if (stream == current) currentHeight ?: reportedStreamQuality(stream) else reportedStreamQuality(stream))
@@ -50,20 +72,24 @@ internal fun quickQualityChoices(
         .groupBy({ it.first }, { it.second })
         .toList().sortedByDescending { it.first }
         .mapIndexed { index, (height, candidates) ->
-            val stream = current?.takeIf { it.playableDirectUrl != null && (currentHeight ?: reportedStreamQuality(it)) == height }
-                ?: preferredQualitySource(candidates, preferredLanguages)
+            val stream = current?.takeIf { it.playableDirectUrl != null && rejection(it) == null &&
+                (currentHeight ?: reportedStreamQuality(it)) == height }
+                ?: preferredQualitySource(candidates, preferredLanguages, ::availability)
             PlayerQualityChoice(index, height, stream.playableDirectUrl.orEmpty(),
                 sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream,
-                disabledReason = if (stream != current && quickQualityAvailability(stream) == 2)
-                    localizedString(Res.string.player_quality_requires_download) else null)
+                disabledReason = rejection(stream))
         }
 }
 
-private fun preferredQualitySource(candidates: List<StreamItem>, preferredLanguages: List<String>): StreamItem {
-    if (preferredLanguages.isEmpty() || candidates.size == 1) return candidates.minBy(::quickQualityAvailability)
+private fun preferredQualitySource(
+    candidates: List<StreamItem>,
+    preferredLanguages: List<String>,
+    availabilityOf: (StreamItem) -> Int,
+): StreamItem {
+    if (preferredLanguages.isEmpty() || candidates.size == 1) return candidates.minBy(availabilityOf)
 
     return candidates.map { stream ->
-        val availability = quickQualityAvailability(stream)
+        val availability = availabilityOf(stream)
         val languageRank = if (availability == 2) Int.MAX_VALUE else streamRowInfo(stream).languageRank(preferredLanguages)
         QualitySourceRank(stream, availability, languageRank)
     }.minWith(compareBy<QualitySourceRank> { it.availability == 2 }

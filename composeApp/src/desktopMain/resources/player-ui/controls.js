@@ -3839,7 +3839,7 @@ const isInteractingWithChrome = () =>
   Boolean(isChromeHovered() || isChromePointerInside || isChromePointerDown || isChromeFocusInside);
 
 const canAutoHideChrome = showOpening => Boolean(
-  state.controlsVisible &&
+  state.controlsVisible && !state.qualityBusy &&
   !state.isLoading &&
   !activeModal &&
   !isScrubbing &&
@@ -3993,7 +3993,7 @@ const renderChrome = () => {
     lineupButton.setAttribute("aria-pressed", String(Boolean(state.lineupsActive)));
   }
   if (!state.isInPip && isPipLocked) setPipLocked(false);
-  root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
+  root.classList.toggle("chrome-hidden", Boolean(showError || (!state.controlsVisible && !state.qualityBusy)));
   root.classList.toggle("modal-open", Boolean(activeModal));
   root.classList.toggle("popover-open", activeModal === "tvHandoff" || activeModal === "chapters");
   root.classList.toggle("side-open", activeModal === "sources" || activeModal === "episodes" || (activeModal === "subtitles" && tracksView === "style"));
@@ -4021,7 +4021,8 @@ const renderChrome = () => {
   // A delayed snapshot from the outgoing renderer must not overwrite the committed tier.
   const currentQuality = Number(state.qualityRequestedHeight || state.qualityActualHeight) || 0;
   const qualityButton = settingsQualityRow;
-  qualityButton.classList.toggle("quality-loading", !!state.qualityBusy);
+  settingsButton.classList.toggle("quality-loading", !!state.qualityBusy);
+  setAttr(settingsButton, "aria-busy", String(!!state.qualityBusy));
   qualityButton.setAttribute("aria-busy", String(!!state.qualityBusy));
   qualityButton.title = state.qualityBusy ? t("player_ui_loading_quality", "Loading %1$s", qualityName(Number(state.qualityRequestedHeight) || qualityLoadingTarget || currentQuality)) : t("player_ui_playback_quality", "Playback quality");
   document.getElementById("qualityIconText").textContent = state.qualityBusy ? qualityName(Number(state.qualityRequestedHeight) || qualityLoadingTarget || currentQuality) : currentQuality > 0 ? qualityName(currentQuality) : "HD";
@@ -6401,6 +6402,7 @@ const renderSettingsSubpage = () => {
         disabled: !item.enabled || Boolean(state.qualityBusy),
         onPick: () => {
           qualityLoadingTarget = item.height;
+          closePlayerModal(false);
           send("selectQuality", item.height);
         },
       });

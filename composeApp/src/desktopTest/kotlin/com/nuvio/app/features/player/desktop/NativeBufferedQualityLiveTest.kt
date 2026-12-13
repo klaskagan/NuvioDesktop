@@ -16,6 +16,43 @@ import kotlin.test.*
 
 /** Owns only synthetic local media and an isolated profile; no real watch progress is touched. */
 class NativeBufferedQualityLiveTest {
+    @Test fun aShortDebridStatusClipIsRejectedWithoutReplacingThePlayingMovie() = runBlocking {
+        assumeTrue(System.getenv("NUVIO_QUALITY_NATIVE_TEST") == "1" && DesktopHostOs.current == DesktopHostOs.MACOS)
+        check(System.getProperty("nuvio.test.isolatedHome") == "true")
+        val high = File("build/qa/quality/720p.mkv").absoluteFile
+        val low = File("build/qa/quality/360p.mp4").absoluteFile
+        check(high.isFile && low.isFile)
+        lateinit var frame: JFrame
+        lateinit var player: NativePlayerController
+        SwingUtilities.invokeAndWait {
+            val host = NativePlayerHost()
+            frame = JFrame("Provider status rejection fixture").apply { add(host); setSize(960, 640); isVisible = true }
+            player = NativePlayerController(host)
+            player.attach(high.toURI().toString(), emptyMap(), false, 4000, 0, false, onError = { check(it == null) })
+        }
+        fun handle() = player.javaClass.getDeclaredField("handle").apply { isAccessible = true }.getLong(player)
+        try {
+            withTimeout(20_000) { while (player.snapshot().isLoading || player.snapshot().videoHeight != 720) delay(100) }
+            NativePlayerBridge.qualitySet(handle(), false, "mute", "yes")
+            player.play()
+            withTimeout(5000) { while (!player.snapshot().isPlaying) delay(100) }
+            val original = handle()
+            val stream = com.nuvio.app.features.streams.StreamItem(name = "[TB+] 1080p", url = low.toURI().toString(),
+                addonName = "Torrentio TB", addonId = "status-fixture")
+            assertFailsWith<QualitySourceUnavailableException> {
+                withTimeout(20_000) {
+                    player.prepareBufferedQuality(PlayerQualityChoice(0, 1080, stream.url!!, emptyMap(), stream), player.qualityCheckpoint()!!)
+                }
+            }
+            assertEquals(original, handle())
+            assertEquals(720, player.snapshot().videoHeight)
+            assertTrue(player.snapshot().isPlaying)
+            assertTrue(NativePlayerBridge.videoFrameSignature(original) != 0L)
+        } finally {
+            SwingUtilities.invokeAndWait { player.dispose(); frame.dispose() }
+        }
+    }
+
     @Test fun oldVideoContinuesWhileNewQualityBuffersThenRendererIsAdopted() = runBlocking {
         assumeTrue(System.getenv("NUVIO_QUALITY_NATIVE_TEST") == "1" && DesktopHostOs.current == DesktopHostOs.MACOS)
         check(System.getProperty("nuvio.test.isolatedHome") == "true")

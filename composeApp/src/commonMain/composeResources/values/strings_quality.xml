@@ -10,4 +10,5 @@
     <string name="player_quality_switch_failed">Quality switch failed. Previous source restored. Choose a resolution to retry.</string>
     <string name="player_quality_restore_failed">Could not restore playback. Use Sources or retry playback.</string>
     <string name="player_quality_requires_download">Requires download. Choose a release in Sources.</string>
+    <string name="player_quality_status_video">Source is not ready. Choose a release in Sources.</string>
 </resources>

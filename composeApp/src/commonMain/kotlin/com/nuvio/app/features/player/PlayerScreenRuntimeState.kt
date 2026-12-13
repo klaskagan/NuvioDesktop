@@ -93,6 +93,7 @@ internal class PlayerScreenRuntime(
     var qualityRequestedHeight by mutableStateOf(0)
     var qualityJob: kotlinx.coroutines.Job? = null
     var qualityGeneration = 0L
+    val qualityRejectedSources = mutableMapOf<String, String>()
     var qualitySwitching = false
     var qualityReplacing = false
     var qualityLoadError: String? = null

@@ -102,7 +102,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     LaunchedEffect(
         sourceStreamsState.groups, activeVideoId, activeSeasonNumber, activeEpisodeNumber, qualitySwitching,
-        playbackSnapshot.videoWidth, playbackSnapshot.videoHeight, preferredAudioLanguageTargets,
+        playbackSnapshot.videoWidth, playbackSnapshot.videoHeight, preferredAudioLanguageTargets, playbackSnapshot.durationMs,
     ) {
         if (!qualitySwitching) discoverPlayerQuality()
     }
@@ -561,8 +561,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         qualityBusy = qualityBusy,
         qualityStatus = qualityStatus,
         qualityRequestedHeight = if (qualityBusy) qualityLoadingHeight else qualityRequestedHeight,
-        qualityActualHeight = standardQualityHeight(playbackSnapshot.videoWidth, playbackSnapshot.videoHeight)
-            ?: activeStream?.let(::reportedStreamQuality) ?: qualityRequestedHeight,
+        qualityActualHeight = if (isQualityStatusVideo(activeStream, playbackSnapshot.durationMs)) 0 else
+            standardQualityHeight(playbackSnapshot.videoWidth, playbackSnapshot.videoHeight)
+                ?: activeStream?.let(::reportedStreamQuality) ?: qualityRequestedHeight,
         episodeItems = episodeItems,
         episodeSeasons = episodeSeasons,
         episodeStreamsVisible = episodeStreamsPanelState.showStreams,

@@ -1476,6 +1476,9 @@ internal class NativePlayerController(
                 failure.get()?.let { error("Background player failed to load") }
                 val live = qualityCheckpoint() ?: error("Player unavailable")
                 val snapshot = stage.snapshot()
+                if (com.nuvio.app.features.player.isQualityStatusVideo(choice.stream, snapshot.durationMs, checkpoint.durationMs)) {
+                    throw com.nuvio.app.features.player.QualitySourceUnavailableException(com.nuvio.app.features.player.qualityStatusVideoReason())
+                }
                 val stagePosition = ((stage.qualityGet("time-pos").toDoubleOrNull() ?: -1.0) * 1000).toLong()
                 val seeking = stage.qualityGet("seeking") == "yes"
                 val canSeek = live.seekable && stage.qualityGet("seekable") == "yes"

@@ -198,12 +198,17 @@ private fun String?.extractBtihInfoHash(): String? {
 }
 
 private val debridDownloadMarker = Regex("""\[[^]\r\n]*download[^]\r\n]*]""", RegexOption.IGNORE_CASE)
+private val debridServiceDownloadMarker = Regex("""\[[A-Za-z0-9]{2,5}\s+download]""", RegexOption.IGNORE_CASE)
+private val debridDownloadingVideoRegex = Regex("""/videos/downloading(?:_v\d+)?\.mp4$""", RegexOption.IGNORE_CASE)
 
 /** A debrid link can be HTTP while still requiring a remote download before playback. */
 internal val StreamItem.requiresDebridDownload: Boolean
     get() = debridCacheStatus?.state == StreamDebridCacheState.NOT_CACHED ||
         (clientResolve?.type.equals("debrid", ignoreCase = true) && clientResolve?.isCached == false) ||
-        debridDownloadMarker.containsMatchIn(name.orEmpty())
+        debridDownloadMarker.containsMatchIn(name.orEmpty()) ||
+        // Titles and descriptions carry release names ("[DownloadHub]"), so only a service tag counts there.
+        listOfNotNull(title, description).any(debridServiceDownloadMarker::containsMatchIn) ||
+        debridDownloadingVideoRegex.containsMatchIn(url.orEmpty().substringBefore('?').substringBefore('#'))
 
 // Torrentio-style debrid markers: "[TB+]", "[RD+]", "[TB download]", "[AD download]"...
 private val debridServiceMarker = Regex("""\[[A-Za-z0-9]{2,5}(?:\+|\s+download)]""", RegexOption.IGNORE_CASE)

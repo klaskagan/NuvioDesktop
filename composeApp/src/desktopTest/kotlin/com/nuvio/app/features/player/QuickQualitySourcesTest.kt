@@ -22,7 +22,47 @@ class QuickQualitySourcesTest {
         val ready = source("[TB+] Torrentio 1080p", "ready")
         assertEquals(ready, quickQualityChoices(listOf(pending, ready)).single().stream)
         assertNotNull(quickQualityChoices(listOf(pending)).single().disabledReason)
-        assertNull(quickQualityChoices(listOf(pending), pending).single().disabledReason)
+        assertNotNull(quickQualityChoices(listOf(pending), pending).single().disabledReason)
+        assertNull(quickQualityChoices(listOf(pending), pending, currentPlaybackVerified = true).single().disabledReason)
+    }
+    @Test fun downloadEvidenceInOtherFieldsAndStatusVideoUrlsIsNotLost() {
+        for (pending in listOf(
+            source("1080p", "description").copy(description = "[TB download]"),
+            source("1080p", "title").copy(title = "[TB download]"),
+            source("1080p", "status").copy(url = "https://torrentio.strem.fun/videos/downloading_v3.mp4"),
+        )) {
+            assertNotNull(quickQualityChoices(listOf(pending)).single().disabledReason)
+        }
+    }
+    // NUVIO-BUG-4: a release-name tag in a title is not a debrid download marker.
+    @Test fun releaseNameTagsInTitlesAreNotDownloadMarkers() {
+        val cached = source("[TB+] 1080p", "release").copy(title = "Film.2026.1080p.WEB-DL [DownloadHub]",
+            description = "[Downloads] group")
+        assertNull(quickQualityChoices(listOf(cached)).single().disabledReason)
+    }
+    // NUVIO-BUG-4: debrid choices resolved at switch time have no URL in the list, so rejection follows the source identity.
+    @Test fun aRejectedResolverBackedSourceStaysDisabledByIdentity() {
+        val resolver = StreamItem(name = "[RD+] 1080p", addonId = "torrentio", addonName = "Torrentio RD",
+            clientResolve = com.nuvio.app.features.streams.StreamClientResolve(type = "debrid", infoHash = "abc", fileIdx = 1))
+        assertNull(resolver.playableDirectUrl)
+        val key = assertNotNull(resolver.playerSourceIdentityKey())
+        val choice = quickQualityChoices(listOf(resolver), rejectedSources = mapOf(key to qualityStatusVideoReason())).single()
+        assertEquals(qualityStatusVideoReason(), choice.disabledReason)
+    }
+    @Test fun shortProviderStatusVideosCannotStandInForAFullMovie() {
+        assertTrue(isQualityStatusVideo(source("[TB+] 1080p", "pending"), 30_000))
+        assertTrue(isQualityStatusVideo(source("1080p", "pending"), 30_000, 5_629_533))
+        assertFalse(isQualityStatusVideo(source("1080p", "fixture"), 20_000, 20_000))
+        assertFalse(isQualityStatusVideo(source("[TB+] 1080p", "movie"), 5_629_533))
+    }
+    @Test fun rejectedStatusVideoDoesNotWinItsTierOrBecomeReadyByBeingCurrent() {
+        val rejected = source("[TB+] 1080p", "status")
+        val ready = source("[TB+] 1080p", "movie")
+        val rejectedSources = mapOf(rejected.url!! to qualityStatusVideoReason())
+        assertEquals(ready, quickQualityChoices(listOf(rejected, ready), rejected,
+            rejectedSources = rejectedSources, currentPlaybackVerified = true).single().stream)
+        assertEquals(qualityStatusVideoReason(), quickQualityChoices(listOf(rejected), rejected,
+            rejectedSources = rejectedSources).single().disabledReason)
     }
     @Test fun deduplicatesCachedSourcesInDescendingQualityOrder() {
         val first4k = source("2160p TB Instant", "first4k")

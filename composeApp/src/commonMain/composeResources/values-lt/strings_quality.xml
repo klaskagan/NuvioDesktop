@@ -10,4 +10,5 @@
     <string name="player_quality_switch_failed">Nepavyko pakeisti kokybės. Atkurtas ankstesnis šaltinis. Pasirinkite raišką ir bandykite dar kartą.</string>
     <string name="player_quality_restore_failed">Nepavyko atkurti atkūrimo. Atidarykite „Šaltiniai“ arba bandykite dar kartą.</string>
     <string name="player_quality_requires_download">Reikia atsisiųsti. Pasirinkite leidimą skiltyje „Šaltiniai“.</string>
+    <string name="player_quality_status_video">Šaltinis neparuoštas. Pasirinkite leidimą skiltyje „Šaltiniai“.</string>
 </resources>

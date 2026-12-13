@@ -2454,10 +2454,11 @@ svg {
   .movie-recommendation-card, .player .progress { transition: none; }
 }
 
-/* Keep the existing quality badge geometry while a replacement buffers. */
-.quality-loading svg.settings-quality-icon { animation: qualityBreath 1.4s ease-in-out infinite; }
-@keyframes qualityBreath {
-  50% { opacity: .3; filter: drop-shadow(0 0 6px white); }
+/* The Settings gear owns progress while the closed Quality menu switches sources. */
+#settingsButton.quality-loading > svg {
+  animation: spin 1s linear infinite;
+  transform-origin: center;
+  transform-box: fill-box;
 }
 
 /* In-window lineup video keeps the established compact player controls. */

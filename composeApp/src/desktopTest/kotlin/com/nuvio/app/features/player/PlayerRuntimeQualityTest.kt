@@ -5,6 +5,8 @@ import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
 import kotlinx.coroutines.*
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlin.test.*
 
 class PlayerRuntimeQualityTest {
@@ -46,7 +48,7 @@ class PlayerRuntimeQualityTest {
         val loader = launch {
             while (isActive) {
                 runtime.playerControllerSourceUrl = runtime.activeSourceUrl
-                runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false, durationMs = 20_000, positionMs = 4000)
+                runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isPlaying = !controller.paused, durationMs = 20_000, positionMs = 4000))
                 runtime.resetIdentityStateIfNeeded()
                 delay(10)
             }
@@ -219,6 +221,105 @@ class PlayerRuntimeQualityTest {
         assertEquals("fixture:old", runtime.activeSourceUrl)
         runtime.cancelPlayerQuality()
     }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun selectingQualityClosesThePopupAndStaysBusyUntilReplacementPlays() = kotlinx.coroutines.test.runTest {
+        val runtime = runtime().apply { scope = backgroundScope; showQualityModal = true }
+        runtime.playerController = object : Controller(runtime, false, false) {
+            override suspend fun prepareBufferedQuality(choice: PlayerQualityChoice, checkpoint: PlayerQualityCheckpoint) =
+                object : BufferedPlayerQuality {
+                    override fun promote() = checkpoint
+                    override suspend fun cancel() {}
+                }
+        }
+        runtime.qualityChoices = listOf(PlayerQualityChoice(0, 360, "fixture:new", emptyMap()))
+        val closeToken = runtime.playerControlsCloseModalsToken
+        try {
+            runtime.selectPlayerQuality(360)
+            assertFalse(runtime.showQualityModal)
+            assertTrue(runtime.playerControlsCloseModalsToken > closeToken)
+            assertTrue(runtime.qualityBusy)
+            runCurrent()
+            runtime.playerControllerSourceUrl = runtime.activeSourceUrl
+            runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isPlaying = false, durationMs = 20_000))
+            advanceTimeBy(32)
+            runCurrent()
+            assertTrue(runtime.qualityBusy, "Loaded but not playing must keep the gear spinning")
+            runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, durationMs = 20_000))
+            advanceTimeBy(32)
+            runCurrent()
+            assertFalse(runtime.qualityBusy)
+        } finally { runtime.cancelPlayerQuality() }
+    }
+
+    // NUVIO-BUG-4: a user pause while the gear waits for playback settles the switch, it never rolls it back.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun pausingWhileTheGearWaitsKeepsTheNewQuality() = kotlinx.coroutines.test.runTest {
+        val runtime = runtime().apply { scope = backgroundScope }
+        runtime.playerController = object : Controller(runtime, false, false) {
+            override suspend fun prepareBufferedQuality(choice: PlayerQualityChoice, checkpoint: PlayerQualityCheckpoint) =
+                object : BufferedPlayerQuality {
+                    override fun promote() = checkpoint
+                    override suspend fun cancel() {}
+                }
+        }
+        runtime.qualityChoices = listOf(PlayerQualityChoice(0, 360, "fixture:new", emptyMap()))
+        try {
+            runtime.selectPlayerQuality(360)
+            runCurrent()
+            runtime.playerControllerSourceUrl = runtime.activeSourceUrl
+            runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isPlaying = false, durationMs = 20_000))
+            advanceTimeBy(32)
+            runCurrent()
+            assertTrue(runtime.qualityBusy)
+            runtime.shouldPlay = false
+            advanceTimeBy(32)
+            runCurrent()
+            assertFalse(runtime.qualityBusy)
+            assertEquals("fixture:new", runtime.activeSourceUrl)
+            assertEquals(360, runtime.qualityRequestedHeight)
+        } finally { runtime.cancelPlayerQuality() }
+    }
+
+    // NUVIO-BUG-4: while a short status clip plays as the current source, its tier shows why and another release wins it.
+    @Test fun aPlayingStatusClipIsNotTreatedAsTheAvailableRelease() {
+        val runtime = runtime()
+        val status = StreamItem(name = "[TB+] 1080p", url = "fixture:old", addonId = "torrentio", addonName = "Torrentio TB")
+        val ready = StreamItem(name = "[TB+] 1080p", url = "https://example.test/ready", addonId = "torrentio", addonName = "Torrentio TB")
+        runtime.activeStream = status
+        runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, durationMs = 30_000,
+            videoWidth = 1920, videoHeight = 1080))
+        fun discover(streams: List<StreamItem>) {
+            runtime.sourceStreamsState = StreamsUiState(requestToken = "movie::quality-fixture::null::null::pluginsGrouped=false",
+                groups = listOf(AddonStreamGroup("torrentio", "Torrentio TB", streams = streams)))
+            runtime.discoverPlayerQuality()
+        }
+        discover(listOf(status))
+        assertEquals(qualityStatusVideoReason(), runtime.qualityChoices.single().disabledReason)
+        discover(listOf(status, ready))
+        assertEquals(ready.url, runtime.qualityChoices.single().url)
+        assertNull(runtime.qualityChoices.single().disabledReason)
+    }
+
+    @Test fun aProviderStatusVideoKeepsTheOldMovieAndDisablesTheRejectedSource() = runBlocking {
+        val runtime = runtime().apply { scope = this@runBlocking }
+        val bad = com.nuvio.app.features.streams.StreamItem(name = "[TB+] 1080p", url = "fixture:status",
+            addonName = "Torrentio TB", addonId = "torrentio")
+        runtime.playerController = object : Controller(runtime, false, false) {
+            override suspend fun prepareBufferedQuality(choice: PlayerQualityChoice, checkpoint: PlayerQualityCheckpoint): BufferedPlayerQuality {
+                throw QualitySourceUnavailableException(qualityStatusVideoReason())
+            }
+        }
+        runtime.qualityChoices = listOf(PlayerQualityChoice(0, 1080, bad.url!!, emptyMap(), bad))
+        try {
+            runtime.selectPlayerQuality(1080)
+            withTimeout(3000) { runtime.qualityJob!!.join() }
+            assertEquals("fixture:old", runtime.activeSourceUrl)
+            assertEquals(qualityStatusVideoReason(), runtime.qualityChoices.single().disabledReason)
+            assertFalse(runtime.qualityBusy)
+            assertFalse(runtime.qualityReplacing)
+        } finally { runtime.cancelPlayerQuality() }
+    }
+
     @Test fun pausedSelectionRemainsPausedThroughIdentityReset() = exercise(paused = true, fail = false)
     @Test fun playingSelectionRestoresPlaybackState() = exercise(paused = false, fail = false)
     @Test fun failedSelectionRestoresSourceHeadersAndCheckpoint() = exercise(paused = true, fail = true)

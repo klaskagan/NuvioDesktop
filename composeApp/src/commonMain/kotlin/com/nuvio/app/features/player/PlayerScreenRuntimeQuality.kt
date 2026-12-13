@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.streams.isSelectableForPlayback
+import com.nuvio.app.features.streams.requiresDebridDownload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -23,6 +24,7 @@ internal fun PlayerScreenRuntime.cancelPlayerQuality() {
     pending?.cancel()
     qualityJob = null
     qualityChoices = emptyList()
+    qualityRejectedSources.clear()
     qualityBusy = false
     qualityStatus = ""
     qualityRequestedHeight = 0
@@ -44,9 +46,23 @@ internal fun PlayerScreenRuntime.discoverPlayerQuality() {
     }
     val decodedHeight = standardQualityHeight(playbackSnapshot.videoWidth, playbackSnapshot.videoHeight)
     val current = activeStream?.copy(url = activeSourceUrl)
+    val statusVideo = isQualityStatusVideo(current, playbackSnapshot.durationMs)
+    val currentPlaybackVerified = playbackSnapshot.durationMs > 0 &&
+        !com.nuvio.app.features.watching.domain.isShortPlaceholderDuration(playbackSnapshot.durationMs)
+    if (statusVideo) {
+        val reason = if (current?.requiresDebridDownload == true) qualityDownloadRequiredReason() else qualityStatusVideoReason()
+        qualityRejectedSources[activeSourceUrl] = reason
+        current?.playerSourceIdentityKey()?.let { qualityRejectedSources[it] = reason }
+    }
     val prefix = "${contentType ?: parentMetaType}::$activeVideoId::$activeSeasonNumber::$activeEpisodeNumber::"
     if (sourceStreamsState.requestToken?.startsWith(prefix) != true) {
-        qualityChoices = quickQualityChoices(emptyList(), current, decodedHeight)
+        qualityChoices = quickQualityChoices(
+            streams = emptyList(),
+            current = current,
+            currentHeight = decodedHeight.takeUnless { statusVideo },
+            rejectedSources = qualityRejectedSources,
+            currentPlaybackVerified = currentPlaybackVerified,
+        )
         qualityStatus = if (qualityChoices.isEmpty()) localizedString(Res.string.player_quality_sources_loading) else ""
         return
     }
@@ -59,8 +75,10 @@ internal fun PlayerScreenRuntime.discoverPlayerQuality() {
     qualityChoices = quickQualityChoices(
         streams = streams,
         current = current,
-        currentHeight = decodedHeight,
+        currentHeight = decodedHeight.takeUnless { statusVideo },
         preferredAudioLanguages = preferredAudioLanguageTargets,
+        rejectedSources = qualityRejectedSources,
+        currentPlaybackVerified = currentPlaybackVerified,
     )
     qualityStatus = if (qualityChoices.isEmpty()) localizedString(Res.string.player_quality_none_alternative) else ""
 }
@@ -80,9 +98,13 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
     if (com.nuvio.app.features.party.PartyRepository.state.value.party != null) return
     val choice = qualityChoices.firstOrNull { it.height == height && it.disabledReason == null } ?: return
     if (choice.url.isNotBlank() && choice.url == activeSourceUrl) { qualityRequestedHeight = height; return }
+    showQualityModal = false
+    playerControlsCloseModalsToken += 1
     val generation = ++qualityGeneration
     val previousJob = qualityJob
     previousJob?.cancel()
+    qualityBusy = true
+    qualityLoadingHeight = height
     qualityJob = scope.launch {
         previousJob?.join()
         if (generation != qualityGeneration) return@launch
@@ -184,10 +206,25 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
         }
         try {
             when (val result = QualitySwitchTransaction(adapter).switch(choice)) {
-                QualitySwitchResult.Committed -> qualityStatus = ""
+                QualitySwitchResult.Committed -> {
+                    qualityStatus = ""
+                    awaitQualityPlaybackStart(generation, preparedChoice.url)
+                }
                 is QualitySwitchResult.Rejected -> qualityStatus = result.reason
                 is QualitySwitchResult.Failed -> {
-                    qualityStatus = if (!qualityReplacing)
+                    val unavailable = result.cause as? QualitySourceUnavailableException
+                    if (unavailable != null) {
+                        // Resolver-backed choices have no URL in the list, so also key the rejection by source identity.
+                        (listOf(choice.url, preparedChoice.url) + listOfNotNull(choice.stream?.playerSourceIdentityKey()))
+                            .filter { it.isNotBlank() }
+                            .forEach { qualityRejectedSources[it] = unavailable.reason }
+                        qualityChoices = qualityChoices.map { option ->
+                            val reason = qualityRejectedSources[option.url]
+                                ?: option.stream?.playerSourceIdentityKey()?.let(qualityRejectedSources::get)
+                            if (reason != null) option.copy(disabledReason = reason) else option
+                        }
+                    }
+                    qualityStatus = unavailable?.reason ?: if (!qualityReplacing)
                         getString(Res.string.player_quality_buffer_failed)
                     else if (result.rollbackFailure == null)
                         getString(Res.string.player_quality_switch_failed)
@@ -202,6 +239,21 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
             if (preparedChoice.stream?.serverTarget != null && activeSourceUrl != preparedChoice.url)
                 com.nuvio.app.features.servers.ServerPlayback.stop(preparedChoice.url)
         }
+    }
+}
+
+/** Upper bound for the busy gear after a committed switch. It never rolls the switch back. */
+private const val QualityPlaybackStartWaitMs = 10_000L
+
+/**
+ * Keeps the Settings gear busy until the committed replacement really plays (NUVIO-BUG-4).
+ * It runs after the transaction, so a user pause, a rebuffer or a newer action ends the wait
+ * instead of rolling back a good switch. Paused switches settle at once.
+ */
+private suspend fun PlayerScreenRuntime.awaitQualityPlaybackStart(generation: Long, url: String) {
+    kotlinx.coroutines.withTimeoutOrNull(QualityPlaybackStartWaitMs) {
+        while (generation == qualityGeneration && shouldPlay && activeSourceUrl == url && qualityLoadError == null &&
+            !(playbackSnapshot.isPlaying && playbackSnapshotKey == activePlaybackKey)) delay(16)
     }
 }
 
@@ -222,6 +274,9 @@ private suspend fun PlayerScreenRuntime.awaitQualitySource(url: String, checkpoi
         if (qualityLoadError != null) error("Native load failed")
         val controller = playerController
         if (playerControllerSourceUrl == url && controller != null && !playbackSnapshot.isLoading) {
+            if (isQualityStatusVideo(null, playbackSnapshot.durationMs, checkpoint.durationMs)) {
+                throw QualitySourceUnavailableException(qualityStatusVideoReason())
+            }
             if (controller.restoreQuickQuality(checkpoint)) return
         }
         delay(100)

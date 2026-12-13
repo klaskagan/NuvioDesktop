@@ -236,6 +236,71 @@ lets the candidate fill its cache before seeking again to follow live playback.
 
 Real Torrentio QA: duplicate tiers now prefer addon-marked cached/ready releases
 over `[TB download]` entries. A download-only alternative is disabled with an
-explanation and remains selectable in Sources. Current playback is proof of
-availability even if its original addon label still says download. This is based
+explanation and remains selectable in Sources. Only verified full-length playback is proof of availability when the original
+addon label still says download. An active URL alone is not proof: it can be a
+provider's short download-status video. This is based
 on returned metadata, without inspecting/changing native debrid configuration.
+
+### Quality selection feedback and provider status clips (NUVIO-BUG-4, 2026-12-13)
+
+Selecting an enabled quality closes the existing Settings popup through its normal
+fade. The Settings gear's SVG rotates while `qualityBusy` is true, and remains
+visible if the normal controls timer expires (the controls stay up while busy).
+Busy ends once the restored source is playing, or once a paused switch is ready, and
+also clears on failure/cancellation. The wait for playback runs after the switch is
+committed and is bounded (10 s): a user pause, a rebuffer or a newer action ends it
+and never rolls a good switch back.
+Do not move this progress indication back into the hidden Quality row.
+
+Download evidence can be in the stream name (any `[... download ...]` tag), a
+debrid service tag such as `[TB download]` in the title or description (release-name
+tags like `[DownloadHub]` do not count), explicit debrid cache status, or Torrentio's
+known `/videos/downloading_vN.mp4` status URL. Do not
+exempt a stream just because its URL is currently active. Use the existing short
+placeholder-duration policy when inspecting media already loaded during a quality
+switch. A short debrid/provider clip cannot replace a full-length movie. Reject it
+before buffered promotion, retain the old video, and mark the failed source
+unavailable for the current quality session, by URL and by source identity
+(`playerSourceIdentityKey`), because debrid choices resolved at switch time have
+no URL in the list. Keep other releases at that quality
+eligible and preserve the complete manual Sources list. No list-wide probes or
+addon configuration changes are needed.
+
+Regressions: `QuickQualitySourcesTest`, `PlayerRuntimeQualityTest`,
+`NativeBufferedQualityLiveTest`, and `scripts/test-quality-settings-controls.cjs`.
+The native tests use generated local fixtures with isolated profile/auth storage.
+
+Known limit: the shared placeholder policy treats any clip under about two minutes
+from a `[TB+]`/Torrentio source as a status video, so a real short film there is
+listed as not ready.
+
+The native fixtures are both 20 s long, so `NativeBufferedQualityLiveTest` exercises
+the provider-label branch of `isQualityStatusVideo`. The "short clip replacing a
+full-length movie" branch is covered by `QuickQualitySourcesTest` only.
+
+Verification: see the NUVIO-BUG-4 page in Nuvio Bugs for the latest run (counts,
+red runs before the fix, and what was checked in the app).
+
+Commands, from the task worktree. Gradle runs only through `scripts/gradle-locked.sh`.
+The controls harness needs Playwright on `NODE_PATH` (installed outside the repo,
+`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, it uses the system Chrome) and Node 18 or later:
+
+```sh
+bash scripts/create-quality-test-fixtures.sh
+NUVIO_QUALITY_NATIVE_TEST=1 scripts/gradle-locked.sh :composeApp:desktopTest -I scripts/desktop-ui-tests.init.gradle --rerun \
+  --tests com.nuvio.app.features.player.QuickQualitySourcesTest \
+  --tests com.nuvio.app.features.player.PlayerRuntimeQualityTest \
+  --tests com.nuvio.app.features.player.desktop.QualitySwitchTransactionTest \
+  --tests com.nuvio.app.features.player.desktop.BufferedQualityControlsTest \
+  --tests com.nuvio.app.features.streams.StreamAutoPlaySelectorTest \
+  --tests com.nuvio.app.features.streams.StreamSheetModelTest \
+  --tests com.nuvio.app.features.player.desktop.NativeBufferedQualityLiveTest \
+  --tests com.nuvio.app.features.player.BufferedQualitySurfaceLiveTest
+NODE_PATH=<dir>/node_modules node scripts/test-quality-settings-controls.cjs
+```
+
+Resident Evil's reported 4K → 1080p transition and
+Battlestar's real addon metadata remain unverified: configured Torrentio stream-list
+requests returned HTTP 403. No addon/account configuration was changed. Synthetic
+playback validates the rejection mechanism, not those remote releases. Windows and
+Linux playback remain unverified.

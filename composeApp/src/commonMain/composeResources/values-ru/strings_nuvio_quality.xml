@@ -10,4 +10,5 @@
     <string name="player_quality_switch_failed">Не удалось сменить качество. Прежний источник восстановлен. Выберите разрешение, чтобы повторить.</string>
     <string name="player_quality_restore_failed">Не удалось восстановить воспроизведение. Откройте «Источники» или повторите.</string>
     <string name="player_quality_requires_download">Нужна загрузка. Выберите релиз в «Источниках».</string>
+    <string name="player_quality_status_video">Источник не готов. Выберите релиз в «Источниках».</string>
 </resources>
