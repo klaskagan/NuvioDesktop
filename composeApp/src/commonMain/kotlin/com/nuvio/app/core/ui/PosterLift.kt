@@ -163,7 +163,10 @@ internal fun Modifier.posterCardClickable(
             interactionSource = interactionSource,
             liftSource = source,
         )
-        .then(posterModifier)
+        // The selection ring and scale wrap the caller's whole card. Inside the caller's chain
+        // (`this`) its clip cut the ring's outer half and its border painted over the inner half,
+        // so arrow keys selected a Library poster with no ring (NUVIO-BUG-117). A lifted card
+        // (the zoomed options menu) hides the ring left at its empty spot.
         .then(
             if (isDesktop) {
                 Modifier.controllerFocusable(
@@ -171,6 +174,7 @@ internal fun Modifier.posterCardClickable(
                     enabled = onClick != null,
                     cornerRadius = zoomCornerRadius,
                     focusScale = 1.07f,
+                    hideFocusRing = source.isLifted,
                     selectLabel = "Open",
                     secondaryActionLabel = if (handleLongClick != null) controllerLabels().options else null,
                     onSecondaryAction = handleLongClick,
@@ -180,6 +184,7 @@ internal fun Modifier.posterCardClickable(
                 Modifier
             },
         )
+        .then(posterModifier)
         .combinedClickable(
             interactionSource = interactionSource,
             indication = if (!isDesktop && onPosterClickAnchor == null) LocalIndication.current else null,

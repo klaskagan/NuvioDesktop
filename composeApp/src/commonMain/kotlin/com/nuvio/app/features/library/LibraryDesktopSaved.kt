@@ -364,11 +364,13 @@ internal fun LibraryGridPane(
     Column(Modifier.fillMaxSize()) {
         val ready = ui.isLoaded && ui.sections.isNotEmpty()
         LibraryGridControls(model, actions, enabled = ready, modifier = Modifier.padding(horizontal = gutter))
-        Spacer(Modifier.height(16.dp))
+        // 16 dp to the first row, 12 of them inside the list: the selected poster's lift (1.07) and
+        // ring on the first row would be cut by the list's top edge (NUVIO-BUG-117).
+        Spacer(Modifier.height(4.dp))
         LazyColumn(
             state = state,
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("library-grid"),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             when {

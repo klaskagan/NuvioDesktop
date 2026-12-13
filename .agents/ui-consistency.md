@@ -1130,6 +1130,13 @@ clipped out of view, then to the last Continue Watching card).
   slide instead of the nearest card.
 - The first arrow press shows the selection the screen placed, and only the engine's ring
   shows while it has a selection (`nuvioFocusBorder` stays off).
+- The ring and its 1.07 lift wrap the whole card: `controllerFocusable` goes outside the card's
+  own `clip` / `border` / card depth, never after them in the chain. `posterCardClickable` once
+  applied it after the caller's modifiers, so the clip cut the ring's outer half and the border
+  painted over the inner half; Library's posters showed only the sheen (NUVIO-BUG-117). A list
+  that starts right at a selectable row leaves room for the lift (Library's grid has 12 dp of
+  top content padding). Regression: `LibraryControllerFocusRingTest` (window pixels at the
+  selected poster's edges, shelves and grid).
 - Regression check: `HomeBoardFocusNavigationTest` (bounds from the real window), and press
   the arrows in the review app.
 
