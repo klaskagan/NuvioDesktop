@@ -7,6 +7,14 @@ name: Desktop checks
 # Runs without secrets: missing keys fall back to empty build constants.
 # Pushes that change only docs, agent guidance or .claude files are skipped.
 # A push that also changes code still runs.
+#
+# If a push starts no run at all (no Actions check on the commit, and scheduled
+# workflows stop too), look at the repository's Actions tab before this file.
+# On 4 Dec 2026 GitHub paused every workflow on this fork "due to the scale of
+# GitHub Actions usage" (the macOS jobs here). The API still reports Actions as
+# enabled, and a manual dispatch fails with HTTP 422 "Actions has been disabled
+# for this repository". Only a maintainer, signed in, can re-enable them from
+# the banner on the Actions tab. A file change cannot.
 
 on:
   push:
