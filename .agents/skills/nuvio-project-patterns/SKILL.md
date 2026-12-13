@@ -1182,18 +1182,30 @@ Nuvio process is large, `footprint <pid>` tells native malloc from the Java heap
 `heap <pid> -sortBySize` names the leaked classes. `NativeBridgeAutoreleaseLiveTest`
 (`NUVIO_QUALITY_NATIVE_TEST=1`) counts them in the real bridge.
 
-A macOS player handle is an id in the bridge's live-player registry, never the object's address.
-Kotlin calls the bridge with a handle it captured earlier (`snapshot()` makes a dozen calls with
-one) while another thread disposes it: a buffered quality promotion disposes the old handle on
-`nuvio-player-dispose` mid-snapshot. Casting the handle back to `MpvWebPlayer` retained a freed
-object and the app died in `objc_retain` (NUVIO-BUG-125, 13 Dec 2026). The pools above only made it
-show, by freeing the player at once. Rules: after the pool, an entry point that takes a player
-handle declares `PlayerCall call(handle)` and returns its empty value when `call.player` is nil,
-never a `__bridge` cast of the handle (the Windows and Linux bridges still cast, NUVIO-BUG-128). `dispose` unregisters the handle and waits for calls already
-in the player before mpv is destroyed, so it must not run on the main thread. Kotlin-side handle
-checks (`handle == current`) cannot close this race. `NativeBridgeDisposeRaceLiveTest`
-(`NUVIO_QUALITY_NATIVE_TEST=1`) hammers a handle while the controller disposes it, and its source
-check fails on an entry point that uses `MpvWebPlayer` without `PlayerCall`.
+A player handle is an id in each native bridge's live-player registry, never the player's address,
+on all three platforms. Kotlin calls the bridge with a handle it captured earlier (`snapshot()` makes
+a dozen calls with one) while another thread disposes it: a buffered quality promotion disposes the
+old handle on `nuvio-player-dispose` mid-snapshot. Casting the handle back to `MpvWebPlayer`
+retained a freed object and the app died in `objc_retain` (NUVIO-BUG-125, 13 Dec 2026). Linux cast
+it to `Player` and `mpv_terminate_destroy` freed the core under a reader: the JVM aborted in mpv's
+`misc/dispatch.c` (`queue_dtor: Assertion '!queue->lock_requests'`). Windows dereferenced a heap
+`shared_ptr` holder that `dispose` deleted, and its PiP window kept that address as a window property
+(NUVIO-BUG-128). The macOS pools above only made the crash show, by freeing the player at once.
+Rules for every bridge: `create` returns `registerPlayer(player)`; an entry point (or window
+callback) that takes a player handle declares `PlayerCall call(handle)` and returns its empty value
+when `call.player` is null, never a cast of the handle; `dispose` calls `unregisterPlayer(handle)`,
+which waits for calls already in the player before mpv is destroyed, so it runs on Kotlin's teardown
+thread, never on a thread a call in flight may wait for (the macOS main thread, the Windows player UI
+thread). `qualityActiveMpv` returns a `QualityMpv` that holds the call for as long as
+`quality_bridge.h` uses the raw `mpv_handle`. Linux and Windows share one registry,
+`native/shared/player_registry.h` (so the Windows bridge, built only on Windows, runs the code the
+Linux live test exercises); macOS keeps its own for Objective-C players. Kotlin-side handle checks (`handle == current`) cannot
+close this race. `NativeBridgeDisposeRaceLiveTest` (`NUVIO_QUALITY_NATIVE_TEST=1`; macOS and Linux,
+headless Linux under Xvfb with `DISPLAY` set) hammers a handle while the controller disposes it, and
+its source checks fail on an entry point in any of the three bridges that reaches the player without
+`PlayerCall`. The Windows bridge is checked only by source on Linux and macOS hosts. On the
+GPU-less Linux server mpv plays the fixtures as audio only (decoder priority 0 turns off software
+fallback), so a native live test that needs a video size also needs `NUVIO_MPV_HWDEC=no`.
 
 Native mpv initialization must set `LC_NUMERIC` to `C` immediately before
 `mpv_create`, following the Linux and macOS bridges. A regional numeric locale

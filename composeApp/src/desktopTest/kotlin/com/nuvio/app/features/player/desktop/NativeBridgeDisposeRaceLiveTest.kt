@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
  * The Linux and Windows bridges turned the handle straight back into the player the same way
  * (NUVIO-BUG-128): Linux cast it to a Player and freed that while calls were still in mpv, Windows
  * read a heap shared_ptr holder that dispose deleted. The live test runs on macOS and Linux
- * (headless Linux: under Xvfb, `DISPLAY` set); the source checks cover the bridges.
+ * (headless Linux: under Xvfb, `DISPLAY` set); the source checks cover all three bridges.
  */
 class NativeBridgeDisposeRaceLiveTest {
     @Test fun readsWithAHandleBeingDisposedOnAnotherThreadNeverTouchTheFreedPlayer() = runBlocking {
@@ -56,6 +56,24 @@ class NativeBridgeDisposeRaceLiveTest {
         assertTrue("asPlayer(" !in bridge, "asPlayer still turns a handle into a Player")
         assertUsesSharedRegistry(bridge, "using PlayerRegistry = NuvioPlayerRegistry<Player *>;")
         assertEveryEntryPointUsesPlayerCall(bridge, playerType = "Player", minimum = 35)
+    }
+
+    /**
+     * NUVIO-BUG-128: the Windows bridge dereferenced a heap shared_ptr holder that dispose deleted, and its
+     * PiP window kept that address as a window property. Not compiled on Linux or macOS: only this source
+     * check runs there, and the registry it uses is the one the Linux live test exercises.
+     */
+    @Test fun windowsEntryPointsResolveTheirPlayerHandleThroughTheRegistry() {
+        val bridge = File("src/desktopMain/native/windows/player_bridge.cpp").readText()
+        assertTrue("new std::shared_ptr<WindowsMpvWebPlayer>" !in bridge, "a handle is a heap shared_ptr holder")
+        assertTrue(Regex("""reinterpret_cast<\s*std::shared_ptr""").find(bridge) == null, "something is cast to a shared_ptr")
+        assertTrue(Regex("""(?:reinterpret|static)_cast<[^>]*WindowsMpvWebPlayer[^>]*>\s*\(\s*\w*[hH]andle\b""").find(bridge) == null, "a handle is cast to WindowsMpvWebPlayer")
+        assertTrue("playerFromHandle(" !in bridge, "playerFromHandle still dereferences the handle")
+        assertUsesSharedRegistry(bridge, "using PlayerRegistry = NuvioPlayerRegistry<std::shared_ptr<WindowsMpvWebPlayer>>;")
+        assertEveryEntryPointUsesPlayerCall(bridge, playerType = "player", minimum = 35)
+        // The PiP window callbacks are not JNI entry points: each handle they read from NuvioPipPlayer goes through PlayerCall.
+        val pipReads = Regex("""jlong (\w+) = static_cast<jlong>\(reinterpret_cast<intptr_t>\(playerProp\)\);\s*PlayerCall call\(\1\);""").findAll(bridge).count()
+        assertTrue(pipReads == 3 && Regex("""GetPropW\(hwnd, L"NuvioPipPlayer"\)""").findAll(bridge).count() == pipReads, "a PiP window callback reads its player without PlayerCall")
     }
 
     /** The registry both C++ bridges share: dispose waits for calls in flight, and QualityMpv holds a call open. */
