@@ -568,6 +568,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   it was. A fresh open (poster click) still starts at the top (`HistorySavedStateTest`). Home's
   For you / Movies / Shows / My lists switches are Back steps (`DesktopNavigationLocation.homeTab`);
   change the Home tab through `HomeTabSelection.select`, never by writing `tab` directly.
+- An order the user picked is only re-sorted by an explicit reorder, never rebuilt from another
+  list on an unrelated change. Home's collection rows went back to the Settings › Your collections
+  order on every import, new or deleted collection, because the repository re-applied that order
+  whenever the set of collections differed (NUVIO-BUG-132). When the set changes, keep the
+  surviving items' relative order, add new ones at the end and drop deleted ones' stored entries.
+  Reference: `HomeCatalogSettingsRepository.reconcileCollectionOrder`, checked by `HomeCollectionOrderTest`.
 
 ## Gesture ownership
 
