@@ -10,6 +10,8 @@
 #include <WebView2.h>
 #include <jni.h>
 
+#include "../shared/player_registry.h"
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -2441,11 +2443,16 @@ LRESULT CALLBACK containerWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPA
     }
 }
 
-std::shared_ptr<WindowsMpvWebPlayer> playerFromHandle(jlong handle) {
-    if (handle == 0) return nullptr;
-    auto *holder = reinterpret_cast<std::shared_ptr<WindowsMpvWebPlayer> *>(handle);
-    return holder ? *holder : nullptr;
-}
+// A JNI player handle is an id in the shared live-player registry, never an address: see
+// shared/player_registry.h (NUVIO-BUG-128). It used to be a heap shared_ptr holder that dispose
+// deleted while other threads, and the PiP window's NuvioPipPlayer property, still read it.
+// Dispose waits for calls in flight before shutdown() destroys mpv. Most of them are bounded
+// (sendUiTask times out); the PiP window callbacks call SetWindowPos on the player's windows
+// directly, so a stalled player UI thread also stalls dispose there, as it already stalls AWT.
+using PlayerRegistry = NuvioPlayerRegistry<std::shared_ptr<WindowsMpvWebPlayer>>;
+using PlayerCall = PlayerRegistry::Call;
+jlong registerPlayer(std::shared_ptr<WindowsMpvWebPlayer> player) { return PlayerRegistry::add(std::move(player)); }
+std::shared_ptr<WindowsMpvWebPlayer> unregisterPlayer(jlong handle) { return PlayerRegistry::remove(handle); }
 
 } // namespace
 
@@ -2515,9 +2522,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
         return 0;
     }
 
-    auto *holder = new std::shared_ptr<WindowsMpvWebPlayer>(player);
-    jlong handle = (jlong)(intptr_t)holder;
-    return handle;
+    return registerPlayer(player);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -2539,35 +2544,38 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setWindowsDisplayS
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_dispose(JNIEnv *, jobject, jlong handle) {
     if (handle == 0) return;
-    auto *holder = reinterpret_cast<std::shared_ptr<WindowsMpvWebPlayer> *>(handle);
-    std::shared_ptr<WindowsMpvWebPlayer> player = *holder;
-    delete holder;
+    // No new bridge call can reach the player after this, and the ones in it have returned.
+    std::shared_ptr<WindowsMpvWebPlayer> player = unregisterPlayer(handle);
     if (player) player->shutdown();
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_updateControls(JNIEnv *env, jobject, jlong handle, jstring controlsJson) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     std::string controlsJsonText = jstringToUtf8(env, controlsJson);
     if (player) player->updateControlsJson(controlsJsonText);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_evaluateControlsScript(JNIEnv *env, jobject, jlong handle, jstring script) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     std::string text = jstringToUtf8(env, script);
     if (player) player->evaluateControlsScript(text);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_requestFocus(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->requestFocus();
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_beginWindowDrag(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->beginWindowDrag();
 }
 
@@ -2719,7 +2727,8 @@ static LRESULT CALLBACK pipWindowSubclassProc(HWND hwnd, UINT message, WPARAM wP
         HANDLE playerProp = GetPropW(hwnd, L"NuvioPipPlayer");
         if (playerProp) {
             jlong playerHandle = static_cast<jlong>(reinterpret_cast<intptr_t>(playerProp));
-            auto player = playerFromHandle(playerHandle);
+            PlayerCall call(playerHandle);
+            auto &player = call.player;
             if (player) {
                 player->notifyNativeResizeStarted();
             }
@@ -2739,7 +2748,8 @@ static LRESULT CALLBACK pipWindowSubclassProc(HWND hwnd, UINT message, WPARAM wP
                 HANDLE playerProp = GetPropW(hwnd, L"NuvioPipPlayer");
                 if (playerProp) {
                     jlong playerHandle = static_cast<jlong>(reinterpret_cast<intptr_t>(playerProp));
-                    auto player = playerFromHandle(playerHandle);
+                    PlayerCall call(playerHandle);
+                    auto &player = call.player;
                     if (player) {
                         player->syncNativeBounds(w, h);
                     }
@@ -2755,7 +2765,8 @@ static LRESULT CALLBACK pipWindowSubclassProc(HWND hwnd, UINT message, WPARAM wP
         HANDLE playerProp = GetPropW(hwnd, L"NuvioPipPlayer");
         if (playerProp) {
             jlong playerHandle = static_cast<jlong>(reinterpret_cast<intptr_t>(playerProp));
-            auto player = playerFromHandle(playerHandle);
+            PlayerCall call(playerHandle);
+            auto &player = call.player;
             if (player) {
                 RECT clientRect = {};
                 GetClientRect(hwnd, &clientRect);
@@ -2845,7 +2856,8 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_layoutNativeSubviews(
     JNIEnv *, jobject, jlong handle
 ) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) {
         player->layoutNativeSubviewsAsync();
     }
@@ -2853,7 +2865,8 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_layoutNativeSubvie
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_reparentSurfaceNative(JNIEnv *, jobject, jlong handle, jlong hostViewPtr) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) {
         HWND host = (HWND)(intptr_t)hostViewPtr;
         if (host && IsWindow(host)) {
@@ -2868,145 +2881,169 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_reparentSurfaceNat
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setPaused(JNIEnv *, jobject, jlong handle, jboolean paused) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->setPaused(paused == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_seekTo(JNIEnv *, jobject, jlong handle, jlong positionMs) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->seekToMilliseconds(positionMs);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_seekBy(JNIEnv *, jobject, jlong handle, jlong offsetMs) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->seekByMilliseconds(offsetMs);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSpeed(JNIEnv *, jobject, jlong handle, jfloat speed) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->setSpeed(speed);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_adjustVolume(JNIEnv *, jobject, jlong handle, jfloat delta) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->adjustVolume(delta);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setVolume(JNIEnv *, jobject, jlong handle, jfloat level) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->setVolume(level);
 }
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_durationMs(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return player ? player->durationMs() : 0;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_positionMs(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return player ? player->positionMs() : 0;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_bufferedPositionMs(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return player ? player->bufferedPositionMs() : 0;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isLoading(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return player && player->isLoading() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isEnded(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return player && player->isEnded() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isPaused(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return !player || player->isPaused() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jfloat JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_speed(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return player ? (jfloat)player->speed() : 1.0f;
 }
 
 extern "C" JNIEXPORT jfloat JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_volume(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return player ? (jfloat)player->volume() : 1.0f;
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setResizeMode(JNIEnv *, jobject, jlong handle, jint mode) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->setResizeMode(mode);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_audioTracksJson(JNIEnv *env, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return newJavaStringUtf8(env, player ? player->audioTracksJson() : "[]");
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_stringProperty(JNIEnv *env, jobject, jlong handle, jstring name) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return newJavaStringUtf8(env, player ? player->mpvStringProperty(jstringToUtf8(env, name).c_str()) : "");
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_subtitleTracksJson(JNIEnv *env, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     return newJavaStringUtf8(env, player ? player->subtitleTracksJson() : "[]");
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectAudioTrack(JNIEnv *, jobject, jlong handle, jint trackId) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->selectAudioTrackId(trackId);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setAudioLanguages(JNIEnv *env, jobject, jlong handle, jstring languages) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->setAudioLanguages(jstringToUtf8(env, languages));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectSubtitleTrack(JNIEnv *, jobject, jlong handle, jint trackId) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->selectSubtitleTrackId(trackId);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_addSubtitleUrl(JNIEnv *env, jobject, jlong handle, jstring url) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->addSubtitleUrl(jstringToUtf8(env, url));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_clearExternalSubtitles(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->removeExternalSubtitles();
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_clearExternalSubtitlesAndSelect(JNIEnv *, jobject, jlong handle, jint trackId) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->removeExternalSubtitlesAndSelect(trackId);
 }
 
@@ -3060,13 +3097,15 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setWindowBorderles
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleVisible(JNIEnv *, jobject, jlong handle, jboolean visible) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->setSubtitleVisible(visible == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleDelayMs(JNIEnv *, jobject, jlong handle, jint delayMs) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (player) player->setSubtitleDelayMs(delayMs);
 }
 
@@ -3085,7 +3124,8 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_applySubtitleStyle
     jboolean useLibass,
     jboolean stripSdh
 ) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (!player) return;
     player->applySubtitleStyle(
         jstringToUtf8(env, textColor),
@@ -3100,7 +3140,13 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_applySubtitleStyle
     );
 }
 
-static mpv_handle *qualityActiveMpv(jlong handle) { auto p = playerFromHandle(handle); return p ? p->qualityHandle() : nullptr; }
+// Keeps the player's call in flight while quality_bridge.h uses its mpv handle, so dispose
+// cannot shut the player down and destroy that handle under it (NUVIO-BUG-128).
+using QualityMpv = PlayerRegistry::QualityMpv<mpv_handle>;
+
+static QualityMpv qualityActiveMpv(jlong handle) {
+    return QualityMpv(handle);
+}
 #define Q_CREATE mpvApi().create
 #define Q_OPTION mpvApi().setOptionString
 #define Q_INITIALIZE mpvApi().initialize
@@ -3125,7 +3171,8 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleAppeara
     jfloat shadowOffset,
     jfloat shadowBlur
 ) {
-    auto player = playerFromHandle(handle);
+    PlayerCall call(handle);
+    auto &player = call.player;
     if (!player) return;
     player->applySubtitleAppearance(
         jstringToUtf8(env, font),
