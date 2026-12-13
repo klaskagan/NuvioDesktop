@@ -54,9 +54,13 @@ actual object AppUpdaterPlatform {
     //
     // Full-app UI tests (scripts/desktop-ui-tests.init.gradle) don't check GitHub either: a found
     // release put an "Update available" banner over the window and moved every page down by it.
+    // A test of the banner itself (OpeningBannerCoverageTest) opts back in with
+    // `nuvio.test.updaterBanner` and injects its own update, so it never checks GitHub either
+    // (UI test classes run in their own JVMs, and the test clears the property when done).
     actual val isSupported: Boolean
         get() = currentOs != DesktopUpdaterOs.UNKNOWN && linuxInstallMethod != LinuxInstallMethod.FLATPAK &&
-            System.getProperty("nuvio.test.isolatedHome") != "true"
+            (System.getProperty("nuvio.test.isolatedHome") != "true" ||
+                System.getProperty("nuvio.test.updaterBanner") == "true")
 
     actual val releaseSource: AppUpdateReleaseSource = AppUpdateReleaseSource(
         owner = "NuvioMedia",

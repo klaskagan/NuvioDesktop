@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +66,7 @@ import androidx.compose.ui.layout.Layout
 import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -421,6 +423,7 @@ private fun DesktopOpeningOverlayContent(
     LaunchedEffect(artworkReady, revealGate) { if (artworkReady) revealGate?.ready = true }
     // Extends up over the update banner, so it covers the whole window like the native player.
     val bannerHeightPx = com.nuvio.app.features.updater.LocalAppBannerHeightPx.current
+    com.nuvio.app.navigation.AllowDesktopHistoryTopOverflow(bannerHeightPx)
     BoxWithConstraints(
         modifier = modifier
             .layout { measurable, constraints ->
@@ -429,7 +432,11 @@ private fun DesktopOpeningOverlayContent(
                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -bannerHeightPx) }
             }
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                // Own covered pixels too; update actions underneath must not receive clicks.
+                detectTapGestures { }
+            },
     ) {
         if (artwork != null) {
             val platformContext = coil3.compose.LocalPlatformContext.current

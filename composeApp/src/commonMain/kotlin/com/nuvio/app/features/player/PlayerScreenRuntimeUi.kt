@@ -37,7 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.clipToBounds
+import com.nuvio.app.navigation.clipToBoundsAllowingOpeningOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -664,7 +664,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         modifier = Modifier
             .fillMaxSize()
             .padding(end = partyPanelInset)
-            .clipToBounds()
+            // The opening extends up over the update banner (NUVIO-BUG-23).
+            .clipToBoundsAllowingOpeningOverflow()
             .onSizeChanged { layoutSize = it }
             .then(
                 if (enableSurfaceGestures) {
