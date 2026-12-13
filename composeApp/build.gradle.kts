@@ -1095,6 +1095,15 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
     dependsOn(generateRuntimeConfigs)
 }
 
+val desktopTestUnfinishedMarker = layout.buildDirectory.file("tmp/desktopTest/unfinished")
+val desktopTestPartialReport = tasks.register<TestReport>("desktopTestPartialReport") {
+    description = "HTML report from the binary results of a desktopTest run that did not finish cleanly (task timeout)."
+    destinationDirectory.set(layout.buildDirectory.dir("reports/tests/desktopTest-partial"))
+    testResults.from(layout.buildDirectory.dir("test-results/desktopTest/binary"))
+    val marker = desktopTestUnfinishedMarker
+    onlyIf("desktopTest did not finish cleanly") { marker.get().asFile.exists() }
+}
+
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
     // A plain run renders the screenshot tests but captures nothing: verify/record are the
@@ -1111,6 +1120,14 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "deskt
             providers.gradleProperty("nuvio.tests.timeoutMin").orNull?.toLongOrNull() ?: 40L,
         ),
     )
+    // When that timeout fires, Gradle stops the task before it writes any report, and the results of
+    // every class that already finished are lost (overnight run, 6 Dec 2026). A run that does not end
+    // cleanly (timeout, or failed tests) leaves a marker, and desktopTestPartialReport then rebuilds an
+    // HTML report from the binary results in build/reports/tests/desktopTest-partial.
+    val unfinishedMarker = desktopTestUnfinishedMarker
+    doFirst { unfinishedMarker.get().asFile.apply { parentFile.mkdirs(); writeText("desktopTest started\n") } }
+    doLast { unfinishedMarker.get().asFile.delete() }
+    finalizedBy(desktopTestPartialReport)
 }
 
 // ---- Screenshot tests (Roborazzi, NUVIO-WORK-23) ----

@@ -1262,6 +1262,9 @@ lazy list on Linux, where items scrolled off are disposed and their nodes are go
 wheel scroll on the scroller's `SemanticsProperties.VerticalScrollAxisRange`, or on a node that
 stays in view, not on the top of a lazy item that may scroll off
 (`DesktopSettingsOverviewTest.editRemovesMovesAndResets` failed only on Linux, NUVIO-BUG-121).
+A `desktopTest` run stopped by its task timeout (`-Pnuvio.tests.timeoutMin`, 40 min) writes no
+report of its own: `desktopTestPartialReport` then rebuilds the HTML in
+`build/reports/tests/desktopTest-partial` from the binary results.
 
 Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
 - The app's own update check is off under the isolation flag (`AppUpdaterPlatform.isSupported`
