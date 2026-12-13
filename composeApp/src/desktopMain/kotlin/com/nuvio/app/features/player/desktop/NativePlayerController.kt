@@ -1351,7 +1351,7 @@ internal class NativePlayerController(
     override fun qualityCheckpoint(): com.nuvio.app.features.player.PlayerQualityCheckpoint? {
         if (handle == 0L || releaseRequested) return null
         return com.nuvio.app.features.player.PlayerQualityCheckpoint(
-            ((qualityGet("time-pos").toDoubleOrNull() ?: return null) * 1000).toLong(), qualityGet("pause") == "yes", qualityGet("speed").toFloatOrNull() ?: snapshot().playbackSpeed,
+            ((qualityGet("time-pos").toDoubleOrNull() ?: return null) * 1000).toLong(), handle.let { it != 0L && NativePlayerBridge.isPaused(it) }, qualityGet("speed").toFloatOrNull() ?: snapshot().playbackSpeed,
             qualityGet("volume").toFloatOrNull() ?: 100f, qualityGet("mute") == "yes",
             ((qualityGet("sub-delay").toDoubleOrNull() ?: 0.0) * 1000).toInt(),
             readQualityTracks(::qualityGet), snapshot().durationMs, qualityGet("seekable") == "yes",

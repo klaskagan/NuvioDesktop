@@ -533,6 +533,18 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   once what was attached before the length was known (`holdSubtitlesDuringStatusClip`). Any new
   automatic per-title step (tracks, sync, second subtitle) belongs behind the same check, as
   progress saving, scrobbling and Up next already are. Regression: `StatusClipSubtitleTest`.
+- **Raw mpv `pause` is not the play state during a held start** (NUVIO-BUG-126, 13 Dec 2026).
+  A held start keeps mpv's `pause` at "yes" under the opening and for ~0.4 s after it fades,
+  while the bridge reports playing (`NativePlayerBridge.isPaused`, `snapshot()`). Anything that
+  asks whether playback is paused uses the bridge's state, not `qualityGet("pause")`:
+  `qualityCheckpoint` read the raw value, took a quality switch made then as a user pause, and the
+  new quality came out paused. A real pause during the hold ends it, so the bridge still reports
+  that one. Test fixtures under 121 s widen the window: the screen chooses no audio track on a
+  status clip, so the hold waits out the controller's 1.2 s fallback (about 1.4 s in all, 0.2 s
+  for a 180 s file). To check film length, regenerate the fixtures with
+  `QUALITY_FIXTURE_SECONDS=180 bash scripts/create-quality-test-fixtures.sh`. Regression:
+  `BufferedQualitySurfaceLiveTest` (`NUVIO_QUALITY_NATIVE_TEST=1`), playing and paused switches
+  made during the hold.
 - **Torrent startup:** metadata or route preparation can remain suspended when no peers are
   reachable. Keep the startup deadline around the engine call so cancellation releases the
   pending start. Carry the automatic-selection flag into the player so the configured fallback
