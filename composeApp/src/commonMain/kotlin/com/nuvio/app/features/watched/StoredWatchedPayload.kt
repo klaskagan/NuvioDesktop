@@ -50,6 +50,11 @@ internal data class StoredWatchedPayload(
     val deltaInitialized: Boolean = false,
     val dirtyWatchedKeys: Set<String> = emptySet(),
     val providerPayloads: Map<String, StoredProviderWatchedPayload> = emptyMap(),
+    val itemGroups: List<StoredWatchedItemGroup> = emptyList(),
+    // A payload saved with itemGroups keeps its delta state here and stores none above, so an older
+    // build, which reads only items, pulls the whole history again instead of trusting its cursor.
+    val itemGroupsDeltaCursorEventId: Long = 0L,
+    val itemGroupsDeltaInitialized: Boolean = false,
 )
 
 internal fun compactProviderWatchedItems(items: Collection<WatchedItem>): List<StoredWatchedItemGroup> =

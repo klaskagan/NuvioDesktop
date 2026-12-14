@@ -11,5 +11,9 @@ actual object WatchedStorage {
     actual fun savePayload(profileId: Int, payload: String) {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = payloadKey(profileId))
     }
+
+    actual fun keepUnreadablePayload(profileId: Int, payload: String) {
+        NSUserDefaults.standardUserDefaults.setObject(payload, forKey = "watched_payload_unreadable_$profileId")
+    }
 }
 

@@ -37,9 +37,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 internal enum class WatchedTrackerHistorySync {
     Mirror,
@@ -110,10 +114,96 @@ internal fun extraWatchedKeysChanged(
     current: Set<String>,
 ): Boolean = previous.orEmpty() != current
 
-private const val maxRestorableWatchedPayloadChars = 4 * 1024 * 1024
+// Older builds drop a stored watched value longer than this when they load it. While the history
+// fits, it is saved in the shape they read; above it, items are grouped per title like provider items.
+private const val legacyWatchedPayloadMaxChars = 4 * 1024 * 1024
 
-internal fun shouldRestoreWatchedPayload(payloadLength: Int): Boolean =
-    payloadLength <= maxRestorableWatchedPayloadChars
+internal fun encodeStoredWatchedPayload(json: Json, payload: StoredWatchedPayload): String {
+    val legacy = json.encodeToString(StoredWatchedPayload.serializer(), payload)
+    if (legacy.length <= legacyWatchedPayloadMaxChars || payload.items.isEmpty()) return legacy
+    return json.encodeToString(
+        StoredWatchedPayload.serializer(),
+        payload.copy(
+            items = emptyList(),
+            itemGroups = compactProviderWatchedItems(payload.items),
+            deltaCursorEventId = 0L,
+            deltaInitialized = false,
+            itemGroupsDeltaCursorEventId = payload.deltaCursorEventId,
+            itemGroupsDeltaInitialized = payload.deltaInitialized,
+        ),
+    )
+}
+
+internal class DecodedWatchedPayload(
+    val payload: StoredWatchedPayload,
+    /** Type of the error that stopped a full decode; null when everything decoded. */
+    val failure: String? = null,
+) {
+    val complete: Boolean get() = failure == null
+}
+
+/**
+ * Decodes a stored watched value of any size. A value that does not fully decode keeps every field,
+ * item and provider snapshot that does, and asks for a full pull from sync, because items may be missing.
+ */
+internal fun decodeStoredWatchedPayload(json: Json, payload: String): DecodedWatchedPayload =
+    try {
+        val decoded = json.decodeFromString(StoredWatchedPayload.serializer(), payload)
+        DecodedWatchedPayload(
+            payload = if (decoded.itemGroups.isEmpty()) {
+                decoded
+            } else {
+                decoded.copy(
+                    deltaCursorEventId = decoded.itemGroupsDeltaCursorEventId,
+                    deltaInitialized = decoded.itemGroupsDeltaInitialized,
+                )
+            },
+        )
+    } catch (error: Exception) {
+        DecodedWatchedPayload(
+            payload = decodeReadableWatchedPayload(json, payload),
+            failure = error::class.simpleName ?: "Exception",
+        )
+    }
+
+private fun decodeReadableWatchedPayload(json: Json, payload: String): StoredWatchedPayload {
+    val root = try {
+        json.parseToJsonElement(payload) as? JsonObject
+    } catch (_: Exception) {
+        null
+    } ?: return StoredWatchedPayload()
+
+    fun <T> decodeOrNull(deserializer: DeserializationStrategy<T>, element: JsonElement): T? =
+        try {
+            json.decodeFromJsonElement(deserializer, element)
+        } catch (_: Exception) {
+            null
+        }
+
+    fun <T> readableList(name: String, deserializer: DeserializationStrategy<T>): List<T> =
+        (root[name] as? JsonArray).orEmpty().mapNotNull { element -> decodeOrNull(deserializer, element) }
+
+    fun readableKeys(name: String): Set<String> =
+        root[name]?.let { element -> decodeOrNull(SetSerializer(String.serializer()), element) }.orEmpty()
+
+    return StoredWatchedPayload(
+        items = readableList("items", WatchedItem.serializer()),
+        itemGroups = readableList("itemGroups", StoredWatchedItemGroup.serializer()),
+        fullyWatchedSeriesKeys = readableKeys("fullyWatchedSeriesKeys"),
+        expandedSiblingKeys = readableKeys("expandedSiblingKeys"),
+        lastSuccessfulPushEpochMs = root["lastSuccessfulPushEpochMs"]
+            ?.let { element -> decodeOrNull(Long.serializer(), element) }
+            ?: 0L,
+        deltaCursorEventId = 0L,
+        deltaInitialized = false,
+        dirtyWatchedKeys = readableKeys("dirtyWatchedKeys"),
+        providerPayloads = (root["providerPayloads"] as? JsonObject).orEmpty()
+            .mapNotNull { (storageId, element) ->
+                decodeOrNull(StoredProviderWatchedPayload.serializer(), element)?.let { storageId to it }
+            }
+            .toMap(),
+    )
+}
 
 object WatchedRepository {
     private data class WatchedRefreshOperation(
@@ -241,18 +331,20 @@ object WatchedRepository {
 
         val payload = WatchedStorage.loadPayload(profileId).orEmpty().trim()
         if (payload.isNotEmpty()) {
-            val storedPayload = if (shouldRestoreWatchedPayload(payload.length)) {
-                runCatching {
-                    json.decodeFromString<StoredWatchedPayload>(payload)
-                }.getOrDefault(StoredWatchedPayload())
-            } else {
-                WatchedStorage.savePayload(profileId, "")
-                StoredWatchedPayload()
+            val decoded = decodeStoredWatchedPayload(json, payload)
+            if (!decoded.complete) {
+                WatchedStorage.keepUnreadablePayload(profileId, payload)
+                log.w {
+                    "Stored watched history did not fully decode profile=$profileId chars=${payload.length} " +
+                        "error=${decoded.failure}; loaded the readable part, kept a copy of the stored value, " +
+                        "next refresh pulls in full"
+                }
             }
+            val storedPayload = decoded.payload
             lastSuccessfulPushEpochMs = storedPayload.lastSuccessfulPushEpochMs
             deltaCursorEventId = storedPayload.deltaCursorEventId
             deltaInitialized = storedPayload.deltaInitialized
-            val restoredItems = storedPayload.items
+            val restoredItems = (storedPayload.items + expandProviderWatchedItems(storedPayload.itemGroups))
                 .map(WatchedItem::normalizedMarkedAt)
                 .associateBy { watchedItemKey(it.type, it.id, it.season, it.episode) }
             val restoredProviderPayloads = storedPayload.providerPayloads.mapNotNull { (storageId, providerPayload) ->
@@ -1276,7 +1368,7 @@ object WatchedRepository {
         }
         WatchedStorage.savePayload(
             currentProfileId,
-            json.encodeToString(storedPayload),
+            encodeStoredWatchedPayload(json, storedPayload),
         )
     }
 
