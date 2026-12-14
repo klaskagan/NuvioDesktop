@@ -101,6 +101,10 @@ class DesktopUpdaterOffTest {
         for (tag in listOf("about_check_updates", "about_channel", "about_auto_check", "about_test_banner")) {
             assertEquals(0, onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size, "About still shows $tag")
         }
+        // The page's "updates" search hit lands on a true line under the version.
+        val inVersionRow = hasTestTag("about_version") or hasAnyAncestor(hasTestTag("about_version"))
+        assertEquals(1, onAllNodes(hasText(notAvailable, substring = true) and inVersionRow, useUnmergedTree = true)
+            .fetchSemanticsNodes().size, "About does not say updates are not available")
     }
 
     private fun SkikoComposeUiTest.settle() {

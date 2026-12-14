@@ -41,8 +41,10 @@ private const val forkPublishesSignedReleases = false
 /**
  * Whether this build may use the desktop updater at all. Off in fork builds. The update banner's
  * own UI test (OpeningBannerCoverageTest) opts back in with `nuvio.test.updaterBanner` and injects
- * its update, so it never reaches GitHub either. The opt-in counts only under the UI tests'
- * isolated storage, so a normal launch can't switch the updater back on with a system property.
+ * its update, so it never reaches GitHub either. The opt-in counts only together with the UI
+ * tests' isolated-storage property, so the banner property alone can't switch the updater back on.
+ * Setting both (for example through JAVA_TOOL_OPTIONS) still does: whoever can do that can
+ * already run code as the app.
  */
 internal val desktopUpdaterEnabled: Boolean
     get() = forkPublishesSignedReleases ||
