@@ -6,7 +6,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.nuvio.app.core.deeplink.handleAppUrl
@@ -139,6 +141,23 @@ class AddonInstallLinkTest {
             assertEquals(listOf(fixtureUrl), installedUrls())
             assertEquals(listOf(fixtureUrl), storedUrls())
             waitUntil(timeoutMillis = 15_000) { !dialogShown() }
+
+            // A link that leads away from the Addons page drops a pending confirmation: coming back to
+            // Settings → Addons later never shows the old addon again.
+            handleAppUrl("stremio://slow-link.example/manifest.json")
+            waitUntil(timeoutMillis = 15_000) { dialogShown() }
+            handleAppUrl("nuvio://downloads")
+            waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("addons_url_field").fetchSemanticsNodes().isEmpty() }
+            releaseSlowAnswer()
+            onNodeWithContentDescription("Settings").performClick()
+            waitForIdle()
+            if (onAllNodesWithTag("addons_url_field").fetchSemanticsNodes().isEmpty()) {
+                onNodeWithTag("settings_rail_Addons").performScrollTo().performClick()
+            }
+            waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("addons_url_field").fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+            assertTrue(!dialogShown(), "A confirmation left behind must not come back when Addons opens again")
+            assertEquals(listOf(fixtureUrl), installedUrls())
         } finally {
             AddonRepository.manifestTextFetcher = previousFetcher
             AddonRepository.clearLocalState()

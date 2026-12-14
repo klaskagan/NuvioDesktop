@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,7 @@ internal sealed interface AddonLinkInstallState {
  * An addon link never installs by itself (NUVIO-BUG-147). [open] fetches the manifest for a
  * confirmation dialog, and only [confirm] (the dialog's Install) installs and syncs it. A newer link
  * replaces an older one, and an answer for a link that was replaced or dismissed is dropped.
+ * Leaving the Addons page (the last [AddonLinkInstallHost]) or switching profile drops the request.
  * [open] and [dismiss] run on the UI thread.
  */
 internal object AddonLinkInstall {
@@ -103,6 +105,20 @@ internal object AddonLinkInstall {
         _state.value = null
     }
 
+    // Addons pages showing the dialog. A page transition keeps the leaving page composed beside the
+    // entering one (two hosts for a moment), and the link handler opens a request before any page
+    // is composed, so only the drop from one host to none ends a request: the user left Addons.
+    private var attachedHosts = 0
+
+    fun hostAttached() {
+        attachedHosts++
+    }
+
+    fun hostDetached() {
+        attachedHosts = (attachedHosts - 1).coerceAtLeast(0)
+        if (attachedHosts == 0) clear()
+    }
+
     /** A profile switch or sign-out closes the dialog: its addon was meant for the old profile. */
     fun clear() {
         previewJob?.cancel()
@@ -129,6 +145,12 @@ internal object AddonLinkInstall {
 internal fun AddonLinkInstallHost(onResult: (AddAddonResult) -> Unit) {
     // The page's scope, not the dialog's: Install closes the dialog before the install finishes.
     val scope = rememberCoroutineScope()
+    // Leaving the Addons page drops a pending confirmation, so it never comes back detached from
+    // the link that asked for it.
+    DisposableEffect(Unit) {
+        AddonLinkInstall.hostAttached()
+        onDispose { AddonLinkInstall.hostDetached() }
+    }
     val state by AddonLinkInstall.state.collectAsState()
     val current = state ?: return
     val tokens = MaterialTheme.nuvio
@@ -159,7 +181,8 @@ internal fun AddonLinkInstallHost(onResult: (AddAddonResult) -> Unit) {
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
-            val shown = ready ?: shownReady ?: return@AnimatedVisibility
+            // Only this request's addon: a newer link's Checking never shows the replaced one.
+            val shown = ready ?: shownReady?.takeIf { it.requestId == current.requestId } ?: return@AnimatedVisibility
             val manifest = shown.manifest
             Column(
                 modifier = Modifier
