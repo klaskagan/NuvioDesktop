@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.player.isHttpUrl
 import com.nuvio.app.features.servers.ServerPlaybackTarget
 import kotlinx.serialization.Serializable
 
@@ -53,16 +54,25 @@ data class StreamItem(
     val playableDirectUrl: String?
         get() = directPlaybackUrl?.takeIf { !it.isMagnetLink() && !it.isTorrentSchemeUrl() }
 
-    val externalOpenUrl: String?
+    /** [externalUrl] without magnet and torrent links: what a click on the stream tries to open. */
+    private val externalLink: String?
         get() = externalUrl
             ?.trim()
             ?.takeIf { it.isNotEmpty() && !it.isMagnetLink() && !it.isTorrentSchemeUrl() }
+
+    /**
+     * [externalLink] when it is a web link, the only kind the system opener gets: it also starts
+     * programs and other apps' link handlers (NUVIO-BUG-140). Other links open nothing, and their
+     * click shows the "could not open" message.
+     */
+    val externalOpenUrl: String?
+        get() = externalLink?.takeIf { isExternalWebLink(it) }
 
     val shouldOpenExternally: Boolean
         get() = url.isNullOrBlank() &&
             infoHash.isNullOrBlank() &&
             clientResolve == null &&
-            externalOpenUrl != null
+            externalLink != null
 
     /**
      * YouTube video id to resolve on the device, set only when `ytId` is the
@@ -147,6 +157,12 @@ data class StreamBadge(
     val textColor: String = "",
     val borderColor: String = "",
 )
+
+/**
+ * Whether an addon's link may go to the system opener: http(s) only. The opener also starts local
+ * programs, opens network shares and hands other links to whichever app claims them (NUVIO-BUG-140).
+ */
+internal fun isExternalWebLink(url: String): Boolean = isHttpUrl(url)
 
 fun normalizeStreamType(raw: String?): String? =
     raw?.trim()?.lowercase()?.takeIf { it.isNotBlank() }

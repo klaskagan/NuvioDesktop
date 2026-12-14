@@ -8,6 +8,7 @@ import nuvio.composeapp.generated.resources.player_error_controls_timeout
 import nuvio.composeapp.generated.resources.player_error_native_shutting_down
 import nuvio.composeapp.generated.resources.player_error_native_shutdown_failed
 import nuvio.composeapp.generated.resources.player_error_native_shutdown_timeout
+import nuvio.composeapp.generated.resources.player_error_unable_to_play_stream
 import com.nuvio.app.features.player.qualityCompatibility
 import com.nuvio.app.features.player.qualityTrackMatch
 import com.nuvio.app.features.player.readQualityTracks
@@ -202,6 +203,23 @@ internal class NativePlayerController(
         onError: (String?) -> Unit,
         sourceAudioUrl: String? = null,
     ) {
+        // mpv opens much more than web streams: only http(s) and the app's own files (NUVIO-BUG-140).
+        if (!isAllowedPlaybackUrl(sourceUrl) || (!sourceAudioUrl.isNullOrBlank() && !isAllowedPlaybackUrl(sourceAudioUrl))) {
+            log.w { "attach refused source=${sourceUrl.toPlaybackLogKey()}: not a web address or an app file" }
+            // As with a source that fails to open, the previous source stops and nothing replaces it.
+            val refused = synchronized(lifecycleLock) {
+                if (!releaseRequested) pendingSource = null
+                !releaseRequested
+            }
+            if (!refused) return
+            disposeSeekPreviewThumbnailer()
+            disposePlayerHandle()
+            val message = localizedString(Res.string.player_error_unable_to_play_stream)
+            SwingUtilities.invokeLater {
+                if (!releaseRequested && pendingSource == null) onError(message)
+            }
+            return
+        }
         disposeSeekPreviewThumbnailer()
         val pending = PendingSource(
             sourceUrl = sourceUrl,
@@ -1538,7 +1556,7 @@ internal class NativePlayerController(
             }
             if (selected.externalUrl != null && type == "sub") {
                 // mpv would send the stream's headers with it: only a local copy is loaded.
-                if (!isHttpUrl(selected.externalUrl)) {
+                if (!isHttpUrl(selected.externalUrl) && isAllowedSubtitleLocation(selected.externalUrl)) {
                     qualityCommand("sub-add", selected.externalUrl, "select", selected.title, selected.language.orEmpty())
                 }
                 continue
@@ -1568,7 +1586,7 @@ internal class NativePlayerController(
         val external = checkpoint.tracks.filter { it.selected && it.externalUrl != null }
         external.forEach { track ->
             // mpv would send the stream's headers with it: only a local copy is loaded.
-            if (current.tracks.none { it.externalUrl == track.externalUrl } && !isHttpUrl(track.externalUrl!!))
+            if (current.tracks.none { it.externalUrl == track.externalUrl } && !isHttpUrl(track.externalUrl!!) && isAllowedSubtitleLocation(track.externalUrl))
                 qualityCommand("sub-add", track.externalUrl!!, when (track.role) { "forced" -> "select+forced"; "forced+hearing-impaired" -> "select+forced+hearing-impaired"; "hearing-impaired" -> "select+hearing-impaired"; else -> "select" }, track.title, track.language.orEmpty())
         }
         val tracks = readQualityTracks(::qualityGet)
@@ -1716,7 +1734,11 @@ internal class NativePlayerController(
         val current = handle.takeIf { it != 0L } ?: return
         nativeClearExternalSubtitles(current)
         if (!isHttpUrl(url)) {
-            nativeAddSubtitle(current, url)
+            if (isAllowedSubtitleLocation(url)) {
+                nativeAddSubtitle(current, url)
+            } else {
+                log.w { "subtitle refused ${url.toPlaybackLogKey()}: not a web address or an app file" }
+            }
             return
         }
         // mpv sends the stream's headers with every request it makes, so it gets a local copy
@@ -1732,6 +1754,10 @@ internal class NativePlayerController(
             }
         }
     }
+
+    /** A local subtitle mpv may load: one of this player's downloaded copies, or a file in the app's folders. */
+    private fun isAllowedSubtitleLocation(location: String): Boolean =
+        subtitleFiles.isCopy(location) || isAllowedPlaybackUrl(location)
 
     /** Bumped by every main subtitle change, so a download that finishes late cannot add an old choice. */
     private val subtitleRequest = java.util.concurrent.atomic.AtomicInteger()
@@ -1899,7 +1925,7 @@ internal class NativePlayerController(
 
     /** The second subtitle's file for mpv: an http(s) one only once its local copy is ready. */
     private fun secondarySubtitleLocation(url: String, now: Long): String? {
-        if (!isHttpUrl(url)) return url
+        if (!isHttpUrl(url)) return url.takeIf { isAllowedSubtitleLocation(it) }
         subtitleFiles.readyPath(url)?.let { return it }
         if (now - secondaryCopyRequestedAt >= SECONDARY_SUBTITLE_ADD_RETRY_MS) {
             secondaryCopyRequestedAt = now

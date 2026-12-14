@@ -61,6 +61,9 @@ internal class DesktopSubtitleFiles(
     fun readyPath(url: String): String? =
         copies[url]?.takeIf { it.isDone && !it.isCompletedExceptionally }?.join()?.absolutePath
 
+    /** Whether [path] is one of these copies. */
+    fun isCopy(path: String): Boolean = originals.containsKey(path)
+
     /** The subtitle URL a copy at [path] came from, when that copy is gone. */
     fun originalOfMissingCopy(path: String): String? =
         originals[path]?.takeIf { !File(path).exists() }

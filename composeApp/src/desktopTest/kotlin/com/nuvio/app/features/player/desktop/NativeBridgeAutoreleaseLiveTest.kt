@@ -24,6 +24,7 @@ class NativeBridgeAutoreleaseLiveTest {
         assumeTrue(System.getProperty("os.name").contains("mac", ignoreCase = true))
         check(System.getProperty("nuvio.test.isolatedHome") == "true")
         val file = File("build/qa/quality/720p.mkv").absoluteFile
+        DesktopPlaybackLocations.testFolders = listOf(file.parentFile)
         check(file.isFile) { "Run scripts/create-quality-test-fixtures.sh first" }
         lateinit var frame: JFrame
         lateinit var player: NativePlayerController

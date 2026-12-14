@@ -328,6 +328,18 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `streamHeadersForSubtitle` (same scheme, host and port, checked again on each redirect). Any new
   path that hands mpv or an HTTP client a URL from an addon follows the same rule.
   `NativePlayerControllerSubtitleHeadersTest` (fake origins on 127.0.0.1) catches a repeat.
+- **mpv and the system opener get only allowed addresses (desktop, NUVIO-BUG-140):** mpv and
+  FFmpeg also open local paths, `edl://`, `av://` devices and network shares, and the system opener
+  (`LocalUriHandler`, `Desktop.browse`/`open`) also starts programs and other apps' link handlers.
+  Every source, separate audio track and subtitle for mpv passes `isAllowedPlaybackUrl`: http(s),
+  or a file inside `DesktopPlaybackLocations.appFolders()` (downloads folders, app cache), compared
+  as written before anything on disk is touched, then by canonical path. The app's own `edl://`
+  (`nativePlaybackUrl`) is built after the check. An addon's `externalUrl` reaches the opener only
+  through `isExternalWebLink` (http(s)), in `externalOpenUrl` and again in `openExternalStreamUrl`.
+  Any new path that hands an addon or plugin address to mpv, an external player or the opener uses
+  the same check. A live test that plays a local fixture adds its folder to
+  `DesktopPlaybackLocations.testFolders`. `NativePlayerControllerPlaybackUrlTest` and
+  `StreamExternalLinkSchemeTest` catch a repeat.
 - **Sleep timer and Still watching? (desktop only, `PlayerPlatformFeatures.sleepTimer`):** Kotlin owns
   the timer (`PlayerSleepTimer.kt`, `PlayerScreenRuntimeSleepTimer.kt`), session only, never saved.
   Minutes run on the wall clock (`endsAtEpochMs`), End of this episode on the playback position,

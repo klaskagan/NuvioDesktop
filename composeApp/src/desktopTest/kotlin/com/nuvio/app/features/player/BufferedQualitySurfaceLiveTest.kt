@@ -25,6 +25,7 @@ class BufferedQualitySurfaceLiveTest {
         MoviePlayerControlsFixture.seedMetadata()
         val high = File("build/qa/quality/720p.mkv").absoluteFile
         val low = File("build/qa/quality/360p.mp4").absoluteFile
+        com.nuvio.app.features.player.desktop.DesktopPlaybackLocations.testFolders = listOf(high.parentFile)
         check(high.isFile && low.isFile)
         val sources = listOf(
             StreamItem(name = "720p", url = high.toURI().toString(), addonName = "Local fixture", addonId = "fixture"),

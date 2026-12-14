@@ -21,6 +21,7 @@ internal object MoviePlayerControlsFixture {
     }
 
     @Composable fun Content(file: File, onBack: () -> Unit = {}, onOpenMetaDetails: ((com.nuvio.app.features.home.MetaPreview) -> Unit)? = null) {
+        com.nuvio.app.features.player.desktop.DesktopPlaybackLocations.testFolders = listOf(file.absoluteFile.parentFile)
         AppEnvironment {
             PlayerScreen(
                 profileId = ProfileRepository.activeProfileId,

@@ -19,6 +19,7 @@ class NativeQualityRestoreLiveTest {
         check(System.getProperty("nuvio.test.isolatedHome") == "true")
         val high = File("build/qa/quality/720p.mkv").absoluteFile
         val low = File("build/qa/quality/360p.mkv").absoluteFile
+        DesktopPlaybackLocations.testFolders = listOf(high.parentFile)
         check(high.isFile && low.isFile)
         lateinit var frame: JFrame
         lateinit var player: NativePlayerController

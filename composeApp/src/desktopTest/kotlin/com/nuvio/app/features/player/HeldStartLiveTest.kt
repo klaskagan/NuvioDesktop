@@ -87,6 +87,7 @@ class HeldStartLiveTest {
 
     private fun run(label: String, sourceUrl: String, initialPositionMs: Long, progress: Float? = null, seekToMs: Long? = null) {
         assumeTrue(System.getenv("NUVIO_PLAYER_LIVE_TEST") == "1")
+        com.nuvio.app.features.player.desktop.DesktopPlaybackLocations.testFolders = listOf(file.parentFile)
         check(java.lang.Boolean.getBoolean("nuvio.test.isolatedHome"))
         check(file.isFile)
         MoviePlayerControlsFixture.seedMetadata()

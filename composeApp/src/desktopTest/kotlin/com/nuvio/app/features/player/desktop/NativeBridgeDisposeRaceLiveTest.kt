@@ -36,6 +36,7 @@ class NativeBridgeDisposeRaceLiveTest {
         // Main.kt does this before AWT loads; without it GTK can fail on the bridge's own thread.
         if (DesktopHostOs.current == DesktopHostOs.LINUX) check(NativePlayerBridge.initGtkEarly()) { "GTK did not start: is DISPLAY set?" }
         val file = File("build/qa/quality/720p.mkv").absoluteFile
+        DesktopPlaybackLocations.testFolders = listOf(file.parentFile)
         check(file.isFile) { "Run scripts/create-quality-test-fixtures.sh first" }
         repeat(CYCLES) { cycle -> disposeWhileReading(file, cycle) }
     }

@@ -750,7 +750,8 @@ internal fun StreamDestination(
             return
         }
         if (stream.shouldOpenExternally) {
-            val opened = stream.externalOpenUrl?.let { url -> openExternalStreamUrl(url) } == true
+            // A link that is not a web link is refused there, with the "could not open" message.
+            val opened = openExternalStreamUrl(stream.externalOpenUrl.orEmpty())
             if (opened) {
                 StreamsRepository.cancelLoading()
             }
