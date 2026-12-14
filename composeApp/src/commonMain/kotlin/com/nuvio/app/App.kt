@@ -95,7 +95,7 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
                     addPlatformDecoders()
                     add(SvgDecoder.Factory())
                     add(
-                        coil3.network.ktor3.KtorNetworkFetcherFactory(
+                        com.nuvio.app.core.ui.imageNetworkFetcherFactory(
                             cacheStrategy = { com.nuvio.app.core.ui.TraktImageCacheStrategy() },
                         ),
                     )
