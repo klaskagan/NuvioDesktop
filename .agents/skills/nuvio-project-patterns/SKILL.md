@@ -924,6 +924,15 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   the client's timeouts at 15 s connect / 30 s read, like `ApiHttpClient`. `DesktopHungRequestTest`
   runs 80 requests against a server that never answers.
 
+**Saving data files on desktop (NUVIO-BUG-135).** A data file is never rewritten in place: a crash,
+force quit or power cut during a truncate-and-write left `.properties` stores empty or cut off, and
+the next save made the loss permanent. `DesktopStorage.Store` writes a temporary file in the same
+folder, forces it to disk and moves it over the store file (`writeReplacing`). Saves run on one
+background writer (reads come from memory, `DesktopStorage.flush()` writes what is queued and
+runs on shutdown). A store file that cannot be read is renamed `<name>.properties.corrupt-<time>`,
+never replaced by an empty store. Tests that read a store file from disk call `flush()` first.
+`DesktopStorageCrashSafetyTest` kills a writer process mid-save and checks the file.
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,
