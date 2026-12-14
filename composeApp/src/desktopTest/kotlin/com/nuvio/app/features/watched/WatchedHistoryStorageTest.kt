@@ -1,6 +1,7 @@
 package com.nuvio.app.features.watched
 
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.storage.PendingProfileWrites
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -50,6 +51,8 @@ class WatchedHistoryStorageTest {
 
     private fun saveNow() {
         WatchedRepository.setExpandedFullyWatchedSeriesKeys(setOf("series:tt${System.nanoTime()}"))
+        // Saves run in the background (NUVIO-BUG-145): wait until this one is on disk.
+        PendingProfileWrites.flushAll()
     }
 
     private fun storedKeys(profileId: Int): Set<String> =
@@ -124,6 +127,7 @@ class WatchedHistoryStorageTest {
         loadProfile(profileId)
 
         WatchedRepository.setExpandedFullyWatchedSeriesKeys(setOf("series:tt1000000"))
+        PendingProfileWrites.flushAll()
 
         assertTrue("items" in storedKeys(profileId))
         assertFalse("itemGroups" in storedKeys(profileId))

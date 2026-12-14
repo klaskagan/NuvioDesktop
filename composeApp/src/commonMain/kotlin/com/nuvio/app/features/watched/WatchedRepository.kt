@@ -1,6 +1,7 @@
 package com.nuvio.app.features.watched
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.storage.ProfilePayloadWriter
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
@@ -206,6 +207,22 @@ private fun decodeReadableWatchedPayload(json: Json, payload: String): StoredWat
 }
 
 object WatchedRepository {
+    /** What a save writes, copied under the items lock; sorting, grouping and encoding happen later. */
+    private class WatchedSaveSnapshot(
+        val nuvioItems: List<WatchedItem>,
+        val providerItems: Map<TrackingProviderId, List<WatchedItem>>,
+        val dirtyNuvioKeys: Set<String>,
+        val dirtyProviderKeys: Map<TrackingProviderId, Set<String>>,
+        val providerIds: Set<TrackingProviderId>,
+        val nuvioFullyWatchedSeriesKeys: Set<String>,
+        val providerFullyWatchedSeriesKeys: Map<TrackingProviderId, Set<String>>,
+        val providerExtraWatchedKeys: Map<TrackingProviderId, Set<String>>,
+        val expandedSiblingKeys: Set<String>,
+        val lastSuccessfulPushEpochMs: Long,
+        val deltaCursorEventId: Long,
+        val deltaInitialized: Boolean,
+    )
+
     private data class WatchedRefreshOperation(
         val profileId: Int,
         val profileGeneration: Long,
@@ -226,6 +243,15 @@ object WatchedRepository {
         ignoreUnknownKeys = true
         encodeDefaults = false
     }
+
+    // A mark from a poster, menu or Details runs on the UI thread: the history is encoded and
+    // written in the background, the way watch progress is saved.
+    private val saveWriter = ProfilePayloadWriter<WatchedSaveSnapshot>(
+        name = "watched history",
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        encode = { snapshot -> encodeStoredWatchedPayload(json, snapshot.toStoredPayload()) },
+        write = WatchedStorage::savePayload,
+    )
 
     private val _uiState = MutableStateFlow(WatchedUiState())
     val uiState: StateFlow<WatchedUiState> = _uiState.asStateFlow()
@@ -274,6 +300,9 @@ object WatchedRepository {
     }
 
     fun clearLocalState() {
+        // Saves still on their way are written first; the sign-out wipe that follows holds any later
+        // write until it is done (LocalAccountDataCleaner).
+        saveWriter.flush()
         val previousAccountJob = synchronized(accountScopeLock) {
             accountScopeJob.also {
                 accountScopeJob = SupervisorJob()
@@ -309,6 +338,8 @@ object WatchedRepository {
     }
 
     private fun loadFromDisk(profileId: Int) {
+        // The last save of the profile we leave (or load again) is on disk before it is read.
+        saveWriter.flush()
         currentProfileId = profileId
         profileGeneration += 1L
         activeSource = WatchProgressSource.NUVIO_SYNC
@@ -1332,45 +1363,56 @@ object WatchedRepository {
     }
 
     private fun persist() {
-        val storedPayload = itemsStore.read { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
-            val providerIds = buildSet {
-                addAll(providerItems.keys)
-                addAll(dirtyProviderKeys.keys)
-                addAll(providerFullyWatchedSeriesKeys.keys)
-                addAll(providerExtraWatchedKeys.keys)
-                addAll(loadedProviders)
-            }
-            StoredWatchedPayload(
-                items = nuvioItems.values
-                    .map(WatchedItem::normalizedMarkedAt)
-                    .sortedByDescending { it.markedAtEpochMs },
-                fullyWatchedSeriesKeys = nuvioFullyWatchedSeriesKeys,
+        val snapshot = itemsStore.read { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
+            WatchedSaveSnapshot(
+                nuvioItems = nuvioItems.values.toList(),
+                providerItems = providerItems.mapValues { (_, itemsByKey) -> itemsByKey.values.toList() },
+                dirtyNuvioKeys = dirtyNuvioKeys.toSet(),
+                dirtyProviderKeys = dirtyProviderKeys.mapValues { (_, keys) -> keys.toSet() },
+                providerIds = buildSet {
+                    addAll(providerItems.keys)
+                    addAll(dirtyProviderKeys.keys)
+                    addAll(providerFullyWatchedSeriesKeys.keys)
+                    addAll(providerExtraWatchedKeys.keys)
+                    addAll(loadedProviders)
+                },
+                nuvioFullyWatchedSeriesKeys = nuvioFullyWatchedSeriesKeys,
+                providerFullyWatchedSeriesKeys = providerFullyWatchedSeriesKeys.toMap(),
+                providerExtraWatchedKeys = providerExtraWatchedKeys.toMap(),
                 expandedSiblingKeys = expandedSiblingKeys,
                 lastSuccessfulPushEpochMs = lastSuccessfulPushEpochMs,
                 deltaCursorEventId = deltaCursorEventId,
                 deltaInitialized = deltaInitialized,
-                dirtyWatchedKeys = dirtyNuvioKeys.toSet(),
-                providerPayloads = providerIds.associate { providerId ->
-                    val items = providerItems[providerId]
-                        .orEmpty()
-                        .values
-                        .map(WatchedItem::normalizedMarkedAt)
-                    providerId.storageId to StoredProviderWatchedPayload(
-                        itemGroups = compactProviderWatchedItems(items),
-                        fullyWatchedSeriesKeys = providerFullyWatchedSeriesKeys[providerId].orEmpty(),
-                        extraWatchedKeyGroups = compactExtraWatchedKeys(
-                            providerExtraWatchedKeys[providerId].orEmpty(),
-                        ),
-                        dirtyWatchedKeys = dirtyProviderKeys[providerId].orEmpty().toSet(),
-                    )
-                },
             )
         }
-        WatchedStorage.savePayload(
-            currentProfileId,
-            encodeStoredWatchedPayload(json, storedPayload),
-        )
+        saveWriter.submit(currentProfileId, snapshot)
     }
+
+    private fun WatchedSaveSnapshot.toStoredPayload(): StoredWatchedPayload =
+        StoredWatchedPayload(
+            items = nuvioItems
+                .map(WatchedItem::normalizedMarkedAt)
+                .sortedByDescending { it.markedAtEpochMs },
+            fullyWatchedSeriesKeys = nuvioFullyWatchedSeriesKeys,
+            expandedSiblingKeys = expandedSiblingKeys,
+            lastSuccessfulPushEpochMs = lastSuccessfulPushEpochMs,
+            deltaCursorEventId = deltaCursorEventId,
+            deltaInitialized = deltaInitialized,
+            dirtyWatchedKeys = dirtyNuvioKeys,
+            providerPayloads = providerIds.associate { providerId ->
+                val items = providerItems[providerId]
+                    .orEmpty()
+                    .map(WatchedItem::normalizedMarkedAt)
+                providerId.storageId to StoredProviderWatchedPayload(
+                    itemGroups = compactProviderWatchedItems(items),
+                    fullyWatchedSeriesKeys = providerFullyWatchedSeriesKeys[providerId].orEmpty(),
+                    extraWatchedKeyGroups = compactExtraWatchedKeys(
+                        providerExtraWatchedKeys[providerId].orEmpty(),
+                    ),
+                    dirtyWatchedKeys = dirtyProviderKeys[providerId].orEmpty(),
+                )
+            },
+        )
 
     private fun recordSuccessfulPush(
         profileId: Int,
