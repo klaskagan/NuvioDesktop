@@ -10,6 +10,7 @@ import java.nio.file.Paths
 import java.util.Comparator
 import java.util.Locale
 import java.util.Properties
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.io.path.exists
@@ -20,6 +21,9 @@ internal object DesktopStorage {
     private val stores = mutableMapOf<String, Store>()
     private val awaitingSave = LinkedHashSet<Store>()
     private var shuttingDown = false
+
+    /** One monitor per store file in this JVM, taken before its file lock (a file lock belongs to the whole JVM). */
+    private val fileGuards = ConcurrentHashMap<Path, Any>()
 
     /** One background writer for every store: saves leave the caller's thread and keep their order. */
     private val saver: ExecutorService by lazy {
@@ -39,7 +43,7 @@ internal object DesktopStorage {
     }
 
     fun store(name: String): Store = synchronized(stores) {
-        stores.getOrPut(name) { Store(rootDir.resolve("$name.properties")) }
+        stores.getOrPut(name) { Store(rootDir.resolve("$name$STORE_SUFFIX")) }
     }
 
     fun wipe() {
@@ -52,8 +56,17 @@ internal object DesktopStorage {
         Files.walk(rootDir).use { stream ->
             stream
                 .sorted(Comparator.reverseOrder())
-                .filter { it != rootDir }
-                .forEach { path -> runCatching { Files.deleteIfExists(path) } }
+                .filter { it != rootDir && !isLockFile(rootDir.relativize(it)) }
+                .forEach { path ->
+                    runCatching {
+                        // Under the store's lock, so another copy's save in progress cannot bring the file back.
+                        if (path.parent == rootDir && path.fileName.toString().endsWith(STORE_SUFFIX)) {
+                            withStoreFileLock(path) { Files.deleteIfExists(path) }
+                        } else {
+                            Files.deleteIfExists(path)
+                        }
+                    }
+                }
         }
     }
 
@@ -88,7 +101,19 @@ internal object DesktopStorage {
             .onFailure { error -> log.w(error) { "Data folder permissions could not be limited to the current user" } }
     }
 
+    /**
+     * Lock files hold no data and stay on a wipe: deleting one while another copy holds it would let
+     * a third copy lock a new file of the same name.
+     */
+    private fun isLockFile(relative: Path): Boolean {
+        val first = relative.getName(0).toString()
+        return first.startsWith(".instance") || (relative.nameCount == 1 && first.endsWith("$STORE_SUFFIX$STORE_LOCK_SUFFIX"))
+    }
+
     private fun resolveAppDataDir(): Path {
+        // Development: a review launch can use its own data folder (-Pnuvio.desktop.dataDir=<path>).
+        System.getProperty(DATA_DIR_PROPERTY)?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { return checkedDevDataDir(Paths.get(it).toAbsolutePath()) }
         val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
         val userHome = Paths.get(System.getProperty("user.home").orEmpty())
         return when {
@@ -102,6 +127,20 @@ internal object DesktopStorage {
                 (xdgConfig?.let(Paths::get) ?: userHome.resolve(".config")).resolve("nuvio")
             }
         }
+    }
+
+    /**
+     * The data folder is limited to the owner and emptied on sign-out, so a development folder must be
+     * new, empty or a Nuvio data folder already (one with store files), never an unrelated folder.
+     */
+    private fun checkedDevDataDir(directory: Path): Path {
+        if (!Files.isDirectory(directory)) return directory
+        val usable = Files.list(directory).use { entries ->
+            val names = entries.map { it.fileName.toString() }.toList()
+            names.isEmpty() || names.any { it.endsWith(STORE_SUFFIX) }
+        }
+        check(usable) { "$DATA_DIR_PROPERTY must name a new or empty folder, or a Nuvio data folder: $directory" }
+        return directory
     }
 
     private fun resolveCacheDir(): Path {
@@ -127,11 +166,13 @@ internal object DesktopStorage {
         private val diskLock = Any()
         private val properties = Properties()
         private var loaded = false
+
+        @Volatile
         private var keepFileUntouched = false
-        private var pendingSave: Properties? = null
+
+        /** Keys this copy changed since its last save: a value is set, null is removed. */
+        private val changes = LinkedHashMap<String, String?>()
         private var saveQueued = false
-        private var saveSequence = 0L
-        private var savedSequence = 0L
 
         @Volatile
         private var wipeCount = 0
@@ -146,14 +187,18 @@ internal object DesktopStorage {
             properties.getProperty(key)
         }
 
-        fun putString(key: String, value: String?) = synchronized(lock) {
-            ensureLoaded()
-            val changed = if (value == null) {
-                properties.remove(key) != null
-            } else {
-                properties.setProperty(key, value) != value
+        fun putString(key: String, value: String?) {
+            val saveNow = synchronized(lock) {
+                ensureLoaded()
+                val changed = if (value == null) {
+                    properties.remove(key) != null
+                } else {
+                    properties.setProperty(key, value) != value
+                }
+                if (changed) changes[key] = value
+                changed && persist()
             }
-            if (changed) persist()
+            if (saveNow) savePending()
         }
 
         fun getBoolean(key: String): Boolean? =
@@ -186,25 +231,30 @@ internal object DesktopStorage {
             putString(key, json.encodeToString(values.toList()))
         }
 
-        fun remove(key: String) = synchronized(lock) {
-            ensureLoaded()
-            if (properties.remove(key) != null) persist()
+        fun remove(key: String) {
+            putString(key, null)
         }
 
-        fun removeAll(keys: Iterable<String>) = synchronized(lock) {
-            ensureLoaded()
-            var changed = false
-            keys.forEach { key ->
-                if (properties.remove(key) != null) changed = true
+        fun removeAll(keys: Iterable<String>) {
+            val saveNow = synchronized(lock) {
+                ensureLoaded()
+                var changed = false
+                keys.forEach { key ->
+                    if (properties.remove(key) != null) {
+                        changes[key] = null
+                        changed = true
+                    }
+                }
+                changed && persist()
             }
-            if (changed) persist()
+            if (saveNow) savePending()
         }
 
         fun clearInMemory() = synchronized(lock) {
             properties.clear()
             loaded = false
             keepFileUntouched = false
-            pendingSave = null
+            changes.clear()
             wipeCount++
             synchronized(awaitingSave) { awaitingSave -= this }
         }
@@ -213,36 +263,80 @@ internal object DesktopStorage {
             synchronized(diskLock) { }
         }
 
-        /** Writes the newest queued state of this store; an older state never replaces a newer one. */
+        /**
+         * Saves the changes queued so far. Under the store's file lock it reads the file as it is on
+         * disk now, applies only the keys this copy changed (sets and removals) and writes the result,
+         * so another running copy's saved keys are kept. Afterwards this copy's view is what was
+         * written plus the changes made meanwhile. Saves of one store run one at a time, in order.
+         */
         fun savePending() {
-            val snapshot: Properties?
-            val sequence: Long
-            val wipeCountAtSnapshot: Int
-            synchronized(lock) {
-                snapshot = pendingSave
-                sequence = saveSequence
-                wipeCountAtSnapshot = wipeCount
-                pendingSave = null
-                saveQueued = false
-            }
-            var failed = false
             synchronized(diskLock) {
-                // A wipe after the snapshot was taken drops it: wiped data must not come back.
-                if (snapshot != null && sequence > savedSequence && wipeCountAtSnapshot == wipeCount) {
-                    runCatching { writeReplacing { output -> snapshot.store(output, "Nuvio desktop preferences") } }
-                        .onSuccess { savedSequence = sequence }
-                        .onFailure { error ->
-                            failed = true
-                            log.e(error) { "Store file ${file.fileName} could not be saved" }
+                val saving: Map<String, String?>
+                val wipeCountAtStart: Int
+                synchronized(lock) {
+                    saving = LinkedHashMap(changes)
+                    changes.clear()
+                    saveQueued = false
+                    wipeCountAtStart = wipeCount
+                }
+                if (saving.isNotEmpty()) {
+                    val result = runCatching { mergeIntoFile(saving, wipeCountAtStart) }
+                        .onFailure { error -> log.e(error) { "Store file ${file.fileName} could not be saved" } }
+                    synchronized(lock) {
+                        if (wipeCountAtStart == wipeCount) {
+                            val written = result.getOrNull()
+                            if (result.isFailure) {
+                                // A failed save stays pending for the next change or the shutdown flush.
+                                saving.forEach { (key, value) -> if (!changes.containsKey(key)) changes[key] = value }
+                            } else if (written != null) {
+                                properties.clear()
+                                properties.putAll(written)
+                                changes.forEach { (key, value) ->
+                                    if (value == null) properties.remove(key) else properties.setProperty(key, value)
+                                }
+                            }
                         }
+                    }
                 }
             }
             synchronized(lock) {
-                // A failed save stays pending for the next change or the shutdown flush.
-                if (failed && pendingSave == null && wipeCountAtSnapshot == wipeCount) pendingSave = snapshot
-                if (pendingSave == null) synchronized(awaitingSave) { awaitingSave -= this }
+                if (changes.isEmpty()) synchronized(awaitingSave) { awaitingSave -= this }
             }
         }
+
+        /** Returns what was written, or null when a wipe or an unreadable file means nothing may be written. */
+        private fun mergeIntoFile(saving: Map<String, String?>, wipeCountAtStart: Int): Properties? =
+            withFileLock {
+                val merged = readForMerge() ?: return@withFileLock null
+                saving.forEach { (key, value) ->
+                    if (value == null) merged.remove(key) else merged.setProperty(key, value)
+                }
+                // A wipe after the changes were taken drops them: wiped data must not come back.
+                if (wipeCountAtStart != wipeCount || keepFileUntouched) return@withFileLock null
+                writeReplacing { output -> merged.store(output, "Nuvio desktop preferences") }
+                merged
+            }
+
+        /**
+         * The store as it is on disk now. A file that cannot be read is kept aside as on load, and this
+         * copy's own view stands in for it; null when it could not be kept aside either.
+         */
+        private fun readForMerge(): Properties? {
+            if (!file.exists()) return Properties()
+            val onDisk = Properties()
+            val read = runCatching { Files.newInputStream(file).use { input -> onDisk.load(input) } }
+            val error = read.exceptionOrNull() ?: return onDisk
+            setAsideUnreadableFile(error)
+            if (keepFileUntouched) return null
+            return synchronized(lock) { properties.clone() as Properties }
+        }
+
+        /**
+         * Runs [block] holding the store's lock file, so two running copies of the app never read and
+         * write one store at the same time. A copy that keeps the lock too long makes this save fail;
+         * it then stays pending.
+         */
+        private fun <T> withFileLock(block: () -> T): T = withStoreFileLock(file, block)
 
         private fun ensureLoaded() {
             if (loaded) return
@@ -273,13 +367,12 @@ internal object DesktopStorage {
             }
         }
 
-        private fun persist() {
-            if (keepFileUntouched) return
+        /** Queues a save of the recorded changes; true when it must be written on the caller's thread (shutdown). */
+        private fun persist(): Boolean {
+            if (keepFileUntouched) return false
             val alreadyQueued = saveQueued
-            pendingSave = properties.clone() as Properties
-            saveSequence++
             saveQueued = true
-            if (!queueSave(this, alreadyQueued)) savePending()
+            return !queueSave(this, alreadyQueued)
         }
 
         /**
@@ -292,4 +385,29 @@ internal object DesktopStorage {
             privateWrite(file, write)
         }
     }
+
+    /**
+     * Runs [block] holding the lock file beside the store [file] (`<name>.properties.lock`). Inside
+     * this JVM a monitor per file comes first, because a file lock belongs to the whole JVM.
+     */
+    private fun <T> withStoreFileLock(file: Path, block: () -> T): T =
+        synchronized(fileGuards.computeIfAbsent(file.toAbsolutePath().normalize()) { Any() }) {
+            openPrivateLockFile(file.resolveSibling("${file.fileName}$STORE_LOCK_SUFFIX")).use { channel ->
+                val deadline = System.nanoTime() + FILE_LOCK_WAIT_NANOS
+                var fileLock = channel.tryLock()
+                while (fileLock == null) {
+                    check(System.nanoTime() < deadline) { "Store file ${file.fileName} stayed locked by another copy" }
+                    Thread.sleep(FILE_LOCK_RETRY_MS)
+                    fileLock = channel.tryLock()
+                }
+                fileLock.use { block() }
+            }
+        }
+
+    /** Opt-in data folder of a development run, set by `-Pnuvio.desktop.dataDir`. */
+    const val DATA_DIR_PROPERTY = "nuvio.desktop.dataDir"
+    private const val STORE_SUFFIX = ".properties"
+    private const val STORE_LOCK_SUFFIX = ".lock"
+    private const val FILE_LOCK_WAIT_NANOS = 10_000_000_000L
+    private const val FILE_LOCK_RETRY_MS = 5L
 }

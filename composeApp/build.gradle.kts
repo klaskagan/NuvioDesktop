@@ -1443,6 +1443,10 @@ compose.desktop {
         // so playback checks scrobble to that profile's trackers. Unset for packaged builds.
         val devProfile = (providers.gradleProperty("nuvio.desktop.profile").orNull
             ?: System.getenv("NUVIO_DEV_PROFILE"))?.trim()?.takeIf { it.isNotEmpty() }
+        // Gives a development run its own data folder instead of the installed app's (a path, ~ allowed,
+        // relative to the repository). Unset for packaged builds: the default folder is unchanged.
+        val devDataDir = providers.gradleProperty("nuvio.desktop.dataDir").orNull?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { rootProject.file(it.replaceFirst(Regex("^~(?=/|$)"), System.getProperty("user.home"))).absolutePath }
         jvmArgs += listOfNotNull(
             devProfile?.let { "-Dnuvio.desktop.profile=$it" },
             devLanguage?.let { "-Dnuvio.desktop.language=$it" },
@@ -1450,6 +1454,7 @@ compose.desktop {
             devName?.let { "-Dapple.awt.application.name=Nuvio · $it" },
             devName?.let { "-Dnuvio.desktop.devName=$it" },
             devStart?.let { "-Dnuvio.desktop.start=$it" },
+            devDataDir?.let { "-Dnuvio.desktop.dataDir=$it" },
             "-Dapple.awt.application.appearance=NSAppearanceNameDarkAqua",
             // Keep AWT from loading its own GTK (Swing L&F/file dialogs): the
             // bridge owns the process's GTK via initGtkEarly (skoruppa's fix).

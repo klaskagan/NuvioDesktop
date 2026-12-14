@@ -941,6 +941,18 @@ is made 0700 and the files already in it lose group and other permissions on fir
 no POSIX modes; the per-user `%APPDATA%` folder limits access there. `DesktopStoragePrivateFilesTest`
 checks the modes.
 
+**Two running copies share one data folder (NUVIO-BUG-136).** A review launch runs beside the
+installed app on the same stores, and each copy keeps its own in-memory view. A save that writes the
+whole view drops every key the other copy saved since. `DesktopStorage.Store` records the keys it
+changed (sets and removals) and a save takes the store's lock file (`<name>.properties.lock`; inside
+one JVM a per-file monitor comes first, because a file lock belongs to the whole JVM), re-reads the
+file, applies only those keys and writes; `wipe()` deletes store files under the same lock. Never
+add a store write that bypasses `savePending`. A packaged app holds `.instance.lock` in the data folder;
+a second launch hands its link to the running copy through `.instance-inbox` and exits
+(`DesktopSingleInstance`). Development runs take no instance lock; `-Pnuvio.desktop.dataDir` gives
+them their own folder. `DesktopStorageTwoCopiesTest` (two stores on one file and a second JVM)
+and `DesktopSingleInstanceTest` catch a repeat.
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,

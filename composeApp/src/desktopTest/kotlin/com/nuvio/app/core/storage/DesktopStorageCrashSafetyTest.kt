@@ -110,7 +110,11 @@ class DesktopStorageCrashSafetyTest {
         store.putString("a", "2")
         store.remove("a")
         DesktopStorage.flush()
-        assertEquals(listOf("preferences.properties"), directory.listDirectoryEntries().map(Path::name))
+        // The lock file beside the store holds no data (NUVIO-BUG-136).
+        assertEquals(
+            listOf("preferences.properties", "preferences.properties.lock"),
+            directory.listDirectoryEntries().map(Path::name).sorted(),
+        )
     }
 
     @Test

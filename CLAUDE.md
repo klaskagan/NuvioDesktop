@@ -16,6 +16,9 @@ Add `-Pnuvio.desktop.start=<screen>` to open the changed screen at launch instea
 Add `-Pnuvio.desktop.profile=Test` to any review that plays video: the Test profile scrobbles only
 to MDBList, so the user's own Trakt and WeTrakr Continue Watching stay clean. It is not saved as the last profile.
 
+Add `-Pnuvio.desktop.dataDir=<folder>` to give a review launch its own data folder (no profiles, sign-ins or
+library from the installed app). Without it the review app shares the installed app's data; once both builds have NUVIO-BUG-136, each keeps the other's saves.
+
 Run Gradle through `scripts/gradle-locked.sh` (shared build lock; never lock `:run` yourself).
 Run full-app desktop UI tests with `-I scripts/desktop-ui-tests.init.gradle`; the whole suite runs in parallel in one command.
 `scripts/gradle-locked.sh` adds that init script to any `desktopTest` run that lacks it, and the task fails after 40 min

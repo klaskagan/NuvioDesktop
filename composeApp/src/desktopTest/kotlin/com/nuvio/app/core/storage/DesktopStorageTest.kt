@@ -30,8 +30,8 @@ class DesktopStorageTest {
 
             assertNotEquals(sentinel, Files.getLastModifiedTime(file))
         } finally {
-            Files.deleteIfExists(file)
-            Files.deleteIfExists(directory)
+            // Also removes the store's lock file (NUVIO-BUG-136).
+            directory.toFile().deleteRecursively()
         }
     }
 }
