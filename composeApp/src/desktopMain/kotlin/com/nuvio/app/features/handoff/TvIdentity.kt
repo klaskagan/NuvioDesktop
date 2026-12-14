@@ -7,7 +7,6 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import java.math.BigInteger
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -22,27 +21,11 @@ import javax.net.ssl.X509TrustManager
 internal fun X509Certificate.fingerprint(): String = MessageDigest.getInstance("SHA-256")
     .digest(encoded).joinToString("") { "%02x".format(it) }
 
-internal fun privateDirectory(path: Path) {
-    require(!Files.isSymbolicLink(path))
-    Files.createDirectories(path)
-    if (path.fileSystem.supportedFileAttributeViews().contains("posix")) {
-        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"))
-    }
-}
+internal fun privateDirectory(path: Path) = com.nuvio.app.core.storage.privateDirectory(path)
 
 internal fun privateWrite(path: Path, bytes: ByteArray) {
     privateDirectory(path.parent)
-    val temporary = Files.createTempFile(path.parent, ".handoff-", ".tmp")
-    try {
-        if (path.fileSystem.supportedFileAttributeViews().contains("posix")) {
-            Files.setPosixFilePermissions(temporary, PosixFilePermissions.fromString("rw-------"))
-        }
-        Files.write(temporary, bytes)
-        Files.move(temporary, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-    } finally {
-        Files.deleteIfExists(temporary)
-    }
+    com.nuvio.app.core.storage.privateWrite(path, bytes)
 }
 
 internal class TvIdentity(private val directory: Path) {

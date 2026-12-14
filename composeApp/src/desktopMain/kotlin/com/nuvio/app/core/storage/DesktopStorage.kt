@@ -4,14 +4,9 @@ import co.touchlab.kermit.Logger
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.OutputStream
-import java.nio.channels.Channels
-import java.nio.channels.FileChannel
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
-import java.nio.file.StandardOpenOption
 import java.util.Comparator
 import java.util.Locale
 import java.util.Properties
@@ -34,8 +29,9 @@ internal object DesktopStorage {
         }
     }
 
+    /** The data folder, limited to the current user (see [prepareDataFolder]). */
     val rootDir: Path by lazy {
-        resolveAppDataDir().also { Files.createDirectories(it) }
+        resolveAppDataDir().also(::prepareDataFolder)
     }
 
     val cacheDir: Path by lazy {
@@ -80,6 +76,16 @@ internal object DesktopStorage {
             awaitingSave += store
         }
         return runCatching { saver.execute(store::savePending) }.isSuccess
+    }
+
+    /**
+     * Creates the data folder and, once per run, limits it and the store files already in it to
+     * the current user, so account tokens in the stores are not readable by other users.
+     */
+    internal fun prepareDataFolder(directory: Path) {
+        Files.createDirectories(directory)
+        runCatching { restrictToOwner(directory) }
+            .onFailure { error -> log.w(error) { "Data folder permissions could not be limited to the current user" } }
     }
 
     private fun resolveAppDataDir(): Path {
@@ -277,28 +283,13 @@ internal object DesktopStorage {
         }
 
         /**
-         * The whole write path of a store: the content goes to a temporary file in the same folder,
-         * is forced to disk, then moved over the store file, so the file is always either the
-         * previous or the new complete save, never empty or cut off.
+         * The whole write path of a store: [privateWrite] saves to a temporary file in the same
+         * folder (mode 0600 from the start), forces it to disk and moves it over the store file, so
+         * the file is always either the previous or the new complete save, never empty or cut off,
+         * and only the current user can read it.
          */
         private fun writeReplacing(write: (OutputStream) -> Unit) {
-            Files.createDirectories(file.parent)
-            val pending = Files.createTempFile(file.parent, "${file.fileName}.", ".tmp")
-            try {
-                FileChannel.open(pending, StandardOpenOption.WRITE).use { channel ->
-                    val output = Channels.newOutputStream(channel).buffered()
-                    write(output)
-                    output.flush()
-                    channel.force(true)
-                }
-                try {
-                    Files.move(pending, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                } catch (_: AtomicMoveNotSupportedException) {
-                    Files.move(pending, file, StandardCopyOption.REPLACE_EXISTING)
-                }
-            } finally {
-                Files.deleteIfExists(pending)
-            }
+            privateWrite(file, write)
         }
     }
 }

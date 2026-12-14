@@ -933,6 +933,14 @@ runs on shutdown). A store file that cannot be read is renamed `<name>.propertie
 never replaced by an empty store. Tests that read a store file from disk call `flush()` first.
 `DesktopStorageCrashSafetyTest` kills a writer process mid-save and checks the file.
 
+**Desktop data files are owner-only (NUVIO-BUG-146).** Stores hold account tokens and keys, and
+the data folder and its files were created with the process umask (often readable by other users).
+Write a desktop data file only through `privateWrite` (`core/storage/PrivateFiles.kt`): the temporary
+file is created 0600 before content goes in, then moved over the target. `DesktopStorage.rootDir`
+is made 0700 and the files already in it lose group and other permissions on first use. Windows has
+no POSIX modes; the per-user `%APPDATA%` folder limits access there. `DesktopStoragePrivateFilesTest`
+checks the modes.
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,
