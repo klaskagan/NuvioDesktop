@@ -6,6 +6,10 @@
     <string name="addons_tracking_consent_title">Аддон отслеживания</string>
     <string name="addons_tracking_consent_body">%1$s — аддон отслеживания. Nuvio будет передавать ему вашу активность: что вы запускаете, ставите на паузу и останавливаете вместе с позицией воспроизведения, что добавляете в библиотеку или удаляете из неё и что отмечаете как просмотренное или непросмотренное. Эти данные покидают Nuvio и обрабатываются разработчиком аддона и сервисом, к которому он подключается.</string>
     <string name="addons_tracking_consent_checkbox">Я согласен передавать этому аддону свою историю просмотра и библиотеку</string>
+    <string name="addons_link_confirm_title">Установить этот аддон?</string>
+    <string name="addons_link_confirm_message">%1$s будет добавлен в ваши аддоны и синхронизирован с вашим аккаунтом.</string>
+    <string name="addons_link_from_host">Источник: %1$s</string>
+    <string name="addons_link_provides">Предоставляет %1$s для %2$s</string>
     <string name="page_bar_sort">Сортировка</string>
     <string name="page_bar_sort_catalog">Порядок каталога</string>
     <string name="page_bar_sort_rating">Рейтинг</string>

@@ -44,6 +44,7 @@ import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignMessageTile
 import com.nuvio.app.core.ui.RedesignPillButton
 import com.nuvio.app.features.addons.AddAddonResult
+import com.nuvio.app.features.addons.AddonLinkInstallHost
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.TrackingAddonConsentDialog
@@ -63,6 +64,7 @@ import sh.calvin.reorderable.ReorderableColumn
  * toggle, Refresh, Configure (the addon's configure page) and Remove (with confirmation). A click
  * expands a row to its full description, types and resources. Reordering is drag and drop (the
  * whole row is the handle) or Option+↑/↓ on a focused row, replacing today's arrow buttons.
+ * An addon link opens this page with its confirmation (AddonLinkInstallHost, NUVIO-BUG-147).
  */
 @Composable
 internal fun DesktopAddonsSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
@@ -132,6 +134,18 @@ internal fun DesktopAddonsSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
                 }
                 is AddAddonResult.Error -> AddonInstallState.Error(result.message)
             }
+        }
+    }
+
+    /** An addon link's Install ends in the same Installed / Failed dialog and tracking consent. */
+    fun showLinkInstallResult(result: AddAddonResult) {
+        installState = when (result) {
+            is AddAddonResult.Success -> AddonInstallState.Success(result.manifest.name)
+            is AddAddonResult.TrackingConsentRequired -> {
+                AddonRepository.requestTrackingConsent(result.manifest)
+                null
+            }
+            is AddAddonResult.Error -> AddonInstallState.Error(result.message)
         }
     }
 
@@ -333,6 +347,8 @@ internal fun DesktopAddonsSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
             onDismiss = AddonRepository::dismissTrackingConsent,
         )
     }
+
+    AddonLinkInstallHost(onResult = ::showLinkInstallResult)
 
     installState?.let { state ->
         NuvioStatusModal(

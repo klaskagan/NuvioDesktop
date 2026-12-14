@@ -91,6 +91,7 @@ object AddonRepository {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         if (effectiveProfileId == currentProfileId && initialized) return
         cancelActiveRefreshes()
+        AddonLinkInstall.clear()
         currentProfileId = effectiveProfileId
         initialized = false
         _uiState.value = AddonsUiState()
@@ -100,6 +101,7 @@ object AddonRepository {
         cancelActiveRefreshes()
         pushJobsByProfile.values.forEach(Job::cancel)
         pushJobsByProfile.clear()
+        AddonLinkInstall.clear()
         currentProfileId = 1
         initialized = false
         _uiState.value = AddonsUiState()
@@ -180,33 +182,58 @@ object AddonRepository {
         return installManifest(manifest.transportUrl, manifest)
     }
 
-    suspend fun addAddon(rawUrl: String): AddAddonResult {
-        if (isUsingPrimaryAddonsFromSecondaryProfile()) {
-            return AddAddonResult.Error(getString(Res.string.profile_primary_addons_required))
+    /** Fetches a manifest's text. Tests swap in a local fixture (AddonInstallLinkTest). */
+    internal var manifestTextFetcher: suspend (String) -> String = { url -> fetchAddonResponseText(url) }
+
+    suspend fun addAddon(rawUrl: String): AddAddonResult =
+        when (val preview = previewAddon(rawUrl)) {
+            is AddonPreviewResult.Ready -> installPreviewed(preview.manifestUrl, preview.manifest)
+            is AddonPreviewResult.Error -> AddAddonResult.Error(preview.message)
         }
-        log.i { "addAddon() — rawUrl=$rawUrl" }
+
+    /**
+     * Checks and fetches an addon's manifest without installing it: nothing is stored or synced.
+     * An addon link shows the result for the user to confirm first (NUVIO-BUG-147).
+     */
+    suspend fun previewAddon(rawUrl: String): AddonPreviewResult {
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) {
+            return AddonPreviewResult.Error(getString(Res.string.profile_primary_addons_required))
+        }
+        log.i { "previewAddon() — rawUrl=$rawUrl" }
         val manifestUrl = try {
             normalizeManifestUrl(rawUrl)
         } catch (error: IllegalArgumentException) {
-            return AddAddonResult.Error(error.userMessage() ?: getString(Res.string.addon_invalid_url))
+            return AddonPreviewResult.Error(error.userMessage() ?: getString(Res.string.addon_invalid_url))
         }
 
         if (_uiState.value.addons.any { it.manifestUrl == manifestUrl }) {
-            return AddAddonResult.Error(getString(Res.string.addon_already_installed))
+            return AddonPreviewResult.Error(getString(Res.string.addon_already_installed))
         }
 
         val manifest = try {
             withContext(Dispatchers.Default) {
-                val payload = fetchAddonResponseText(manifestUrl)
+                val payload = manifestTextFetcher(manifestUrl)
                 AddonManifestParser.parse(
                     manifestUrl = manifestUrl,
                     payload = payload,
                 )
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
-            return AddAddonResult.Error(error.userMessage() ?: getString(Res.string.addon_load_manifest_failed))
+            return AddonPreviewResult.Error(error.userMessage() ?: getString(Res.string.addon_load_manifest_failed))
         }
+        return AddonPreviewResult.Ready(manifestUrl, manifest)
+    }
 
+    /** Installs a manifest from [previewAddon], checking again that it is still new. */
+    suspend fun installPreviewed(manifestUrl: String, manifest: AddonManifest): AddAddonResult {
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) {
+            return AddAddonResult.Error(getString(Res.string.profile_primary_addons_required))
+        }
+        if (_uiState.value.addons.any { it.manifestUrl == manifestUrl }) {
+            return AddAddonResult.Error(getString(Res.string.addon_already_installed))
+        }
         if (manifest.isTrackingAddon) {
             return AddAddonResult.TrackingConsentRequired(manifest)
         }

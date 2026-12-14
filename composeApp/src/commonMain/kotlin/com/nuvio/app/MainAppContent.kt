@@ -114,7 +114,7 @@ import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
 import com.nuvio.app.core.ui.localizedContinueWatchingSubtitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformExitApp
-import com.nuvio.app.features.addons.AddAddonResult
+import com.nuvio.app.features.addons.AddonLinkInstall
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.isWaitingForFirstEnabledManifest
@@ -916,27 +916,17 @@ internal fun MainAppContent(
                     }
 
                     is AppDeepLink.AddonInstall -> {
-                        activateTab(AppScreenTab.Settings)
-                        navController.navigate(AddonsSettingsRoute(addonsSettingsTitle)) {
-                            launchSingleTop = true
+                        // A link only asks: the Addons page shows the addon, Install installs it (NUVIO-BUG-147).
+                        if (desktopHistory != null) {
+                            navController.openDesktopSettings(com.nuvio.app.features.settings.SettingsPage.Addons.name, leavePage = true)
+                        } else {
+                            activateTab(AppScreenTab.Settings)
+                            navController.navigate(AddonsSettingsRoute(addonsSettingsTitle)) {
+                                launchSingleTop = true
+                            }
                         }
-                        NuvioToastController.show(getString(Res.string.addons_modal_checking_title))
                         AddonRepository.initialize()
-                        when (val result = AddonRepository.addAddon(deepLink.manifestUrl)) {
-                            is AddAddonResult.Success -> {
-                                NuvioToastController.show(
-                                    getString(Res.string.addons_modal_success_message, result.manifest.name),
-                                )
-                            }
-
-                            is AddAddonResult.TrackingConsentRequired -> {
-                                AddonRepository.requestTrackingConsent(result.manifest)
-                            }
-
-                            is AddAddonResult.Error -> {
-                                NuvioToastController.show(result.message)
-                            }
-                        }
+                        AddonLinkInstall.open(deepLink.manifestUrl)
                         AppDeepLinkRepository.markConsumed(deepLink)
                     }
 

@@ -924,6 +924,15 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   the client's timeouts at 15 s connect / 30 s read, like `ApiHttpClient`. `DesktopHungRequestTest`
   runs 80 requests against a server that never answers.
 
+**A link from outside the app only opens or asks (NUVIO-BUG-147, Dec 2026).** A `nuvio://`,
+`stremio://` or other app link (`AppDeepLinkRepository`, handled in `MainAppContent`) may open a
+screen, but never changes the user's data or account by itself: an addon link installed and synced
+the addon with no question. A link that would add, change or sync something opens a confirmation
+first, filled in with what will happen, and acts only on the user's button. Addon links go through
+`AddonLinkInstall` (preview with `AddonRepository.previewAddon`, install on Install with
+`installPreviewed`): a newer link replaces an older one and a late answer never reopens a closed
+dialog. `AddonInstallLinkTest` drives the link through the full app.
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,

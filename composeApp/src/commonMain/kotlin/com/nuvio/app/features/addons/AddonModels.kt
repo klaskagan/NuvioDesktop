@@ -129,3 +129,8 @@ sealed interface AddAddonResult {
     data class TrackingConsentRequired(val manifest: AddonManifest) : AddAddonResult
     data class Error(val message: String) : AddAddonResult
 }
+
+sealed interface AddonPreviewResult {
+    data class Ready(val manifestUrl: String, val manifest: AddonManifest) : AddonPreviewResult
+    data class Error(val message: String) : AddonPreviewResult
+}

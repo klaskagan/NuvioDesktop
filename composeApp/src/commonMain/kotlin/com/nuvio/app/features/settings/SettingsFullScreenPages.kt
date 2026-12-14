@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.addons.AddAddonResult
+import com.nuvio.app.features.addons.AddonLinkInstallHost
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.firstEnabledManifestError
@@ -24,6 +27,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositor
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_page_account
 import nuvio.composeapp.generated.resources.compose_settings_page_addons
+import nuvio.composeapp.generated.resources.addons_modal_success_message
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
 import nuvio.composeapp.generated.resources.compose_settings_page_meta_screen
@@ -159,6 +163,16 @@ fun AddonsSettingsScreen(
             )
         }
         addonsSettingsContent()
+    }
+
+    // An addon link opens this page with its confirmation. Install reports like the link did (NUVIO-BUG-147).
+    val linkInstalledPattern = stringResource(Res.string.addons_modal_success_message, "\u0000")
+    AddonLinkInstallHost { result ->
+        when (result) {
+            is AddAddonResult.Success -> NuvioToastController.show(linkInstalledPattern.replace("\u0000", result.manifest.name))
+            is AddAddonResult.TrackingConsentRequired -> AddonRepository.requestTrackingConsent(result.manifest)
+            is AddAddonResult.Error -> NuvioToastController.show(result.message)
+        }
     }
 }
 
