@@ -49,7 +49,7 @@ internal fun PaletteItem.toRecentPick(): PaletteRecentPick? {
         is PaletteTarget.Title -> pick("title", target.meta.id, target.meta.type, target.meta.releaseInfo.orEmpty())
         // The department decides whether the person page leads with crew credits.
         is PaletteTarget.Person -> pick("person", target.person.tmdbId.toString(), extra = target.person.department.orEmpty())
-        is PaletteTarget.Resume, is PaletteTarget.Action, is PaletteTarget.Query -> null
+        is PaletteTarget.Resume, is PaletteTarget.Action, is PaletteTarget.Surprise, is PaletteTarget.Query -> null
     }
 }
 

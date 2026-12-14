@@ -874,7 +874,8 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   moves, measured in window coordinates (`localToRoot`): the panel scales in on open, so panel-local positions
   change under a still pointer and once highlighted the chip under it (4 Dec, `aChipUnderThePointerLeavesTheArrowsToTheScopes`). No tabs or scope label in the field: the
   placeholder and the group heading show the scope. Movies and Shows ask only their type's catalogs, Settings sends
-  no request. `>` first means actions only. Shuffle is not in v1.
+  no request. `>` first means actions only. Episode shuffle is not a palette action in v1 (Surprise me, below, picks a
+  title, never an episode).
 - **Keys:** the field has focus, so the AWT key dispatcher would move focus with ↑ ↓ and take Enter when keyboard
   navigation is on. The palette claims ↑ ↓ ← → Enter Tab ⌘⌫ through `AppKeyboardShortcuts.claimModalKeys` (checked
   first in `PlatformKeyboardNavigation.desktop.kt`) and the field's `onPreviewKeyEvent` (the path UI tests use).
@@ -883,9 +884,15 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
   picks per profile in `PaletteRecentsRepository` (bound to the profile it loaded, last 5), recent search chips led
   by the palette's last query. Actions run the app's own handlers (profile switcher, updater,
   `toggleFullscreenAction`). Only Continue watching items get Resume.
+- **Surprise me (13 Dec 2026):** an Actions row (`action:surprise`, `PaletteTarget.Surprise`, `PaletteSurprise.kt`)
+  that opens the Details of a random title from `LibraryRepository.saveList()`, so it follows the Library source
+  and names no tracker. `surprisePool` keeps released titles neither watched (the poster ✓ rule,
+  `WatchingState.isPosterWatched`) nor in Continue watching, and falls back to every released title when all are
+  watched. The row is absent while the pool is empty (`surpriseActionItem`). `SurprisePicker` (session only, a
+  fresh round per profile) gives every title a turn before one repeats. It is never a recent pick. Not in the design doc's frames yet. Test: `PaletteSurpriseTest`.
 - **Review launch:** `-Pnuvio.desktop.start=palette` opens the palette at launch.
 - **Tests:** `CommandPaletteModelsTest` (ranking, scopes), `CommandPaletteStep3ModelsTest` (empty field, actions,
-  recents), `CommandPaletteTest` (the panel: keys, scopes, Esc, titles, empty field, actions), `DevStartScreenTest`, and the
+  recents), `CommandPaletteTest` (the panel: keys, scopes, Esc, titles, empty field, actions), `PaletteSurpriseTest`, `DevStartScreenTest`, and the
   opt-in `CommandPaletteMenuShortcutLiveTest`. Run them with
   `scripts/gradle-locked.sh -I scripts/desktop-ui-tests.init.gradle :composeApp:desktopTest --tests 'com.nuvio.app.features.palette.*'`.
 

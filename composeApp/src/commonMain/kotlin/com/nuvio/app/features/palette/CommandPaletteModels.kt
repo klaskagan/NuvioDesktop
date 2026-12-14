@@ -70,6 +70,8 @@ internal sealed interface PaletteTarget {
     /** A Continue watching item: resumes playback the way Home's card does. */
     data class Resume(val item: ContinueWatchingItem) : PaletteTarget
     data class Action(val action: PaletteAction) : PaletteTarget
+    /** Surprise me: opens the Details of a random title from [pool] (`surprisePool`, `SurprisePicker`). */
+    data class Surprise(val pool: List<MetaPreview>) : PaletteTarget
     /** A recent search chip: puts the query back in the field, the palette stays open. */
     data class Query(val text: String) : PaletteTarget
 }

@@ -37,6 +37,9 @@ import com.nuvio.app.features.home.HomeContinueWatchingSnapshot
 import com.nuvio.app.features.home.components.continueWatchingCardArtworkUrl
 import com.nuvio.app.features.home.components.cwMetaLine
 import com.nuvio.app.features.home.components.cwRightLabel
+import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
@@ -91,7 +94,15 @@ internal fun CommandPaletteHost(
             resume = item,
         )
     }
-    val actions = rememberActionItems(continueWatchingItems.firstOrNull(), checkForUpdatesAvailable)
+    // Surprise me picks from the list the Library's Save adds to, less what is watched or started.
+    val libraryState by remember { LibraryRepository.uiState }.collectAsStateWithLifecycle()
+    val watchedState by WatchedRepository.uiState.collectAsStateWithLifecycle()
+    val fullyWatchedSeries by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    val saveList = remember(libraryState) { LibraryRepository.saveList() }
+    val surprise = remember(saveList, continueWatchingItems, watchedState.watchedKeys, fullyWatchedSeries) {
+        surprisePool(saveList.items, continueWatchingItems, watchedState.watchedKeys, fullyWatchedSeries, CurrentDateProvider.todayIsoDate())
+    }
+    val actions = rememberActionItems(continueWatchingItems.firstOrNull(), checkForUpdatesAvailable, surprise, saveList.title)
     val inContinueWatching = stringResource(Res.string.palette_in_continue_watching)
     val resumeText = stringResource(Res.string.action_resume)
     // "Resume S3 E2" for an episode, "Resume" for a film (design "Typing · titles").
@@ -226,25 +237,34 @@ private fun paletteTitleSearch(query: String, scope: PaletteScope): Flow<Palette
 }
 
 /**
- * Actions (design "Actions"): Resume the latest Continue watching item, Switch profile, Check for
- * updates and full screen. Each runs at once through the app's own handler. The full-screen row
- * shows the window's own shortcut.
+ * Actions (design "Actions"): Resume the latest Continue watching item, Surprise me, Switch profile,
+ * Check for updates and full screen. Each runs at once through the app's own handler. The
+ * full-screen row shows the window's own shortcut. Surprise me shows only while [surprise] has a
+ * title to land on, and names the list it picks from ([surpriseList], null for Nuvio's own library).
  */
 @Composable
-private fun rememberActionItems(latest: ContinueWatchingItem?, checkForUpdatesAvailable: Boolean): List<PaletteItem> {
+private fun rememberActionItems(
+    latest: ContinueWatchingItem?,
+    checkForUpdatesAvailable: Boolean,
+    surprise: List<com.nuvio.app.features.home.MetaPreview> = emptyList(),
+    surpriseList: String? = null,
+): List<PaletteItem> {
     val resumeLatest = latest?.let { stringResource(Res.string.palette_action_resume, it.title) }
     val resumeSub = latest?.let { item -> listOf(cwMetaLine(item), cwRightLabel(item)).filter { it.isNotBlank() }.joinToString(" · ") }
+    val surpriseMe = stringResource(Res.string.palette_action_surprise_me)
+    val surpriseAbout = stringResource(Res.string.palette_action_surprise_me_sub)
     val switchProfile = stringResource(Res.string.palette_action_switch_profile)
     val switchProfileSub = stringResource(Res.string.palette_action_switch_profile_sub)
     val checkUpdates = stringResource(Res.string.palette_action_check_updates)
     val fullscreen = isFullscreenActionSupported
     val fullscreenOn = if (fullscreen) isFullscreenActionActive() else false
     val fullscreenLabel = stringResource(if (fullscreenOn) Res.string.palette_action_exit_full_screen else Res.string.palette_action_enter_full_screen)
-    return remember(latest, resumeLatest, resumeSub, switchProfile, checkUpdates, fullscreenLabel, checkForUpdatesAvailable) {
+    return remember(latest, resumeLatest, resumeSub, switchProfile, checkUpdates, fullscreenLabel, checkForUpdatesAvailable, surprise, surpriseMe, surpriseAbout, surpriseList) {
         buildList {
             if (latest != null && resumeLatest != null) add(
                 PaletteItem("action:resume", resumeLatest, PaletteGroup.Actions, PaletteTarget.Resume(latest), resumeSub, Icons.Rounded.PlayArrow),
             )
+            surpriseActionItem(surprise, surpriseMe, surpriseAbout, surpriseList)?.let(::add)
             add(PaletteItem("action:switch-profile", switchProfile, PaletteGroup.Actions, PaletteTarget.Action(PaletteAction.SwitchProfile), switchProfileSub, Icons.Rounded.Groups, keywords = "profile user account"))
             if (checkForUpdatesAvailable) add(
                 PaletteItem("action:updates", checkUpdates, PaletteGroup.Actions, PaletteTarget.Action(PaletteAction.CheckForUpdates), icon = Icons.Rounded.CloudDownload, keywords = "update version"),

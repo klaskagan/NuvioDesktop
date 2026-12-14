@@ -3503,6 +3503,8 @@
     <string name="palette_in_continue_watching">skiltyje „Žiūrėti toliau“</string>
     <string name="palette_resume_episode">Tęsti %1$s</string>
     <string name="palette_action_resume">Tęsti %1$s</string>
+    <string name="palette_action_surprise_me">Nustebink mane</string>
+    <string name="palette_action_surprise_me_sub">Atveria atsitiktinį išsaugotą filmą ar serialą</string>
     <string name="palette_action_switch_profile">Keisti profilį</string>
     <string name="palette_action_switch_profile_sub">Atveria profilio pasirinkimą</string>
     <string name="palette_action_check_updates">Tikrinti atnaujinimus</string>

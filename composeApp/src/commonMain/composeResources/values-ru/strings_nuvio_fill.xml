@@ -1260,6 +1260,8 @@
     <string name="palette_in_continue_watching">в «Продолжить просмотр»</string>
     <string name="palette_resume_episode">Продолжить %1$s</string>
     <string name="palette_action_resume">Продолжить %1$s</string>
+    <string name="palette_action_surprise_me">Удиви меня</string>
+    <string name="palette_action_surprise_me_sub">Открывает случайное из сохранённого</string>
     <string name="palette_action_switch_profile">Сменить профиль</string>
     <string name="palette_action_switch_profile_sub">Открывает выбор профиля</string>
     <string name="palette_action_check_updates">Проверить обновления</string>

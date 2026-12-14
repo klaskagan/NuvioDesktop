@@ -3654,6 +3654,8 @@
     <string name="palette_in_continue_watching">in Continue watching</string>
     <string name="palette_resume_episode">Resume %1$s</string>
     <string name="palette_action_resume">Resume %1$s</string>
+    <string name="palette_action_surprise_me">Surprise me</string>
+    <string name="palette_action_surprise_me_sub">Opens a random title you saved</string>
     <string name="palette_action_switch_profile">Switch profile</string>
     <string name="palette_action_switch_profile_sub">Opens the profile switcher</string>
     <string name="palette_action_check_updates">Check for updates</string>

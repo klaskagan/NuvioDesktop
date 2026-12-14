@@ -3007,6 +3007,11 @@ internal fun MainAppContent(
                             com.nuvio.app.features.palette.PaletteAction.ToggleFullscreen ->
                                 com.nuvio.app.core.ui.toggleFullscreenAction()
                         }
+                        // Surprise me: a random saved title's Details, a different one each time.
+                        is com.nuvio.app.features.palette.PaletteTarget.Surprise ->
+                            com.nuvio.app.features.palette.PaletteSurprise
+                                .pick(target.pool, com.nuvio.app.features.profiles.ProfileRepository.activeProfileId)
+                                ?.let { navController.openPreview(it) }
                         com.nuvio.app.features.palette.PaletteTarget.TrailerReels -> navController.navigate(trailerReelsRoute(null))
                         // Chips fill the field inside the palette and never reach here.
                         is com.nuvio.app.features.palette.PaletteTarget.Query -> Unit
