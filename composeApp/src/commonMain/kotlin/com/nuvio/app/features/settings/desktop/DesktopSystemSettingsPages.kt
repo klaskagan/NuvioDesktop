@@ -225,6 +225,10 @@ internal fun DesktopAboutSettingsPage(
     val sVersionSection = stringResource(Res.string.settings_about_section_version)
     val sVersion = stringResource(Res.string.settings_about_version_title, AppVersionPolicy.displayVersionName, AppVersionPolicy.displayVersionCode)
     val sBasedOn = AppVersionPolicy.basedOnVersionName?.let { stringResource(Res.string.compose_about_based_on_version_format, it) }
+    // A build without the in-app updater (fork builds, NUVIO-BUG-150) says so under the version,
+    // like the Overview's About tile, so the page's "updates" search hit lands on something true.
+    val sUpdatesOff = if (onCheckForUpdatesClick == null) stringResource(Res.string.updates_not_available) else null
+    val sVersionDescription = listOfNotNull(sBasedOn, sUpdatesOff).joinToString("\n").ifEmpty { null }
     val sCheckNow = stringResource(Res.string.settings_about_check_now)
     val sChannel = stringResource(Res.string.updates_channel_title)
     val sAutoCheck = stringResource(Res.string.settings_about_auto_check_title)
@@ -244,7 +248,7 @@ internal fun DesktopAboutSettingsPage(
 
     val sections = buildList {
         add(DesktopSettingsSection("version", sVersionSection) {
-            SettingsRow(sVersion, description = sBasedOn, first = true, tag = "about_version") {
+            SettingsRow(sVersion, description = sVersionDescription, first = true, tag = "about_version") {
                 if (onCheckForUpdatesClick != null) SettingsButton(sCheckNow, onCheckForUpdatesClick, tag = "about_check_updates")
             }
             if (showChannel) {

@@ -487,8 +487,8 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   and the opening's background tap detector blocks covered updater actions while its own Back and
   Fullscreen keep their gestures. Keep the first-frame pixel, pointer and restoration checks in
   `OpeningBannerCoverageTest` (real updater + `NavDisplay`, opts in with `nuvio.test.updaterBanner`
-  because UI tests turn the updater off), see `docs/opening-banner-coverage.md`. A review launch
-  shows the banner with `-Pnuvio.desktop.versionName=0.0.1`. The logo fill only moves forward
+  because UI tests turn the updater off), see `docs/opening-banner-coverage.md`. Fork builds have
+  no updater (NUVIO-BUG-150), so a review launch never shows the banner: only that test does. The logo fill only moves forward
   across both: 15 % finding, 30 % connecting (Compose), then the page creeps to 40 % and fills the
   rest with P2P progress or mpv's buffer percent; full once mpv is ready.
 - **The two openings must load the same logo file** (NUVIO-BUG-51, 5 Dec 2026). The Compose opening
@@ -1331,7 +1331,11 @@ report of its own: `desktopTestPartialReport` then rebuilds the HTML in
 
 Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
 - The app's own update check is off under the isolation flag (`AppUpdaterPlatform.isSupported`
-  on desktop). Before, a found GitHub release put an "Update available" banner over the window
+  on desktop), and since NUVIO-BUG-150 (14 Dec 2026) off in every fork build:
+  `forkPublishesSignedReleases` in `AppUpdaterPlatform.desktop.kt` drives `isSupported` and
+  `AppFeaturePolicy.inAppUpdaterEnabled`, so Settings, ⌘K and the banner offer no check.
+  Turn it on only with the fork's own signed releases in `releaseSource` and a checksum or
+  signature check before install. `DesktopUpdaterOffTest` guards it. Before, a found GitHub release put an "Update available" banner over the window
   and moved every page down 68 dp, so layout asserts depended on the network
   (`Go3IntegrationTest`'s backdrop height).
 - `runDesktopComposeUiTest(testTimeout = …)` doesn't lift the 60 s limit: its outer `runTest`

@@ -1,5 +1,7 @@
 package com.nuvio.app.core.build
 
+import com.nuvio.app.features.updater.desktopUpdaterEnabled
+
 private val isWindowsDesktop = System.getProperty("os.name")
     ?.startsWith("Windows", ignoreCase = true)
     ?: false
@@ -18,7 +20,9 @@ actual object AppFeaturePolicy {
     actual val trailerPlaybackMode: TrailerPlaybackMode =
         if (isWindowsDesktop) TrailerPlaybackMode.EXTERNAL else TrailerPlaybackMode.IN_APP
     actual val heroTrailerPlaybackSupported: Boolean = !isWindowsDesktop
-    actual val inAppUpdaterEnabled: Boolean = true
+    // Off in fork builds (NUVIO-BUG-150): Settings, the palette and the banner offer no update check.
+    actual val inAppUpdaterEnabled: Boolean
+        get() = desktopUpdaterEnabled
     actual val imdbRatingLogoEnabled: Boolean = true
     actual val mediaPlaybackForegroundServiceEnabled: Boolean = false
     actual val downloadForegroundServiceEnabled: Boolean = false

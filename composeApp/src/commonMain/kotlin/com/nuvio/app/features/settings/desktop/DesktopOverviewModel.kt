@@ -649,6 +649,9 @@ private fun downloadsTile(): OverviewTileContent.Summary {
 private fun updateTile(updater: AppUpdaterUiState?, onCheckForUpdates: (() -> Unit)?): OverviewTileContent.Summary {
     val update = updater?.update?.takeIf { updater.isUpdateAvailable }
     val line = when {
+        // A build without the in-app updater (fork builds, NUVIO-BUG-150) never checked, so it
+        // can't say "Up to date".
+        onCheckForUpdates == null -> stringResource(Res.string.updates_not_available)
         updater?.isChecking == true -> stringResource(Res.string.settings_overview_update_checking)
         update != null -> update.assetSizeBytes?.let { stringResource(Res.string.settings_overview_update_ready_size, update.tag, formatBytes(it)) }
             ?: stringResource(Res.string.settings_overview_update_ready, update.tag)
