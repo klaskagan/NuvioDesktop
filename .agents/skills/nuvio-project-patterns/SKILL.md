@@ -320,6 +320,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `main-selection` 1 in `readQualityTracks`, because mpv also marks it `selected`. State lives in
   `PlayerControlMoments.secondSubtitle` (constructor limit), and choices persist per title as
   `secondary_*` track-preference keys (`PlayerSecondarySubtitle.kt`).
+- **mpv never gets an http(s) subtitle URL (desktop, NUVIO-BUG-139):** the stream's headers are one
+  global mpv option (`http-header-fields`), sent with every request that mpv instance makes,
+  whatever the host. Every `sub-add` (`setSubtitleUri`, the quality restores, the second-subtitle
+  reconcile) loads a local copy from `DesktopSubtitleFiles` (cache folder, 20 MB cap, deleted in
+  `dispose`). A Kotlin request to a subtitle URL takes the stream's headers only through
+  `streamHeadersForSubtitle` (same scheme, host and port, checked again on each redirect). Any new
+  path that hands mpv or an HTTP client a URL from an addon follows the same rule.
+  `NativePlayerControllerSubtitleHeadersTest` (fake origins on 127.0.0.1) catches a repeat.
 - **Sleep timer and Still watching? (desktop only, `PlayerPlatformFeatures.sleepTimer`):** Kotlin owns
   the timer (`PlayerSleepTimer.kt`, `PlayerScreenRuntimeSleepTimer.kt`), session only, never saved.
   Minutes run on the wall clock (`endsAtEpochMs`), End of this episode on the playback position,
