@@ -45,7 +45,7 @@ scripts/gradle-locked.sh :composeApp:desktopTest -I scripts/desktop-ui-tests.ini
 
 ## Seeing the banner in a review launch
 
-A review launch is newer than the latest release, so no banner shows. Add
-`-Pnuvio.desktop.versionName=0.0.1` to the launch: the real update check then finds the
-latest GitHub release and shows the banner (Settings, About, Check for updates shows it
-at once if automatic checks are off). Do not press Download or Install in that build.
+Fork builds have no desktop updater (NUVIO-BUG-150): they never check for a release, so a
+review launch never shows the banner, whatever its version. Only `OpeningBannerCoverageTest`
+shows it, with its injected update. The updater comes back only with the fork's own signed
+releases (`forkPublishesSignedReleases` in `AppUpdaterPlatform.desktop.kt`).

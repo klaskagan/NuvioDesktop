@@ -11,6 +11,7 @@ import nuvio.composeapp.generated.resources.updates_download_failed
 import nuvio.composeapp.generated.resources.updates_download_failed_http
 import nuvio.composeapp.generated.resources.updates_downloaded_file_missing
 import nuvio.composeapp.generated.resources.updates_empty_download_body
+import nuvio.composeapp.generated.resources.updates_not_available
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.FileOutputStream
@@ -29,6 +30,24 @@ private const val desktopUpdaterPreferencesName = "nuvio_updater"
 private const val ignoredTagKey = "ignored_release_tag"
 private const val updateChannelKey = "update_channel"
 private const val autoCheckKey = "auto_check_updates"
+
+// This fork publishes no signed desktop releases of its own, and releaseSource below still names
+// the upstream project, whose installers would replace this build unchecked. So a fork build never
+// checks for a release, never shows the update banner and never downloads or runs an installer,
+// and Settings shows no update rows (AppFeaturePolicy.inAppUpdaterEnabled). Turn this on only with
+// the fork's own releases in releaseSource and a checksum or signature check before install.
+private const val forkPublishesSignedReleases = false
+
+/**
+ * Whether this build may use the desktop updater at all. Off in fork builds. The update banner's
+ * own UI test (OpeningBannerCoverageTest) opts back in with `nuvio.test.updaterBanner` and injects
+ * its update, so it never reaches GitHub either. The opt-in counts only under the UI tests'
+ * isolated storage, so a normal launch can't switch the updater back on with a system property.
+ */
+internal val desktopUpdaterEnabled: Boolean
+    get() = forkPublishesSignedReleases ||
+        (System.getProperty("nuvio.test.isolatedHome") == "true" &&
+            System.getProperty("nuvio.test.updaterBanner") == "true")
 
 private val desktopUpdaterHttpClient: HttpClient = HttpClient.newBuilder()
     .connectTimeout(Duration.ofSeconds(60))
@@ -58,7 +77,7 @@ actual object AppUpdaterPlatform {
     // `nuvio.test.updaterBanner` and injects its own update, so it never checks GitHub either
     // (UI test classes run in their own JVMs, and the test clears the property when done).
     actual val isSupported: Boolean
-        get() = currentOs != DesktopUpdaterOs.UNKNOWN && linuxInstallMethod != LinuxInstallMethod.FLATPAK &&
+        get() = desktopUpdaterEnabled && currentOs != DesktopUpdaterOs.UNKNOWN && linuxInstallMethod != LinuxInstallMethod.FLATPAK &&
             (System.getProperty("nuvio.test.isolatedHome") != "true" ||
                 System.getProperty("nuvio.test.updaterBanner") == "true")
 
@@ -105,6 +124,7 @@ actual object AppUpdaterPlatform {
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            if (!isSupported) userError(getString(Res.string.updates_not_available))
             clearDir(updatesDir())
             val safeName = assetName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
             val destination = File(updatesDir(), safeName)
@@ -159,6 +179,7 @@ actual object AppUpdaterPlatform {
     actual fun openInstallPermissionSettings() = Unit
 
     actual fun installDownloadedUpdate(path: String): Result<Unit> = runCatching {
+        if (!isSupported) userError(runBlocking { getString(Res.string.updates_not_available) })
         val updateFile = File(path)
         if (!updateFile.exists()) userError(runBlocking { getString(Res.string.updates_downloaded_file_missing) })
 
