@@ -131,13 +131,14 @@ internal object DesktopStorage {
 
     /**
      * The data folder is limited to the owner and emptied on sign-out, so a development folder must be
-     * new, empty or a Nuvio data folder already (one with store files), never an unrelated folder.
+     * new, empty or a Nuvio data folder already (one with store files, or only the lock files and
+     * single-instance entries a sign-out keeps), never an unrelated folder.
      */
     private fun checkedDevDataDir(directory: Path): Path {
         if (!Files.isDirectory(directory)) return directory
         val usable = Files.list(directory).use { entries ->
-            val names = entries.map { it.fileName.toString() }.toList()
-            names.isEmpty() || names.any { it.endsWith(STORE_SUFFIX) }
+            val names = entries.map { it.fileName }.toList()
+            names.all(::isLockFile) || names.any { it.toString().endsWith(STORE_SUFFIX) }
         }
         check(usable) { "$DATA_DIR_PROPERTY must name a new or empty folder, or a Nuvio data folder: $directory" }
         return directory
