@@ -574,6 +574,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
   whenever the set of collections differed (NUVIO-BUG-132). When the set changes, keep the
   surviving items' relative order, add new ones at the end and drop deleted ones' stored entries.
   Reference: `HomeCatalogSettingsRepository.reconcileCollectionOrder`, checked by `HomeCollectionOrderTest`.
+- A reorder numbers every saved entry, not only the rows that exist now. Home keeps the saved
+  position of a row whose addon is not installed, and each reorder numbered only the installed rows
+  0..n-1, so that entry shared a number with another row and came back in a random place
+  (NUVIO-BUG-134). Entries of rows that don't exist now keep their slot among the others.
+  Reference: `HomeCatalogSettingsRepository.saveOrder`, the one place that writes row positions,
+  checked by `HomeRowOrderMissingAddonTest`.
 
 ## Gesture ownership
 
