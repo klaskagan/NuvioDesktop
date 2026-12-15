@@ -972,6 +972,16 @@ save to that profile explicitly, and drop pulls for a non-active profile.
 `HomeCatalogSettingsRepository` is the reference; `HomeCatalogSettingsProfileSwitchTest`
 replays the switch order.
 
+A network refresh that runs on a repository's own scope can end after a profile switch. Give the
+repository a profile generation: `onProfileChanged` and `clearLocalState` bump it and cancel the
+running refresh job, the refresh captures the generation and the profile id when it is launched,
+and it writes neither state nor storage (partial results included) once either changed. It saves
+with `ProfileScopedKey.of(key, profileId)`. Cancelling the old job also lets the new profile's
+automatic refresh start instead of returning because a refresh "is already running": otherwise
+the old profile's lists showed and were saved in the new profile (NUVIO-BUG-154).
+`SimklSyncRepository` and `TraktLibraryRepository` are the references;
+`TraktLibraryProfileSwitchTest` switches profile while a fake Trakt refresh is held.
+
 Every repository whose storage uses `ProfileScopedKey` is reloaded in
 `ProfileRepository.selectProfile` and reset in `LocalAccountDataCleaner.wipe` after the storage
 wipe. One that loads once and is missing from either list keeps the previous profile's or the
