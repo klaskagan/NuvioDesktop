@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.downloads.DownloadProgressThrottle.Step
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
@@ -43,7 +44,7 @@ class DownloadsRepositoryProgressTest {
     @BeforeTest
     fun setUp() {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
-        originalPayload = DownloadsStorage.loadPayload()
+        originalPayload = DownloadsStorage.loadPayload(ProfileRepository.activeProfileId)
         repo.clearLocalState()
     }
 
@@ -52,7 +53,7 @@ class DownloadsRepositoryProgressTest {
         if (System.getProperty("nuvio.test.isolatedHome") != "true") return
         repo.payloadSaver = DownloadsStorage::savePayload
         repo.clearLocalState()
-        DownloadsStorage.savePayload(originalPayload.orEmpty())
+        DownloadsStorage.savePayload(ProfileRepository.activeProfileId, originalPayload.orEmpty())
     }
 
     @Test
@@ -89,9 +90,9 @@ class DownloadsRepositoryProgressTest {
                     directory = directory,
                 ),
             )
-            repo.payloadSaver = { payload ->
+            repo.payloadSaver = { profileId, payload ->
                 saves.incrementAndGet()
-                DownloadsStorage.savePayload(payload)
+                DownloadsStorage.savePayload(profileId, payload)
             }
             collector.launch {
                 repo.uiState.collect { state ->
@@ -124,7 +125,7 @@ class DownloadsRepositoryProgressTest {
     @Test
     fun parallel_updates_of_two_downloads_keep_every_change() {
         seed(item(id = "parallel-a"), item(id = "parallel-b"))
-        repo.payloadSaver = {}
+        repo.payloadSaver = { _, _ -> }
 
         val perThread = 3_000
         val start = CountDownLatch(1)
@@ -184,7 +185,7 @@ class DownloadsRepositoryProgressTest {
         val payload = buildJsonObject {
             put("items", Json.encodeToJsonElement(ListSerializer(DownloadItem.serializer()), items.toList()))
         }
-        DownloadsStorage.savePayload(payload.toString())
+        DownloadsStorage.savePayload(ProfileRepository.activeProfileId, payload.toString())
         repo.onProfileChanged()
         assertEquals(items.map { it.id }, repo.uiState.value.items.map { it.id })
     }

@@ -983,6 +983,17 @@ report rewrote the whole downloads file (about 140 saves per MB). `DownloadsRepo
 (`DownloadProgressThrottle`, `updateItems`) is the reference; `DownloadsRepositoryProgressTest`
 counts saves per MB and hammers two downloads from two threads.
 
+Work that outlives its screen (a download, an upload, a sync job) belongs to the profile and the
+sign-in it started in. It saves with that profile's explicit key (`ProfileScopedKey.of(key, id)`),
+never the active one, so a profile switch neither stops it nor sends its progress or completion to
+another profile; reloading its profile while it runs keeps it running, not restored as paused, and
+a second start of the same item is refused while its job is registered (two writers on one file).
+Sign-out stops it: `LocalAccountDataCleaner.wipe` calls the repository's `clearLocalState()`
+before the storage wipe, and a generation counter makes late callbacks and saves write nothing,
+or they recreate the wiped file and the next account loads the previous one's list
+(NUVIO-BUG-142). `DownloadsRepository` (`DownloadOwner`, `mutateOwnedItem`) is the reference;
+`DownloadsProfileLifetimeTest` switches profile and signs out during a real download.
+
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when
 switching modes. Guard late callbacks against cancellation, a changed selection,

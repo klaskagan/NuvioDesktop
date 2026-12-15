@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.player.SubtitleRequestExtras
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -34,9 +35,23 @@ object DownloadsRepository {
     private val activeHandles = mutableMapOf<String, DownloadsTaskHandle>()
     private val persistLock = SynchronizedObject()
 
-    /** Saves the encoded downloads list. Tests swap it to count saves. */
+    // Held while the shown list changes profile (load, sign-out) and while a running download
+    // writes to the list of the profile it was started in. Taken before persistLock, never after.
+    private val profileLock = SynchronizedObject()
+
+    // The profile whose list is shown; null before the first load and after a sign-out, when
+    // nothing is saved until the next load.
     @Volatile
-    internal var payloadSaver: (String) -> Unit = DownloadsStorage::savePayload
+    private var loadedProfileId: Int? = null
+
+    // Raised on sign-out: downloads started before it change no list any more.
+    @Volatile
+    private var generation = 0L
+
+    /** Saves the encoded downloads list of a profile. Tests swap it to count saves. */
+    @Volatile
+    internal var payloadSaver: (profileId: Int, payload: String) -> Unit = DownloadsStorage::savePayload
+    @Volatile
     private var hasLoaded = false
     private var nextDownloadOrdinal = 0L
 
@@ -53,14 +68,25 @@ object DownloadsRepository {
         _hasUnseenCompleted.value = false
     }
 
+    /**
+     * Sign-out: stops the downloads of every profile and empties the list. Their late callbacks
+     * and saves write nothing, so a storage wipe that follows stays empty.
+     */
     fun clearLocalState() {
-        val handles = synchronized(handlesLock) {
-            activeHandles.values.toList().also { activeHandles.clear() }
+        val handles = synchronized(profileLock) {
+            generation += 1
+            val taken = synchronized(handlesLock) {
+                activeHandles.values.toList().also { activeHandles.clear() }
+            }
+            synchronized(persistLock) {
+                loadedProfileId = null
+                hasLoaded = false
+                _hasUnseenCompleted.value = false
+                if (!updateItems(announceCompleted = false) { emptyList() }) notifyLiveStatusPlatform()
+            }
+            taken
         }
         handles.forEach(DownloadsTaskHandle::cancel)
-        hasLoaded = false
-        _hasUnseenCompleted.value = false
-        if (!updateItems(announceCompleted = false) { emptyList() }) notifyLiveStatusPlatform()
     }
 
     fun findPlayableDownloadByVideoId(videoId: String?): DownloadItem? {
@@ -216,9 +242,14 @@ object DownloadsRepository {
             downloadDirectory = DownloadsFolder.customPath.value,
         )
 
-        updateItems { items -> listOf(item) + items.filterNot { it.id == existing?.id } }
-        persist()
-        startDownload(item)
+        // Listed and given its owner under the profile lock: a profile switch on another thread
+        // can't list it in one profile and save its progress to the other.
+        val owner = synchronized(profileLock) {
+            updateItems { items -> listOf(item) + items.filterNot { it.id == existing?.id } }
+            persist()
+            currentOwner()
+        }
+        if (owner != null) startDownload(item, owner)
 
         return if (replacedExisting) {
             DownloadEnqueueResult.Replaced
@@ -260,19 +291,25 @@ object DownloadsRepository {
 
     fun resumeDownload(downloadId: String) {
         ensureLoaded()
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        if (item.status != DownloadStatus.Paused && item.status != DownloadStatus.Failed) return
+        // Read, changed and given its owner under the profile lock, so a profile switch on another
+        // thread can't hand this profile's download to the next one.
+        val (reset, owner) = synchronized(profileLock) {
+            val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
+            if (item.status != DownloadStatus.Paused && item.status != DownloadStatus.Failed) return
 
-        val reset = item.copy(
-            status = DownloadStatus.Downloading,
-            errorMessage = null,
-            localFileUri = null,
-            updatedAtEpochMs = DownloadsClock.nowEpochMs(),
-        )
+            val reset = item.copy(
+                status = DownloadStatus.Downloading,
+                errorMessage = null,
+                localFileUri = null,
+                updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+            )
 
-        replaceItem(reset)
-        persist()
-        startDownload(reset)
+            replaceItem(reset)
+            persist()
+            reset to (currentOwner() ?: return)
+        }
+        // A job of this download that is still running goes on reporting to it: no second one starts.
+        startDownload(reset, owner)
     }
 
     fun retryDownload(downloadId: String) {
@@ -281,12 +318,16 @@ object DownloadsRepository {
 
     internal fun reattachBackgroundDownload(downloadId: String) {
         if (!hasLoaded) return
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
+        if (_uiState.value.items.none { it.id == downloadId }) return
         takeActiveHandle(downloadId)?.cancel()
-        val restored = DownloadsPlatformDownloader.restoreItem(item)
-        replaceItem(restored)
-        persist()
-        if (restored.status == DownloadStatus.Downloading) startDownload(restored)
+        val (restored, owner) = synchronized(profileLock) {
+            val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
+            val restored = DownloadsPlatformDownloader.restoreItem(item)
+            replaceItem(restored)
+            persist()
+            restored to (currentOwner() ?: return)
+        }
+        if (restored.status == DownloadStatus.Downloading) startDownload(restored, owner)
     }
 
     fun cancelDownload(downloadId: String) {
@@ -301,42 +342,114 @@ object DownloadsRepository {
         persist()
     }
 
+    /**
+     * Shows the active profile's list. A download of that profile that is still running (it went
+     * on while another profile was active) stays Downloading and keeps reporting to the list.
+     */
     private fun loadFromDisk() {
-        _hasUnseenCompleted.value = false
-        hasLoaded = true
-        val payload = DownloadsStorage.loadPayload().orEmpty().trim()
-        if (payload.isEmpty()) {
-            if (!updateItems(announceCompleted = false) { emptyList() }) notifyLiveStatusPlatform()
-            return
-        }
-
-        var shouldPersistNormalized = false
-        val normalized = DownloadsCodec.decodeItems(payload)
-            .map { item ->
-                val statusNormalized = DownloadsPlatformDownloader.restoreItem(item)
-
-                val localUriNormalized = normalizeCompletedLocalFileUri(statusNormalized)
-                if (localUriNormalized != item) {
-                    shouldPersistNormalized = true
+        val (owner, toRestart) = synchronized(profileLock) {
+            val profileId = ProfileRepository.activeProfileId
+            val owner = DownloadOwner(profileId, generation)
+            _hasUnseenCompleted.value = false
+            // Read once: a job releases its handle under profileLock, so the set holds while loading.
+            val liveIds = synchronized(handlesLock) { activeHandles.keys.toSet() }
+            val payload = DownloadsStorage.loadPayload(profileId).orEmpty().trim()
+            if (payload.isEmpty()) {
+                synchronized(persistLock) {
+                    hasLoaded = true
+                    loadedProfileId = profileId
+                    if (!updateItems(announceCompleted = false) { emptyList() }) notifyLiveStatusPlatform()
                 }
-                localUriNormalized
+                return
             }
 
-        updateItems(announceCompleted = false) { normalized }
-        if (shouldPersistNormalized) {
-            persist()
+            var shouldPersistNormalized = false
+            val normalized = DownloadsCodec.decodeItems(payload)
+                .map { item ->
+                    val statusNormalized = if (item.id in liveIds) {
+                        item
+                    } else {
+                        DownloadsPlatformDownloader.restoreItem(item)
+                    }
+
+                    val localUriNormalized = normalizeCompletedLocalFileUri(statusNormalized)
+                    if (localUriNormalized != item) {
+                        shouldPersistNormalized = true
+                    }
+                    localUriNormalized
+                }
+
+            synchronized(persistLock) {
+                hasLoaded = true
+                loadedProfileId = profileId
+                updateItems(announceCompleted = false) { normalized }
+            }
+            if (shouldPersistNormalized) {
+                persist()
+            }
+            owner to normalized.filter { it.status == DownloadStatus.Downloading && it.id !in liveIds }
         }
-        normalized.filter { it.status == DownloadStatus.Downloading && !hasActiveHandle(it.id) }
-            .forEach(::startDownload)
+        toRestart.forEach { startDownload(it, owner) }
     }
 
+    /** The owner of a download started now: the shown profile; null after a sign-out, before the next load. */
+    private fun currentOwner(): DownloadOwner? =
+        loadedProfileId?.let { DownloadOwner(it, generation) }
+
     /**
-     * Starts [item]'s download. A retry passes the failed job's handle as [replacing] and starts
-     * only while that handle is still registered: a pause, cancel or sign-out that took it first
-     * wins, and no job is left running that nothing can stop. Returns whether it started.
+     * Applies a running download's change to the list of the profile it was started in: the shown
+     * list while that profile is active, else that profile's stored list (only changes meant to be
+     * saved). Changes nothing once a sign-out came after the download started. A job's last
+     * callback passes its handle as [releasing]: released under the same lock, so a profile load
+     * sees the job either running or with its final status saved, never in between.
+     */
+    private fun mutateOwnedItem(
+        owner: DownloadOwner,
+        downloadId: String,
+        persist: Boolean = true,
+        releasing: DownloadsTaskHandle? = null,
+        transform: (DownloadItem) -> DownloadItem,
+    ) {
+        synchronized(profileLock) {
+            releasing?.let { releaseActiveHandle(downloadId, it) }
+            if (owner.generation != generation) return
+            if (owner.profileId == loadedProfileId) {
+                mutateItem(downloadId, persist, transform)
+            } else if (persist) {
+                synchronized(persistLock) {
+                    val items = DownloadsCodec.decodeItems(DownloadsStorage.loadPayload(owner.profileId).orEmpty().trim())
+                    var changed = false
+                    val updated = items.map { item ->
+                        if (item.id == downloadId) transform(item).also { if (it != item) changed = true } else item
+                    }
+                    if (changed) payloadSaver(owner.profileId, DownloadsCodec.encodeItems(updated))
+                }
+            }
+        }
+    }
+
+    /** The download as its own profile's list has it now; null once a sign-out came after it started. */
+    private fun ownedItem(owner: DownloadOwner, downloadId: String): DownloadItem? =
+        synchronized(profileLock) {
+            when {
+                owner.generation != generation -> null
+                owner.profileId == loadedProfileId -> _uiState.value.items.firstOrNull { it.id == downloadId }
+                else -> DownloadsCodec.decodeItems(DownloadsStorage.loadPayload(owner.profileId).orEmpty().trim())
+                    .firstOrNull { it.id == downloadId }
+            }
+        }
+
+    /**
+     * Starts [item]'s download for the profile and sign-in generation in [owner]; its progress,
+     * completion and failure go to that profile's list. A retry passes the failed job's handle as
+     * [replacing] and starts only while that handle is still registered: a pause, cancel or
+     * sign-out that took it first wins, and no job is left running that nothing can stop. Any other
+     * start is refused while the download has a registered job, so one file never gets two writers.
+     * Returns whether it started.
      */
     private fun startDownload(
         item: DownloadItem,
+        owner: DownloadOwner,
         attempt: Int = 1,
         replacing: DownloadsTaskHandle? = null,
     ): Boolean {
@@ -346,7 +459,11 @@ object DownloadsRepository {
         // its handle is known; a callback only removes its own handle, never a newer one.
         val handle = PendingDownloadHandle()
         val registered = synchronized(handlesLock) {
-            if (replacing != null && activeHandles[item.id] !== replacing) {
+            if (owner.generation != generation) {
+                false
+            } else if (replacing != null && activeHandles[item.id] !== replacing) {
+                false
+            } else if (replacing == null && item.id in activeHandles) {
                 false
             } else {
                 activeHandles[item.id] = handle
@@ -360,7 +477,7 @@ object DownloadsRepository {
             onProgress = onProgress@ { downloadedBytes, totalBytes ->
                 val step = progress.next(downloadedBytes, totalBytes)
                 if (step == DownloadProgressThrottle.Step.Skip) return@onProgress
-                mutateItem(item.id, persist = step == DownloadProgressThrottle.Step.PublishAndSave) { current ->
+                mutateOwnedItem(owner, item.id, persist = step == DownloadProgressThrottle.Step.PublishAndSave) { current ->
                     if (current.status != DownloadStatus.Downloading) {
                         current
                     } else {
@@ -374,9 +491,8 @@ object DownloadsRepository {
                 }
             },
             onSuccess = { localFileUri, totalBytes ->
-                releaseActiveHandle(item.id, handle)
-                mutateItem(item.id) { current ->
-                    if (current.status != DownloadStatus.Downloading) return@mutateItem current
+                mutateOwnedItem(owner, item.id, releasing = handle) { current ->
+                    if (current.status != DownloadStatus.Downloading) return@mutateOwnedItem current
                     current.copy(
                         status = DownloadStatus.Completed,
                         localFileUri = localFileUri,
@@ -392,15 +508,14 @@ object DownloadsRepository {
                 }
             },
             onFailure = onFailure@ { message ->
-                val current = _uiState.value.items.firstOrNull { it.id == item.id }
+                val current = ownedItem(owner, item.id)
                 if (current?.status == DownloadStatus.Downloading &&
                     attempt < MaxDownloadAttempts &&
-                    startDownload(current, attempt + 1, replacing = handle)
+                    startDownload(current, owner, attempt + 1, replacing = handle)
                 ) {
                     return@onFailure
                 }
-                releaseActiveHandle(item.id, handle)
-                mutateItem(item.id) { current ->
+                mutateOwnedItem(owner, item.id, releasing = handle) { current ->
                     if (current.status != DownloadStatus.Downloading) {
                         current
                     } else {
@@ -413,9 +528,8 @@ object DownloadsRepository {
                 }
             },
             onPaused = {
-                releaseActiveHandle(item.id, handle)
-                mutateItem(item.id) { current ->
-                    if (current.status != DownloadStatus.Downloading) return@mutateItem current
+                mutateOwnedItem(owner, item.id, releasing = handle) { current ->
+                    if (current.status != DownloadStatus.Downloading) return@mutateOwnedItem current
                     current.copy(status = DownloadStatus.Paused, errorMessage = null)
                 }
             },
@@ -432,8 +546,6 @@ object DownloadsRepository {
         }
     }
 
-    private fun hasActiveHandle(downloadId: String): Boolean =
-        synchronized(handlesLock) { downloadId in activeHandles }
 
     /** Changes one download; saves the list when [persist] and the item changed. */
     internal fun mutateItem(
@@ -497,10 +609,15 @@ object DownloadsRepository {
         }
     }
 
-    /** Saves the current list. Serialized, and each save reads the newest list, so an older list never lands last. */
+    /**
+     * Saves the shown list under its own profile's key. Serialized, and each save reads the newest
+     * list, so an older list never lands last. Saves nothing after a sign-out until the next load.
+     */
     private fun persist() {
         synchronized(persistLock) {
+            val profileId = loadedProfileId ?: return
             payloadSaver(
+                profileId,
                 DownloadsCodec.encodeItems(_uiState.value.items),
             )
         }
@@ -612,6 +729,9 @@ private class PendingDownloadHandle : DownloadsTaskHandle {
         current?.cancel()
     }
 }
+
+/** The profile a download was started in, and the sign-in generation it belongs to. */
+private class DownloadOwner(val profileId: Int, val generation: Long)
 
 @Serializable
 private data class StoredDownloadsPayload(
