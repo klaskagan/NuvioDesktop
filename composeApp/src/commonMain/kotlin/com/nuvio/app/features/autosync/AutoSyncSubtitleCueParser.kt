@@ -289,28 +289,48 @@ internal object AutoSyncSubtitleCueParser {
         cancellationCheck: (() -> Unit)? = null,
     ): List<SubtitleSyncCue> {
         val frameRate = parseTtmlFrameRate(text)
-        var cancellationCounter = 0
-        val cues = Regex("""(?is)<p\b([^>]*)>(.*?)</p>""")
-            .findAll(text)
-            .mapNotNull { match ->
-                checkCancellation(cancellationCounter++, cancellationCheck)
-                val attrs = match.groupValues[1]
-                val startRaw = attrs.attributeValue("begin")
-                    ?: attrs.attributeValue("start")
-                    ?: return@mapNotNull null
-                val endRaw = attrs.attributeValue("end")
-                val start = parseTtmlTimestamp(startRaw, frameRate) ?: return@mapNotNull null
-                val end = endRaw?.let { parseTtmlTimestamp(it, frameRate) } ?: (start + 3000L)
-                if (end - start <= 0) return@mapNotNull null
-                val body = normalizeCueText(
-                    match.groupValues[2]
-                        .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
-                )
-                if (body.isBlank()) null else SubtitleSyncCue(startTimeMs = start, endTimeMs = end, text = body)
-            }
-            .toList()
+        val cues = mutableListOf<SubtitleSyncCue>()
+        // Finds what `(?is)<p\b([^>]*)>(.*?)</p>` matched, by index: that pattern rescanned the rest
+        // of the file for every paragraph that never closes and kept a core busy for minutes
+        // (NUVIO-BUG-158). When one paragraph has no close, no later one can have one.
+        var searchFrom = 0
+        while (true) {
+            cancellationCheck?.invoke()
+            val open = nextTtmlParagraph(text, searchFrom) ?: break
+            val attrsEnd = text.indexOf('>', open + 2)
+            if (attrsEnd < 0) break
+            val close = text.indexOf("</p>", attrsEnd + 1, ignoreCase = true)
+            if (close < 0) break
+            searchFrom = close + 4
+            val attrs = text.substring(open + 2, attrsEnd)
+            val startRaw = attrs.attributeValue("begin")
+                ?: attrs.attributeValue("start")
+                ?: continue
+            val endRaw = attrs.attributeValue("end")
+            val start = parseTtmlTimestamp(startRaw, frameRate) ?: continue
+            val end = endRaw?.let { parseTtmlTimestamp(it, frameRate) } ?: (start + 3000L)
+            if (end - start <= 0) continue
+            val body = normalizeCueText(
+                text.substring(attrsEnd + 1, close)
+                    .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
+            )
+            if (body.isNotBlank()) cues += SubtitleSyncCue(startTimeMs = start, endTimeMs = end, text = body)
+        }
         cancellationCheck?.invoke()
         return cues.sortedBy { it.startTimeMs }
+    }
+
+    /** Index of the next `<p` (any case) that ends a word there, like the regex's `<p\b`. */
+    private fun nextTtmlParagraph(text: String, from: Int): Int? {
+        var index = text.indexOf("<p", from, ignoreCase = true)
+        while (index >= 0) {
+            val next = text.getOrNull(index + 2)
+            val continuesWord = next != null &&
+                (next == '_' || next.isLetterOrDigit() || next.category == CharCategory.NON_SPACING_MARK)
+            if (!continuesWord) return index
+            index = text.indexOf("<p", index + 1, ignoreCase = true)
+        }
+        return null
     }
 
     private fun parseTtmlFrameRate(text: String): Double {
