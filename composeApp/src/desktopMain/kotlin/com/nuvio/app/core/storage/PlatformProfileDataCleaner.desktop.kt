@@ -24,10 +24,12 @@ internal actual object PlatformProfileDataCleaner {
 }
 
 /**
- * The keys a [DesktopStorage] store has saved, read from its file (each change of a store is saved
- * at once). For removers of keys whose names cannot be listed in advance, such as hashed keys.
+ * The keys a [DesktopStorage] store has saved, read from its file. Saves are queued on a background
+ * writer, so the queued ones are written first ([DesktopStorage.flush]). For removers of keys whose
+ * names cannot be listed in advance, such as hashed keys.
  */
 internal fun desktopStoreSavedKeys(storeName: String): Set<String> {
+    DesktopStorage.flush()
     val file = DesktopStorage.rootDir.resolve("$storeName.properties")
     if (!file.exists()) return emptySet()
     return runCatching {

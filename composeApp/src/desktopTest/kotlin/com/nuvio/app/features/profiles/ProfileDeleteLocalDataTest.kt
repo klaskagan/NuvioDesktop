@@ -3,6 +3,9 @@ package com.nuvio.app.features.profiles
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.plugins.PluginStorage
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -82,6 +85,38 @@ class ProfileDeleteLocalDataTest {
         seededKeys(2).forEach { (store, key) ->
             assertNull(DesktopStorage.store(store).getString(key), "the new profile inherits $key in $store")
         }
+    }
+
+    @Test
+    fun scraper_code_saved_just_before_the_delete_is_removed_too() {
+        val plugins = DesktopStorage.store("nuvio_plugins")
+        val key = "scraper_code_2_0123abcd"
+        DesktopStorage.flush()
+        // Store saves run on one background writer: keep it busy so the new key is not on disk yet.
+        val release = holdStoreWriter()
+        try {
+            plugins.putString(key, fixtureValue(2))
+            PluginStorage.removeProfile(2)
+        } finally {
+            release()
+        }
+        assertNull(plugins.getString(key), "scraper code saved just before the delete is still stored")
+    }
+
+    /** Keeps the stores' background writer busy until the returned function is called. */
+    private fun holdStoreWriter(): () -> Unit {
+        val saver = DesktopStorage::class.java.getDeclaredField("saver\$delegate")
+            .apply { isAccessible = true }
+            .get(DesktopStorage)
+            .let { (it as Lazy<*>).value as ExecutorService }
+        val busy = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        saver.execute {
+            busy.countDown()
+            done.await()
+        }
+        busy.await()
+        return { done.countDown() }
     }
 
     private fun seed(profileId: Int) {

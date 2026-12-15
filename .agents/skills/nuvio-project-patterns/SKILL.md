@@ -1138,7 +1138,8 @@ that removes every key it keeps for that index). Profile delete runs the clean-u
 index and profile create for the index it is about to take, because a new profile takes the lowest
 free index: with a store missing there, a new profile reusing the index loaded the deleted
 profile's stored sign-ins and keys (NUVIO-BUG-155). Removers list their keys;
-only hashed key names are read from the store's file (`desktopStoreSavedKeys`).
+only hashed key names are read from the store's file (`desktopStoreSavedKeys`, which calls
+`DesktopStorage.flush()` first so queued saves are on disk).
 `ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
 a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
 deletes and re-creates a profile with fixture values.
