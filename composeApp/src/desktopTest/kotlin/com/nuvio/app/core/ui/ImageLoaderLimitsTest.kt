@@ -37,6 +37,7 @@ import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.junit.Assume.assumeTrue
 
 private const val GREEN = 0xFF00FF00.toInt()
 private const val RED = 0xFFFF0000.toInt()
@@ -73,8 +74,16 @@ class ImageLoaderLimitsTest {
         )
         .build()
 
-    /** Runs [block] with the roots of a real app run, without the folders isolated test runs add. */
+    /**
+     * Runs [block] with the roots of a real app run, without the folders isolated test runs add.
+     * Clearing the flag makes the app's folders the real ones, so this runs only inside the isolated
+     * test home (scripts/desktop-ui-tests.init.gradle) and is skipped elsewhere (an IDE run).
+     */
     private fun <T> withAppRootsOnly(block: () -> T): T {
+        assumeTrue(
+            "Uses the app's cache folder: use scripts/desktop-ui-tests.init.gradle",
+            System.getProperty("nuvio.test.isolatedHome") == "true",
+        )
         val flag = System.getProperty("nuvio.test.isolatedHome")
         System.clearProperty("nuvio.test.isolatedHome")
         try {

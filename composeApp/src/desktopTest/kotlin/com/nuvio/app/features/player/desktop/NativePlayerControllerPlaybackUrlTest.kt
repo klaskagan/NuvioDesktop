@@ -193,6 +193,20 @@ class NativePlayerControllerPlaybackUrlTest {
         }
     }
 
+    @Test
+    fun theExternalPlayerIsNotHandedAFileFromTheDownloadsFolder() {
+        // The system opener runs programs, so it takes web links only, not the app's own files.
+        // Refused before the opener is reached, so nothing is opened on the test machine.
+        val download = File(DownloadsPlatformDownloader.defaultDownloadsDir, "Movie (2024).mkv").apply { writeText("x") }
+        cleanup += download
+        listOf(download.toURI().toString(), download.absolutePath).forEach { source ->
+            val request = ExternalPlayerPlaybackRequest(
+                sourceUrl = source, title = "Fixture", sourceHeaders = emptyMap(),
+            )
+            assertEquals(ExternalPlayerOpenResult.Failed, ExternalPlayerPlatform.open(request, null), source)
+        }
+    }
+
     private class Attempt {
         val created = LinkedBlockingQueue<String>()
         val errors = LinkedBlockingQueue<String>()
