@@ -965,6 +965,11 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   Any loop that shrinks a shared map must be bounded and run under a lock. Its `keys`/`entries`
   are snapshots, so remove through the map, not the view. `BoundedCacheMapTest`,
   `BoundedCacheMapConcurrencyTest` (desktop, hangs on an unlocked map).
+- Session-long lists are bounded too: the desktop navigation history keeps the newest
+  `DESKTOP_HISTORY_MAX_PAST` (50) places. A cleanup that checks many keys against history builds
+  the key set once per pass (`SavedStateRetention`), not once per key: per-key rebuilds of an
+  unbounded history made every navigation slower in a long session (NUVIO-BUG-171,
+  `DesktopNavigationHistoryCapTest`).
 - Desktop requests go through `desktopHttpClient` (`AddonPlatform.desktop.kt`): one connection
   pool (32 idle), and a 50 MB HTTP cache like Android's `AddonHttpClientProvider`, so addon
   catalogs/metas honour their `Cache-Control: max-age`. Don't build an `OkHttpClient` per call
