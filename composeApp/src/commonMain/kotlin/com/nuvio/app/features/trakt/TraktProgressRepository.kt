@@ -1708,6 +1708,9 @@ private data class TraktHiddenItem(
  * watched history (finished films and episodes), and taking the newest [limit] titles of that mix
  * left older Continue Watching cards at the row's end with no artwork (NUVIO-BUG-64). Other titles
  * fill whatever remains of [limit].
+ *
+ * A title whose entries already carry everything the metadata adds is then left out, so it is not
+ * read again (NUVIO-BUG-166). It still counts toward [limit]: history does not reach deeper instead.
  */
 internal fun traktHydrationContentGroups(
     entries: List<WatchProgressEntry>,
@@ -1722,5 +1725,15 @@ internal fun traktHydrationContentGroups(
         .associate { (index, key) -> key to index }
     val (continueWatching, others) = groups.entries.partition { group -> group.key in continueWatchingKeys }
     val ordered = continueWatching.sortedBy { group -> continueWatchingKeys.getValue(group.key) }
-    return ordered + others.take((limit - ordered.size).coerceAtLeast(0))
+    return (ordered + others.take((limit - ordered.size).coerceAtLeast(0)))
+        .filterNot { group -> group.value.all { entry -> entry.hasAddonMetadata() } }
 }
+
+/** Hydration only fills blanks, so an entry with none left has nothing to gain from another lookup. */
+private fun WatchProgressEntry.hasAddonMetadata(): Boolean =
+    title.isNotBlank() &&
+        !logo.isNullOrBlank() &&
+        !poster.isNullOrBlank() &&
+        !background.isNullOrBlank() &&
+        !pauseDescription.isNullOrBlank() &&
+        (!isEpisode || (!episodeTitle.isNullOrBlank() && !episodeThumbnail.isNullOrBlank()))

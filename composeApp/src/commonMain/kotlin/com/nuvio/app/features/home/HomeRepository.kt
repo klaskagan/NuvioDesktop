@@ -27,11 +27,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 import kotlin.math.absoluteValue
 import kotlin.random.Random
 
@@ -45,6 +49,13 @@ object HomeRepository {
     private var currentRequestKey: String? = null
     private var currentDefinitions: List<HomeCatalogDefinition> = emptyList()
     private var cachedSections: Map<String, HomeCatalogSection> = emptyMap()
+    /** The enabled addons of the last [refresh]. */
+    private var lastAddons: List<ManagedAddon> = emptyList()
+    /** Cache keys of the rows the last load did not fetch: switched off and feeding no hero. */
+    private var leftOutKeys: Set<String> = emptySet()
+    /** The reload the last load was started with. A reload cut short by the next refresh is finished by that one. */
+    @Volatile
+    private var reload = RowReload(emptySet())
     private var cachedCollectionHeroItems: List<MetaPreview> = emptyList()
     private var collectionHeroJob: Job? = null
     private var collectionHeroRequestKey: String? = null
@@ -54,6 +65,10 @@ object HomeRepository {
     fun refresh(addons: List<ManagedAddon>, force: Boolean = false) {
         val activeAddons = addons.enabledAddons()
         val requests = buildHomeCatalogDefinitions(activeAddons)
+        // An addon that was removed or switched off still reloads every row, as any addon change did before.
+        val addonUrls = activeAddons.mapTo(mutableSetOf(), ManagedAddon::manifestUrl)
+        val addonRemoved = lastAddons.any { it.manifestUrl !in addonUrls }
+        lastAddons = activeAddons
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)
@@ -62,12 +77,17 @@ object HomeRepository {
 
         if (!force && activeRequestKey == requestKey && _uiState.value.isLoading) return
         activeRequestKey = requestKey
+        val load = RowReload(
+            stale = if (force || addonRemoved) cachedSections.keys.toSet() else reload.left.intersect(requestCacheKeys),
+        )
+        reload = load
 
         if (requests.isEmpty()) {
             activeJob?.cancel()
             activeJob = null
             activeRequestKey = null
             cachedSections = emptyMap()
+            leftOutKeys = emptySet()
             lastErrorMessage = null
             publishCurrentState(
                 isLoading = false,
@@ -85,70 +105,83 @@ object HomeRepository {
         activeJob?.cancel()
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         activeJob = scope.launch {
-            val settingsSnapshot = HomeCatalogSettingsRepository.snapshot()
-            val prioritizedRequests = prioritizeDefinitions(
-                definitions = requests,
-                snapshot = settingsSnapshot,
-            )
             val loadedSections = linkedMapOf<String, HomeCatalogSection>().apply {
                 putAll(cachedSections)
             }
-            val heroSourceKeys = prioritizedRequests
-                .filter { definition ->
-                    settingsSnapshot.heroEnabled &&
-                        settingsSnapshot.preferences[definition.key]?.heroSourceEnabled != false
-                }
-                .mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
-            val attemptedKeys = mutableSetOf<String>()
-            var heroSourcesPublished = false
+            // Rows this load has nothing left to ask for: fetched or tried here, or loaded before.
+            // Addon manifests arrive one by one and each one calls refresh, so a row that is already
+            // loaded is not fetched again unless a reload asked for it (NUVIO-BUG-168).
+            val settledKeys = (loadedSections.keys - load.stale).toMutableSet()
             var firstErrorMessage: String? = null
-            var batchIndex = 0
 
-            prioritizedRequests.chunked(HOME_CATALOG_FETCH_BATCH_SIZE).forEach { batch ->
-                if (activeRequestKey != requestKey) return@launch
-                val results = batch.map { request ->
-                    async {
-                        request to runCatching {
-                            request.toSection(forceRefresh = force)
+            // Usually one pass. A row switched on while the others load is picked up by the next one.
+            while (true) {
+                if (activeRequestKey != requestKey || reload !== load) return@launch
+                val settingsSnapshot = HomeCatalogSettingsRepository.snapshot()
+                val wantedRequests = wantedDefinitions(
+                    definitions = requests,
+                    snapshot = settingsSnapshot,
+                )
+                val heroSourceKeys = wantedRequests
+                    .filter { definition ->
+                        settingsSnapshot.heroEnabled &&
+                            settingsSnapshot.preferences[definition.key]?.heroSourceEnabled != false
+                    }
+                    .mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
+                val pending = wantedRequests.filter { it.cacheKey !in settledKeys }
+                if (pending.isEmpty()) break
+
+                // HOME_CATALOG_FETCH_LIMIT rows at once, started in Home's order. Each row is shown
+                // when it lands: a slow addon holds back its own rows only.
+                val queue = Channel<HomeCatalogDefinition>(Channel.UNLIMITED)
+                pending.forEach { queue.trySend(it) }
+                queue.close()
+                val results = Channel<Pair<HomeCatalogDefinition, Result<HomeCatalogSection>>>(Channel.UNLIMITED)
+                repeat(minOf(HOME_CATALOG_FETCH_LIMIT, pending.size)) {
+                    launch {
+                        for (request in queue) {
+                            val result = runCatching { request.toSection(forceRefresh = force) }
+                            ensureActive()
+                            results.send(request to result)
                         }
                     }
-                }.awaitAll()
-
-                if (activeRequestKey != requestKey) return@launch
-
-                results.mapNotNull { (request, result) ->
-                    result.getOrNull()?.let { section -> request.cacheKey to section }
-                }.forEach { (cacheKey, section) ->
-                    loadedSections[cacheKey] = section
                 }
-                if (firstErrorMessage == null) {
-                    firstErrorMessage = results.firstNotNullOfOrNull { (_, result) ->
-                        result.exceptionOrNull()?.message
+
+                var remaining = pending.size
+                while (remaining > 0) {
+                    // The row that just landed, with any others that landed meanwhile.
+                    val landed = mutableListOf(results.receive())
+                    while (true) {
+                        landed += results.tryReceive().getOrNull() ?: break
                     }
-                }
-                batch.mapTo(attemptedKeys, HomeCatalogDefinition::cacheKey)
-                val heroSourcesResolved = attemptedKeys.containsAll(heroSourceKeys)
-                cachedSections = loadedSections.toMap()
-                lastErrorMessage = firstErrorMessage
-                if (
-                    batchIndex == 0 ||
-                    (batchIndex + 1) % HOME_CATALOG_PUBLISH_INTERVAL == 0 ||
-                    (heroSourcesResolved && !heroSourcesPublished)
-                ) {
+                    remaining -= landed.size
+                    if (activeRequestKey != requestKey || reload !== load) {
+                        coroutineContext.cancelChildren()
+                        return@launch
+                    }
+
+                    landed.forEach { (request, result) ->
+                        result.getOrNull()?.let { section -> loadedSections[request.cacheKey] = section }
+                        if (firstErrorMessage == null) firstErrorMessage = result.exceptionOrNull()?.message
+                        settledKeys += request.cacheKey
+                    }
+                    load.fetched = load.fetched + landed.map { (request, _) -> request.cacheKey }
+                    cachedSections = loadedSections.toMap()
+                    lastErrorMessage = firstErrorMessage
                     publishCurrentState(
                         isLoading = true,
                         requestKey = requestKey,
-                        heroSourcesResolved = heroSourcesResolved,
+                        heroSourcesResolved = settledKeys.containsAll(heroSourceKeys),
                     )
-                    heroSourcesPublished = heroSourcesResolved
                 }
-                batchIndex++
             }
 
-            if (activeRequestKey != requestKey) return@launch
-
+            // A row the reload did not fetch (it is switched off) keeps no older copy either.
+            loadedSections.keys.removeAll(load.left)
+            load.fetched = load.stale
             cachedSections = loadedSections.toMap()
             lastErrorMessage = firstErrorMessage
+            leftOutKeys = requestCacheKeys - settledKeys
             activeRequestKey = null
             publishCurrentState(
                 isLoading = false,
@@ -160,6 +193,7 @@ object HomeRepository {
                 refreshSources = true,
                 requestKey = requestKey,
             )
+            loadNewlyWantedRows()
         }
     }
 
@@ -175,6 +209,19 @@ object HomeRepository {
             refreshSources = false,
             requestKey = currentRequestKey,
         )
+        loadNewlyWantedRows()
+    }
+
+    /**
+     * Fetches the rows the last load left out that are wanted now: a row switched on in the Home
+     * settings, or picked as a hero catalog. While a load runs, its next pass takes them.
+     */
+    private fun loadNewlyWantedRows() {
+        if (activeRequestKey != null || leftOutKeys.isEmpty()) return
+        val snapshot = HomeCatalogSettingsRepository.snapshot()
+        if (wantedDefinitions(currentDefinitions, snapshot).any { it.cacheKey in leftOutKeys }) {
+            refresh(lastAddons)
+        }
     }
 
     fun clear() {
@@ -183,6 +230,9 @@ object HomeRepository {
         activeRequestKey = null
         currentRequestKey = null
         currentDefinitions = emptyList()
+        lastAddons = emptyList()
+        leftOutKeys = emptySet()
+        reload = RowReload(emptySet())
         cachedSections = emptyMap()
         cachedCollectionHeroItems = emptyList()
         collectionHeroJob?.cancel()
@@ -567,28 +617,40 @@ object HomeRepository {
 private const val HOME_HERO_ITEM_LIMIT = 8
 private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
 private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
-private const val HOME_CATALOG_FETCH_BATCH_SIZE = 4
+/**
+ * The loaded rows that one reload (pull to refresh, addon removed) fetches again. Each load has its
+ * own, and only that load's job writes [fetched], so a load that was replaced cannot change what
+ * the next one fetches.
+ */
+private class RowReload(val stale: Set<String>) {
+    @Volatile
+    var fetched: Set<String> = emptySet()
+    val left: Set<String> get() = stale - fetched
+}
+
+/** Rows fetched at the same time. Not batches: when one lands, the next one starts. */
+private const val HOME_CATALOG_FETCH_LIMIT = 6
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
 private const val DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT = 64
 private const val DESKTOP_HOME_CATALOG_PREVIEW_MAX_PAGES = 4
-private const val HOME_CATALOG_PUBLISH_INTERVAL = 2
 
-private fun prioritizeDefinitions(
+/**
+ * The rows a Home load fetches, in Home's order: the rows that are switched on and the rows that feed
+ * a hero (For you, or picked for Movies or Shows). A row that is switched off and feeds no hero is
+ * not fetched (NUVIO-BUG-168); it is fetched when it is switched on.
+ */
+private fun wantedDefinitions(
     definitions: List<HomeCatalogDefinition>,
     snapshot: HomeCatalogSettingsSnapshot,
 ): List<HomeCatalogDefinition> {
-    val orderedDefinitions = definitions.sortedBy { definition ->
-        snapshot.preferences[definition.key]?.order ?: Int.MAX_VALUE
-    }
-    val (priority, remainder) = orderedDefinitions.partition { definition ->
-        val preference = snapshot.preferences[definition.key]
-        if (preference == null) {
-            true
-        } else {
-            preference.enabled || (snapshot.heroEnabled && preference.heroSourceEnabled)
+    val tabHeroKeys = snapshot.heroTabSources.values.flatten().toSet()
+    return definitions
+        .sortedBy { definition -> snapshot.preferences[definition.key]?.order ?: Int.MAX_VALUE }
+        .filter { definition ->
+            val preference = snapshot.preferences[definition.key] ?: return@filter true
+            preference.enabled ||
+                (snapshot.heroEnabled && (preference.heroSourceEnabled || definition.key in tabHeroKeys))
         }
-    }
-    return priority + remainder
 }
 
 private fun HomeCatalogDefinition.calendarSection(state: com.nuvio.app.features.trakt.CalendarState) = HomeCatalogSection(

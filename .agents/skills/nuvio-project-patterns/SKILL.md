@@ -911,6 +911,19 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   Any loop that shrinks a shared map must be bounded and run under a lock. Its `keys`/`entries`
   are snapshots, so remove through the map, not the view. `BoundedCacheMapTest`,
   `BoundedCacheMapConcurrencyTest` (desktop, hangs on an unlocked map).
+- Size such a cache above the number of keys one pass reads back in a fixed order. Because it
+  evicts oldest-first and a read doesn't refresh an entry, a pass over more keys than it holds
+  pushes out the entries the same pass needs next, so every later pass misses all of them: the
+  details cache held 64 while a Trakt refresh read 110 titles (NUVIO-BUG-166,
+  `MetaDetailsCacheCapacityTest`). Better still, don't ask again for what is already complete
+  (`traktHydrationContentGroups`), and remember a per-item result with what it was computed from
+  when a pass repeats after every change (`WatchedBadgeBulkResolver`, `WatchedBadgeLookupTest`).
+- A load that is restarted by a value arriving in steps fetches only what is missing. Each addon
+  manifest that arrives restarts Home's row load, which fetched every row again each time, hidden
+  rows included, four at a time with the next four waiting for the slowest (NUVIO-BUG-168). Now
+  `HomeRepository.refresh` skips rows it has loaded, leaves out rows that are switched off and feed
+  no hero, and keeps 6 rows in flight, publishing each as it lands. A reload of everything stays
+  for pull to refresh and a removed addon. `HomeRowLoadingTest`.
 - Session-long lists are bounded too: the desktop navigation history keeps the newest
   `DESKTOP_HISTORY_MAX_PAST` (50) places. A cleanup that checks many keys against history builds
   the key set once per pass (`SavedStateRetention`), not once per key: per-key rebuilds of an
