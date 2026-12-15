@@ -1,5 +1,6 @@
 package com.nuvio.app.core.storage
 
+import com.nuvio.app.core.instance.DesktopSingleInstance
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -137,6 +138,24 @@ class DesktopStorageTwoCopiesTest {
         val onDisk = DesktopStorage.Store(file)
         assertEquals("4", onDisk.getString("d"))
         assertEquals(listOf(null, null, null), listOf("a", "b", "c").map(onDisk::getString), "wiped keys came back")
+    }
+
+    @Test
+    fun a_development_data_folder_can_be_used_again_after_a_sign_out() {
+        val dataDir = tempDirectory("two-copies-reuse").resolve("review-data")
+        val wiping = startDataDirProcess(dataDir, DesktopStorageDataDirProcess.WIPE)
+        wiping.inputStream.readAllBytes()
+        assertTrue(wiping.waitFor(60, TimeUnit.SECONDS), "wipe process did not finish")
+        assertEquals(0, wiping.exitValue())
+        // A wipe keeps lock files, and the folder may also hold the single-instance entries.
+        Files.createDirectories(dataDir.resolve(DesktopSingleInstance.INBOX))
+        Files.writeString(dataDir.resolve(DesktopSingleInstance.LOCK_FILE), "")
+
+        val run = startDataDirProcess(dataDir, DesktopStorageDataDirProcess.PRINT)
+        val printed = run.inputStream.bufferedReader().readLine()
+        assertTrue(run.waitFor(60, TimeUnit.SECONDS), "process did not finish")
+        assertEquals(0, run.exitValue(), "the data folder was refused after a sign-out")
+        assertEquals(dataDir.toString(), printed)
     }
 
     @Test
