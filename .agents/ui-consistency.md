@@ -1202,3 +1202,21 @@ and checks its selected filter and results.
   everything drawn at the anchor landed 28 dp low. Trigger: right-clicking a Continue Watching card
   dropped the card; the Up next ring sat under its thumbnail. Check: right-click a CW card and an
   Up next row in the running app; card and ring stay exactly in place.
+
+## Image loader inputs and budgets
+
+An image string from an addon, a catalog or an image host is untrusted (NUVIO-BUG-141: such
+strings reached Coil unchecked, so a local path was read from disk, a self-referencing SVG
+loaded itself without end and an image header alone decided the bitmap size).
+
+- On desktop every `ImageLoader` registers `addPlatformDecoders()` and adds
+  `imageNetworkFetcherFactory()` (App.kt, `BadgeImageLoader`). The guard lets only http(s),
+  `data:`, Compose resources and the app's own data and cache folders through. Images above
+  40 MP are decoded reduced (JPEG, WebP) or refused, a response body stops at 32 MB, and an SVG
+  draws at most 16 embedded images, one level deep, never itself.
+- A new loader, decoder or image read outside Coil keeps these limits. Do not load an image
+  string with `Image.makeFromEncoded` or a file API before checking it the same way. The
+  pixel budget decides by the file's content, never by its type or name.
+- UI test fixture images go under the module folder or the temp folder; isolated test runs
+  (`nuvio.test.isolatedHome`) allow those two, a real run does not.
+- Regression test: `ImageLoaderLimitsTest`.
