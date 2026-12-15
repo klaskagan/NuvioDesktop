@@ -128,7 +128,7 @@ internal fun rememberSearchTopTen(
                         )
                     } catch (error: CancellationException) {
                         throw error
-                    } catch (_: Exception) {
+                    } catch (_: Throwable) {
                         null
                     }
                     val items = page?.items.orEmpty().take(TOP_TEN_SIZE)
