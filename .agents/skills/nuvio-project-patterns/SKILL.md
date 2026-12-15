@@ -970,6 +970,14 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   the key set once per pass (`SavedStateRetention`), not once per key: per-key rebuilds of an
   unbounded history made every navigation slower in a long session (NUVIO-BUG-171,
   `DesktopNavigationHistoryCapTest`).
+
+- A load that is restarted by a value arriving in steps fetches only what is missing. Each addon
+  manifest that arrives restarts Home's row load, which fetched every row again each time, hidden
+  rows included, four at a time with the next four waiting for the slowest (NUVIO-BUG-168). Now
+  `HomeRepository.refresh` skips rows it has loaded, leaves out rows that are switched off and feed
+  no hero, and keeps 6 rows in flight, publishing each as it lands. A reload of everything stays
+  for pull to refresh and a removed addon. `HomeRowLoadingTest`.
+
 - Desktop requests go through `desktopHttpClient` (`AddonPlatform.desktop.kt`): one connection
   pool (32 idle), and a 50 MB HTTP cache like Android's `AddonHttpClientProvider`, so addon
   catalogs/metas honour their `Cache-Control: max-age`. Don't build an `OkHttpClient` per call
