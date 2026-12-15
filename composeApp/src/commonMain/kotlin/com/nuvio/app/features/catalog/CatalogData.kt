@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 const val CATALOG_PAGE_SIZE = 100
 internal const val DUPLICATE_CATALOG_PAGE_ADVANCE_LIMIT = 3
@@ -91,10 +92,15 @@ suspend fun fetchCatalogPage(
         url = url,
         forceRefresh = forceRefresh,
     )
-    val parsed = HomeCatalogParser.parseCatalogResponse(
-        payload = payload,
-        maxItems = maxItems,
-    )
+    // Parsed off the caller's thread (often the UI thread). The nesting check keeps a deeply nested
+    // body from overflowing the recursive JSON parser: that Error is not an Exception (NUVIO-BUG-148).
+    val parsed = withContext(Dispatchers.Default) {
+        check(!jsonNestingExceeds(payload, MAX_CATALOG_JSON_NESTING)) { "Catalog response is nested too deeply" }
+        HomeCatalogParser.parseCatalogResponse(
+            payload = payload,
+            maxItems = maxItems,
+        )
+    }
     val nextSkip = if (parsed.rawItemCount > 0) {
         (skip ?: 0) + parsed.rawItemCount
     } else {
@@ -105,6 +111,31 @@ suspend fun fetchCatalogPage(
         rawItemCount = parsed.rawItemCount,
         nextSkip = nextSkip,
     )
+}
+
+internal const val MAX_CATALOG_JSON_NESTING = 512
+
+/** True when [payload]'s object/array nesting goes deeper than [limit]. One pass; brackets inside strings don't count. */
+internal fun jsonNestingExceeds(payload: String, limit: Int): Boolean {
+    var depth = 0
+    var inString = false
+    var escaped = false
+    for (char in payload) {
+        if (inString) {
+            when {
+                escaped -> escaped = false
+                char == '\\' -> escaped = true
+                char == '"' -> inString = false
+            }
+            continue
+        }
+        when (char) {
+            '"' -> inString = true
+            '[', '{' -> if (++depth > limit) return true
+            ']', '}' -> if (depth > 0) depth--
+        }
+    }
+    return false
 }
 
 private data class CatalogFetchKey(

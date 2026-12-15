@@ -923,6 +923,13 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   `Call.awaitResponse()` (OkHttp's own threads, cancelling the coroutine cancels the call) and keep
   the client's timeouts at 15 s connect / 30 s read, like `ApiHttpClient`. `DesktopHungRequestTest`
   runs 80 requests against a server that never answers.
+- Addon responses are outside data. A loader around one catches `Throwable` (rethrowing
+  `CancellationException`), not `Exception`, parses off the UI thread, and the shared catalog
+  fetch refuses a body nested deeper than `MAX_CATALOG_JSON_NESTING` before parsing: the JSON
+  parser recurses per nested array, so a small deeply nested catalog threw `StackOverflowError`
+  (an `Error`) past Search's Top 10 `catch (Exception)` into the window's exception handler
+  (NUVIO-BUG-148). `fetchCatalogPage` in `CatalogData.kt` is the reference;
+  `SearchTopTenDeepCatalogTest` runs the Top 10 loader in a real window.
 
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
