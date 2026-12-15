@@ -911,6 +911,11 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   Any loop that shrinks a shared map must be bounded and run under a lock. Its `keys`/`entries`
   are snapshots, so remove through the map, not the view. `BoundedCacheMapTest`,
   `BoundedCacheMapConcurrencyTest` (desktop, hangs on an unlocked map).
+- Session-long lists are bounded too: the desktop navigation history keeps the newest
+  `DESKTOP_HISTORY_MAX_PAST` (50) places. A cleanup that checks many keys against history builds
+  the key set once per pass (`SavedStateRetention`), not once per key: per-key rebuilds of an
+  unbounded history made every navigation slower in a long session (NUVIO-BUG-171,
+  `DesktopNavigationHistoryCapTest`).
 - Desktop requests go through `desktopHttpClient` (`AddonPlatform.desktop.kt`): one connection
   pool (32 idle), and a 50 MB HTTP cache like Android's `AddonHttpClientProvider`, so addon
   catalogs/metas honour their `Cache-Control: max-age`. Don't build an `OkHttpClient` per call
@@ -953,6 +958,22 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
 - iOS mpv features go through `NuvioPlayerBridge.getProperty`/`runCommand` and
   shared mpv helpers (`PlayerNightMode.kt`, `MpvQualityPlayback.kt`) rather than
   new per-feature Swift methods.
+
+**Repository state that parallel loads write.** A `MutableStateFlow` that coroutines change from
+`Dispatchers.Default` is written only through `update { }`, and whatever is derived from the change
+(a merged All tab, a loading flag) is computed inside that same lambda from the state it is given.
+A separate `val current = _uiState.value` … `_uiState.value = current.copy(…)` can undo another
+load's update that lands in between: a folder tab kept spinning with no titles (NUVIO-BUG-174).
+`FolderDetailRepository.updateTab` is the reference; `FolderTabsParallelLoadTest` finishes four tabs
+at once 500 times.
+
+**A closed page's cleanup of an app-wide repository.** Pages of one kind share an `object`
+repository (`CatalogRepository`, `FolderDetailRepository`), and Back re-enters the page underneath,
+which loads itself again, before the closed page's route cleanup (`disposeRouteResources`) runs.
+That cleanup clears only what still belongs to the closed page (`CatalogRepository.clear(target)`,
+`FolderDetailRepository.clear(collectionId, folderId)`), never the whole repository: Back from a
+media-server collection left its library page empty (NUVIO-BUG-175).
+`LibraryCollectionBackNavigationTest` opens the collection from the library page and goes Back.
 
 Keep navigation selection live inside retained callbacks and `snapshotFlow`.
 Use the `selectedTab` State delegate in `MainAppContent.kt` as the reference:

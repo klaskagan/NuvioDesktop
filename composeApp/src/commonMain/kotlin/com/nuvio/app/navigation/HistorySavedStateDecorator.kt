@@ -11,8 +11,8 @@ import androidx.navigation3.runtime.NavEntryDecorator
 /**
  * Navigation 3's saveable-state decorator drops a page's saved state (scroll, selected tab) as soon
  * as the page leaves the back stack. Desktop history can still return to such a page (leave Details
- * through the top bar, then Back), so this keeps the state while [canReturnTo] holds and drops it
- * once history forgets the page. Without a history it behaves like the stock decorator.
+ * through the top bar, then Back), so this keeps the state while the page's key is in [returnableKeys]
+ * and drops it once history forgets the page. Without a history it behaves like the stock decorator.
  */
 internal class HistorySavedStateDecorator<T : Any> private constructor(
     private val retention: SavedStateRetention,
@@ -28,21 +28,25 @@ internal class HistorySavedStateDecorator<T : Any> private constructor(
 ) {
     constructor(
         holder: SaveableStateHolder,
-        canReturnTo: (contentKey: Any) -> Boolean,
+        returnableKeys: () -> Set<Any>,
         isFreshOpen: (contentKey: Any) -> Boolean = { false },
-    ) : this(SavedStateRetention(holder::removeState, canReturnTo), holder, isFreshOpen)
+    ) : this(SavedStateRetention(holder::removeState, returnableKeys), holder, isFreshOpen)
 
     fun purge() = retention.purge()
 }
 
+/**
+ * [returnableKeys] is worked out once per call and looked up per page: checking each kept page against
+ * the whole history again made a long session's cleanup grow quadratically (NUVIO-BUG-171).
+ */
 internal class SavedStateRetention(
     private val removeState: (Any) -> Unit,
-    private val canReturnTo: (contentKey: Any) -> Boolean,
+    private val returnableKeys: () -> Set<Any>,
 ) {
     private val retained = mutableSetOf<Any>()
 
     fun onPop(contentKey: Any) {
-        if (canReturnTo(contentKey)) retained += contentKey else {
+        if (contentKey in returnableKeys()) retained += contentKey else {
             retained -= contentKey
             removeState(contentKey)
         }
@@ -53,7 +57,8 @@ internal class SavedStateRetention(
     }
 
     fun purge() {
-        retained.filterNot(canReturnTo).forEach {
+        val returnable = returnableKeys()
+        retained.filterNot { it in returnable }.forEach {
             retained -= it
             removeState(it)
         }
@@ -69,7 +74,7 @@ internal fun <T : Any> rememberHistorySavedStateDecorator(history: DesktopNaviga
     val decorator = remember(holder, history) {
         HistorySavedStateDecorator<T>(
             holder,
-            canReturnTo = { contentKey -> history?.returnableRoutes()?.any { it.navContentKey() == contentKey } == true },
+            returnableKeys = { history?.returnableContentKeys().orEmpty() },
             isFreshOpen = { contentKey ->
                 val fresh = history?.freshlyOpened
                 if (fresh != null && fresh.navContentKey() == contentKey) {

@@ -68,7 +68,8 @@ internal fun disposeRouteResources(route: AppRoute) {
         }
 
         is CatalogRoute -> {
-            CatalogRepository.clear()
+            // Only this page's catalog: the page underneath may already have loaded its own (NUVIO-BUG-175).
+            CatalogLaunchStore.get(route.launchId)?.let { CatalogRepository.clear(it.target) }
             CatalogLaunchStore.remove(route.launchId)
         }
 
@@ -78,7 +79,7 @@ internal fun disposeRouteResources(route: AppRoute) {
                 .getOrNull()
                 ?.let(::disposeCollectionEditorPage)
         }
-        is FolderDetailRoute -> FolderDetailRepository.clear()
+        is FolderDetailRoute -> FolderDetailRepository.clear(route.collectionId, route.folderId)
         else -> Unit
     }
 }
