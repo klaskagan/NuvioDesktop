@@ -36,7 +36,9 @@ internal object KinopoiskSettingsRepository {
 
     /** The active profile changed: read its key. */
     fun onProfileChanged() {
+        val previous = _apiKey.value
         loaded = false
         ensureLoaded()
+        if (_apiKey.value != previous) KinopoiskGalleryRepository.clearCache()
     }
 }

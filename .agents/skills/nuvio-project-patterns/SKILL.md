@@ -972,6 +972,14 @@ save to that profile explicitly, and drop pulls for a non-active profile.
 `HomeCatalogSettingsRepository` is the reference; `HomeCatalogSettingsProfileSwitchTest`
 replays the switch order.
 
+Every repository whose storage uses `ProfileScopedKey` is reloaded in
+`ProfileRepository.selectProfile` and reset in `LocalAccountDataCleaner.wipe` after the storage
+wipe. One that loads once and is missing from either list keeps the previous profile's or the
+signed-out account's values, keys included, for the rest of the session, and the credential sync
+records them as the next profile's baseline (debrid and Kinopoisk keys, NUVIO-BUG-152). Reload it
+before `ProfileSettingsSync.onProfileChanged()`, which stays last. `ProfileProviderKeysLifetimeTest`
+switches profile and signs out with fixture keys.
+
 Repository state written from callback threads (a downloader, a player, a socket) changes only
 through `MutableStateFlow.update { }` with a side-effect-free transform, never a read of
 `.value` followed by a write: a download's progress callbacks run on their own IO thread, and
