@@ -46,7 +46,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -292,7 +291,7 @@ private fun TrailerVolumeSlider(
         val trackPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
         fun at(y: Float) = 1f - (y / trackPx).coerceIn(0f, 1f)
         // The wheel over the slider nudges the level and never scrolls what's behind it.
-        val wheel = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
+        val wheel = Modifier.onPlatformPointerEvent(PointerEventType.Scroll) { event ->
             val dy = event.changes.sumOf { it.scrollDelta.y.toDouble() }.toFloat()
             if (dy != 0f) latestOnValue((value - dy * 0.05f).coerceIn(0f, 1f))
             event.changes.forEach { it.consume() }
