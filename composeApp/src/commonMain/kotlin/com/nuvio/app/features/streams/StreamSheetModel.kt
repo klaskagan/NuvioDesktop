@@ -314,6 +314,27 @@ internal fun mergeDuplicateStreams(rows: List<StreamRowInfo>): List<StreamRowInf
     }
 }
 
+/**
+ * Works out each stream's row once (NUVIO-BUG-170): an addon answering adds streams to the list,
+ * and re-parsing every stream each time cost 0.7 ms per stream on the UI thread. Rows come out
+ * exactly as `streams.map(::streamRowInfo).let(::mergeDuplicateStreams)`; a stream that changed
+ * (a new cache status) is a different key and is worked out again.
+ */
+internal class StreamRowCache(private val compute: (StreamItem) -> StreamRowInfo = ::streamRowInfo) {
+    private var known = HashMap<StreamItem, StreamRowInfo>()
+
+    fun rows(streams: List<StreamItem>): List<StreamRowInfo> {
+        // Old entries stay (switching an addon filter back finds them) until they outnumber the list.
+        if (known.size > maxOf(MinKept, streams.size * 4)) known = HashMap()
+        val rows = streams.map { stream -> known.getOrPut(stream) { compute(stream) } }
+        return mergeDuplicateStreams(rows)
+    }
+
+    private companion object {
+        const val MinKept = 1000
+    }
+}
+
 internal enum class StreamSheetSort { Quality, Size, Seeds }
 
 /** What the sheet's filter row narrows the list to. Null means no restriction. */
