@@ -45,6 +45,11 @@ launch" in the handoff.
     stop it before playing anything and tell the user.
   - For a translation check add `-Pnuvio.desktop.language=ru` (or `lt`): the run shows that
     language without saving it, so the user's own language setting stays as it is.
+  - To keep the review away from the user's data, add `-Pnuvio.desktop.dataDir=<scratchpad>/nuvio-data`
+    (`~` and paths relative to the repository work). The app then starts with an empty data folder
+    there (a new or empty folder, or one used this way before). Without it the review app shares the
+    installed app's data folder. A store save writes only the keys that copy changed, so both copies
+    keep each other's saves once the installed app is a build with that change (NUVIO-BUG-136).
 
 ## 2. Stop only your own previous app
 

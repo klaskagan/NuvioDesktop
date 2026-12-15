@@ -14,21 +14,24 @@ class DesktopStorageTest {
         try {
             val store = DesktopStorage.Store(file)
             store.putString("key", "value")
+            DesktopStorage.flush()
             val sentinel = FileTime.fromMillis(1_000L)
             Files.setLastModifiedTime(file, sentinel)
 
             store.putString("key", "value")
             store.remove("missing")
             store.removeAll(listOf("also-missing"))
+            DesktopStorage.flush()
 
             assertEquals(sentinel, Files.getLastModifiedTime(file))
 
             store.putString("key", "updated")
+            DesktopStorage.flush()
 
             assertNotEquals(sentinel, Files.getLastModifiedTime(file))
         } finally {
-            Files.deleteIfExists(file)
-            Files.deleteIfExists(directory)
+            // Also removes the store's lock file (NUVIO-BUG-136).
+            directory.toFile().deleteRecursively()
         }
     }
 }

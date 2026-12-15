@@ -933,6 +933,35 @@ first, filled in with what will happen, and acts only on the user's button. Addo
 `installPreviewed`): a newer link replaces an older one and a late answer never reopens a closed
 dialog. `AddonInstallLinkTest` drives the link through the full app.
 
+**Saving data files on desktop (NUVIO-BUG-135).** A data file is never rewritten in place: a crash,
+force quit or power cut during a truncate-and-write left `.properties` stores empty or cut off, and
+the next save made the loss permanent. `DesktopStorage.Store` writes a temporary file in the same
+folder, forces it to disk and moves it over the store file (`writeReplacing`). Saves run on one
+background writer (reads come from memory, `DesktopStorage.flush()` writes what is queued and
+runs on shutdown). A store file that cannot be read is renamed `<name>.properties.corrupt-<time>`,
+never replaced by an empty store. Tests that read a store file from disk call `flush()` first.
+`DesktopStorageCrashSafetyTest` kills a writer process mid-save and checks the file.
+
+**Desktop data files are owner-only (NUVIO-BUG-146).** Stores hold account tokens and keys, and
+the data folder and its files were created with the process umask (often readable by other users).
+Write a desktop data file only through `privateWrite` (`core/storage/PrivateFiles.kt`): the temporary
+file is created 0600 before content goes in, then moved over the target. `DesktopStorage.rootDir`
+is made 0700 and the files already in it lose group and other permissions on first use. Windows has
+no POSIX modes; the per-user `%APPDATA%` folder limits access there. `DesktopStoragePrivateFilesTest`
+checks the modes.
+
+**Two running copies share one data folder (NUVIO-BUG-136).** A review launch runs beside the
+installed app on the same stores, and each copy keeps its own in-memory view. A save that writes the
+whole view drops every key the other copy saved since. `DesktopStorage.Store` records the keys it
+changed (sets and removals) and a save takes the store's lock file (`<name>.properties.lock`; inside
+one JVM a per-file monitor comes first, because a file lock belongs to the whole JVM), re-reads the
+file, applies only those keys and writes; `wipe()` deletes store files under the same lock. Never
+add a store write that bypasses `savePending`. A packaged app holds `.instance.lock` in the data folder;
+a second launch hands its link to the running copy through `.instance-inbox` and exits
+(`DesktopSingleInstance`). Development runs take no instance lock; `-Pnuvio.desktop.dataDir` gives
+them their own folder. `DesktopStorageTwoCopiesTest` (two stores on one file and a second JVM)
+and `DesktopSingleInstanceTest` catch a repeat.
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,

@@ -28,6 +28,7 @@ import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.diagnostics.SentryInitializer
+import com.nuvio.app.core.instance.DesktopSingleInstance
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
 import com.nuvio.app.core.ui.platformTouchScroll
@@ -56,12 +57,15 @@ import java.awt.Desktop
 import javax.imageio.ImageIO
 import java.awt.Color as AwtColor
 import javax.swing.JComponent
+import kotlin.system.exitProcess
 
 private val NuvioDesktopNativeBackground = AwtColor(0x0D, 0x0D, 0x0D)
 private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    // A second normal launch hands its link to the running copy and quits (development runs never do).
+    if (!DesktopSingleInstance.claimOrHandOver(args.toList())) exitProcess(0)
     com.nuvio.app.features.go3.Go3PlayerLauncher.install()
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).
@@ -75,6 +79,7 @@ fun main(args: Array<String>) {
     configureLinuxSwingGlobalsBeforeAwt()
     installDesktopOpenUriHandler()
     handleDesktopLaunchArgs(args)
+    DesktopSingleInstance.listen { handedOver -> handleDesktopLaunchArgs(handedOver.toTypedArray()) }
     // Development: open a screen straight away (-Pnuvio.desktop.start=settings/subtitles).
     System.getProperty("nuvio.desktop.start")
         ?.let(com.nuvio.app.features.palette.DevStartScreenRequest::request)
