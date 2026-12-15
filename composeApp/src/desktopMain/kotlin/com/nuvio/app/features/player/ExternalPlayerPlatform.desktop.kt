@@ -1,6 +1,6 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.player.desktop.isAllowedPlaybackUrl
+import com.nuvio.app.features.streams.isExternalWebLink
 import java.awt.Desktop
 import java.io.File
 import java.net.URI
@@ -22,8 +22,8 @@ internal actual object ExternalPlayerPlatform {
         request: ExternalPlayerPlaybackRequest,
         playerId: String?,
     ): ExternalPlayerOpenResult =
-        // The system opener runs programs and opens shares: only what the built-in player may play.
-        if (isAllowedPlaybackUrl(request.sourceUrl) && openUri(request.sourceUrl)) {
+        // The system opener also runs programs, files included: web links (http and https) only.
+        if (isExternalWebLink(request.sourceUrl) && openUri(request.sourceUrl)) {
             ExternalPlayerOpenResult.Opened
         } else {
             ExternalPlayerOpenResult.Failed

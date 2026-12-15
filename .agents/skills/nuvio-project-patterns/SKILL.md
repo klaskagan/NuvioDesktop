@@ -344,6 +344,8 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   as written before anything on disk is touched, then by canonical path. The app's own `edl://`
   (`nativePlaybackUrl`) is built after the check. An addon's `externalUrl` reaches the opener only
   through `isExternalWebLink` (http(s)), in `externalOpenUrl` and again in `openExternalStreamUrl`.
+  The external player's system opener (`ExternalPlayerPlatform.open`) takes web links only too,
+  never a file from the app's folders.
   Any new path that hands an addon or plugin address to mpv, an external player or the opener uses
   the same check. A live test that plays a local fixture adds its folder to
   `DesktopPlaybackLocations.testFolders`. `NativePlayerControllerPlaybackUrlTest` and
