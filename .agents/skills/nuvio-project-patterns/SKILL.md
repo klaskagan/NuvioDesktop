@@ -146,6 +146,14 @@ match the design".
   Home prefetch and Details could otherwise fetch the same endpoint concurrently. Keep language
   and credential variants separate, and leave completed results to each caller's metadata cache.
   `TmdbApiRequestsTest` checks overlap, cancellation and retry.
+- **Shared in-flight lookups** (one request per key, a `CompletableDeferred` in a map): the caller
+  that starts the request completes it and removes it on every exit: success, early return,
+  failure and cancellation (that cleanup under `NonCancellable`). A waiter whose starter was
+  cancelled retries; a waiter's own cancellation is rethrown, never turned into an empty result.
+  Without this, closing the player a second after an episode started left the show's Trakt
+  episode lookup pending, and every later scrobble of that show waited forever (Dec 2026).
+  References: `LandscapeArtworkCache.get`, `TraktEpisodeMappingService.loadShared`. Regression:
+  `TraktEpisodeMappingCancellationTest`.
 - **Trailer language follows Settings → Audio, not the TMDB language** (6 Dec 2026). TMDB's
   `/videos` returns only the request's `language`, so English metadata meant English trailers.
   `fetchTrailers` adds `include_video_language` (`TmdbTrailerLanguages.kt`) and stamps
