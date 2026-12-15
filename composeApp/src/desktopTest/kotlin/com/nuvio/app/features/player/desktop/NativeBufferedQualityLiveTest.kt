@@ -21,6 +21,7 @@ class NativeBufferedQualityLiveTest {
         check(System.getProperty("nuvio.test.isolatedHome") == "true")
         val high = File("build/qa/quality/720p.mkv").absoluteFile
         val low = File("build/qa/quality/360p.mp4").absoluteFile
+        DesktopPlaybackLocations.testFolders = listOf(high.parentFile)
         check(high.isFile && low.isFile)
         lateinit var frame: JFrame
         lateinit var player: NativePlayerController
@@ -58,6 +59,7 @@ class NativeBufferedQualityLiveTest {
         check(System.getProperty("nuvio.test.isolatedHome") == "true")
         val high = File("build/qa/quality/720p.mkv").absoluteFile
         val low = File("build/qa/quality/360p.mp4").absoluteFile
+        DesktopPlaybackLocations.testFolders = listOf(high.parentFile)
         check(high.isFile && low.isFile)
         val requested = CountDownLatch(1)
         val releaseBody = CountDownLatch(1)

@@ -91,7 +91,8 @@ internal fun PlayerScreenRuntime.isP2pStream(stream: StreamItem): Boolean =
 
 internal fun PlayerScreenRuntime.openExternalSourceUrl(stream: StreamItem): Boolean {
     if (!stream.shouldOpenExternally) return false
-    val url = stream.externalOpenUrl ?: return false
+    // A link that is not a web link is refused there, with the "could not open" message.
+    val url = stream.externalOpenUrl.orEmpty()
     val openExternalUrl = args.onOpenExternalUrl ?: return false
     openExternalUrl(url)
     showSourcesPanel = false

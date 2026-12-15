@@ -76,6 +76,7 @@ class TrailerPlaybackLiveTest {
         assumeTrue(System.getenv("NUVIO_TRAILER_LIVE_TEST") == "1")
         check(System.getProperty("nuvio.test.isolatedHome") == "true")
         val file = java.io.File("build/qa/ordinary.mp4")
+        com.nuvio.app.features.player.desktop.DesktopPlaybackLocations.testFolders = listOf(file.absoluteFile.parentFile)
         check(file.isFile) { "Generate the local ordinary-media fixture before live tests" }
         lateinit var window: androidx.compose.ui.awt.ComposeWindow
         var player: com.nuvio.app.features.player.desktop.NativePlayerController? = null

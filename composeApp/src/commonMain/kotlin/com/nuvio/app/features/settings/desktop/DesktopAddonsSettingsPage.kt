@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.streams.isExternalWebLink
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignMessageTile
@@ -271,7 +272,7 @@ internal fun DesktopAddonsSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
                                 ContentRowTool(Icons.Rounded.Refresh, sRefresh, {
                                     AddonRepository.refreshAddon(manifestUrl = addon.manifestUrl, forceRefresh = true)
                                 }, tag = "addon_refresh_$index")
-                                if (configurable && configureUrl.isNotBlank()) {
+                                if (configurable && isExternalWebLink(configureUrl)) {
                                     ContentRowTool(Icons.Rounded.Settings, sConfigure, {
                                         runCatching { uriHandler.openUri(configureUrl) }
                                     }, tag = "addon_configure_$index")
