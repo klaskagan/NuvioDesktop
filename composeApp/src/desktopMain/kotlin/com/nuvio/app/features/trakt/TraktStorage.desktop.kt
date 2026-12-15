@@ -35,8 +35,8 @@ internal actual object TraktLibraryStorage {
     actual fun loadPayload(): String? =
         store.getString(ProfileScopedKey.of("trakt_library"))
 
-    actual fun savePayload(payload: String) {
-        store.putString(ProfileScopedKey.of("trakt_library"), payload)
+    actual fun savePayload(profileId: Int, payload: String) {
+        store.putString(ProfileScopedKey.of("trakt_library", profileId), payload)
     }
 }
 

@@ -5,6 +5,8 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.profiles.ProfileRepository
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +71,25 @@ object TraktLibraryRepository {
     private var refreshJob: Job? = null
     private var lastRefreshAtMs: Long = 0L
     private var lastListTabsRefreshAtMs: Long = 0L
+    // Bumped on every profile change and reset, so work started for an earlier profile can tell
+    // it no longer owns the state or the saved snapshot.
+    @Volatile
+    private var profileGeneration = 0L
+    private var refreshJobGeneration = 0L
+
+    /** Trakt headers for library refreshes. Tests replace it with fixed fake headers. */
+    internal var refreshHeaders: suspend () -> Map<String, String>? = { TraktAuthRepository.authorizedHeaders() }
+
+    /** Performs a Trakt GET request. Tests replace it with an in-memory fake. */
+    internal var getRequest: suspend (url: String, headers: Map<String, String>) -> RawHttpResponse = { url, headers ->
+        httpRequestRaw(
+            method = "GET",
+            url = url,
+            headers = headers,
+            body = "",
+            followRedirects = true,
+        )
+    }
 
     fun ensureLoaded() {
         if (hasLoaded) return
@@ -89,6 +110,8 @@ object TraktLibraryRepository {
     }
 
     fun onProfileChanged() {
+        profileGeneration += 1L
+        refreshJob?.cancel()
         hasLoaded = false
         lastRefreshAtMs = 0L
         lastListTabsRefreshAtMs = 0L
@@ -97,11 +120,13 @@ object TraktLibraryRepository {
     }
 
     fun clearLocalState() {
+        profileGeneration += 1L
+        refreshJob?.cancel()
         hasLoaded = false
         lastRefreshAtMs = 0L
         lastListTabsRefreshAtMs = 0L
         _uiState.value = TraktLibraryUiState()
-        TraktLibraryStorage.savePayload("")
+        TraktLibraryStorage.savePayload(ProfileRepository.activeProfileId, "")
     }
 
     fun currentListTabs(): List<TraktListTab> = _uiState.value.listTabs
@@ -123,13 +148,20 @@ object TraktLibraryRepository {
         refresh(force = false)
     }
 
+    private fun isCurrentProfile(generation: Long, profileId: Int): Boolean =
+        generation == profileGeneration && profileId == ProfileRepository.activeProfileId
+
     private suspend fun preloadListTabs() {
         ensureLoaded()
+        val generation = profileGeneration
+        val profileId = ProfileRepository.activeProfileId
         refreshMutex.withLock {
+            if (!isCurrentProfile(generation, profileId)) return
             if (_uiState.value.listTabs.isNotEmpty()) return
 
-            val headers = TraktAuthRepository.authorizedHeaders() ?: return
+            val headers = refreshHeaders() ?: return
             val tabs = fetchListTabs(headers)
+            if (!isCurrentProfile(generation, profileId)) return
             _uiState.value = _uiState.value.copy(
                 listTabs = tabs,
                 errorMessage = null,
@@ -141,7 +173,8 @@ object TraktLibraryRepository {
     private suspend fun refresh(force: Boolean) {
         ensureLoaded()
         val job = refreshJobMutex.withLock {
-            val runningRefresh = refreshJob?.takeIf(Job::isActive)
+            // A job launched for an earlier profile no longer counts as running for this one.
+            val runningRefresh = refreshJob?.takeIf { it.isActive && refreshJobGeneration == profileGeneration }
             if (runningRefresh != null) {
                 // Automatic callers must not queue behind an already running request: while the
                 // network is unavailable the request can stay suspended and every queued waiter
@@ -149,14 +182,20 @@ object TraktLibraryRepository {
                 if (!force) return
                 runningRefresh
             } else {
-                scope.launch { refreshOnce(force) }.also { refreshJob = it }
+                // A profile change cancels the running job, so the new profile's refresh starts here.
+                refreshJob?.cancel()
+                val generation = profileGeneration
+                val profileId = ProfileRepository.activeProfileId
+                refreshJobGeneration = generation
+                scope.launch { refreshOnce(force, generation, profileId) }.also { refreshJob = it }
             }
         }
         job.join()
     }
 
-    private suspend fun refreshOnce(force: Boolean) {
+    private suspend fun refreshOnce(force: Boolean, generation: Long, profileId: Int) {
         refreshMutex.withLock {
+            if (!isCurrentProfile(generation, profileId)) return
             val now = TraktPlatformClock.nowEpochMs()
             val current = _uiState.value
             val cacheWindowMs = if (force) FORCE_REFRESH_DEDUP_MS else SNAPSHOT_CACHE_TTL_MS
@@ -168,7 +207,8 @@ object TraktLibraryRepository {
                 return
             }
 
-            val headers = TraktAuthRepository.authorizedHeaders()
+            val headers = refreshHeaders()
+            if (!isCurrentProfile(generation, profileId)) return
             if (headers == null) {
                 _uiState.value = TraktLibraryUiState(
                     hasLoaded = true,
@@ -188,7 +228,8 @@ object TraktLibraryRepository {
             _uiState.value = current.copy(isLoading = true, errorMessage = null)
 
             val result = runCatching {
-                fetchSnapshot(headers) { partialState ->
+                fetchSnapshot(headers, isCurrent = { isCurrentProfile(generation, profileId) }) { partialState ->
+                    if (!isCurrentProfile(generation, profileId)) return@fetchSnapshot
                     _uiState.value = partialState.copy(
                         isLoading = true,
                         hasLoaded = true,
@@ -199,6 +240,7 @@ object TraktLibraryRepository {
             result.exceptionOrNull()?.let { error ->
                 if (error is CancellationException) throw error
                 log.w(error) { "Failed to refresh Trakt library" }
+                if (!isCurrentProfile(generation, profileId)) return
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     hasLoaded = true,
@@ -208,12 +250,13 @@ object TraktLibraryRepository {
             }
 
             val snapshot = result.getOrThrow()
+            if (!isCurrentProfile(generation, profileId)) return
             _uiState.value = snapshot.copy(
                 isLoading = false,
                 hasLoaded = true,
                 errorMessage = null,
             )
-            persistSnapshot(_uiState.value)
+            persistSnapshot(profileId, _uiState.value)
             lastRefreshAtMs = now
         }
     }
@@ -391,6 +434,7 @@ object TraktLibraryRepository {
 
     private suspend fun fetchSnapshot(
         headers: Map<String, String>,
+        isCurrent: () -> Boolean,
         onPartialState: ((TraktLibraryUiState) -> Unit)? = null,
     ): TraktLibraryUiState = withContext(Dispatchers.Default) {
         val now = TraktPlatformClock.nowEpochMs()
@@ -402,7 +446,7 @@ object TraktLibraryRepository {
             cachedTabs
         } else {
             fetchListTabs(headers).also {
-                lastListTabsRefreshAtMs = now
+                if (isCurrent()) lastListTabsRefreshAtMs = now
             }
         }
 
@@ -444,12 +488,12 @@ object TraktLibraryRepository {
         _uiState.value = state.copy(isLoading = false, errorMessage = null, hasLoaded = true)
     }
 
-    private fun persistSnapshot(state: TraktLibraryUiState) {
+    private fun persistSnapshot(profileId: Int, state: TraktLibraryUiState) {
         val payload = StoredTraktLibraryPayload(
             listTabs = state.listTabs,
             entriesByList = state.entriesByList,
         )
-        TraktLibraryStorage.savePayload(json.encodeToString(payload))
+        TraktLibraryStorage.savePayload(profileId, json.encodeToString(payload))
     }
 
     private suspend fun traktLibraryLoadErrorMessage(error: Throwable): String {
@@ -617,13 +661,7 @@ object TraktLibraryRepository {
         headers: Map<String, String>,
         url: String,
     ): RawHttpResponse {
-        val response = httpRequestRaw(
-            method = "GET",
-            url = url,
-            headers = mapOf("Accept" to "application/json") + headers,
-            body = "",
-            followRedirects = true,
-        )
+        val response = getRequest(url, mapOf("Accept" to "application/json") + headers)
         if (response.status !in 200..299) {
             throw UserFacingException(errorMessageForStatus(response.status, localizedString(Res.string.trakt_error_request_failed)))
         }

@@ -1080,6 +1080,59 @@ merges it in again when an older build changed it since. Tests read the store on
 flush. `WatchedSaveOffCallerTest`, `WatchProgressProfileStorageTest` and
 `ProfilePayloadWriterTest` catch a repeat.
 
+A network refresh that runs on a repository's own scope can end after a profile switch. Give the
+repository a profile generation: `onProfileChanged` and `clearLocalState` bump it and cancel the
+running refresh job, the refresh captures the generation and the profile id when it is launched,
+and it writes neither state nor storage (partial results included) once either changed. It saves
+with `ProfileScopedKey.of(key, profileId)`. Cancelling the old job also lets the new profile's
+automatic refresh start instead of returning because a refresh "is already running": otherwise
+the old profile's lists showed and were saved in the new profile (NUVIO-BUG-154).
+`SimklSyncRepository` and `TraktLibraryRepository` are the references;
+`TraktLibraryProfileSwitchTest` switches profile while a fake Trakt refresh is held.
+
+Every repository whose storage uses `ProfileScopedKey` is reloaded in
+`ProfileRepository.selectProfile` and reset in `LocalAccountDataCleaner.wipe` after the storage
+wipe. One that loads once and is missing from either list keeps the previous profile's or the
+signed-out account's values, keys included, for the rest of the session, and the credential sync
+records them as the next profile's baseline (debrid and Kinopoisk keys, NUVIO-BUG-152). Reload it
+before `ProfileSettingsSync.onProfileChanged()`, which stays last. `ProfileProviderKeysLifetimeTest`
+switches profile and signs out with fixture keys.
+
+Repository state written from callback threads (a downloader, a player, a socket) changes only
+through `MutableStateFlow.update { }` with a side-effect-free transform, never a read of
+`.value` followed by a write: a download's progress callbacks run on their own IO thread, and
+two downloads at once lost updates, and a finished or paused status can be among them
+(NUVIO-BUG-151). Maps of running jobs are locked, and a job's handle is registered before the job
+starts, so a fast callback can't run first. A callback that fires per buffer or frame is thinned
+before it reaches the screen or storage: the desktop downloader reports every 8 KB, and each
+report rewrote the whole downloads file (about 140 saves per MB). `DownloadsRepository`
+(`DownloadProgressThrottle`, `updateItems`) is the reference; `DownloadsRepositoryProgressTest`
+counts saves per MB and hammers two downloads from two threads.
+
+Work that outlives its screen (a download, an upload, a sync job) belongs to the profile and the
+sign-in it started in. It saves with that profile's explicit key (`ProfileScopedKey.of(key, id)`),
+never the active one, so a profile switch neither stops it nor sends its progress or completion to
+another profile; reloading its profile while it runs keeps it running, not restored as paused, and
+a second start of the same item is refused while its job is registered (two writers on one file).
+Sign-out stops it: `LocalAccountDataCleaner.wipe` calls the repository's `clearLocalState()`
+before the storage wipe, and a generation counter makes late callbacks and saves write nothing,
+or they recreate the wiped file and the next account loads the previous one's list
+(NUVIO-BUG-142). `DownloadsRepository` (`DownloadOwner`, `mutateOwnedItem`) is the reference;
+`DownloadsProfileLifetimeTest` switches profile and signs out during a real download.
+
+A store that keeps data per profile (it has `onProfileChanged` or `clearLocalState`, or its
+storage calls `ProfileScopedKey.of(`) goes into all three lists: `ProfileRepository.selectProfile`
+(reload), `LocalAccountDataCleaner.wipe` (sign-out) and the profile clean-up
+`ProfileLocalDataCleaner` / `PlatformProfileDataCleaner` (a storage `removeProfile(profileId)`
+that removes every key it keeps for that index). Profile delete runs the clean-up for the deleted
+index and profile create for the index it is about to take, because a new profile takes the lowest
+free index: with a store missing there, a new profile reusing the index loaded the deleted
+profile's stored sign-ins and keys (NUVIO-BUG-155). Removers list their keys;
+only hashed key names are read from the store's file (`desktopStoreSavedKeys`).
+`ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
+a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
+deletes and re-creates a profile with fixture values.
+
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when
 switching modes. Guard late callbacks against cancellation, a changed selection,
