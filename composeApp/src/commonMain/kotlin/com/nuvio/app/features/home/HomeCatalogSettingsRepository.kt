@@ -436,12 +436,7 @@ object HomeCatalogSettingsRepository {
         if (fromIndex == toIndex) return
         val orderedKeys = allKeys.toMutableList()
         orderedKeys.add(toIndex, orderedKeys.removeAt(fromIndex))
-        val updatedPreferences = preferences.toMutableMap()
-        orderedKeys.forEachIndexed { index, itemKey ->
-            val current = updatedPreferences[itemKey] ?: return@forEachIndexed
-            updatedPreferences[itemKey] = current.copy(order = index)
-        }
-        preferences = updatedPreferences
+        saveOrder(orderedKeys)
         publish()
         persist()
         HomeRepository.applyCurrentSettings()
@@ -462,12 +457,7 @@ object HomeCatalogSettingsRepository {
         val queue = ArrayDeque(visible)
         val reordered = allKeys.map { key -> if (key in visibleSet) queue.removeFirst() else key }
         if (reordered == allKeys) return
-        val updatedPreferences = preferences.toMutableMap()
-        reordered.forEachIndexed { index, itemKey ->
-            val current = updatedPreferences[itemKey] ?: return@forEachIndexed
-            updatedPreferences[itemKey] = current.copy(order = index)
-        }
-        preferences = updatedPreferences
+        saveOrder(reordered)
         enforcePinnedCollectionsAtTop()
         publish()
         persist()
@@ -521,10 +511,7 @@ object HomeCatalogSettingsRepository {
 
     private fun applyCollectionOrder(collectionKeys: List<String>) {
         val replacements = collectionKeys.iterator()
-        val ordered = allOrderedKeys().map { if (it in collectionKeys) replacements.next() else it }
-        preferences = preferences.toMutableMap().also { updated ->
-            ordered.forEachIndexed { index, key -> updated[key]?.let { updated[key] = it.copy(order = index) } }
-        }
+        saveOrder(allOrderedKeys().map { if (it in collectionKeys) replacements.next() else it })
         appliedCollectionOrder = collectionKeys
     }
 
@@ -747,12 +734,7 @@ object HomeCatalogSettingsRepository {
         val movingKey = orderedKeys.removeAt(currentIndex)
         orderedKeys.add(targetIndex, movingKey)
 
-        val updatedPreferences = preferences.toMutableMap()
-        orderedKeys.forEachIndexed { index, itemKey ->
-            val current = updatedPreferences[itemKey] ?: return@forEachIndexed
-            updatedPreferences[itemKey] = current.copy(order = index)
-        }
-        preferences = updatedPreferences
+        saveOrder(orderedKeys)
 
         publish()
         persist()
@@ -867,12 +849,28 @@ object HomeCatalogSettingsRepository {
         val reorderedKeys = pinnedKeys + nonPinnedKeys
         if (reorderedKeys == orderedKeys) return
 
-        val updatedPreferences = preferences.toMutableMap()
-        reorderedKeys.forEachIndexed { index, itemKey ->
-            val current = updatedPreferences[itemKey] ?: return@forEachIndexed
-            updatedPreferences[itemKey] = current.copy(order = index)
-        }
-        preferences = updatedPreferences
+        saveOrder(reorderedKeys)
+    }
+
+    /**
+     * Saves [orderedKeys], the rows that exist now in their new order, and numbers every saved row
+     * 0..n-1 (NUVIO-BUG-134). A saved row that does not exist now (its addon is not installed) keeps
+     * its slot among the others, so it is back in its place when the addon returns. Numbering only
+     * the rows that exist gave such a row the same number as another row.
+     */
+    private fun saveOrder(orderedKeys: List<String>) {
+        val current = preferences
+        val moved = orderedKeys.filter { it in current }.distinct()
+        val movedKeys = moved.toSet()
+        val next = moved.iterator()
+        val updated = current.toMutableMap()
+        current.values
+            .sortedWith(compareBy<StoredHomeCatalogPreference>({ it.order }, { it.key !in movedKeys }))
+            .forEachIndexed { index, stored ->
+                val key = if (stored.key in movedKeys) next.next() else stored.key
+                updated[key] = current.getValue(key).copy(order = index)
+            }
+        preferences = updated
     }
 
     private fun defaultPreferenceForMissingKey(key: String): StoredHomeCatalogPreference? {
