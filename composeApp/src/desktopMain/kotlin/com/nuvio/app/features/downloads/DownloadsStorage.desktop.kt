@@ -12,4 +12,8 @@ internal actual object DownloadsStorage {
     actual fun savePayload(profileId: Int, payload: String) {
         store.putString(ProfileScopedKey.of("downloads", profileId), payload)
     }
+
+    actual fun removePayload(profileId: Int) {
+        store.remove(ProfileScopedKey.of("downloads", profileId))
+    }
 }

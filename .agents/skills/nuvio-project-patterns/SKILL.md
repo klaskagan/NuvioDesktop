@@ -1012,6 +1012,19 @@ or they recreate the wiped file and the next account loads the previous one's li
 (NUVIO-BUG-142). `DownloadsRepository` (`DownloadOwner`, `mutateOwnedItem`) is the reference;
 `DownloadsProfileLifetimeTest` switches profile and signs out during a real download.
 
+A store that keeps data per profile (it has `onProfileChanged` or `clearLocalState`, or its
+storage calls `ProfileScopedKey.of(`) goes into all three lists: `ProfileRepository.selectProfile`
+(reload), `LocalAccountDataCleaner.wipe` (sign-out) and the profile clean-up
+`ProfileLocalDataCleaner` / `PlatformProfileDataCleaner` (a storage `removeProfile(profileId)`
+that removes every key it keeps for that index). Profile delete runs the clean-up for the deleted
+index and profile create for the index it is about to take, because a new profile takes the lowest
+free index: with a store missing there, a new profile reusing the index loaded the deleted
+profile's stored sign-ins and keys (NUVIO-BUG-155). Removers list their keys;
+only hashed key names are read from the store's file (`desktopStoreSavedKeys`).
+`ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
+a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
+deletes and re-creates a profile with fixture values.
+
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when
 switching modes. Guard late callbacks against cancellation, a changed selection,

@@ -23,4 +23,11 @@ internal actual object DownloadsStorage {
             ?.putString(ProfileScopedKey.of(payloadKey, profileId), payload)
             ?.apply()
     }
+
+    actual fun removePayload(profileId: Int) {
+        preferences
+            ?.edit()
+            ?.remove(ProfileScopedKey.of(payloadKey, profileId))
+            ?.apply()
+    }
 }

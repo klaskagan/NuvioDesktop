@@ -89,6 +89,32 @@ object DownloadsRepository {
         handles.forEach(DownloadsTaskHandle::cancel)
     }
 
+    /**
+     * Profile delete: stops that profile's downloads and removes its list. Files already on disk
+     * stay. A late callback of a stopped download finds no item and saves nothing.
+     */
+    fun removeProfile(profileId: Int) {
+        val handles = synchronized(profileLock) {
+            val ids = if (profileId == loadedProfileId) {
+                _uiState.value.items.map { it.id }
+            } else {
+                DownloadsCodec.decodeItems(DownloadsStorage.loadPayload(profileId).orEmpty().trim()).map { it.id }
+            }
+            val taken = synchronized(handlesLock) { ids.mapNotNull { activeHandles.remove(it) } }
+            synchronized(persistLock) {
+                DownloadsStorage.removePayload(profileId)
+                if (profileId == loadedProfileId) {
+                    loadedProfileId = null
+                    hasLoaded = false
+                    _hasUnseenCompleted.value = false
+                    if (!updateItems(announceCompleted = false) { emptyList() }) notifyLiveStatusPlatform()
+                }
+            }
+            taken
+        }
+        handles.forEach(DownloadsTaskHandle::cancel)
+    }
+
     fun findPlayableDownloadByVideoId(videoId: String?): DownloadItem? {
         ensureLoaded()
         val normalizedVideoId = videoId?.trim().orEmpty()

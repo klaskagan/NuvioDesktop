@@ -118,6 +118,12 @@ internal actual object DebridSettingsStorage {
         payload.decodeSyncString(streamDescriptionTemplateKey)?.let(::saveStreamDescriptionTemplate)
     }
 
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        val keys = syncKeys() + DebridProviders.all().map { pendingDeviceAuthorizationKey(it.id) }
+        store.removeAll(keys.map { ProfileScopedKey.of(it, profileId) })
+    }
+
     private fun syncKeys(): List<String> =
         listOf(
             enabledKey,

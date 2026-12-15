@@ -101,6 +101,7 @@ internal actual object PlayerSettingsStorage {
     private const val animeSkipEnabledKey = "animeskip_enabled"
     private const val animeSkipClientIdKey = "animeskip_client_id"
     private const val introDbApiKeyKey = "introdb_api_key"
+    private const val desktopNightModeEnabledKey = "desktop_night_mode_enabled"
     private const val introSubmitEnabledKey = "intro_submit_enabled"
     private const val streamAutoPlayNextEpisodeEnabledKey = "stream_auto_play_next_episode_enabled"
     private const val streamAutoPlayNextEpisodeFallbackEnabledKey = "stream_auto_play_next_episode_fallback_enabled"
@@ -477,10 +478,22 @@ internal actual object PlayerSettingsStorage {
     actual fun saveNvidiaRtxHdrEnabled(enabled: Boolean) = saveBoolean(nvidiaRtxHdrEnabledKey, enabled)
 
     fun loadNightModeEnabled(profileId: Int): Boolean =
-        store.getBoolean(ProfileScopedKey.of("desktop_night_mode_enabled", profileId)) ?: false
+        store.getBoolean(ProfileScopedKey.of(desktopNightModeEnabledKey, profileId)) ?: false
 
     fun saveNightModeEnabled(profileId: Int, enabled: Boolean) =
-        store.putBoolean(ProfileScopedKey.of("desktop_night_mode_enabled", profileId), enabled)
+        store.putBoolean(ProfileScopedKey.of(desktopNightModeEnabledKey, profileId), enabled)
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        val profileKeys = syncKeys + listOf(
+            playbackBrightnessKey,
+            useLegacyPlayerLayoutKey,
+            introDbApiKeyKey,
+            introSubmitEnabledKey,
+            desktopNightModeEnabledKey,
+        )
+        store.removeAll(profileKeys.map { ProfileScopedKey.of(it, profileId) })
+    }
 
     private fun scoped(key: String): String = ProfileScopedKey.of(key)
     private fun loadString(key: String): String? = store.getString(scoped(key))

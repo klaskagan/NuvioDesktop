@@ -123,6 +123,41 @@ class DownloadsProfileLifetimeTest {
         assertTrue(repo.uiState.value.items.isEmpty(), "the next account sees the previous account's downloads")
     }
 
+    /** NUVIO-BUG-155: deleting a profile stops its downloads and leaves no list for the next profile at its index. */
+    @Test
+    fun deleting_a_profile_stops_its_downloads_and_removes_its_list() {
+        // About 40 s at the server's pace: it ends early only when the download is stopped.
+        val server = SlowServer(chunks = 1_000).also { server = it }
+        switchTo(ProfileA)
+        seed(item("lifetime-d", server))
+        repo.resumeDownload("lifetime-d")
+        waitForItem("lifetime-d") { it.downloadedBytes > 0L }
+        switchTo(ProfileB)
+
+        repo.removeProfile(ProfileA)
+
+        assertTrue(waitFor(20_000) { server.openTransfers.get() == 0 }, "the deleted profile's download kept running")
+        assertNull(DownloadsStorage.loadPayload(ProfileA), "the deleted profile's list was kept or saved again")
+        switchTo(ProfileA)
+        assertTrue(repo.uiState.value.items.isEmpty(), "a new profile at the deleted index sees its downloads")
+    }
+
+    @Test
+    fun deleting_the_shown_profile_empties_the_shown_list() {
+        val server = SlowServer(chunks = 1_000).also { server = it }
+        switchTo(ProfileA)
+        seed(item("lifetime-e", server))
+        repo.resumeDownload("lifetime-e")
+        waitForItem("lifetime-e") { it.downloadedBytes > 0L }
+
+        repo.removeProfile(ProfileA)
+
+        assertTrue(repo.uiState.value.items.isEmpty(), "the deleted profile's downloads are still shown")
+        assertFalse(repo.hasUnseenCompleted.value)
+        assertTrue(waitFor(20_000) { server.openTransfers.get() == 0 }, "the deleted profile's download kept running")
+        assertNull(DownloadsStorage.loadPayload(ProfileA), "the deleted profile's list was kept or saved again")
+    }
+
     private fun switchTo(profile: Int) {
         profileIndex.setInt(ProfileRepository, profile)
         repo.onProfileChanged()
