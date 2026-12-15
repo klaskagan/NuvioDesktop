@@ -21,6 +21,12 @@ allprojects { p ->
         // Fallback when the per-JVM agent isn't attached (tasks outside composeApp).
         systemProperty 'user.home', new File(homeRoot, 'shared').absolutePath
         systemProperty 'nuvio.test.isolatedHome', 'true'
+        // On Linux the app's data, cache and downloads folders follow these three variables before
+        // user.home (DesktopStorage, DownloadsPlatformDownloader), so a machine that sets them would
+        // have every test write into the real Nuvio folders (NUVIO-BUG-183). The per-JVM home can't be
+        // put into an environment variable (the agent runs after the JVM started), so the variables are
+        // dropped and the app falls back to the isolated user.home.
+        setEnvironment(getEnvironment().findAll { k, v -> !(k in ['XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME']) })
         // macOS Java preferences ignore user.home; isolate auth and other preference stores too.
         systemProperty 'java.util.prefs.PreferencesFactory', 'com.nuvio.app.core.storage.IsolatedPreferencesFactory'
         // Test JVMs must not take focus from the person at the Mac: without this, every JVM that
