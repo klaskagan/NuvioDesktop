@@ -19,11 +19,21 @@ import com.nuvio.app.features.plugins.pluginAesEncrypt
 import com.nuvio.app.features.plugins.pluginSign
 import com.nuvio.app.features.plugins.pluginVerify
 
+/** Web Crypto's own limit for one getRandomValues call. */
+internal const val MAX_PLUGIN_RANDOM_BYTES = 65_536
+internal const val MAX_PLUGIN_PBKDF2_ITERATIONS = 1_000_000
+internal const val MAX_PLUGIN_PBKDF2_KEY_BITS = 4_096
+
+/**
+ * Crypto helpers for plugin code. They run synchronously on the plugin's thread, so sizes that
+ * set how long or how much memory a call takes are capped (NUVIO-BUG-149).
+ */
 internal class CryptoBridge : HostModule {
     override fun register(runtime: QuickJs) {
         // Hex transport keeps binary data stable across the QuickJS/native bridge.
         runtime.function("__crypto_get_random_values_hex") { args ->
             val length = (args.getOrNull(0) as? Number)?.toInt() ?: 0
+            require(length <= MAX_PLUGIN_RANDOM_BYTES) { "At most $MAX_PLUGIN_RANDOM_BYTES random bytes per call" }
             pluginGetRandomValues(length).toHexString()
         }
 
@@ -46,6 +56,8 @@ internal class CryptoBridge : HostModule {
             val iterations = (args.getOrNull(2) as? Number)?.toInt() ?: 1000
             val keySizeBits = (args.getOrNull(3) as? Number)?.toInt() ?: 256
             val algorithm = args.getOrNull(4)?.toString() ?: "SHA256"
+            require(iterations <= MAX_PLUGIN_PBKDF2_ITERATIONS) { "PBKDF2 allows at most $MAX_PLUGIN_PBKDF2_ITERATIONS iterations" }
+            require(keySizeBits <= MAX_PLUGIN_PBKDF2_KEY_BITS) { "PBKDF2 allows keys of at most $MAX_PLUGIN_PBKDF2_KEY_BITS bits" }
             pluginPbkdf2(password, salt, iterations, keySizeBits, algorithm).toHexString()
         }
 

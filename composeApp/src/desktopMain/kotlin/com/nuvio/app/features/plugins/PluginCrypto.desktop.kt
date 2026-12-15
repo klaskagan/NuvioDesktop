@@ -1,5 +1,6 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.features.plugins.runtime.ensurePluginRunActive
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -61,6 +62,8 @@ internal fun pluginPbkdf2(
         u1.copyInto(u)
 
         for (j in 2..iterations) {
+            // Stops when the plugin run times out (NUVIO-BUG-149).
+            if ((j and 0x3FF) == 0) ensurePluginRunActive()
             mac.reset()
             val uj = mac.doFinal(u)
             uj.copyInto(u)
