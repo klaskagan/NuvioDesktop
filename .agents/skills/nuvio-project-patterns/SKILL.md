@@ -1464,6 +1464,16 @@ initializing its FFmpeg filters. For live audio filter toggles, follow
 before applying a saved choice. Check the command result and the labeled filter
 in `af`. Verify rejection with an invalid filter during active playback.
 
+AutoSync parses what a stream host sends (MP4 `moov` boxes, subtitle files): treat it as hostile.
+A count read from the file never sizes an array before it is checked against the bytes left in its
+box (`Reader.readEntryCount`, `SampleSizes.storedSampleCount` in `Mp4SubtitleSampleTables`): an
+edit-list count of Int.MAX_VALUE in a 200-byte box threw `OutOfMemoryError`, which `parse`'s
+`catch (Exception)` does not stop. Find tags in a whole file with an index loop, not a lazy pattern
+such as `<p…>(.*?)</p>`: every paragraph without a close rescanned the rest of the file (38 s for
+40,000), and the cancel check ran once per 64 matches. Check for a cancel per item (NUVIO-BUG-158).
+Regressions: `Mp4SubtitleSampleTablesBoundsTest`, `AutoSyncTtmlCueScanTest`; Media3 equivalence
+for well-formed files stays in the androidHostTest `Mp4SubtitleSampleTablesTest`.
+
 For desktop quality reloads, read the implementation contract in
 [the playback capability report](../../../docs/playback-quality-capabilities.md).
 It records cached source ownership, fast deduplication, standard quality labels,
