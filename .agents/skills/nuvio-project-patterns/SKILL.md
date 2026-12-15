@@ -937,6 +937,14 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   uses the same check. Plugin code gets only the app's built-in TMDB key.
 - `PluginRuntimeLimitsDesktopTest` covers each limit.
 
+**Profile-scoped background work saves only for the profile that started it (NUVIO-BUG-153).**
+A plugin repository refresh wrapped its fetch in `runCatching`, so a profile switch's cancel was
+swallowed and the job went on to save the emptied state under the new profile's id. In a
+repository that keeps per-profile state: catch with `runCatchingUnlessCancelled`, capture the
+profile id and persistence generation when the work starts, and skip the state update, save and
+push when either changed. A profile switch bumps the generation, like a sign-out clear.
+`PluginRepositoryProfileSwitchDesktopTest` switches profile during a held refresh.
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,
