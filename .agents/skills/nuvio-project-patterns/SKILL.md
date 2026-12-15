@@ -962,6 +962,14 @@ load's update that lands in between: a folder tab kept spinning with no titles (
 `FolderDetailRepository.updateTab` is the reference; `FolderTabsParallelLoadTest` finishes four tabs
 at once 500 times.
 
+**A closed page's cleanup of an app-wide repository.** Pages of one kind share an `object`
+repository (`CatalogRepository`, `FolderDetailRepository`), and Back re-enters the page underneath,
+which loads itself again, before the closed page's route cleanup (`disposeRouteResources`) runs.
+That cleanup clears only what still belongs to the closed page (`CatalogRepository.clear(target)`,
+`FolderDetailRepository.clear(collectionId, folderId)`), never the whole repository: Back from a
+media-server collection left its library page empty (NUVIO-BUG-175).
+`LibraryCollectionBackNavigationTest` opens the collection from the library page and goes Back.
+
 Keep navigation selection live inside retained callbacks and `snapshotFlow`.
 Use the `selectedTab` State delegate in `MainAppContent.kt` as the reference:
 `derivedStateOf` reads the desktop history or mobile selection, and callbacks read

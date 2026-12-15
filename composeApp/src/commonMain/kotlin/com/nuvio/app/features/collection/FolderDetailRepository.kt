@@ -359,6 +359,14 @@ object FolderDetailRepository {
         _uiState.value = FolderDetailUiState()
     }
 
+    /**
+     * A closed folder page's cleanup: clears only while that folder is still the one loaded. Back
+     * re-enters the page underneath before the closed page's cleanup runs (NUVIO-BUG-175).
+     */
+    fun clear(collectionId: String, folderId: String) {
+        if (activeCollectionId == collectionId && activeFolderId == folderId) clear()
+    }
+
     fun loadMoreSelectedTab() {
         val current = _uiState.value
         if (current.seasonalGrid != null && current.viewMode == FolderViewMode.TABBED_GRID) {
