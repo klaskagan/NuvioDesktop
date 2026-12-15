@@ -51,7 +51,8 @@ internal object LocalAccountDataCleaner {
         WatchProgressRepository.clearLocalState()
         WatchedRepository.clearLocalState()
         LibraryRepository.runAccountStorageWipe {
-            wipePlatformStorage()
+            // Watch progress and watched history save in the background: none may land after the wipe.
+            PendingProfileWrites.discardPendingWhile { wipePlatformStorage() }
         }
 
         ProfileRepository.clearInMemory()

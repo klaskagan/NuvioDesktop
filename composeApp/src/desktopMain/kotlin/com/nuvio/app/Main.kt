@@ -27,6 +27,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.deeplink.handleAppUrl
+import com.nuvio.app.core.storage.PendingProfileWrites
 import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.instance.DesktopSingleInstance
 import com.nuvio.app.core.ui.NuvioTheme
@@ -92,6 +93,9 @@ fun main(args: Array<String>) {
     AppIconRepository.ensureLoaded()
     AutoSyncPreferencesDesktop.initialize()
     DiscordPresenceManager.start()
+    // Watch progress and watched history are saved in the background: write what is still
+    // pending before the process ends, whichever way it is closed.
+    Runtime.getRuntime().addShutdownHook(Thread(PendingProfileWrites::flushAll, "nuvio-pending-writes"))
 
     application {
         val appIconState by AppIconRepository.state.collectAsState()

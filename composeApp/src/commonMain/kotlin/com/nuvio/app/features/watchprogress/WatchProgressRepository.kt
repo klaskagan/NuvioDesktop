@@ -1,6 +1,7 @@
 package com.nuvio.app.features.watchprogress
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.storage.ProfilePayloadWriter
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
@@ -68,7 +69,6 @@ private data class RemoteMetadataResolutionResult(
  * write lands so a reload never observes an older file than the state we already have.
  */
 private data class PendingWatchProgressPayload(
-    val sequence: Long = 0L,
     val entries: List<WatchProgressEntry>,
     val lastSuccessfulPushEpochMs: Long,
     val deltaCursorEventId: Long,
@@ -267,10 +267,22 @@ object WatchProgressRepository {
     private val metadataResolutionRetryCoordinator = MetadataResolutionRetryCoordinator()
     private val metadataEnrichmentLock = SynchronizedObject()
     private val metadataEnrichmentAttempts = mutableMapOf<String, Int>()
-    private val persistLock = SynchronizedObject()
-    private var persistSequence = 0L
-    private var persistedSequence = 0L
-    private val pendingPersists = mutableMapOf<Int, PendingWatchProgressPayload>()
+    // The JSON encode and the write run off the caller's dispatcher: the player persists
+    // progress ticks from the main thread.
+    private val progressWriter = ProfilePayloadWriter<PendingWatchProgressPayload>(
+        name = "watch progress",
+        scope = syncScope,
+        encode = { pending ->
+            WatchProgressCodec.encodePayload(
+                entries = pending.entries,
+                lastSuccessfulPushEpochMs = pending.lastSuccessfulPushEpochMs,
+                deltaCursorEventId = pending.deltaCursorEventId,
+                deltaInitialized = pending.deltaInitialized,
+                dirtyProgressKeys = pending.dirtyProgressKeys,
+            )
+        },
+        write = WatchProgressStorage::savePayload,
+    )
     private val providerMetadataOverlay = ProviderProgressMetadataOverlay()
     private val nuvioPullMutex = Mutex()
     private var lastSuccessfulPushEpochMs = 0L
@@ -331,6 +343,9 @@ object WatchProgressRepository {
     }
 
     fun clearLocalState() {
+        // Saves still on their way are written first; the sign-out wipe that follows holds any later
+        // write until it is done (LocalAccountDataCleaner).
+        progressWriter.flush()
         val previousAccountJob = synchronized(accountScopeLock) {
             accountScopeJob.also {
                 accountScopeJob = SupervisorJob()
@@ -356,6 +371,8 @@ object WatchProgressRepository {
     }
 
     private fun loadFromDisk(profileId: Int) {
+        // The previous profile's last save is on disk before its stored progress is used again.
+        progressWriter.flush()
         cancelMetadataResolution(resetProviderHistory = true)
         currentProfileId = profileId
         profileGeneration += 1L
@@ -365,10 +382,10 @@ object WatchProgressRepository {
         clearLocalEntries()
         clearMetadataEnrichmentAttempts()
 
-        val pending = synchronized(persistLock) { pendingPersists[profileId] }
+        val pending = progressWriter.pendingSnapshot(profileId)
         val payload = WatchProgressStorage.loadPayload(profileId).orEmpty().trim()
         if (pending != null) {
-            // A persist is still in flight: its snapshot is newer than the stored file.
+            // A save that has not reached the disk (its write failed): its snapshot is newer than the file.
             lastSuccessfulPushEpochMs = pending.lastSuccessfulPushEpochMs
             deltaCursorEventId = pending.deltaCursorEventId
             deltaInitialized = pending.deltaInitialized
@@ -1425,6 +1442,8 @@ object WatchProgressRepository {
         profileId: Int,
         entry: WatchProgressEntry,
     ): WatchProgressEntry {
+        // A background save of this profile must not land later over this direct write.
+        progressWriter.flush()
         val payload = WatchProgressStorage.loadPayload(profileId).orEmpty().trim()
         val storedPayload = if (payload.isNotEmpty()) {
             WatchProgressCodec.decodePayload(payload)
@@ -1513,29 +1532,7 @@ object WatchProgressRepository {
             deltaInitialized = deltaInitialized,
             dirtyProgressKeys = dirtyProgressKeysSnapshot(),
         )
-        val pending = synchronized(persistLock) {
-            persistSequence += 1
-            snapshot.copy(sequence = persistSequence).also { pendingPersists[profileId] = it }
-        }
-        // The JSON encode and the SharedPreferences write run off the caller's dispatcher:
-        // the player persists progress ticks from the main thread.
-        syncScope.launch {
-            val payload = WatchProgressCodec.encodePayload(
-                entries = pending.entries,
-                lastSuccessfulPushEpochMs = pending.lastSuccessfulPushEpochMs,
-                deltaCursorEventId = pending.deltaCursorEventId,
-                deltaInitialized = pending.deltaInitialized,
-                dirtyProgressKeys = pending.dirtyProgressKeys,
-            )
-            synchronized(persistLock) {
-                if (pending.sequence <= persistedSequence) return@synchronized
-                persistedSequence = pending.sequence
-                WatchProgressStorage.savePayload(profileId, payload)
-                if (pendingPersists[profileId]?.sequence == pending.sequence) {
-                    pendingPersists.remove(profileId)
-                }
-            }
-        }
+        progressWriter.submit(profileId, snapshot)
     }
 
     private fun recordSuccessfulPush(
@@ -1581,6 +1578,8 @@ object WatchProgressRepository {
         profileId: Int,
         pushedEntries: Collection<WatchProgressEntry>,
     ) {
+        // A background save of this profile must not land later over this direct write.
+        progressWriter.flush()
         val payload = WatchProgressStorage.loadPayload(profileId).orEmpty().trim()
         if (payload.isEmpty()) return
         val storedPayload = WatchProgressCodec.decodePayload(payload)

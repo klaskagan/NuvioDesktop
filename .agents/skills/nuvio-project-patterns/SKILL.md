@@ -1010,6 +1010,28 @@ save to that profile explicitly, and drop pulls for a non-active profile.
 `HomeCatalogSettingsRepository` is the reference; `HomeCatalogSettingsProfileSwitchTest`
 replays the switch order.
 
+A stored value is never deleted or skipped on load. A size cap on load deleted a large
+watched history at every start, and a synced profile pulled it all again (NUVIO-BUG-144).
+Load a stored value of any size. One that does not decode loads what it can (field by
+field, item by item), stays on disk until the next save, and is logged with its size, never
+its content. Make a large value cheaper to store instead: watched history groups its items
+per title above the old cap. The desktop dev build shares its data folder with the installed
+app, so a new stored shape stays readable by older builds where it can: watched keeps the old
+shape while it fits under the old cap. `WatchedHistoryStorageTest` covers all three.
+
+A save that a click can start never encodes or writes on the calling thread. Marks from a
+poster, menu or Details run on the UI scope, and the watched history was encoded and written
+there on every mark (NUVIO-BUG-145). Copy the state under its lock, then hand it to
+`ProfilePayloadWriter` (`core/storage`): it encodes and writes in the background, keeps only
+the newest snapshot per profile, and `flush()` writes what is pending. Flush on profile
+switch and in `clearLocalState`; app exit flushes through `PendingProfileWrites`, and the
+sign-out wipe runs inside `PendingProfileWrites.discardPendingWhile` so no save lands after
+it. Keep one file per profile for a value saved during playback, so one profile's save does
+not rewrite the others (watch progress). Moving a value to a new file keeps the old copy, and
+merges it in again when an older build changed it since. Tests read the store only after a
+flush. `WatchedSaveOffCallerTest`, `WatchProgressProfileStorageTest` and
+`ProfilePayloadWriterTest` catch a repeat.
+
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when
 switching modes. Guard late callbacks against cancellation, a changed selection,
