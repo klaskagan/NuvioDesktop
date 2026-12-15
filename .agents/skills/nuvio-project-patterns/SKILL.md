@@ -972,6 +972,17 @@ save to that profile explicitly, and drop pulls for a non-active profile.
 `HomeCatalogSettingsRepository` is the reference; `HomeCatalogSettingsProfileSwitchTest`
 replays the switch order.
 
+Repository state written from callback threads (a downloader, a player, a socket) changes only
+through `MutableStateFlow.update { }` with a side-effect-free transform, never a read of
+`.value` followed by a write: a download's progress callbacks run on their own IO thread, and
+two downloads at once lost updates, and a finished or paused status can be among them
+(NUVIO-BUG-151). Maps of running jobs are locked, and a job's handle is registered before the job
+starts, so a fast callback can't run first. A callback that fires per buffer or frame is thinned
+before it reaches the screen or storage: the desktop downloader reports every 8 KB, and each
+report rewrote the whole downloads file (about 140 saves per MB). `DownloadsRepository`
+(`DownloadProgressThrottle`, `updateItems`) is the reference; `DownloadsRepositoryProgressTest`
+counts saves per MB and hammers two downloads from two threads.
+
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when
 switching modes. Guard late callbacks against cancellation, a changed selection,
