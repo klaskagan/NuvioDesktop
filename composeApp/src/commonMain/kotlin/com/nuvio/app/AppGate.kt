@@ -38,6 +38,8 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.SyncManager
+import com.nuvio.app.core.ui.LaunchIntro
+import com.nuvio.app.core.ui.LaunchIntroVideo
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.core.ui.NativeTabBridge
@@ -220,8 +222,16 @@ internal fun AppGate(
     }
 
     fun reportAppReady(ready: Boolean) {
+        if (ready) LaunchIntro.retire()
         appGateController?.reportAppReady(ready)
         onAppReady?.invoke(ready)
+    }
+
+    LaunchedEffect(gateScreen) {
+        // A screen of the gate's own (sign in, profile picker, profile editor) ends the app-start intro.
+        if (gateScreen != AppGateScreen.Loading.name && gateScreen != AppGateScreen.Main.name) {
+            LaunchIntro.retire()
+        }
     }
 
     LaunchedEffect(gateScreen, onAppReady) {
@@ -499,24 +509,39 @@ internal fun AppGate(
         )
     }
 
+    val launchIntroState = remember { MutableTransitionState(LaunchIntro.showsNow) }
+    launchIntroState.targetState = LaunchIntro.showsNow
+
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = gateScreen,
             label = "app_gate",
             transitionSpec = {
-                (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f))
-                    .togetherWith(fadeOut(tween(250)))
+                if (LaunchIntro.showsNow) {
+                    // Behind the app-start intro the gate's screens are blank, and animating them cost the
+                    // intro frames.
+                    androidx.compose.animation.EnterTransition.None
+                        .togetherWith(androidx.compose.animation.ExitTransition.None)
+                } else {
+                    (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f))
+                        .togetherWith(fadeOut(tween(250)))
+                }
             },
         ) { currentGate ->
             when (currentGate) {
                 AppGateScreen.Loading.name -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.nuvio.colors.background),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        NuvioLoadingIndicator()
+                    val underIntro = remember { LaunchIntro.showsNow }
+                    if (underIntro) {
+                        Box(modifier = Modifier.fillMaxSize().background(LaunchIntro.background))
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.nuvio.colors.background),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            NuvioLoadingIndicator()
+                        }
                     }
                 }
                 AppGateScreen.Auth.name -> {
@@ -554,7 +579,8 @@ internal fun AppGate(
                     )
                 }
                 AppGateScreen.Main.name -> {
-                    if (renderMainContent) {
+                    // Home is built only once the app-start intro has finished, behind its last (black) frame.
+                    if (renderMainContent && !LaunchIntro.holdsMainContent) {
                         MainAppContent(
                             initialTab = initialTab,
                             initialRoute = initialRoute,
@@ -698,6 +724,19 @@ internal fun AppGate(
                     AppLoadingContent(modifier = Modifier.fillMaxSize())
                 }
             }
+        }
+
+        // The app-start intro is drawn once, above the gate's own transitions, so moving from the loading
+        // gate to the launch overlay never restarts, scales or crossfades it. It fades out when it retires.
+        androidx.compose.animation.AnimatedVisibility(
+            visibleState = launchIntroState,
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = fadeOut(tween(400)),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(NuvioTokens.Z.dialog + 1f),
+        ) {
+            LaunchIntroVideo(modifier = Modifier.fillMaxSize())
         }
     }
 }

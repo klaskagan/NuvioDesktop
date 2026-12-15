@@ -951,6 +951,23 @@ policy. Add only demonstrated reusable lessons; link feature details instead of
 accumulating a history of individual bugs here.
 
 
+### Frame-by-frame animation in the app window (the app-start intro)
+
+The desktop app-start intro (`core/ui/LaunchIntro.desktop.kt`) plays an animated WebP itself. Three
+failures showed as "random jumps" or stray lines, each confirmed with timing logs and a screen recording:
+
+- **Decode every frame in order, skip only showing it.** Animated WebP frames build on the previous one.
+  Skipping a late frame's decode made Skia rebuild the next one from the last keyframe (about 100 ms), so
+  every following frame was late too. `FramePlayer` in `AnimatedSkiaImage.kt` has the same pattern.
+- **Nothing heavy on the UI thread while it plays.** Building Home under the intro froze it for 2.5 s:
+  Home is built only once the clip reaches its held last frame (`LaunchIntro.holdsMainContent`), and the
+  gate's own transitions are skipped behind it. A held still frame can wait for a busy UI thread.
+- **Dark clips are encoded lossless.** A lossy WebP left faint stripes and a ghost of the wordmark in
+  near-black frames, and blended frames kept them on screen.
+
+Check: the `Launch intro played …` log line (frames that reached the screen, longest pause) and
+`LaunchIntroTest`. A screen recording, not a background screenshot, shows stutter.
+
 ## One top bar on every screen
 
 The owner found the desktop bar different on Home, Search and detail pages: labels on Search

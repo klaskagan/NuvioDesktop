@@ -77,6 +77,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.BackdropSurface
 import com.nuvio.app.core.ui.DisintegrationRequest
+import com.nuvio.app.core.ui.LaunchIntro
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
@@ -800,14 +801,21 @@ internal fun AppLaunchOverlay(
     profile: NuvioProfile?,
     modifier: Modifier = Modifier,
 ) {
+    // Decided once per appearance: an overlay that began under the intro stays blank through its fade-out,
+    // so the wordmark never shows through the intro (which AppGate draws once, above everything).
+    val underIntro = remember { LaunchIntro.showsNow }
     Box(
         modifier = modifier.zIndex(NuvioTokens.Z.dialog),
     ) {
-        ProfileBackgroundBackdrop(
-            profile = profile,
-            modifier = Modifier.fillMaxSize(),
-        )
-        AppLoadingContent(modifier = Modifier.fillMaxSize())
+        if (underIntro) {
+            Box(modifier = Modifier.fillMaxSize().background(LaunchIntro.background))
+        } else {
+            ProfileBackgroundBackdrop(
+                profile = profile,
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppLoadingContent(modifier = Modifier.fillMaxSize())
+        }
     }
 }
 

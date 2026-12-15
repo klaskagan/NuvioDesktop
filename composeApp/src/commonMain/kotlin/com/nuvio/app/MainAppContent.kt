@@ -7,6 +7,7 @@ import com.nuvio.app.features.wetrakr.weTrakrDropReference
 import nuvio.composeapp.generated.resources.we_trakr_drop_action
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import com.nuvio.app.core.ui.LaunchIntro
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
 import com.nuvio.app.core.ui.LocalShellMenuSurfaceHolder
 import com.nuvio.app.core.ui.ShellMenuSurfaceHolder
@@ -672,6 +673,7 @@ internal fun MainAppContent(
         onRootContentReady,
     ) {
         if (ownsAppRuntime) {
+            if (rootContentReady) LaunchIntro.retire()
             onRootContentReady?.invoke(rootContentReady)
         }
     }
