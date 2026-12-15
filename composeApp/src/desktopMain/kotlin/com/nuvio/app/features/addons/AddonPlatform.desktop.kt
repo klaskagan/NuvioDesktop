@@ -172,8 +172,26 @@ actual suspend fun httpRequestRaw(
     followRedirects: Boolean,
     maxResponseBodyBytes: Int,
     bodyBytes: ByteArray?,
+): RawHttpResponse = desktopHttpRequestRaw(
+    client = if (followRedirects) desktopHttpClient else desktopNoRedirectHttpClient,
+    method = method,
+    url = url,
+    headers = headers,
+    body = body,
+    maxResponseBodyBytes = maxResponseBodyBytes,
+    bodyBytes = bodyBytes,
+)
+
+/** [httpRequestRaw] on a given client (plugin fetches use one with their own DNS rules). */
+internal suspend fun desktopHttpRequestRaw(
+    client: OkHttpClient,
+    method: String,
+    url: String,
+    headers: Map<String, String>,
+    body: String,
+    maxResponseBodyBytes: Int = DefaultRawHttpResponseMaxBytes,
+    bodyBytes: ByteArray? = null,
 ): RawHttpResponse {
-    val client = if (followRedirects) desktopHttpClient else desktopNoRedirectHttpClient
     val request = buildDesktopRequest(method, url, headers, body, bodyBytes)
     val call = client.newCall(request)
     val response = call.awaitResponse()

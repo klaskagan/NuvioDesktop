@@ -997,6 +997,19 @@ a second launch hands its link to the running copy through `.instance-inbox` and
 them their own folder. `DesktopStorageTwoCopiesTest` (two stores on one file and a second JVM)
 and `DesktopSingleInstanceTest` catch a repeat.
 
+**Plugin host functions (`features/plugins/runtime`) run third-party code's requests (NUVIO-BUG-149).**
+- A synchronous host function runs in Kotlin on the plugin's thread: the 60 s coroutine timeout
+  stops JavaScript but not it, so a PBKDF2 call or a ksoup `:matches` regex kept a core busy for
+  hours. Cap every size that sets a call's time or memory (`CryptoBridge` limits), check
+  `ensurePluginRunActive()` in long loops, and never pass plugin input to a regex engine
+  (`boundedSelector` refuses ksoup's regex selectors). Plugins run on their own pool
+  (`pluginDispatcher`), never `Dispatchers.Default`; `withPluginTimeout` interrupts the run's
+  thread when time is up.
+- Plugin requests go through `FetchBridge`, which checks every hop (redirects included) with
+  `pluginFetchTargetIsPublic`: no loopback, LAN or link-local targets. A new plugin network path
+  uses the same check. Plugin code gets only the app's built-in TMDB key.
+- `PluginRuntimeLimitsDesktopTest` covers each limit.
+
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
 - In commonMain use multiplatform APIs: `kotlin.concurrent.Volatile`,

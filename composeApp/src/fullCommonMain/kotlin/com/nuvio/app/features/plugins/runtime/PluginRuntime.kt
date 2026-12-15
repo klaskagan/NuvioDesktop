@@ -23,7 +23,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -66,7 +65,7 @@ internal object PluginRuntime {
 
             return scraperSemaphore.withPermit {
                 withContext(pluginDispatcher) {
-                    withTimeout(PLUGIN_TIMEOUT_MS) {
+                    withPluginTimeout {
                         executePluginInternal(
                             code = code,
                             tmdbId = tmdbId,
@@ -93,7 +92,7 @@ internal object PluginRuntime {
         scraperId: String,
     ): String? = scraperSemaphore.withPermit {
         withContext(pluginDispatcher) {
-            withTimeout(PLUGIN_TIMEOUT_MS) {
+            withPluginTimeout {
                 val jsRuntime = JsRuntime()
                 val deferred = CompletableDeferred<String?>()
                 try {
