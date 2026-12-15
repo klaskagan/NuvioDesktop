@@ -954,6 +954,14 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   shared mpv helpers (`PlayerNightMode.kt`, `MpvQualityPlayback.kt`) rather than
   new per-feature Swift methods.
 
+**Repository state that parallel loads write.** A `MutableStateFlow` that coroutines change from
+`Dispatchers.Default` is written only through `update { }`, and whatever is derived from the change
+(a merged All tab, a loading flag) is computed inside that same lambda from the state it is given.
+A separate `val current = _uiState.value` … `_uiState.value = current.copy(…)` can undo another
+load's update that lands in between: a folder tab kept spinning with no titles (NUVIO-BUG-174).
+`FolderDetailRepository.updateTab` is the reference; `FolderTabsParallelLoadTest` finishes four tabs
+at once 500 times.
+
 Keep navigation selection live inside retained callbacks and `snapshotFlow`.
 Use the `selectedTab` State delegate in `MainAppContent.kt` as the reference:
 `derivedStateOf` reads the desktop history or mobile selection, and callbacks read

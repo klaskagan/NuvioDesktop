@@ -282,13 +282,13 @@ object FolderDetailRepository {
 
         // If no sources, mark as done
         if (sources.isEmpty()) {
-            _uiState.value = _uiState.value.copy(isLoading = false)
+            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
     fun selectTab(index: Int) {
         if (index !in _uiState.value.tabs.indices) return
-        _uiState.value = _uiState.value.copy(selectedTabIndex = index)
+        _uiState.update { it.copy(selectedTabIndex = index) }
         if (_uiState.value.seasonalGrid != null) reloadSeasonalGrid()
     }
 
@@ -321,7 +321,7 @@ object FolderDetailRepository {
         val sources = if (selected?.isAllTab == true) current.folder?.resolvedSources.orEmpty()
             else listOfNotNull(selected?.source)
         gridPager = SeasonalGridPager(sources, grid.query)
-        _uiState.update { it.copy(seasonalGrid = grid.copy(items = emptyList(), error = null, hasMore = true, isLoading = false)) }
+        _uiState.update { it.copy(seasonalGrid = it.seasonalGrid?.copy(items = emptyList(), error = null, hasMore = true, isLoading = false)) }
         loadSeasonalGridPage()
     }
 
@@ -380,6 +380,11 @@ object FolderDetailRepository {
         }
     }
 
+    /**
+     * Changes one tab and rebuilds the All tab from it in the same atomic update. Tabs load in parallel:
+     * a rebuild that read the state on its own and wrote it back could undo another tab's update, which
+     * then kept spinning with no titles (NUVIO-BUG-174).
+     */
     private fun updateTab(index: Int, transform: (FolderTab) -> FolderTab) {
         _uiState.update { current ->
             val updatedTabs = current.tabs.toMutableList()
@@ -390,7 +395,7 @@ object FolderDetailRepository {
             current.copy(
                 tabs = updatedTabs,
                 isLoading = !allDone,
-            )
+            ).withRebuiltAllTab()
         }
     }
 
@@ -479,7 +484,6 @@ object FolderDetailRepository {
                         error = null,
                     )
                 }
-                rebuildAllTab()
             }.onFailure { error ->
                 if (error is kotlinx.coroutines.CancellationException || generation != loadGeneration) return@onFailure
                 log.e(error) { "Failed to load source ${currentTab.catalogId}" }
@@ -491,16 +495,15 @@ object FolderDetailRepository {
                         error = error.userMessage() ?: localizedString(Res.string.catalog_load_failed),
                     )
                 }
-                rebuildAllTab()
             }
         }
         loadJobs[index] = job
     }
 
-    private fun rebuildAllTab() {
-        val current = _uiState.value
-        if (!current.showAllTab) return
-        val sourceTabs = current.tabs.filter { !it.isAllTab }
+    /** The All tab merged from every source tab of this state, never from a separate read. */
+    private fun FolderDetailUiState.withRebuiltAllTab(): FolderDetailUiState {
+        if (!showAllTab) return this
+        val sourceTabs = tabs.filter { !it.isAllTab }
 
         // Round-robin merge
         val merged = mutableListOf<MetaPreview>()
@@ -520,7 +523,7 @@ object FolderDetailRepository {
             }
         }
 
-        val updatedTabs = current.tabs.toMutableList()
+        val updatedTabs = tabs.toMutableList()
         val allTabIndex = updatedTabs.indexOfFirst { it.isAllTab }
         if (allTabIndex >= 0) {
             val hasInitialLoads = sourceTabs.any { it.isLoading }
@@ -533,7 +536,7 @@ object FolderDetailRepository {
                 error = errorMessage.takeIf { merged.isEmpty() },
             )
         }
-        _uiState.value = current.copy(tabs = updatedTabs)
+        return copy(tabs = updatedTabs)
     }
 
     fun getCatalogSectionsForRows(): List<HomeCatalogSection> {
