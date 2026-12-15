@@ -13,7 +13,9 @@ import kotlin.test.assertTrue
 /**
  * NUVIO-BUG-145: saving one profile's watch progress writes only that profile's file, and the move
  * from the single shared file loses nothing and is safe to run twice. Uses the real desktop
- * WatchProgressStorage in the isolated test home.
+ * WatchProgressStorage in the isolated test home. Store saves run on a background writer
+ * (NUVIO-BUG-135), so the test flushes before it looks at a file on disk, and after it writes the
+ * shared file the way an older build's own process would.
  */
 class WatchProgressProfileStorageTest {
     private fun entry(i: Int) = WatchProgressEntry(
@@ -57,12 +59,14 @@ class WatchProgressProfileStorageTest {
     fun savingOneProfile_writesOnlyThatProfilesProgress() {
         val profiles = listOf(71, 72, 73)
         profiles.forEach { WatchProgressStorage.savePayload(it, payload(2_000)) }
+        DesktopStorage.flush()
         val before = storeFiles()
 
         // A longer value than before, so a rewrite shows in the file size on any file clock.
         val start = System.nanoTime()
         WatchProgressStorage.savePayload(71, payload(2_000, cursor = 123_456_789L))
         val saveMs = (System.nanoTime() - start) / 1_000_000.0
+        DesktopStorage.flush()
 
         val written = storeFiles().filter { (path, state) -> before[path] != state }
         val bytesWritten = written.values.sumOf(FileState::size)
@@ -84,8 +88,10 @@ class WatchProgressProfileStorageTest {
         val shared = DesktopStorage.store("nuvio_watch_progress")
         shared.putString("watch_progress_74", payload(3))
         shared.putString("watch_progress_75", payload(4))
+        DesktopStorage.flush()
 
         assertEquals(payload(3), WatchProgressStorage.loadPayload(74))
+        DesktopStorage.flush()
         val profileFile = DesktopStorage.rootDir.resolve("nuvio_watch_progress_74.properties")
         assertTrue(Files.exists(profileFile), "profile 74 has no file of its own after the move")
         assertEquals(payload(3), DesktopStorage.Store(profileFile).getString("watch_progress_74"))
@@ -113,12 +119,14 @@ class WatchProgressProfileStorageTest {
                 dirtyProgressKeys = dirty,
             )
         shared.putString("watch_progress_76", stored(at(1, 100L)))
+        DesktopStorage.flush()
         WatchProgressStorage.loadPayload(76)
         // This build saves newer progress for title 1 and a new title 2.
         WatchProgressStorage.savePayload(76, stored(at(1, 500L), at(2, 200L)))
         // An older build on the same data folder then saves title 1 (older) and a new title 3.
         val olderBuildValue = stored(at(1, 300L), at(3, 400L), dirty = setOf(at(3, 400L).resolvedProgressKey()))
         shared.putString("watch_progress_76", olderBuildValue)
+        DesktopStorage.flush()
 
         val mergedValue = WatchProgressStorage.loadPayload(76).orEmpty()
         val merged = WatchProgressCodec.decodePayload(mergedValue)
