@@ -220,6 +220,7 @@ internal class NativePlayerController(
                 }
                 else -> {
                     pendingSource = pending
+                    observeTvHandoffLocked()
                     true
                 }
             }
@@ -472,7 +473,10 @@ internal class NativePlayerController(
         onScrubChange: (Long) -> Boolean,
         onScrubFinished: (Long) -> Boolean,
     ) {
-        com.nuvio.app.features.handoff.observeTvHandoffPlayback(this, ::refreshControlsForImage)
+        synchronized(lifecycleLock) {
+            controlCallbacksAttached = true
+            observeTvHandoffLocked()
+        }
         this.onAction = onAction
         this.onEvent = onEvent
         this.onScrubChange = onScrubChange
@@ -480,6 +484,22 @@ internal class NativePlayerController(
         log.d { "control callbacks attached handle=$handle" }
         host.onCursorActivity = {
             this.onEvent("cursorActivity", 0.0)
+        }
+    }
+
+    // Only a player with controls follows TV handoff; the buffered-quality staging player has none.
+    @Volatile
+    private var controlCallbacksAttached = false
+
+    /**
+     * The TV handoff observers are app-wide, so a registration keeps this player and its screen in
+     * memory. dispose() unregisters it, attach() registers again when PlayerEngine reuses the player
+     * for its next source, and a release unregisters it for good (NUVIO-BUG-143). Call while holding
+     * [lifecycleLock]: a release sets [releaseRequested] under it before it unregisters.
+     */
+    private fun observeTvHandoffLocked() {
+        if (controlCallbacksAttached && !releaseRequested) {
+            com.nuvio.app.features.handoff.observeTvHandoffPlayback(this, ::refreshControlsForImage)
         }
     }
 
@@ -1082,6 +1102,7 @@ internal class NativePlayerController(
     }
 
     fun dispose() {
+        com.nuvio.app.features.handoff.stopObservingTvHandoffPlayback(this)
         disposeSeekPreviewThumbnailer()
         setSecondarySubtitle(null)
         host.resetCursorVisibility()

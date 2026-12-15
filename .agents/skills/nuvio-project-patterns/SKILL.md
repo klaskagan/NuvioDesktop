@@ -1177,6 +1177,16 @@ pending-source event guards; compile desktop tests and the native bridge, then
 launch MainKt after the final build. `NativePlayerControllerTeardownTest` is the
 lifecycle regression reference.
 
+Anything `NativePlayerController` registers app-wide (the TV handoff observers,
+`observeTvHandoffPlayback`) keeps the player and its screen in memory until it is removed.
+`dispose()` alone ends a watch-party title switch and the Native trailer's error, retry and timeout
+paths, and it also runs when `PlayerEngine` keeps the controller for its next source
+(`DisposableEffect(controller, sourceAvailable)`). So remove such a registration in both `dispose()`
+and `invalidateForRelease()`, register it again in `attach()` for a reused controller, and register
+under `lifecycleLock` only while `releaseRequested` is false, so a release always wins (NUVIO-BUG-143,
+every party title switch leaked a player). Regression: `NativePlayerControllerTvHandoffObserverTest`,
+which checks the map and that a `WeakReference` to a disposed player clears.
+
 Every JNI entry point in `macos/player_bridge.mm` starts with `JniAutoreleasePool pool;`. A JVM
 thread never drains an Objective-C autorelease pool, so whatever a bridge call autoreleases on it
 (`NSJSONSerialization`, Foundation collections) stays until the thread ends. The second subtitle's
