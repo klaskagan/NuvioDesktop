@@ -221,7 +221,8 @@ internal fun StreamsSheetLayout(
         if (topBarState != null) DesktopMergedTopBarHeight + DesktopTopBarContentGap else 16.dp
 
     val torrentNotSupported = stringResource(Res.string.streams_torrent_not_supported)
-    val rows = remember(uiState.filteredGroups) { uiState.filteredGroups.flatMap { it.streams }.map(::streamRowInfo).let(::mergeDuplicateStreams) }
+    val rowCache = remember { StreamRowCache() }
+    val rows = remember(uiState.filteredGroups) { rowCache.rows(uiState.filteredGroups.flatMap { it.streams }) }
     val selectable: (StreamItem) -> Boolean = { it.isSelectableForPlayback(debridEnabled) }
     val preferredLanguages = rememberStreamPreferredLanguages()
     val rememberedLanguage = StreamBadgeSettingsRepository.uiState.collectAsStateWithLifecycle().value.sheetLanguage
