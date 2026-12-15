@@ -1,7 +1,12 @@
 package com.nuvio.app.features.watched
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.cache.BoundedCacheMap
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.simkl.SimklSyncRepository
 import com.nuvio.app.features.simkl.toSimklShowIdSiblings
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -24,8 +29,63 @@ import kotlinx.coroutines.withContext
 
 private const val BADGE_RESOLUTION_CONCURRENCY = 2
 private const val AMBIGUOUS_MARKER = "__ambiguous__"
+private const val SERIES_BADGE_MEMO_LIMIT = 4000
 
 private val log = Logger.withTag("WatchedBadgeBulk")
+
+/**
+ * What an earlier pass learned about a watched show (NUVIO-BUG-166): its episode list, cut down to
+ * what the badge needs, and what it was read with ([readWith]: the day, the addons, the show's
+ * watched episodes). The pass runs after every watch change and used to read the details of every
+ * watched show again each time. Now a show is looked up again only when one of those three changes;
+ * the badge itself is worked out on every pass, from [episodes]. A lookup that fails or brings no
+ * episode list is not remembered, so the next pass tries it again.
+ */
+private class SeriesBadgeMemo(val readWith: String, val episodes: MetaDetails)
+
+private val seriesBadgeMemos = BoundedCacheMap<String, SeriesBadgeMemo>(SERIES_BADGE_MEMO_LIMIT)
+
+/** Per show: how many episodes are marked watched, the latest of them, and how many are finished in progress. */
+private fun seriesWatchedStates(
+    watchedItems: List<WatchedItem>,
+    progressEntries: List<WatchProgressEntry>,
+): Map<String, String> {
+    val states = mutableMapOf<String, IntArray>()
+    watchedItems.forEach { item ->
+        val season = item.season ?: return@forEach
+        val episode = item.episode ?: return@forEach
+        if (!item.type.isSeriesLikeWatchingContentType(includeAnime = true)) return@forEach
+        val state = states.getOrPut(item.id) { intArrayOf(0, -1, -1, 0) }
+        state[0]++
+        if (season > state[1] || (season == state[1] && episode > state[2])) {
+            state[1] = season
+            state[2] = episode
+        }
+    }
+    progressEntries.forEach { entry ->
+        if (
+            entry.parentMetaType.isSeriesLikeWatchingContentType(includeAnime = true) &&
+            entry.isEpisode &&
+            entry.isEffectivelyCompleted
+        ) {
+            states.getOrPut(entry.parentMetaId) { intArrayOf(0, -1, -1, 0) }[3]++
+        }
+    }
+    return states.mapValues { (_, state) -> state.joinToString(":") }
+}
+
+/** The part of a show's details the badge needs: which episodes there are and when they came out. */
+private fun MetaDetails.badgeEpisodes(): MetaDetails = copy(
+    description = null,
+    cast = emptyList(),
+    moreLikeThis = emptyList(),
+    collectionItems = emptyList(),
+    trailers = emptyList(),
+    links = emptyList(),
+    videos = videos.map { video ->
+        video.copy(title = "", thumbnail = null, seasonPoster = null, overview = null, streams = emptyList())
+    },
+)
 
 suspend fun resolveWatchedBadgesBulk(
     watchedItems: List<WatchedItem>,
@@ -62,6 +122,14 @@ suspend fun resolveWatchedBadgesBulk(
     // Use the full watchedKeys from UI state which includes extra keys from
     // provider alternate IDs (e.g. Simkl anime alternate MAL/Kitsu keys).
     val watchedKeys = WatchedRepository.uiState.value.watchedKeys
+    val watchedStates = seriesWatchedStates(watchedItems, progressEntries)
+    val profileId = ProfileRepository.activeProfileId
+    // The details come from the addons: what was read while one was still loading, or before one
+    // was added, is read again.
+    val addonsState = AddonRepository.uiState.value.addons.enabledAddons()
+        .filter { addon -> addon.manifest != null }
+        .joinToString("|") { addon -> addon.manifestUrl }
+        .hashCode()
 
     log.i { "Bulk badge resolution starting: ${touchedSeriesIds.size} series candidates" }
 
@@ -70,14 +138,30 @@ suspend fun resolveWatchedBadgesBulk(
         touchedSeriesIds.map { contentId ->
             async {
                 semaphore.withPermit {
-                    val meta = try {
-                        MetaDetailsRepository.fetch(type = "series", id = contentId, cacheResult = false)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        null
+                    val memoKey = "$profileId|$contentId"
+                    val readWith = "$todayIsoDate|$addonsState|${watchedStates[contentId].orEmpty()}"
+                    val memo = seriesBadgeMemos[memoKey]?.takeIf { it.readWith == readWith }
+                    val meta = if (memo != null) {
+                        memo.episodes
+                    } else {
+                        val fetched = try {
+                            MetaDetailsRepository.fetch(type = "series", id = contentId, cacheResult = false)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            null
+                        }
+                        if (
+                            fetched == null ||
+                            !fetched.type.isSeriesLikeWatchingContentType(includeAnime = true) ||
+                            fetched.videos.isEmpty()
+                        ) {
+                            return@withPermit null
+                        }
+                        fetched.badgeEpisodes().also { episodes ->
+                            seriesBadgeMemos[memoKey] = SeriesBadgeMemo(readWith, episodes)
+                        }
                     }
-                    if (meta == null || !meta.type.isSeriesLikeWatchingContentType(includeAnime = true) || meta.videos.isEmpty()) return@withPermit null
                     val isFullyWatched = WatchedRepository.calculateFullyWatchedSeriesState(
                         meta = meta,
                         todayIsoDate = todayIsoDate,

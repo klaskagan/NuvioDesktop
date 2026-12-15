@@ -971,6 +971,14 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   unbounded history made every navigation slower in a long session (NUVIO-BUG-171,
   `DesktopNavigationHistoryCapTest`).
 
+- Size such a cache above the number of keys one pass reads back in a fixed order. Because it
+  evicts oldest-first and a read doesn't refresh an entry, a pass over more keys than it holds
+  pushes out the entries the same pass needs next, so every later pass misses all of them: the
+  details cache held 64 while a Trakt refresh read 110 titles (NUVIO-BUG-166,
+  `MetaDetailsCacheCapacityTest`). Better still, don't ask again for what is already complete
+  (`traktHydrationContentGroups`), and remember a per-item result with what it was computed from
+  when a pass repeats after every change (`WatchedBadgeBulkResolver`, `WatchedBadgeLookupTest`).
+
 - A load that is restarted by a value arriving in steps fetches only what is missing. Each addon
   manifest that arrives restarts Home's row load, which fetched every row again each time, hidden
   rows included, four at a time with the next four waiting for the slowest (NUVIO-BUG-168). Now

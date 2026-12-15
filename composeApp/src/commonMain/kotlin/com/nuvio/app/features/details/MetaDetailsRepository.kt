@@ -58,7 +58,7 @@ object MetaDetailsRepository {
     private val _uiState = MutableStateFlow(MetaDetailsUiState())
     val uiState: StateFlow<MetaDetailsUiState> = _uiState.asStateFlow()
     private var activeRequestKey: String? = null
-    private val cachedMetaByRequestKey = BoundedCacheMap<String, CachedMetaEntry>(64)
+    private val cachedMetaByRequestKey = BoundedCacheMap<String, CachedMetaEntry>(META_CACHE_ENTRIES)
 
     fun load(type: String, id: String) {
         log.d { "load() called — type=$type id=$id" }
@@ -379,6 +379,13 @@ object MetaDetailsRepository {
         }
     }
 
+    /**
+     * Above the number of titles one pass reads back in a fixed order: a Trakt refresh reads up to 110
+     * (more with a longer Continue Watching), and Home's prefetch and opened titles share the cache.
+     * It drops the oldest entry first and reads don't refresh an entry, so at 64 each of the 110 pushed
+     * out one that the same pass still needed and every pass missed all of them (NUVIO-BUG-166).
+     */
+    private const val META_CACHE_ENTRIES = 256
     private const val BACKGROUND_FETCH_CONCURRENCY = 3
     private const val FETCH_TIMEOUT_MS = 5_000L
     private const val METADATA_PROVIDER_READY_TIMEOUT_MS = 10_000L
