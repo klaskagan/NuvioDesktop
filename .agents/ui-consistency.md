@@ -953,7 +953,17 @@ accumulating a history of individual bugs here.
 
 ### Frame-by-frame animation in the app window (the app-start intro)
 
-The desktop app-start intro (`core/ui/LaunchIntro.desktop.kt`) plays an animated WebP itself. Three
+On macOS, `MacLaunchIntro.kt` plays a video-only MP4 (the source clip's own video track, audio
+removed) in an AVPlayer layer above Compose, so Home builds during playback without costing the
+clip frames. The player stops on the last full-logo frame. The intro never fades over placeholders:
+it holds that logo until Home reports its first real row (`LaunchIntro.reportReady`, with the app's
+5 s ready fallback), then the native layer fades over Home. If Home is ready early, the fade starts
+400 ms before the clip's source length. A fixed-time fade over a loading Home was tried and rejected
+by the user (16 Dec 2026): it revealed skeleton rows. Sign-in and profile selection end the intro early.
+Without a native frame, the WebP fallback holds its last frame the same way. Check `LaunchIntroTest`,
+the `logo held … ms` log line and a screen recording.
+
+The Compose fallback (`core/ui/LaunchIntro.desktop.kt`) plays an animated WebP itself. Three
 failures showed as "random jumps" or stray lines, each confirmed with timing logs and a screen recording:
 
 - **Decode every frame in order, skip only showing it.** Animated WebP frames build on the previous one.

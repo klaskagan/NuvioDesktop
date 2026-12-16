@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.player.desktop.DesktopHostOs
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.Data
@@ -25,15 +26,23 @@ import kotlin.math.max
 internal actual val launchIntroVideoAvailable: Boolean = true
 
 /**
- * Silent animated WebP made from the Nuvio Liquid Core intro clip (1280x720, 60 fps). It is lossless on purpose:
+ * Silent animated WebP made from the Nuvio Tide Drift intro clip (1280x720, 60 fps). It is lossless on purpose:
  * a lossy encode left faint stripes and a ghost of the wordmark in the near-black frames. It stops on the full
- * logo (frame 211 of the clip, before the clip fades to black), which the splash holds until the app is ready.
+ * logo (frame 200 of the clip, before the clip fades to black), held until the handoff.
  */
 internal const val LaunchIntroResource = "/splash/nuvio-intro.webp"
 
 @Composable
 internal actual fun LaunchIntroVideo(modifier: Modifier) {
-    LaunchedEffect(Unit) { LaunchIntroPlayer.start() }
+    val window = LocalLaunchWindow.current
+    LaunchedEffect(window) {
+        if (!playMacLaunchIntro(window) && LaunchIntro.showsNow) {
+            if (DesktopHostOs.current == DesktopHostOs.MACOS) LaunchIntro.beginTimedFallback()
+            LaunchIntroPlayer.start()
+        }
+    }
+    // The native view is above Compose. Leave Home visible beneath it for the native fade.
+    if (LaunchIntro.independentPlayback) return
     val paint = remember { Paint() }
     Canvas(modifier = modifier.background(LaunchIntro.background)) {
         val image = LaunchIntroPlayer.frame ?: return@Canvas
@@ -105,7 +114,7 @@ private object LaunchIntroPlayer {
         Thread({
             runCatching { play() }.onFailure { log.w(it) { "Launch intro could not play" } }
             finished = true
-            LaunchIntro.finishClip()
+            java.awt.EventQueue.invokeLater { LaunchIntro.finishClip() }
         }, "NuvioLaunchIntro").apply {
             isDaemon = true
             priority = Thread.MAX_PRIORITY
@@ -169,6 +178,10 @@ private object LaunchIntroPlayer {
                 ring[ringPos]?.close()
                 ring[ringPos] = image
                 ringPos = (ringPos + 1) % RingSize
+            }
+            if (DesktopHostOs.current == DesktopHostOs.MACOS) {
+                // Match the native timeline, including AppGate's 400 ms Compose fade.
+                sleepUntil(t0 + ClipDurationMs - LaunchFadeMs)
             }
             log.i {
                 "Launch intro played ${count - skipped}/$count frames in ${nowMs() - t0} ms, " +

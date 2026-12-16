@@ -222,7 +222,7 @@ internal fun AppGate(
     }
 
     fun reportAppReady(ready: Boolean) {
-        if (ready) LaunchIntro.retire()
+        LaunchIntro.reportReady(ready)
         appGateController?.reportAppReady(ready)
         onAppReady?.invoke(ready)
     }
@@ -518,8 +518,7 @@ internal fun AppGate(
             label = "app_gate",
             transitionSpec = {
                 if (LaunchIntro.showsNow) {
-                    // Behind the app-start intro the gate's screens are blank, and animating them cost the
-                    // intro frames.
+                    // The intro already owns the transition. Avoid a second fade underneath it.
                     androidx.compose.animation.EnterTransition.None
                         .togetherWith(androidx.compose.animation.ExitTransition.None)
                 } else {
@@ -531,7 +530,7 @@ internal fun AppGate(
             when (currentGate) {
                 AppGateScreen.Loading.name -> {
                     val underIntro = remember { LaunchIntro.showsNow }
-                    if (underIntro) {
+                    if (underIntro && !LaunchIntro.revealLoadingHome) {
                         Box(modifier = Modifier.fillMaxSize().background(LaunchIntro.background))
                     } else {
                         Box(
@@ -579,7 +578,7 @@ internal fun AppGate(
                     )
                 }
                 AppGateScreen.Main.name -> {
-                    // Home is built only once the app-start intro has finished, behind its last (black) frame.
+                    // A native overlay can keep playing while Compose builds Home.
                     if (renderMainContent && !LaunchIntro.holdsMainContent) {
                         MainAppContent(
                             initialTab = initialTab,
@@ -589,6 +588,8 @@ internal fun AppGate(
                             useTabletFloatingTabBar = useTabletFloatingTabBar,
                             ownsAppRuntime = ownsAppRuntime,
                             showLaunchOverlay = !profileSelectionLoading,
+                            deferHomeForFallback = LaunchIntro.revealLoadingHome &&
+                                !LaunchIntro.independentPlayback && launchIntroState.currentState,
                             onNavigate = onNavigate,
                             onGoBack = onGoBack,
                             onReplace = onReplace,

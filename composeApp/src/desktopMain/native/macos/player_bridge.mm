@@ -3773,6 +3773,111 @@ static NSArray<NSString *> *jstringArrayToNSArray(JNIEnv *env, jobjectArray valu
     return result;
 }
 
+// The AWT event thread can spend several seconds composing Home. Let AVFoundation
+// present the silent intro directly to Core Animation during that work.
+@interface NuvioLaunchView : NSView
+@end
+@implementation NuvioLaunchView
+- (CALayer *)makeBackingLayer { return [AVPlayerLayer layer]; }
+- (NSView *)hitTest:(NSPoint)point {
+    // Keep an opaque intro from activating Home, but never block clicks after a late JVM cleanup.
+    CALayer *visible = self.layer.presentationLayer ?: self.layer;
+    return visible.opacity > 0 ? [super hitTest:point] : nil;
+}
+@end
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_nuvio_app_core_ui_MacLaunchIntro_attach(JNIEnv *env, jobject, jlong viewPtr, jstring path) {
+    JniAutoreleasePool pool;
+    NSString *file = [NSString stringWithUTF8String:jstringToString(env, path).c_str()];
+    __block NuvioLaunchView *overlay = nil;
+    runOnMainSync(^{
+        // Resolve by identity, without dereferencing a peer that may already have closed.
+        for (NSWindow *window in NSApp.windows) {
+            NSView *host = window.contentView;
+            if (!host || (jlong)(intptr_t)(__bridge void *)host != viewPtr) continue;
+            overlay = [[NuvioLaunchView alloc] initWithFrame:host.bounds];
+            overlay.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            overlay.wantsLayer = YES;
+            AVPlayerLayer *layer = (AVPlayerLayer *)overlay.layer;
+            layer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+            layer.backgroundColor = [NSColor colorWithSRGBRed:1/255.0 green:1/255.0 blue:5/255.0 alpha:1].CGColor;
+            AVPlayer *player = [AVPlayer playerWithURL:[NSURL fileURLWithPath:file]];
+            player.muted = YES;
+            player.allowsExternalPlayback = NO;
+            player.actionAtItemEnd = AVPlayerActionAtItemEndPause;
+            // Last complete wordmark before the source fades to black (frame 200).
+            player.currentItem.forwardPlaybackEndTime = CMTimeMake(201, 60);
+            layer.player = player;
+            [host addSubview:overlay positioned:NSWindowAbove relativeTo:nil];
+            [player play];
+            break;
+        }
+    });
+    return (jlong)(intptr_t)(__bridge_retained void *)overlay;
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_nuvio_app_core_ui_MacLaunchIntro_armFadeWhenReady(
+    JNIEnv *, jobject, jlong handle, jlong fadeStartMs, jlong fadeMs
+) {
+    JniAutoreleasePool pool;
+    NuvioLaunchView *view = (__bridge NuvioLaunchView *)(void *)(intptr_t)handle;
+    __block jlong position = 0;
+    runOnMainSync(^{
+        AVPlayerLayer *layer = (AVPlayerLayer *)view.layer;
+        AVPlayer *player = layer.player;
+        if (!view.window || player.status == AVPlayerStatusFailed || player.currentItem.status == AVPlayerItemStatusFailed) {
+            position = -1;
+        } else if (layer.readyForDisplay && CMTIME_IS_NUMERIC(player.currentTime)) {
+            position = (jlong)(CMTimeGetSeconds(player.currentTime) * 1000);
+            // fadeMs <= 0 only reports the first frame: the fade waits for Home in remove().
+            if (position > 0 && fadeMs > 0) {
+                // Commit the entire animation with the first frame. Core Animation will reveal
+                // Home on time even when the JVM cannot service a timer or a recomposition.
+                CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+                fade.fromValue = @1;
+                fade.toValue = @0;
+                fade.beginTime = [layer convertTime:CACurrentMediaTime() fromLayer:nil]
+                    + MAX(0, fadeStartMs - position) / 1000.0;
+                fade.duration = fadeMs / 1000.0;
+                fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+                fade.fillMode = kCAFillModeForwards;
+                fade.removedOnCompletion = NO;
+                [layer addAnimation:fade forKey:@"launchFade"];
+            }
+        }
+    });
+    return position;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_core_ui_MacLaunchIntro_remove(JNIEnv *, jobject, jlong handle, jlong fadeMs) {
+    JniAutoreleasePool pool;
+    NuvioLaunchView *view = (__bridge_transfer NuvioLaunchView *)(void *)(intptr_t)handle;
+    runOnMainAsync(^{
+        AVPlayerLayer *layer = (AVPlayerLayer *)view.layer;
+        [layer.player pause];
+        void (^cleanup)(void) = ^{
+            layer.player = nil;
+            [view removeFromSuperview];
+        };
+        if (fadeMs <= 0) {
+            cleanup();
+            return;
+        }
+        // Sign-in or the profile picker took over early. Continue from the visible opacity.
+        float opacity = layer.presentationLayer ? layer.presentationLayer.opacity : layer.opacity;
+        [layer removeAnimationForKey:@"launchFade"];
+        view.alphaValue = opacity;
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+            context.duration = opacity * fadeMs / 1000.0;
+            context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+            view.animator.alphaValue = 0;
+        } completionHandler:cleanup];
+    });
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setMacosWindowFullscreen(
     JNIEnv * /* env */,

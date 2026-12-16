@@ -26,6 +26,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.LocalNuvioShelfHeaderStyle
+import com.nuvio.app.core.ui.NuvioShelfHeaderStyle
+import com.nuvio.app.features.home.homeBoardHeroHeight
+import com.nuvio.app.features.home.components.HomeBoard
+import com.nuvio.app.features.home.components.HomeBoardSide
+import com.nuvio.app.features.home.components.HomeBoardSideColumnMinWidth
+import com.nuvio.app.features.home.components.LocalHomeHeroHeightCap
+import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
+import com.nuvio.app.features.home.components.HomeSkeletonHero
+import com.nuvio.app.features.home.components.HomeSkeletonRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -247,6 +261,33 @@ import com.nuvio.app.core.ui.PlatformEscapeShortcut
 import com.nuvio.app.controller.ControllerMainOverlay
 import com.nuvio.app.controller.ControllerNavigationHost
 
+@Composable
+private fun StartupHomePlaceholder(modifier: Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.nuvio.colors.background)) {
+        val boardHeight = homeBoardHeroHeight(maxHeight, expanded = false)
+        val sectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
+        val sideLoading = maxWidth >= HomeBoardSideColumnMinWidth
+        CompositionLocalProvider(
+            LocalHomeHeroHeightCap provides boardHeight,
+            LocalNuvioShelfHeaderStyle provides NuvioShelfHeaderStyle.Editorial,
+        ) {
+            Column {
+                HomeBoard(
+                    height = boardHeight,
+                    expanded = false,
+                    side = HomeBoardSide.Empty,
+                    sideLoading = sideLoading,
+                    onResumeClick = null,
+                    onResumeLongPress = null,
+                    modifier = Modifier.padding(horizontal = sectionPadding).padding(top = 4.dp, bottom = 18.dp),
+                    featured = { HomeSkeletonHero() },
+                )
+                HomeSkeletonRow(horizontalPadding = sectionPadding)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun MainAppContent(
@@ -257,6 +298,7 @@ internal fun MainAppContent(
     useTabletFloatingTabBar: Boolean = false,
     ownsAppRuntime: Boolean = true,
     showLaunchOverlay: Boolean = true,
+    deferHomeForFallback: Boolean = false,
     onNavigate: ((AppRoute, launchSingleTop: Boolean) -> Unit)? = null,
     onGoBack: (() -> Unit)? = null,
     onReplace: ((AppRoute) -> Unit)? = null,
@@ -267,6 +309,50 @@ internal fun MainAppContent(
     onSwitchProfile: () -> Unit = {},
     onAddProfile: () -> Unit = onSwitchProfile,
 ) {
+    // Start the existing catalog collector before composing navigation and the first Home layout.
+    remember { AddonRepository.initialize() }
+    val appContentGeneration = if (ownsAppRuntime && appGateController != null) {
+        val generation by appGateController.contentGeneration.collectAsStateWithLifecycle()
+        generation
+    } else {
+        0
+    }
+    val serversRevision by remember {
+        ServerRepository.ensureLoaded()
+        ServerRepository.uiState
+    }.collectMappedAsState { it.revision }
+
+    LaunchedEffect(appContentGeneration, serversRevision) {
+        if (!ownsAppRuntime) return@LaunchedEffect
+        AddonRepository.uiState
+            .map { state -> buildAddonCatalogRefreshSignature(state.addons) }
+            .distinctUntilChanged()
+            .collectLatest {
+                val enabledAddons = AddonRepository.uiState.value.addons.enabledAddons()
+                if (enabledAddons.isWaitingForFirstEnabledManifest()) return@collectLatest
+                HomeCatalogSettingsRepository.syncCatalogs(enabledAddons)
+                HomeRepository.refresh(enabledAddons)
+            }
+    }
+
+    val revealLoadingHome = ownsAppRuntime && LaunchIntro.revealLoadingHome
+    val startedUnderIntro = remember { revealLoadingHome }
+    var homeLaidOut by remember { mutableStateOf(false) }
+    if (startedUnderIntro) {
+        // Submit a loading frame before the expensive first composition. Keep it above Home
+        // until layout completes, even if the native fade finished while Compose was busy.
+        var loadingFrameLaidOut by remember { mutableStateOf(false) }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !homeLaidOut,
+            enter = EnterTransition.None,
+            exit = fadeOut(tween(320)),
+            modifier = Modifier.fillMaxSize().zIndex(1f),
+        ) {
+            StartupHomePlaceholder(Modifier.onGloballyPositioned { loadingFrameLaidOut = true })
+        }
+        if (!loadingFrameLaidOut || deferHomeForFallback) return
+    }
+
         val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
         val profileId = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
         val historySource = if (isDesktop) rememberHistorySource(profileId) else null
@@ -407,7 +493,6 @@ internal fun MainAppContent(
         var pickerError by remember { mutableStateOf<String?>(null) }
         var pendingTrackingRemoval by remember { mutableStateOf<PendingTrackingMembershipRemoval?>(null) }
         val trackingListsUpdateFailedMessage = stringResource(Res.string.tracking_lists_update_failed)
-        remember { AddonRepository.initialize() }
         val librarySourceMode by remember {
             LibraryRepository.ensureLoaded()
             LibraryRepository.uiState
@@ -497,12 +582,6 @@ internal fun MainAppContent(
     val detailsFallbackTitle = stringResource(Res.string.meta_section_details_title)
     val watchPartyTitle = stringResource(Res.string.party_title)
     val isRemoteLibrarySource = librarySourceMode != LibrarySourceMode.LOCAL
-    val appContentGeneration = if (ownsAppRuntime && appGateController != null) {
-        val generation by appGateController.contentGeneration.collectAsStateWithLifecycle()
-        generation
-    } else {
-        0
-    }
     val searchDiscoverySession = remember(profileId, appContentGeneration) {
         com.nuvio.app.features.search.SearchDiscoverySession()
     }
@@ -513,24 +592,6 @@ internal fun MainAppContent(
     var networkToastBaselineReady by rememberSaveable { mutableStateOf(false) }
     var lastNetworkToastCondition by rememberSaveable { mutableStateOf(NetworkCondition.Unknown.name) }
     var watchSourceReconnectPending by remember { mutableStateOf(false) }
-    val serversRevision by remember {
-        ServerRepository.ensureLoaded()
-        ServerRepository.uiState
-    }.collectMappedAsState { it.revision }
-
-    LaunchedEffect(appContentGeneration, serversRevision) {
-        if (!ownsAppRuntime) return@LaunchedEffect
-        AddonRepository.uiState
-            .map { state -> buildAddonCatalogRefreshSignature(state.addons) }
-            .distinctUntilChanged()
-            .collectLatest {
-                val enabledAddons = AddonRepository.uiState.value.addons.enabledAddons()
-                if (enabledAddons.isWaitingForFirstEnabledManifest()) return@collectLatest
-                HomeCatalogSettingsRepository.syncCatalogs(enabledAddons)
-                HomeRepository.refresh(enabledAddons)
-            }
-    }
-
     fun activateTab(tab: AppScreenTab) {
         if (useNativeNavigation && onActivate != null) {
             onActivate(tab)
@@ -659,7 +720,8 @@ internal fun MainAppContent(
     var profileSwitchLoading by remember { mutableStateOf(false) }
 
     val rootContentReady = !ownsAppRuntime || (initialHomeReady && !profileSwitchLoading)
-    val launchOverlayVisible = ownsAppRuntime && showLaunchOverlay && !rootContentReady
+    val launchOverlayVisible = ownsAppRuntime && showLaunchOverlay && !rootContentReady &&
+        (!revealLoadingHome || profileSwitchLoading)
     val launchOverlayState = remember(ownsAppRuntime, showLaunchOverlay) {
         MutableTransitionState(
             launchOverlayVisible,
@@ -673,7 +735,7 @@ internal fun MainAppContent(
         onRootContentReady,
     ) {
         if (ownsAppRuntime) {
-            if (rootContentReady) LaunchIntro.retire()
+            LaunchIntro.reportReady(rootContentReady)
             onRootContentReady?.invoke(rootContentReady)
         }
     }
@@ -1636,6 +1698,10 @@ internal fun MainAppContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.nuvio.colors.background)
+                    .then(
+                        if (startedUnderIntro && !homeLaidOut) Modifier.onGloballyPositioned { homeLaidOut = true }
+                        else Modifier,
+                    )
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
@@ -1776,7 +1842,9 @@ internal fun MainAppContent(
                     ) {
                     MainTabsDestination(
                         selectedTab = selectedTab,
-                        initialHomeReady = initialHomeReady,
+                        // Reveal the normal loading, empty and offline states without reporting
+                        // the catalog ready to startup effects that actually depend on its data.
+                        initialHomeReady = initialHomeReady || revealLoadingHome,
                         rootRouteActive = currentRoute is TabsRoute,
                         sidebarHandedOff = currentRoute is PersonDetailRoute &&
                             shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
