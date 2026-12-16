@@ -7,6 +7,7 @@ import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.addons.encodeUnsafeHttpUrlCharacters
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.streams.runCatchingUnlessCancelled
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.plugins.runtime.PluginRuntime
 import io.github.jan.supabase.postgrest.postgrest
@@ -105,6 +106,8 @@ actual object PluginRepository {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         if (effectiveProfileId == currentProfileId && initialized) return
 
+        // Writes still on their way for the previous profile must not land after the switch.
+        persistenceGeneration.incrementAndGet()
         cancelActiveRefreshes()
         currentProfileId = effectiveProfileId
         initialized = false
@@ -244,15 +247,21 @@ actual object PluginRepository {
         if (existingJob?.isActive == true) return
 
         markRefreshing(manifestUrl)
+        // The refresh belongs to the profile that started it. A profile switch cancels it, and
+        // nothing of it may change or save the next profile's plugins.
+        val startProfileId = currentProfileId
+        val startGeneration = persistenceGeneration.value
         var refreshJob: Job? = null
         refreshJob = scope.launch {
             try {
-                val result = runCatching {
+                val result = runCatchingUnlessCancelled {
                     val previous = _uiState.value.scrapers.associateBy { it.id }
                     fetchRepositoryData(manifestUrl, previous)
                 }
+                if (!isCurrentPersistence(startProfileId, startGeneration)) return@launch
 
                 _uiState.update { state ->
+                    if (!isCurrentPersistence(startProfileId, startGeneration)) return@update state
                     if (state.repositories.none { it.manifestUrl == manifestUrl }) return@update state
                     result.fold(
                         onSuccess = { (repo, scrapers) ->
@@ -280,9 +289,9 @@ actual object PluginRepository {
                         },
                     )
                 }
-                persist()
+                persist(startProfileId, startGeneration)
                 if (pushAfterRefresh) {
-                    pushToServer()
+                    pushToServer(startProfileId)
                 }
             } finally {
                 if (activeRefreshJobs[manifestUrl] === refreshJob) {
@@ -505,10 +514,16 @@ actual object PluginRepository {
         }
     }
 
-    private fun pushToServer() {
+    private fun pushToServer() = pushToServer(currentProfileId)
+
+    /** Pushes the list of [profileId], read now, and skips it when another profile is current. */
+    private fun pushToServer(profileId: Int) {
+        if (currentProfileId != profileId) return
+        val repositories = _uiState.value.repositories
+        if (currentProfileId != profileId) return
         scope.launch {
             runCatching {
-                val repos = _uiState.value.repositories.mapIndexed { index, repo ->
+                val repos = repositories.mapIndexed { index, repo ->
                     PluginPushItem(
                         url = repo.manifestUrl,
                         name = repo.name,
@@ -518,7 +533,7 @@ actual object PluginRepository {
                 }
 
                 val params = buildJsonObject {
-                    put("p_profile_id", currentProfileId)
+                    put("p_profile_id", profileId)
                     put("p_plugins", json.encodeToJsonElement(repos))
                 }
                 SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
@@ -528,12 +543,25 @@ actual object PluginRepository {
         }
     }
 
-    private fun persist() {
+    private fun persist() = persist(currentProfileId, persistenceGeneration.value)
+
+    private fun isCurrentPersistence(profileId: Int, generation: Long): Boolean =
+        currentProfileId == profileId && persistenceGeneration.value == generation
+
+    /**
+     * Saves the current state as [profileId]'s, unless the profile or the persistence generation
+     * changed since [generation] was read: the state then belongs to another profile.
+     */
+    private fun persist(profileId: Int, generation: Long) {
+        if (!isCurrentPersistence(profileId, generation)) return
+        val state = _uiState.value
+        // A switch sets the profile id before the state, so a state read after one fails this.
+        if (currentProfileId != profileId) return
         val snapshot = PluginPersistenceSnapshot(
-            profileId = currentProfileId,
-            generation = persistenceGeneration.value,
+            profileId = profileId,
+            generation = generation,
             revision = persistenceRevision.incrementAndGet(),
-            state = _uiState.value,
+            state = state,
         )
         val requiresCodeWrite = snapshot.state.scrapers.any { scraper ->
             !PluginStorage.hasScraperCode(snapshot.profileId, scraper.id)

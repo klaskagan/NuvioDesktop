@@ -8,8 +8,11 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.catalog.CatalogRepository
 import com.nuvio.app.features.collection.CollectionMobileSettingsRepository
 import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.gallery.KinopoiskSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.library.LibraryRepository
@@ -50,8 +53,11 @@ internal object LocalAccountDataCleaner {
         ContinueWatchingEnrichmentCache.clearLocalState()
         WatchProgressRepository.clearLocalState()
         WatchedRepository.clearLocalState()
+        // Before the wipe: stops every profile's downloads so none saves its list again afterwards.
+        DownloadsRepository.clearLocalState()
         LibraryRepository.runAccountStorageWipe {
-            wipePlatformStorage()
+            // Watch progress and watched history save in the background: none may land after the wipe.
+            PendingProfileWrites.discardPendingWhile { wipePlatformStorage() }
         }
 
         ProfileRepository.clearInMemory()
@@ -80,6 +86,9 @@ internal object LocalAccountDataCleaner {
         PlayerSettingsRepository.clearLocalState()
         StreamBadgeSettingsRepository.clearLocalState()
         P2pSettingsRepository.clearLocalState()
+        // Reread from the wiped storage, so no key of the signed-out account stays in use.
+        DebridSettingsRepository.onProfileChanged()
+        KinopoiskSettingsRepository.onProfileChanged()
         CatalogRepository.clear()
         StreamsRepository.clear()
         MetaDetailsRepository.clear()

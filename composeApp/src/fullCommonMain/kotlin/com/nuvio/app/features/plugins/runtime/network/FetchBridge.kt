@@ -3,8 +3,11 @@ package com.nuvio.app.features.plugins.runtime.network
 import co.touchlab.kermit.Logger
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.asyncFunction
-import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.plugins.runtime.host.HostModule
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
+import io.ktor.http.takeFrom
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -17,7 +20,27 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 private const val MAX_FETCH_HEADER_VALUE_CHARS = 8 * 1024
 private const val FETCH_TRUNCATION_SUFFIX = "\n...[truncated]"
 
-internal class FetchBridge : HostModule {
+/** Same limit as OkHttp's own redirect following. */
+private const val MAX_FETCH_REDIRECTS = 20
+private val FETCH_REDIRECT_STATUSES = setOf(300, 301, 302, 303, 307, 308)
+internal const val PLUGIN_FETCH_BLOCKED_STATUS_TEXT = "Blocked: not a public internet address"
+
+/**
+ * `fetch` for plugin code. Every request, and every redirect it follows, must go to a public
+ * internet address ([pluginFetchTargetIsPublic], NUVIO-BUG-149): redirects are followed here, one
+ * checked hop at a time, instead of by the HTTP client. On desktop the connection's own DNS
+ * refuses local addresses too ([pluginHttpRequestRaw]).
+ */
+internal class FetchBridge(
+    private val isPublicTarget: suspend (url: String) -> Boolean = ::pluginFetchTargetIsPublic,
+    private val request: suspend (
+        method: String,
+        url: String,
+        headers: Map<String, String>,
+        body: String,
+        bodyBytes: ByteArray?,
+    ) -> RawHttpResponse = ::pluginHttpRequestRaw,
+) : HostModule {
     private val log = Logger.withTag("PluginRuntime")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -50,7 +73,7 @@ internal class FetchBridge : HostModule {
         }
     }
 
-    private suspend fun performNativeFetch(
+    internal suspend fun performNativeFetch(
         url: String,
         method: String,
         headersJson: String,
@@ -63,15 +86,55 @@ internal class FetchBridge : HostModule {
             headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         }
 
-        val response = httpRequestRaw(
-            method = method,
-            url = url,
-            headers = headers,
-            body = if (bodyKind == "text") body else "",
-            followRedirects = followRedirects,
-            bodyBytes = decodeBinaryBody(bodyKind, body),
-        )
+        var currentUrl = url
+        var currentMethod = method
+        var currentHeaders: Map<String, String> = headers
+        var textBody = if (bodyKind == "text") body else ""
+        var binaryBody = decodeBinaryBody(bodyKind, body)
+        var redirects = 0
+        while (true) {
+            if (!isPublicTarget(currentUrl)) {
+                log.w { "Refused plugin fetch to a local or private network address: $currentUrl" }
+                return blockedResult(currentUrl)
+            }
+            val response = request(currentMethod, currentUrl, currentHeaders, textBody, binaryBody)
+            val location = response.headers["location"]
+                ?.takeIf { followRedirects && response.status in FETCH_REDIRECT_STATUSES && it.isNotBlank() }
+            val nextUrl = location?.let { resolveRedirect(response.url.ifBlank { currentUrl }, it) }
+                ?: return responseResult(response)
+            if (++redirects > MAX_FETCH_REDIRECTS) error("Too many redirects")
+            // Browsers and OkHttp turn a redirected POST into a GET without a body, except on 307/308.
+            if (response.status in 300..303 && currentMethod != "GET" && currentMethod != "HEAD") {
+                currentMethod = "GET"
+                textBody = ""
+                binaryBody = null
+                currentHeaders = currentHeaders.filterKeys { !it.equals("Content-Type", ignoreCase = true) }
+            }
+            if (hostOf(nextUrl) != hostOf(currentUrl)) {
+                currentHeaders = currentHeaders.filterKeys { !it.equals("Authorization", ignoreCase = true) }
+            }
+            currentUrl = nextUrl
+        }
+    }
 
+    private fun resolveRedirect(base: String, location: String): String? =
+        runCatching { URLBuilder(base).takeFrom(location).buildString() }.getOrNull()
+
+    private fun hostOf(url: String): String? = runCatching { Url(url).host.lowercase() }.getOrNull()
+
+    private fun blockedResult(url: String): String = JsonObject(
+        mapOf(
+            "ok" to JsonPrimitive(false),
+            "status" to JsonPrimitive(0),
+            "statusText" to JsonPrimitive(PLUGIN_FETCH_BLOCKED_STATUS_TEXT),
+            "url" to JsonPrimitive(url),
+            "body" to JsonPrimitive(""),
+            "bodyBase64" to JsonPrimitive(""),
+            "headers" to JsonObject(emptyMap()),
+        ),
+    ).toString()
+
+    private fun responseResult(response: RawHttpResponse): String {
         val responseHeaders = response.headers.mapKeys { (key, _) -> key.lowercase() }
             .mapValues { (_, value) -> truncateString(value, MAX_FETCH_HEADER_VALUE_CHARS) }
         val result = JsonObject(

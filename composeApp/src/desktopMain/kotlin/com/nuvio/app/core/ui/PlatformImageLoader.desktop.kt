@@ -24,6 +24,9 @@ internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoa
 }
 
 internal actual fun ComponentRegistry.Builder.addPlatformDecoders() {
+    // Before every fetcher and decoder: what an image may open, and how large it may decode.
+    add(ImageSourceGuardInterceptor())
+    add(ImageSizeBudgetDecoder.Factory())
     add(SkiaGifDecoder.Factory())
     add(SvgEmbeddedImageDecoder.Factory())
 }

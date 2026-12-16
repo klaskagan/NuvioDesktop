@@ -3,7 +3,6 @@ package com.nuvio.app.features.player
 import com.nuvio.app.core.i18n.userMessage
 import com.nuvio.app.core.i18n.localizedNoSubtitleLinesFound
 import com.nuvio.app.core.i18n.localizedSubtitleLinesLoadError
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.launch
@@ -77,9 +76,11 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
     subtitleAutoSyncState = subtitleAutoSyncState.copy(isLoading = true, errorMessage = null)
     scope.launch {
         val result = runCatching {
-            val body = httpGetTextWithHeaders(
+            // The stream's headers only go to the stream's own server (NUVIO-BUG-139).
+            val body = fetchSubtitleText(
                 url = subtitle.url,
-                headers = sanitizePlaybackHeaders(activeSourceHeaders),
+                streamUrl = activeSourceUrl,
+                streamHeaders = sanitizePlaybackHeaders(activeSourceHeaders),
             )
             PlayerSubtitleCueParser.parse(body, subtitle.url)
         }

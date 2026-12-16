@@ -20,6 +20,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         "plugins_state_",
         "library_payload_",
         "watched_payload_",
+        "watched_payload_unreadable_",
         "watch_progress_payload_",
     )
     private val profileScopedBaseKeys = listOf(

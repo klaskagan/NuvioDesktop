@@ -6,10 +6,14 @@ import com.nuvio.app.core.storage.ProfileScopedKey
 internal actual object DownloadsStorage {
     private val store = DesktopStorage.store("nuvio_downloads")
 
-    actual fun loadPayload(): String? =
-        store.getString(ProfileScopedKey.of("downloads"))
+    actual fun loadPayload(profileId: Int): String? =
+        store.getString(ProfileScopedKey.of("downloads", profileId))
 
-    actual fun savePayload(payload: String) {
-        store.putString(ProfileScopedKey.of("downloads"), payload)
+    actual fun savePayload(profileId: Int, payload: String) {
+        store.putString(ProfileScopedKey.of("downloads", profileId), payload)
+    }
+
+    actual fun removePayload(profileId: Int) {
+        store.remove(ProfileScopedKey.of("downloads", profileId))
     }
 }

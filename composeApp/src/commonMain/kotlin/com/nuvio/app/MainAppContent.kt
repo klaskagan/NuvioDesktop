@@ -1120,6 +1120,10 @@ internal fun MainAppContent(
         }
 
         fun openExternalStreamUrl(url: String): Boolean {
+            if (!com.nuvio.app.features.streams.isExternalWebLink(url)) {
+                NuvioToastController.show(failedOpenBrowserText)
+                return false
+            }
             if (Go3Playback.isWatchUrl(url) && Go3Playback.open != null) {
                 val opened = Go3Playback.open?.invoke(Go3Playback.Request(url)) == true
                 if (!opened) NuvioToastController.show("Go3 player unavailable. Check the Go3 runtime configuration.")

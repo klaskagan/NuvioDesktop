@@ -146,6 +146,14 @@ match the design".
   Home prefetch and Details could otherwise fetch the same endpoint concurrently. Keep language
   and credential variants separate, and leave completed results to each caller's metadata cache.
   `TmdbApiRequestsTest` checks overlap, cancellation and retry.
+- **Shared in-flight lookups** (one request per key, a `CompletableDeferred` in a map): the caller
+  that starts the request completes it and removes it on every exit: success, early return,
+  failure and cancellation (that cleanup under `NonCancellable`). A waiter whose starter was
+  cancelled retries; a waiter's own cancellation is rethrown, never turned into an empty result.
+  Without this, closing the player a second after an episode started left the show's Trakt
+  episode lookup pending, and every later scrobble of that show waited forever (Dec 2026).
+  References: `LandscapeArtworkCache.get`, `TraktEpisodeMappingService.loadShared`. Regression:
+  `TraktEpisodeMappingCancellationTest`.
 - **Trailer language follows Settings → Audio, not the TMDB language** (6 Dec 2026). TMDB's
   `/videos` returns only the request's `language`, so English metadata meant English trailers.
   `fetchTrailers` adds `include_video_language` (`TmdbTrailerLanguages.kt`) and stamps
@@ -320,6 +328,28 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `main-selection` 1 in `readQualityTracks`, because mpv also marks it `selected`. State lives in
   `PlayerControlMoments.secondSubtitle` (constructor limit), and choices persist per title as
   `secondary_*` track-preference keys (`PlayerSecondarySubtitle.kt`).
+- **mpv never gets an http(s) subtitle URL (desktop, NUVIO-BUG-139):** the stream's headers are one
+  global mpv option (`http-header-fields`), sent with every request that mpv instance makes,
+  whatever the host. Every `sub-add` (`setSubtitleUri`, the quality restores, the second-subtitle
+  reconcile) loads a local copy from `DesktopSubtitleFiles` (cache folder, 20 MB cap, deleted in
+  `dispose`). A Kotlin request to a subtitle URL takes the stream's headers only through
+  `streamHeadersForSubtitle` (same scheme, host and port, checked again on each redirect). Any new
+  path that hands mpv or an HTTP client a URL from an addon follows the same rule.
+  `NativePlayerControllerSubtitleHeadersTest` (fake origins on 127.0.0.1) catches a repeat.
+- **mpv and the system opener get only allowed addresses (desktop, NUVIO-BUG-140):** mpv and
+  FFmpeg also open local paths, `edl://`, `av://` devices and network shares, and the system opener
+  (`LocalUriHandler`, `Desktop.browse`/`open`) also starts programs and other apps' link handlers.
+  Every source, separate audio track and subtitle for mpv passes `isAllowedPlaybackUrl`: http(s),
+  or a file inside `DesktopPlaybackLocations.appFolders()` (downloads folders, app cache), compared
+  as written before anything on disk is touched, then by canonical path. The app's own `edl://`
+  (`nativePlaybackUrl`) is built after the check. An addon's `externalUrl` reaches the opener only
+  through `isExternalWebLink` (http(s)), in `externalOpenUrl` and again in `openExternalStreamUrl`.
+  The external player's system opener (`ExternalPlayerPlatform.open`) takes web links only too,
+  never a file from the app's folders.
+  Any new path that hands an addon or plugin address to mpv, an external player or the opener uses
+  the same check. A live test that plays a local fixture adds its folder to
+  `DesktopPlaybackLocations.testFolders`. `NativePlayerControllerPlaybackUrlTest` and
+  `StreamExternalLinkSchemeTest` catch a repeat.
 - **Sleep timer and Still watching? (desktop only, `PlayerPlatformFeatures.sleepTimer`):** Kotlin owns
   the timer (`PlayerSleepTimer.kt`, `PlayerScreenRuntimeSleepTimer.kt`), session only, never saved.
   Minutes run on the wall clock (`endsAtEpochMs`), End of this episode on the playback position,
@@ -923,6 +953,13 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   `Call.awaitResponse()` (OkHttp's own threads, cancelling the coroutine cancels the call) and keep
   the client's timeouts at 15 s connect / 30 s read, like `ApiHttpClient`. `DesktopHungRequestTest`
   runs 80 requests against a server that never answers.
+- Addon responses are outside data. A loader around one catches `Throwable` (rethrowing
+  `CancellationException`), not `Exception`, parses off the UI thread, and the shared catalog
+  fetch refuses a body nested deeper than `MAX_CATALOG_JSON_NESTING` before parsing: the JSON
+  parser recurses per nested array, so a small deeply nested catalog threw `StackOverflowError`
+  (an `Error`) past Search's Top 10 `catch (Exception)` into the window's exception handler
+  (NUVIO-BUG-148). `fetchCatalogPage` in `CatalogData.kt` is the reference;
+  `SearchTopTenDeepCatalogTest` runs the Top 10 loader in a real window.
 
 **A link from outside the app only opens or asks (NUVIO-BUG-147, Dec 2026).** A `nuvio://`,
 `stremio://` or other app link (`AppDeepLinkRepository`, handled in `MainAppContent`) may open a
@@ -932,6 +969,56 @@ first, filled in with what will happen, and acts only on the user's button. Addo
 `AddonLinkInstall` (preview with `AddonRepository.previewAddon`, install on Install with
 `installPreviewed`): a newer link replaces an older one and a late answer never reopens a closed
 dialog. `AddonInstallLinkTest` drives the link through the full app.
+
+**Saving data files on desktop (NUVIO-BUG-135).** A data file is never rewritten in place: a crash,
+force quit or power cut during a truncate-and-write left `.properties` stores empty or cut off, and
+the next save made the loss permanent. `DesktopStorage.Store` writes a temporary file in the same
+folder, forces it to disk and moves it over the store file (`writeReplacing`). Saves run on one
+background writer (reads come from memory, `DesktopStorage.flush()` writes what is queued and
+runs on shutdown). A store file that cannot be read is renamed `<name>.properties.corrupt-<time>`,
+never replaced by an empty store. Tests that read a store file from disk call `flush()` first.
+`DesktopStorageCrashSafetyTest` kills a writer process mid-save and checks the file.
+
+**Desktop data files are owner-only (NUVIO-BUG-146).** Stores hold account tokens and keys, and
+the data folder and its files were created with the process umask (often readable by other users).
+Write a desktop data file only through `privateWrite` (`core/storage/PrivateFiles.kt`): the temporary
+file is created 0600 before content goes in, then moved over the target. `DesktopStorage.rootDir`
+is made 0700 and the files already in it lose group and other permissions on first use. Windows has
+no POSIX modes; the per-user `%APPDATA%` folder limits access there. `DesktopStoragePrivateFilesTest`
+checks the modes.
+
+**Two running copies share one data folder (NUVIO-BUG-136).** A review launch runs beside the
+installed app on the same stores, and each copy keeps its own in-memory view. A save that writes the
+whole view drops every key the other copy saved since. `DesktopStorage.Store` records the keys it
+changed (sets and removals) and a save takes the store's lock file (`<name>.properties.lock`; inside
+one JVM a per-file monitor comes first, because a file lock belongs to the whole JVM), re-reads the
+file, applies only those keys and writes; `wipe()` deletes store files under the same lock. Never
+add a store write that bypasses `savePending`. A packaged app holds `.instance.lock` in the data folder;
+a second launch hands its link to the running copy through `.instance-inbox` and exits
+(`DesktopSingleInstance`). Development runs take no instance lock; `-Pnuvio.desktop.dataDir` gives
+them their own folder. `DesktopStorageTwoCopiesTest` (two stores on one file and a second JVM)
+and `DesktopSingleInstanceTest` catch a repeat.
+
+**Plugin host functions (`features/plugins/runtime`) run third-party code's requests (NUVIO-BUG-149).**
+- A synchronous host function runs in Kotlin on the plugin's thread: the 60 s coroutine timeout
+  stops JavaScript but not it, so a PBKDF2 call or a ksoup `:matches` regex kept a core busy for
+  hours. Cap every size that sets a call's time or memory (`CryptoBridge` limits), check
+  `ensurePluginRunActive()` in long loops, and never pass plugin input to a regex engine
+  (`boundedSelector` refuses ksoup's regex selectors). Plugins run on their own pool
+  (`pluginDispatcher`), never `Dispatchers.Default`; `withPluginTimeout` interrupts the run's
+  thread when time is up.
+- Plugin requests go through `FetchBridge`, which checks every hop (redirects included) with
+  `pluginFetchTargetIsPublic`: no loopback, LAN or link-local targets. A new plugin network path
+  uses the same check. Plugin code gets only the app's built-in TMDB key.
+- `PluginRuntimeLimitsDesktopTest` covers each limit.
+
+**Profile-scoped background work saves only for the profile that started it (NUVIO-BUG-153).**
+A plugin repository refresh wrapped its fetch in `runCatching`, so a profile switch's cancel was
+swallowed and the job went on to save the emptied state under the new profile's id. In a
+repository that keeps per-profile state: catch with `runCatchingUnlessCancelled`, capture the
+profile id and persistence generation when the work starts, and skip the state update, save and
+push when either changed. A profile switch bumps the generation, like a sign-out clear.
+`PluginRepositoryProfileSwitchDesktopTest` switches profile during a held refresh.
 
 **iOS builds from this repository too.** Desktop work broke the iOS compile once
 (Nov 2026), and features shipped without iOS settings or UI. Keep it in step:
@@ -980,6 +1067,82 @@ replaced the user's picks this way. Record the loaded profile, reload when it di
 save to that profile explicitly, and drop pulls for a non-active profile.
 `HomeCatalogSettingsRepository` is the reference; `HomeCatalogSettingsProfileSwitchTest`
 replays the switch order.
+
+A stored value is never deleted or skipped on load. A size cap on load deleted a large
+watched history at every start, and a synced profile pulled it all again (NUVIO-BUG-144).
+Load a stored value of any size. One that does not decode loads what it can (field by
+field, item by item), stays on disk until the next save, and is logged with its size, never
+its content. Make a large value cheaper to store instead: watched history groups its items
+per title above the old cap. The desktop dev build shares its data folder with the installed
+app, so a new stored shape stays readable by older builds where it can: watched keeps the old
+shape while it fits under the old cap. `WatchedHistoryStorageTest` covers all three.
+
+A save that a click can start never encodes or writes on the calling thread. Marks from a
+poster, menu or Details run on the UI scope, and the watched history was encoded and written
+there on every mark (NUVIO-BUG-145). Copy the state under its lock, then hand it to
+`ProfilePayloadWriter` (`core/storage`): it encodes and writes in the background, keeps only
+the newest snapshot per profile, and `flush()` writes what is pending. Flush on profile
+switch and in `clearLocalState`; app exit flushes through `PendingProfileWrites`, and the
+sign-out wipe runs inside `PendingProfileWrites.discardPendingWhile` so no save lands after
+it. Keep one file per profile for a value saved during playback, so one profile's save does
+not rewrite the others (watch progress). Moving a value to a new file keeps the old copy, and
+merges it in again when an older build changed it since. Tests read the store only after a
+flush. `WatchedSaveOffCallerTest`, `WatchProgressProfileStorageTest` and
+`ProfilePayloadWriterTest` catch a repeat.
+
+A network refresh that runs on a repository's own scope can end after a profile switch. Give the
+repository a profile generation: `onProfileChanged` and `clearLocalState` bump it and cancel the
+running refresh job, the refresh captures the generation and the profile id when it is launched,
+and it writes neither state nor storage (partial results included) once either changed. It saves
+with `ProfileScopedKey.of(key, profileId)`. Cancelling the old job also lets the new profile's
+automatic refresh start instead of returning because a refresh "is already running": otherwise
+the old profile's lists showed and were saved in the new profile (NUVIO-BUG-154).
+`SimklSyncRepository` and `TraktLibraryRepository` are the references;
+`TraktLibraryProfileSwitchTest` switches profile while a fake Trakt refresh is held.
+
+Every repository whose storage uses `ProfileScopedKey` is reloaded in
+`ProfileRepository.selectProfile` and reset in `LocalAccountDataCleaner.wipe` after the storage
+wipe. One that loads once and is missing from either list keeps the previous profile's or the
+signed-out account's values, keys included, for the rest of the session, and the credential sync
+records them as the next profile's baseline (debrid and Kinopoisk keys, NUVIO-BUG-152). Reload it
+before `ProfileSettingsSync.onProfileChanged()`, which stays last. `ProfileProviderKeysLifetimeTest`
+switches profile and signs out with fixture keys.
+
+Repository state written from callback threads (a downloader, a player, a socket) changes only
+through `MutableStateFlow.update { }` with a side-effect-free transform, never a read of
+`.value` followed by a write: a download's progress callbacks run on their own IO thread, and
+two downloads at once lost updates, and a finished or paused status can be among them
+(NUVIO-BUG-151). Maps of running jobs are locked, and a job's handle is registered before the job
+starts, so a fast callback can't run first. A callback that fires per buffer or frame is thinned
+before it reaches the screen or storage: the desktop downloader reports every 8 KB, and each
+report rewrote the whole downloads file (about 140 saves per MB). `DownloadsRepository`
+(`DownloadProgressThrottle`, `updateItems`) is the reference; `DownloadsRepositoryProgressTest`
+counts saves per MB and hammers two downloads from two threads.
+
+Work that outlives its screen (a download, an upload, a sync job) belongs to the profile and the
+sign-in it started in. It saves with that profile's explicit key (`ProfileScopedKey.of(key, id)`),
+never the active one, so a profile switch neither stops it nor sends its progress or completion to
+another profile; reloading its profile while it runs keeps it running, not restored as paused, and
+a second start of the same item is refused while its job is registered (two writers on one file).
+Sign-out stops it: `LocalAccountDataCleaner.wipe` calls the repository's `clearLocalState()`
+before the storage wipe, and a generation counter makes late callbacks and saves write nothing,
+or they recreate the wiped file and the next account loads the previous one's list
+(NUVIO-BUG-142). `DownloadsRepository` (`DownloadOwner`, `mutateOwnedItem`) is the reference;
+`DownloadsProfileLifetimeTest` switches profile and signs out during a real download.
+
+A store that keeps data per profile (it has `onProfileChanged` or `clearLocalState`, or its
+storage calls `ProfileScopedKey.of(`) goes into all three lists: `ProfileRepository.selectProfile`
+(reload), `LocalAccountDataCleaner.wipe` (sign-out) and the profile clean-up
+`ProfileLocalDataCleaner` / `PlatformProfileDataCleaner` (a storage `removeProfile(profileId)`
+that removes every key it keeps for that index). Profile delete runs the clean-up for the deleted
+index and profile create for the index it is about to take, because a new profile takes the lowest
+free index: with a store missing there, a new profile reusing the index loaded the deleted
+profile's stored sign-ins and keys (NUVIO-BUG-155). Removers list their keys;
+only hashed key names are read from the store's file (`desktopStoreSavedKeys`, which calls
+`DesktopStorage.flush()` first so queued saves are on disk).
+`ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
+a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
+deletes and re-creates a profile with fixture values.
 
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when

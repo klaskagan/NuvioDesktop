@@ -11,4 +11,8 @@ actual object WatchedStorage {
     actual fun savePayload(profileId: Int, payload: String) {
         store.putString("watched_$profileId", payload)
     }
+
+    actual fun keepUnreadablePayload(profileId: Int, payload: String) {
+        store.putString("watched_${profileId}_unreadable", payload)
+    }
 }

@@ -8,6 +8,7 @@ import nuvio.composeapp.generated.resources.player_error_controls_timeout
 import nuvio.composeapp.generated.resources.player_error_native_shutting_down
 import nuvio.composeapp.generated.resources.player_error_native_shutdown_failed
 import nuvio.composeapp.generated.resources.player_error_native_shutdown_timeout
+import nuvio.composeapp.generated.resources.player_error_unable_to_play_stream
 import com.nuvio.app.features.player.qualityCompatibility
 import com.nuvio.app.features.player.qualityTrackMatch
 import com.nuvio.app.features.player.readQualityTracks
@@ -45,6 +46,7 @@ import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.SubtitleTrack
 import com.nuvio.app.features.player.SecondarySubtitleSource
 import com.nuvio.app.features.player.inferForcedSubtitleTrack
+import com.nuvio.app.features.player.isHttpUrl
 import com.nuvio.app.features.player.toStorageHexString
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
@@ -91,6 +93,9 @@ internal class NativePlayerController(
     private val releaseTimeoutMs: Long = 10_000L,
     private val onCreateWaitCompleted: () -> Unit = {},
     private val nativeEventForwarder: ((String, Double) -> Unit)? = null,
+    private val nativeAddSubtitle: (Long, String) -> Unit = NativePlayerBridge::addSubtitleUrl,
+    private val nativeClearExternalSubtitles: (Long) -> Unit = NativePlayerBridge::clearExternalSubtitles,
+    private val subtitleFiles: DesktopSubtitleFiles = DesktopSubtitleFiles(),
 ) : PlayerEngineController {
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
@@ -198,6 +203,23 @@ internal class NativePlayerController(
         onError: (String?) -> Unit,
         sourceAudioUrl: String? = null,
     ) {
+        // mpv opens much more than web streams: only http(s) and the app's own files (NUVIO-BUG-140).
+        if (!isAllowedPlaybackUrl(sourceUrl) || (!sourceAudioUrl.isNullOrBlank() && !isAllowedPlaybackUrl(sourceAudioUrl))) {
+            log.w { "attach refused source=${sourceUrl.toPlaybackLogKey()}: not a web address or an app file" }
+            // As with a source that fails to open, the previous source stops and nothing replaces it.
+            val refused = synchronized(lifecycleLock) {
+                if (!releaseRequested) pendingSource = null
+                !releaseRequested
+            }
+            if (!refused) return
+            disposeSeekPreviewThumbnailer()
+            disposePlayerHandle()
+            val message = localizedString(Res.string.player_error_unable_to_play_stream)
+            SwingUtilities.invokeLater {
+                if (!releaseRequested && pendingSource == null) onError(message)
+            }
+            return
+        }
         disposeSeekPreviewThumbnailer()
         val pending = PendingSource(
             sourceUrl = sourceUrl,
@@ -1084,6 +1106,9 @@ internal class NativePlayerController(
     fun dispose() {
         disposeSeekPreviewThumbnailer()
         setSecondarySubtitle(null)
+        // Playback ended: the downloaded subtitle copies go with it.
+        subtitleRequest.incrementAndGet()
+        subtitleFiles.clear()
         host.resetCursorVisibility()
         val accepted = synchronized(lifecycleLock) {
             if (releaseRequested) {
@@ -1519,8 +1544,9 @@ internal class NativePlayerController(
         } else false
     }
 
-    override suspend fun restoreQuickQuality(checkpoint: com.nuvio.app.features.player.PlayerQualityCheckpoint): Boolean {
+    override suspend fun restoreQuickQuality(savedCheckpoint: com.nuvio.app.features.player.PlayerQualityCheckpoint): Boolean {
         if (handle == 0L || qualityGet("time-pos").toDoubleOrNull() == null) return false
+        val checkpoint = savedCheckpoint.withLocalSubtitleFiles()
         val tracks = readQualityTracks(::qualityGet)
         for (type in listOf("audio", "sub")) {
             val selected = checkpoint.tracks.firstOrNull { it.selected && it.type == type }
@@ -1529,7 +1555,10 @@ internal class NativePlayerController(
                 continue
             }
             if (selected.externalUrl != null && type == "sub") {
-                qualityCommand("sub-add", selected.externalUrl, "select", selected.title, selected.language.orEmpty())
+                // mpv would send the stream's headers with it: only a local copy is loaded.
+                if (!isHttpUrl(selected.externalUrl) && isAllowedSubtitleLocation(selected.externalUrl)) {
+                    qualityCommand("sub-add", selected.externalUrl, "select", selected.title, selected.language.orEmpty())
+                }
                 continue
             }
             val matching = qualityTrackMatch(selected, tracks) ?: tracks.firstOrNull {
@@ -1550,12 +1579,14 @@ internal class NativePlayerController(
         return true
     }
 
-    override suspend fun restoreQuality(checkpoint: com.nuvio.app.features.player.PlayerQualityCheckpoint): Boolean {
+    override suspend fun restoreQuality(savedCheckpoint: com.nuvio.app.features.player.PlayerQualityCheckpoint): Boolean {
         val current = qualityCheckpoint() ?: return false
         if (current.durationMs <= 0) return false
+        val checkpoint = savedCheckpoint.withLocalSubtitleFiles()
         val external = checkpoint.tracks.filter { it.selected && it.externalUrl != null }
         external.forEach { track ->
-            if (current.tracks.none { it.externalUrl == track.externalUrl })
+            // mpv would send the stream's headers with it: only a local copy is loaded.
+            if (current.tracks.none { it.externalUrl == track.externalUrl } && !isHttpUrl(track.externalUrl!!) && isAllowedSubtitleLocation(track.externalUrl))
                 qualityCommand("sub-add", track.externalUrl!!, when (track.role) { "forced" -> "select+forced"; "forced+hearing-impaired" -> "select+forced+hearing-impaired"; "hearing-impaired" -> "select+hearing-impaired"; else -> "select" }, track.title, track.language.orEmpty())
         }
         val tracks = readQualityTracks(::qualityGet)
@@ -1623,6 +1654,7 @@ internal class NativePlayerController(
         // The second subtitle's own addon file is not a track to pick, also in the moment between
         // its sub-add and the reconcile pass that records its id.
         val secondaryUrl = (secondarySource as? SecondarySubtitleSource.External)?.url
+            ?.let { url -> subtitleFiles.readyPath(url) ?: url }
         val hiddenIds = buildSet {
             secondaryExternalTrackId.takeIf { it >= 0 }?.let(::add)
             if (secondaryUrl != null) {
@@ -1698,18 +1730,69 @@ internal class NativePlayerController(
 
     override fun setSubtitleUri(url: String) {
         log.d { "setSubtitleUri ${url.toPlaybackLogKey()} handle=$handle" }
-        handle.takeIf { it != 0L }?.let { current ->
-            NativePlayerBridge.clearExternalSubtitles(current)
-            NativePlayerBridge.addSubtitleUrl(current, url)
+        val request = subtitleRequest.incrementAndGet()
+        val current = handle.takeIf { it != 0L } ?: return
+        nativeClearExternalSubtitles(current)
+        if (!isHttpUrl(url)) {
+            if (isAllowedSubtitleLocation(url)) {
+                nativeAddSubtitle(current, url)
+            } else {
+                log.w { "subtitle refused ${url.toPlaybackLogKey()}: not a web address or an app file" }
+            }
+            return
         }
+        // mpv sends the stream's headers with every request it makes, so it gets a local copy
+        // fetched without them (NUVIO-BUG-139). A newer choice, or the end of this player, wins.
+        subtitleCopy(url).whenComplete { file, error ->
+            SwingUtilities.invokeLater {
+                if (subtitleRequest.get() != request || handle != current || releaseRequested) return@invokeLater
+                if (error != null || file == null) {
+                    log.w { "subtitle download failed ${url.toPlaybackLogKey()}: ${error?.cause?.message ?: error?.message}" }
+                    return@invokeLater
+                }
+                nativeAddSubtitle(current, file.absolutePath)
+            }
+        }
+    }
+
+    /** A local subtitle mpv may load: one of this player's downloaded copies, or a file in the app's folders. */
+    private fun isAllowedSubtitleLocation(location: String): Boolean =
+        subtitleFiles.isCopy(location) || isAllowedPlaybackUrl(location)
+
+    /** Bumped by every main subtitle change, so a download that finishes late cannot add an old choice. */
+    private val subtitleRequest = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The local copy of an http(s) subtitle, with the current stream's headers only for its own origin. */
+    private fun subtitleCopy(url: String): java.util.concurrent.CompletableFuture<java.io.File> {
+        val source = pendingSource
+        return subtitleFiles.copy(url, source?.sourceUrl, source?.headerLines?.toHeaderMap().orEmpty())
+    }
+
+    /** A quality checkpoint whose external subtitles are local files mpv may load. */
+    private suspend fun com.nuvio.app.features.player.PlayerQualityCheckpoint.withLocalSubtitleFiles(): com.nuvio.app.features.player.PlayerQualityCheckpoint {
+        if (tracks.none { it.externalUrl != null }) return this
+        return copy(
+            tracks = tracks.map { track ->
+                // Only selected tracks are added back.
+                val location = track.externalUrl?.takeIf { track.selected } ?: return@map track
+                val url = subtitleFiles.originalOfMissingCopy(location) ?: location
+                if (!isHttpUrl(url)) return@map track
+                val local = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { subtitleCopy(url).get(60, TimeUnit.SECONDS).absolutePath }.getOrNull()
+                }
+                track.copy(externalUrl = local ?: url)
+            },
+        )
     }
 
     override fun clearExternalSubtitle() {
         log.d { "clearExternalSubtitle handle=$handle" }
-        handle.takeIf { it != 0L }?.let(NativePlayerBridge::clearExternalSubtitles)
+        subtitleRequest.incrementAndGet()
+        handle.takeIf { it != 0L }?.let(nativeClearExternalSubtitles)
     }
 
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
+        subtitleRequest.incrementAndGet()
         val current = handle.takeIf { it != 0L } ?: return
         val trackId = if (trackIndex < 0) {
             -1
@@ -1740,6 +1823,7 @@ internal class NativePlayerController(
     private var secondaryPoll: ScheduledFuture<*>? = null
     private var secondaryReconciledAt = 0L
     private var secondaryAddRequestedAt = 0L
+    private var secondaryCopyRequestedAt = 0L
     private var secondaryHiddenOnHandle = 0L
 
     @Volatile
@@ -1751,6 +1835,7 @@ internal class NativePlayerController(
             secondarySource = source
             secondaryReconciledAt = 0L
             secondaryAddRequestedAt = 0L
+            secondaryCopyRequestedAt = 0L
             if (source == null) {
                 secondaryPoll?.cancel(false)
                 secondaryPoll = null
@@ -1810,13 +1895,14 @@ internal class NativePlayerController(
                 subtitleTracks().getOrNull(source.trackIndex)?.id
             }
             is SecondarySubtitleSource.External -> {
-                val loaded = subtitleTracks().lastOrNull { it.externalUrl == source.url }
+                val location = secondarySubtitleLocation(source.url, now)
+                val loaded = location?.let { path -> subtitleTracks().lastOrNull { it.externalUrl == path } }
                 if (loaded == null) {
                     secondaryExternalTrackId = -1
                     // sub-add without "select" leaves the main subtitle alone; the next pass finds it.
-                    if (now - secondaryAddRequestedAt >= SECONDARY_SUBTITLE_ADD_RETRY_MS) {
+                    if (location != null && now - secondaryAddRequestedAt >= SECONDARY_SUBTITLE_ADD_RETRY_MS) {
                         secondaryAddRequestedAt = now
-                        qualityCommand("sub-add", source.url, "auto")
+                        qualityCommand("sub-add", location, "auto")
                     }
                     null
                 } else {
@@ -1835,6 +1921,17 @@ internal class NativePlayerController(
         }
         if (qualityGet("secondary-sid").toIntOrNull() != target) qualitySet("secondary-sid", target.toString())
         secondaryTrackId = target
+    }
+
+    /** The second subtitle's file for mpv: an http(s) one only once its local copy is ready. */
+    private fun secondarySubtitleLocation(url: String, now: Long): String? {
+        if (!isHttpUrl(url)) return url.takeIf { isAllowedSubtitleLocation(it) }
+        subtitleFiles.readyPath(url)?.let { return it }
+        if (now - secondaryCopyRequestedAt >= SECONDARY_SUBTITLE_ADD_RETRY_MS) {
+            secondaryCopyRequestedAt = now
+            subtitleCopy(url)
+        }
+        return null
     }
 
     private fun publishSecondarySubtitle(current: Long, text: String, mainText: String) {
