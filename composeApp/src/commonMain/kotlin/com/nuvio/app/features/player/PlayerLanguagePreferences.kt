@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.cache.BoundedCacheMap
 import androidx.compose.runtime.Composable
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.lang_afrikaans
@@ -377,19 +378,37 @@ private val LanguageNameAliases = mapOf(
     "zulu" to "zu",
 )
 
+// Built once: the player recomputes subtitle labels on every playback tick, so a per-call sort
+// or Regex compile here kept the desktop UI thread busy during playback.
+private val WhitespaceRun = Regex("\\s+")
+private val LanguageNamesLongestFirst = LanguageNameAliases.entries.sortedByDescending { it.key.length }
+
+// Track and addon language strings repeat (a few dozen per title), and the selection model asks
+// for each of them once per language group on every tick.
+private val NormalizedLanguageCache = BoundedCacheMap<String, String>(maxEntries = 512)
+private const val NoLanguageCode = "\u0000"
+
 fun normalizeLanguageCode(language: String?): String? {
+    if (language == null) return null
+    NormalizedLanguageCache[language]?.let { cached -> return cached.takeUnless { it == NoLanguageCode } }
+    val normalized = computeNormalizedLanguageCode(language)
+    NormalizedLanguageCache[language] = normalized ?: NoLanguageCode
+    return normalized
+}
+
+private fun computeNormalizedLanguageCode(language: String): String? {
     val raw = language
-        ?.trim()
-        ?.replace('_', '-')
-        ?.lowercase()
-        ?.takeIf { it.isNotBlank() }
+        .trim()
+        .replace('_', '-')
+        .lowercase()
+        .takeIf { it.isNotBlank() }
         ?: return null
 
     val tokenized = raw
         .replace('-', ' ')
         .replace('.', ' ')
         .replace('/', ' ')
-        .replace(Regex("\\s+"), " ")
+        .replace(WhitespaceRun, " ")
         .trim()
 
     fun containsAny(vararg values: String): Boolean =
@@ -415,8 +434,7 @@ fun normalizeLanguageCode(language: String?): String? {
 
     LanguageCodeAliases[raw]?.let { return it.replace('_', '-').lowercase() }
     LanguageNameAliases[tokenized]?.let { return it }
-    LanguageNameAliases.entries
-        .sortedByDescending { it.key.length }
+    LanguageNamesLongestFirst
         .firstOrNull { (name, _) ->
             tokenized == name ||
                 tokenized.startsWith("$name ") ||
@@ -447,11 +465,18 @@ fun languageMatchesPreference(trackLanguage: String?, targetLanguage: String): B
     return trackPrimary == targetPrimary
 }
 
+// Normalized option code to its label, first option wins (same order as the list).
+private val LanguageLabelByNormalizedCode: Map<String, StringResource> by lazy {
+    buildMap {
+        AvailableLanguageOptions.forEach { option ->
+            normalizeLanguageCode(option.code)?.let { normalized -> getOrPut(normalized) { option.labelRes } }
+        }
+    }
+}
+
 internal fun languageLabelResForCode(code: String?): StringResource? {
     val normalized = normalizeLanguageCode(code) ?: return null
-    return AvailableLanguageOptions.firstOrNull {
-        normalizeLanguageCode(it.code) == normalized
-    }?.labelRes
+    return LanguageLabelByNormalizedCode[normalized]
 }
 
 @Composable

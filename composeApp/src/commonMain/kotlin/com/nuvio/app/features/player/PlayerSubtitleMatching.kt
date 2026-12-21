@@ -215,6 +215,8 @@ internal object SubtitleLanguageMatching {
         "zu" to "zulu",
     )
 
+    private val WhitespaceRun = Regex("\\s+")
+
     fun normalizeLanguageCode(lang: String): String {
         val code = lang.trim().lowercase()
         if (code.isBlank()) return ""
@@ -224,7 +226,7 @@ internal object SubtitleLanguageMatching {
             .replace('-', ' ')
             .replace('.', ' ')
             .replace('/', ' ')
-            .replace(Regex("\\s+"), " ")
+            .replace(WhitespaceRun, " ")
             .trim()
 
         fun containsAny(vararg values: String): Boolean = values.any { value ->

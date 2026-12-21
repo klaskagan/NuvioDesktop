@@ -388,6 +388,16 @@ for that reason, and the user rejected it.
   Transitions and loading shimmers that end are fine. Check: idle on the screen for a minute, then
   `jcmd <pid> JFR.start duration=60s` and look for `MetalRenderer.acquireDrawableTexture` in
   `jdk.NativeMethodSample` (hundreds of samples = continuous rendering, ~10 = idle).
+- **Work done on every playback tick stays cheap.** The player screen recomposes 4 times a second
+  (the position snapshot) and rebuilds the whole controls state, subtitle, episode and source lists
+  included. A lookup per item there must not sort, compile a `Regex`, scan a table or regroup the
+  watch history: `normalizeLanguageCode` sorted its alias table, `languageLabelResForCode` scanned
+  every language option, and `WatchProgressUiState.byVideoId` was a getter regrouping all progress.
+  With many addon subtitles that held the UI thread at 50 to 75% of a core during 1080p playback
+  and spun the fans (21 Dec 2026). Precompute tables once, cache derived maps per state (`by lazy`
+  on the immutable state). Check: play for a minute, then rank threads with
+  `jcmd <pid> Thread.print` (`cpu=`). `AWT-EventQueue-0` should stay near idle. Repeated dumps
+  show who is busy. Release builds have no JFR. `PlayerTickLookupCostTest` pins the lookups.
 
 ## Stable layout through state changes
 

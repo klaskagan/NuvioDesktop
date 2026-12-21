@@ -151,13 +151,16 @@ data class WatchProgressUiState(
         get() = entries.newestByProgressKey()
 
     /** Secondary compatibility lookup; multiple server rows may share a video id. */
-    val byVideoId: Map<String, WatchProgressEntry>
-        get() = entries
+    // Computed once per state: the player reads it for every episode on every playback tick, and
+    // regrouping the whole watch history each time kept the desktop UI thread busy.
+    val byVideoId: Map<String, WatchProgressEntry> by lazy {
+        entries
             .groupBy(WatchProgressEntry::videoId)
             .mapNotNull { (videoId, candidates) ->
                 candidates.resolveProgressForVideo(videoId)?.let { entry -> videoId to entry }
             }
             .toMap()
+    }
 
     fun byVideoIdForContent(parentMetaId: String): Map<String, WatchProgressEntry> =
         entries
