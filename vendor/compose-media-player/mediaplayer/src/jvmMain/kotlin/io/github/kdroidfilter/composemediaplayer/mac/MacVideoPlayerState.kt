@@ -31,8 +31,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -62,6 +64,13 @@ internal val macLogger = TaggedLogger("MacVideoPlayerState")
  */
 private const val POSITION_POLL_INTERVAL_MS = 200L
 
+// A paused pipeline parks on MacVideoPlayerState.pipelineWake instead of polling. The backstop
+// only bounds a missed wake: play, pause, seeks and paused-frame reads wake it at once.
+private const val PAUSED_PARK_BACKSTOP_MS = 1_000L
+
+// Paused, with no decoded buffer yet: retry the thumbnail read slowly instead of at frame rate.
+private const val PAUSED_FRAME_RETRY_MS = 250L
+
 /**
  * macOS implementation of the video player state.
  *
@@ -88,7 +97,13 @@ class MacVideoPlayerState : VideoPlayerState {
     override val hasMedia get() = _hasMedia
 
     /** Whether media is currently playing. */
-    private var _isPlaying by mutableStateOf(false)
+    private var isPlayingState by mutableStateOf(false)
+    private var _isPlaying: Boolean
+        get() = isPlayingState
+        set(value) {
+            isPlayingState = value
+            wakePipeline()
+        }
     override val isPlaying get() = _isPlaying
 
     /** Whether the user has intentionally paused the video. */
@@ -291,6 +306,31 @@ class MacVideoPlayerState : VideoPlayerState {
     /** Flag to track whether we've read at least one frame while paused (for the paused thumbnail). */
     private val initialFrameRead = AtomicBoolean(false)
 
+    /** Wake-ups of the frame and position loops. Tests read it to prove a paused player parks (NUVIO-BUG-162). */
+    internal val pipelineLoopIterations = AtomicLong(0)
+
+    /**
+     * Bumped whenever something a parked loop waits for changes: the play state, or a paused frame
+     * read being allowed (pause, seek, open). Paused loops wait on it instead of polling, so a paused
+     * trailer does not wake the app ~90 times a second (NUVIO-BUG-162).
+     */
+    private val pipelineWake = MutableStateFlow(0L)
+
+    private fun wakePipeline() {
+        pipelineWake.update { it + 1 }
+    }
+
+    /** Lets the producer read one fresh frame while paused, and wakes it to do so. */
+    private fun allowPausedFrameRead() {
+        initialFrameRead.set(false)
+        wakePipeline()
+    }
+
+    /** Parks until [wakePipeline] runs after [seen] was read, or the backstop passes. */
+    private suspend fun parkUntilWoken(seen: Long) {
+        withTimeoutOrNull(PAUSED_PARK_BACKSTOP_MS) { pipelineWake.first { it != seen } }
+    }
+
     // Last opened URI, for play()-without-media reload.
     private var lastUri: String? = null
     private var lastAudioUri: String? = null
@@ -397,7 +437,7 @@ class MacVideoPlayerState : VideoPlayerState {
                     resetMetadata()
                     _hasMedia = false
                     userPaused = false
-                    initialFrameRead.set(false)
+                    allowPausedFrameRead()
                     // Discard any seek latched against the previous media; if the in-flight seek
                     // loop only drained it after the new media finished opening, the new video
                     // would jump to the old target.
@@ -468,7 +508,7 @@ class MacVideoPlayerState : VideoPlayerState {
                         val startPlayback = initializeplayerState == InitialPlayerState.PLAY
                         if (!startPlayback) {
                             userPaused = true
-                            initialFrameRead.set(false)
+                            allowPausedFrameRead()
                             isLoading = false
                         }
                         if (startPlayback) {
@@ -683,6 +723,8 @@ class MacVideoPlayerState : VideoPlayerState {
      */
     private suspend fun observePosition() {
         while (scope.isActive && _hasMedia && !isDisposing.get()) {
+            pipelineLoopIterations.incrementAndGet()
+            val seen = pipelineWake.value
             val ptr = playerPtr
             if (ptr != 0L) {
                 // Backfill a duration that arrived after open (e.g. HLS VOD) regardless of play
@@ -707,12 +749,14 @@ class MacVideoPlayerState : VideoPlayerState {
                     }
                 }
             }
-            delay(POSITION_POLL_INTERVAL_MS)
+            // Paused with a known duration there is nothing to poll: park until play resumes.
+            if (!_isPlaying && _duration > 0.0) parkUntilWoken(seen) else delay(POSITION_POLL_INTERVAL_MS)
         }
     }
 
     private suspend fun produceFrames() {
         while (scope.isActive && _hasMedia && !isDisposing.get()) {
+            pipelineLoopIterations.incrementAndGet()
             val ptr = playerPtr
             if (ptr == 0L) break
 
@@ -742,7 +786,7 @@ class MacVideoPlayerState : VideoPlayerState {
                 } else if (loop) {
                     try {
                         userPaused = false
-                        initialFrameRead.set(false)
+                        allowPausedFrameRead()
                         lastFrameHash = Int.MIN_VALUE
                         // _isPlaying stays true, so performSeek() resumes native playback via its
                         // own nPlay; no explicit play() needed here.
@@ -762,7 +806,7 @@ class MacVideoPlayerState : VideoPlayerState {
                     _currentTime = _duration
                     _progress = 1f
                     userPaused = true
-                    initialFrameRead.set(false)
+                    allowPausedFrameRead()
                     try {
                         MacNativeBridge.nPause(ptr)
                     } catch (e: Exception) {
@@ -790,6 +834,9 @@ class MacVideoPlayerState : VideoPlayerState {
 
             // Short-circuit while a seek is in progress — avoids contending on videoReaderMutex.
             if (isSeeking.get()) {
+                // A paused seek wakes the producer before it ends: keep the one paused-frame read
+                // for the frame at the new position instead of spending it here (NUVIO-BUG-162).
+                if (!_isPlaying && userPaused) initialFrameRead.set(false)
                 delay(5)
                 continue
             }
@@ -814,8 +861,12 @@ class MacVideoPlayerState : VideoPlayerState {
                     // open can find no buffer yet. Don't spend the one-shot initial-frame allowance
                     // on an empty buffer — restore it so the next pass tries again and the paused
                     // thumbnail still appears once the buffer is ready.
-                    if (!_isPlaying && userPaused) initialFrameRead.set(false)
-                    delay(frameIntervalMs)
+                    if (!_isPlaying && userPaused) {
+                        initialFrameRead.set(false)
+                        delay(PAUSED_FRAME_RETRY_MS)
+                    } else {
+                        delay(frameIntervalMs)
+                    }
                 }
                 ProduceOutcome.SkipIteration -> delay(frameIntervalMs)
                 is ProduceOutcome.Frame -> {
@@ -928,11 +979,15 @@ class MacVideoPlayerState : VideoPlayerState {
         var loadingTimeout = 0
 
         while (scope.isActive && _hasMedia && !isDisposing.get()) {
+            pipelineLoopIterations.incrementAndGet()
             if (waitIfResizing()) continue
 
             try {
                 val frameData =
-                    frameChannel.tryReceive().getOrNull() ?: run {
+                    if (frameReceived || !isLoading) {
+                        // Suspend until the producer sends a frame: no wake-ups while paused.
+                        frameChannel.receive()
+                    } else frameChannel.tryReceive().getOrNull() ?: run {
                         if (isLoading && !frameReceived) {
                             loadingTimeout++
                             if (loadingTimeout > 200) {
@@ -1053,7 +1108,7 @@ class MacVideoPlayerState : VideoPlayerState {
     /** Resumes playback — must be called under [mediaOperationMutex]. */
     private fun resumePlayback() {
         userPaused = false
-        initialFrameRead.set(false)
+        allowPausedFrameRead()
 
         if (!_isPlaying) {
             setPlaybackState(true, "Error while starting playback")
@@ -1073,7 +1128,7 @@ class MacVideoPlayerState : VideoPlayerState {
         ) {
             userPaused = true
             // Read a fresh frame to display while paused.
-            initialFrameRead.set(false)
+            allowPausedFrameRead()
             setPlaybackState(false, "Error while pausing playback")
         }
     }
@@ -1100,7 +1155,7 @@ class MacVideoPlayerState : VideoPlayerState {
             isLoading = false
             _error = null
             userPaused = false
-            initialFrameRead.set(false)
+            allowPausedFrameRead()
         }
     }
 
@@ -1161,7 +1216,7 @@ class MacVideoPlayerState : VideoPlayerState {
                 isSeeking.set(true)
                 try {
                     videoReaderMutex.withLock {
-                        initialFrameRead.set(false)
+                        allowPausedFrameRead()
                         lastFrameHash = Int.MIN_VALUE
                         clearFrameChannel()
 
@@ -1180,6 +1235,8 @@ class MacVideoPlayerState : VideoPlayerState {
                     }
                 } finally {
                     isSeeking.set(false)
+                    // Wake a parked producer now that it may read the frame at the new position.
+                    wakePipeline()
                 }
 
                 if (!isDisposing.get() && (videoJob == null || videoJob?.isActive == false)) {
@@ -1229,13 +1286,11 @@ class MacVideoPlayerState : VideoPlayerState {
         if (isLoading) isLoading = false
 
         while (scope.isActive && _hasMedia && !isDisposing.get()) {
+            pipelineLoopIterations.incrementAndGet()
+            val seen = pipelineWake.value
             if (_isPlaying) return true
             if (userPaused && allowInitialFrame && !initialFrameRead.getAndSet(true)) return true
-            try {
-                delay(40)
-            } catch (e: CancellationException) {
-                throw e
-            }
+            parkUntilWoken(seen)
         }
         return false
     }
@@ -1427,7 +1482,7 @@ class MacVideoPlayerState : VideoPlayerState {
             lastFrameHash = Int.MIN_VALUE
             pendingCloseBitmaps.clear()
         }
-        initialFrameRead.set(false)
+        allowPausedFrameRead()
     }
 
     override fun dispose() {

@@ -119,6 +119,9 @@ internal object NativePlayerBridge {
     external fun isLoading(handle: Long): Boolean
     external fun isEnded(handle: Long): Boolean
     external fun isPaused(handle: Long): Boolean
+
+    /** macOS only: mpv renders the video layer has drawn. Tests use it to prove a paused player draws nothing (NUVIO-BUG-162). */
+    external fun renderedFrameCount(handle: Long): Long
     external fun speed(handle: Long): Float
     external fun audioTracksJson(handle: Long): String
     external fun subtitleTracksJson(handle: Long): String

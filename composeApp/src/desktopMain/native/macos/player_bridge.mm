@@ -77,6 +77,7 @@ static constexpr double kStartConfigureTimeoutSeconds = 2.5;
 - (void)destroyMpvRenderContext;
 - (void)scheduleRenderUpdate;
 - (void)setFullscreenTransitionActive:(BOOL)active;
+- (int64_t)renderedFrameCount;
 @end
 
 @interface NuvioMainThreadPriorityLock : NSObject
@@ -94,6 +95,7 @@ static constexpr double kStartConfigureTimeoutSeconds = 2.5;
 - (void)requestRenderForced:(BOOL)force;
 - (void)lockAndSetContext;
 - (void)unlockContext;
+- (int64_t)renderedFrameCount;
 @end
 
 @interface PlayerScriptHandler : NSObject <WKScriptMessageHandler>
@@ -166,6 +168,7 @@ static constexpr double kStartConfigureTimeoutSeconds = 2.5;
 - (void)reparentSurfaceToHostView:(NSView *)hostView;
 - (void)setPaused:(BOOL)paused;
 - (BOOL)isPaused;
+- (int64_t)renderedFrameCount;
 - (void)seekToMilliseconds:(long long)positionMs;
 - (void)armAudioStartLeadForSeek;
 - (void)seekByMilliseconds:(long long)offsetMs;
@@ -644,6 +647,9 @@ static void *mpvOpenGLGetProcAddress(void *ctx, const char *name) {
     std::atomic_bool _needsFlip;
     std::atomic_bool _forceDraw;
     std::atomic_bool _renderQueued;
+    // mpv renders done by drawInCGLContext. A live test reads it to prove a paused, settled
+    // player draws nothing (NUVIO-BUG-162).
+    std::atomic<int64_t> _renderedFrames;
 }
 
 @synthesize nuvioLiveResize = _nuvioLiveResize;
@@ -770,7 +776,12 @@ static void *mpvOpenGLGetProcAddress(void *ctx, const char *name) {
     mpv_render_context_render(renderContext, params);
     mpv_render_context_report_swap(renderContext);
     glFlush();
+    _renderedFrames.fetch_add(1);
     [_renderLock unlock];
+}
+
+- (int64_t)renderedFrameCount {
+    return _renderedFrames.load();
 }
 
 - (void)display {
@@ -852,6 +863,15 @@ static void mpvRenderUpdateCallback(void *callbackContext) {
     BOOL _hasConfiguredEdr;
     BOOL _edrEnabled;
     BOOL _fullscreenTransitionActive;
+    // What updateMetalLayerLayout last applied. The controls tick lays out twice a second, and a
+    // paused player gets no mpv frame callbacks, so a render request on every layout redrew the
+    // same paused frame for nothing (NUVIO-BUG-162). Only a real change asks for a render now.
+    BOOL _hasAppliedLayerLayout;
+    NSRect _appliedLayerBounds;
+    CGFloat _appliedLayerScale;
+    BOOL _appliedLayerLiveResize;
+    __weak NSWindow *_appliedLayerWindow;
+    __weak NSScreen *_appliedLayerScreen;
     NSString *_edrPrimaries;
     NSString *_lastAppliedEdrLayerKey;
     double _edrMetadataMaxNits;
@@ -940,16 +960,36 @@ static void mpvRenderUpdateCallback(void *callbackContext) {
         ? self.window.backingScaleFactor
         : NSScreen.mainScreen.backingScaleFactor;
     BOOL liveResize = self.inLiveResize || self.window.inLiveResize || _fullscreenTransitionActive;
+    NSRect bounds = self.bounds;
+    BOOL layoutChanged = !_hasAppliedLayerLayout
+        || !NSEqualRects(bounds, _appliedLayerBounds)
+        || scale != _appliedLayerScale
+        || liveResize != _appliedLayerLiveResize
+        || self.window != _appliedLayerWindow
+        || self.window.screen != _appliedLayerScreen;
+    _hasAppliedLayerLayout = YES;
+    _appliedLayerBounds = bounds;
+    _appliedLayerScale = scale;
+    _appliedLayerLiveResize = liveResize;
+    _appliedLayerWindow = self.window;
+    _appliedLayerScreen = self.window.screen;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _openGLLayer.nuvioLiveResize = liveResize;
     _openGLLayer.contentsScale = scale;
-    _openGLLayer.frame = self.bounds;
+    _openGLLayer.frame = bounds;
     if (!liveResize) {
+        // Requests its own render when the HDR/SDR state changes.
         [self refreshMetalLayerEdrState];
-        [_openGLLayer requestRenderForced:NO];
+        if (layoutChanged) {
+            [_openGLLayer requestRenderForced:NO];
+        }
     }
     [CATransaction commit];
+}
+
+- (int64_t)renderedFrameCount {
+    return _openGLLayer ? [_openGLLayer renderedFrameCount] : 0;
 }
 
 - (void)refreshMetalLayerEdrState {
@@ -2548,6 +2588,10 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
 
 - (BOOL)isPaused {
     return _cachedPaused.load();
+}
+
+- (int64_t)renderedFrameCount {
+    return _videoView ? [_videoView renderedFrameCount] : 0;
 }
 
 - (BOOL)rawIsPaused {
@@ -4437,6 +4481,20 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isEnded(
     MpvWebPlayer *player = call.player;
     if (!player) return JNI_FALSE;
     return [player isEnded] ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_renderedFrameCount(
+    JNIEnv * /* env */,
+    jobject /* bridge */,
+    jlong handle
+) {
+    JniAutoreleasePool pool;
+    if (handle == 0) return 0;
+    PlayerCall call(handle);
+    MpvWebPlayer *player = call.player;
+    if (!player) return 0;
+    return (jlong)[player renderedFrameCount];
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
