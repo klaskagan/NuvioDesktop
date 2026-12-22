@@ -5,6 +5,7 @@ import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.palette.PaletteRecentsRepository
 import com.nuvio.app.features.profiles.ProfilePinCacheStorage
 import com.nuvio.app.features.reels.TrailerReelsRepository
+import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 
@@ -30,6 +31,7 @@ internal object ProfileLocalDataCleaner {
         ContinueWatchingEnrichmentCache.clearAll(profileId)
         TrailerReelsRepository.forgetProfile(profileId)
         PaletteRecentsRepository.forgetProfile(profileId)
+        ServerRepository.removeProfile(profileId)
         PlatformProfileDataCleaner.removeProfile(profileId)
     }
 }

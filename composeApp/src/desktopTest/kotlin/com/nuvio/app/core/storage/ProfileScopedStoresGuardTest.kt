@@ -203,7 +203,7 @@ class ProfileScopedStoresGuardTest {
             "keeps the signed-out account's values in memory until the next profile load."
 
         /** A key made by ProfileScopedKey, or by hand from a profile id or index. */
-        val ScopedKey = Regex("""ProfileScopedKey\.of\(|_\$\{?profile(Id|Index)\b""")
+        val ScopedKey = Regex("""ProfileScopedKey\.of\(|[_.]\$\{?profile(Id|Index)\b""")
 
         val NotReloadedOnSwitch = mapOf(
             "MemberAccessRepository" to "Account-wide membership, not per profile: cleared on sign-out only.",

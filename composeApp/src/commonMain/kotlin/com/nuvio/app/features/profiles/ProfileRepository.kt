@@ -11,6 +11,7 @@ import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
 import com.nuvio.app.features.collection.CollectionMobileSettingsRepository
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.debrid.DebridSettingsRepository
@@ -21,6 +22,7 @@ import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.core.ui.CardDepthStyleRepository
 import com.nuvio.app.core.ui.PosterCardStyleRepository
+import com.nuvio.app.core.ui.TrailerVolume
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
@@ -190,6 +192,8 @@ object ProfileRepository {
         PosterCardStyleRepository.onProfileChanged()
         CardDepthStyleRepository.onProfileChanged()
         PlayerSettingsRepository.onProfileChanged()
+        AutoSyncPreferencesRepository.onProfileChanged()
+        TrailerVolume.onProfileChanged()
         StreamBadgeSettingsRepository.onProfileChanged()
         P2pSettingsRepository.onProfileChanged()
         HomeCatalogSettingsRepository.onProfileChanged()
@@ -244,7 +248,7 @@ object ProfileRepository {
         val nextIndex = ((1..MAX_PROFILES).toSet() - existing.map { it.profileIndex }.toSet()).minOrNull() ?: return
         // Clears what a profile deleted earlier left at this index, so the new profile starts clean.
         // Only with a loaded list: an unloaded one would make an existing profile's index look free.
-        if (_state.value.isLoaded) ProfileLocalDataCleaner.removeProfile(nextIndex)
+        if (_state.value.isLoaded) withContext(Dispatchers.Default) { ProfileLocalDataCleaner.removeProfile(nextIndex) }
 
         val allPayloads = existing.map { profile ->
             ProfilePushPayload(
@@ -336,7 +340,7 @@ object ProfileRepository {
      * (NUVIO-BUG-177). Not cancellable, so closing the edit screen cannot leave it half done.
      */
     private suspend fun removeProfileFromDevice(profileIndex: Int) {
-        withContext(NonCancellable) {
+        withContext(NonCancellable + Dispatchers.Default) {
             val wasActive = activeProfileIndex == profileIndex
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             _state.value = _state.value.copy(
@@ -347,7 +351,6 @@ object ProfileRepository {
             persist()
             if (wasActive && activeProfileIndex != profileIndex) switchToProfile(activeProfileIndex)
             ProfileLocalDataCleaner.removeProfile(profileIndex)
-            ServerRepository.removeProfile(profileIndex)
         }
     }
 

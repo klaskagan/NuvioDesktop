@@ -46,6 +46,8 @@ class ProfileDeleteLocalDataTest {
     @AfterTest
     fun tearDown() {
         if (System.getProperty("nuvio.test.isolatedHome") != "true") return
+        // A test can end on profile 2: the next one starts on profile 1 again.
+        if (ProfileRepository.activeProfileId != 1) runBlocking { ProfileRepository.switchToProfile(1) }
         (1..2).forEach { profileId -> seededKeys(profileId).forEach { (store, key) -> DesktopStorage.store(store).remove(key) } }
         GlobalKeys.forEach { (store, key) -> DesktopStorage.store(store).remove(key) }
         profileStore.putString("profiles", savedProfileList)
