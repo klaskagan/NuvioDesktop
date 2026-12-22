@@ -90,6 +90,11 @@ object TrailerVolume {
             TrailerVolumeStorage.save(stored.toString())
         }
 
+    /** The next read loads the active profile's level. */
+    fun onProfileChanged() {
+        loaded = false
+    }
+
     /** Turning a muted trailer back on at level 0 would stay silent: it comes back at half. */
     internal const val UnmuteFloor = 0.5f
 

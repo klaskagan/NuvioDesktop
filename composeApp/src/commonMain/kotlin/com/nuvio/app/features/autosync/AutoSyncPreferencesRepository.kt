@@ -52,6 +52,11 @@ internal object AutoSyncPreferencesRepository {
         loadedProfileId = null
     }
 
+    /** The next read loads the active profile's values, also when a new profile took the same index. */
+    fun onProfileChanged() {
+        loadedProfileId = null
+    }
+
     fun ensureLoaded() {
         val profileId = ProfileRepository.activeProfileId
         if (loadedProfileId == profileId) return

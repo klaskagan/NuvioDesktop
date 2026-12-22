@@ -13,9 +13,12 @@ import com.nuvio.app.features.trakt.TraktEpisodeMappingService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -49,7 +53,8 @@ class MdbListEpisodeMappingService internal constructor(
     private val mutableResolved = MutableStateFlow<Map<String, MdbListEpisodeMapping>>(emptyMap())
     private val mutableRemapped = MutableStateFlow<Map<String, MdbListEpisodeMapping>>(emptyMap())
     private val prefetched = MutableStateFlow<Set<String>>(emptySet())
-    private val inFlightMutex = Mutex()
+    /** Guards [inFlight]. Tests hold it to cancel a lookup while it is busy. */
+    internal val inFlightMutex = Mutex()
     private val inFlight = mutableMapOf<String, CompletableDeferred<MdbListEpisodeMapping?>>()
 
     internal val remapped: StateFlow<Map<String, MdbListEpisodeMapping>> = mutableRemapped.asStateFlow()
@@ -61,32 +66,60 @@ class MdbListEpisodeMappingService internal constructor(
      * Resolves the mapping for the show the addon serves as [contentId], using the TMDB id MDBList
      * reported when [projection] has one. Returns null when either side's episodes could not be
      * loaded, so the caller keeps the numbering it has.
+     *
+     * Callers for the same show share one lookup. The caller that starts it always completes and
+     * removes it, also when it is cancelled. A caller whose lookup was cancelled by its starter tries
+     * again; a caller that is cancelled itself stays cancelled.
      */
     internal suspend fun resolve(contentId: String, projection: MdbListProgressProjection): MdbListEpisodeMapping? {
         val key = contentId.trim().takeIf(String::isNotBlank) ?: return null
         cached(key)?.let { return remember(key, it, projection) }
-        val (deferred, owner) = inFlightMutex.withLock {
-            cached(key)?.let { return remember(key, it, projection) }
-            inFlight[key]?.let { it to false }
-                ?: CompletableDeferred<MdbListEpisodeMapping?>().also { inFlight[key] = it }.let { it to true }
-        }
-        if (!owner) return deferred.await()
-        return try {
-            load(key, projection.tmdbShowId(key)).also { mapping ->
-                if (mapping != null) remember(key, mapping, projection)
-                deferred.complete(mapping)
+        while (true) {
+            var owner = false
+            val request = inFlightMutex.withLock {
+                cached(key)?.let { return remember(key, it, projection) }
+                inFlight[key] ?: CompletableDeferred<MdbListEpisodeMapping?>().also {
+                    inFlight[key] = it
+                    owner = true
+                }
             }
+            if (!owner) {
+                try {
+                    return request.await()
+                } catch (_: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
+            }
+            try {
+                val mapping = loadOrNull(key, projection)
+                if (mapping != null) remember(key, mapping, projection)
+                inFlightMutex.withLock {
+                    inFlight.remove(key)
+                    request.complete(mapping)
+                }
+                return mapping
+            } catch (error: Throwable) {
+                withContext(NonCancellable) {
+                    inFlightMutex.withLock {
+                        inFlight.remove(key)
+                        request.completeExceptionally(error)
+                    }
+                }
+                throw error
+            }
+        }
+    }
+
+    private suspend fun loadOrNull(key: String, projection: MdbListProgressProjection): MdbListEpisodeMapping? =
+        try {
+            load(key, projection.tmdbShowId(key))
         } catch (error: CancellationException) {
-            deferred.complete(null)
             throw error
         } catch (error: Exception) {
             log.w { "episode mapping failed for $key: ${error.message}" }
-            deferred.complete(null)
             null
-        } finally {
-            inFlightMutex.withLock { inFlight.remove(key) }
         }
-    }
 
     /** Resolves in the background the shows in [contentIds] that were not tried yet. */
     internal fun prefetch(contentIds: Collection<String>, projection: MdbListProgressProjection) {

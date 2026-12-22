@@ -2,7 +2,11 @@ package com.nuvio.app.features.trakt
 
 import com.nuvio.app.features.addons.RawHttpResponse
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -60,6 +64,33 @@ class TraktWatchedShowSnapshotRepositoryTest {
         store.clear()
         store.get(headers())
 
+        assertEquals(2, requests)
+    }
+
+    /** NUVIO-BUG-187: the starter's cancellation is not the waiter's. */
+    @Test
+    fun `a consumer waiting on a request whose starter was cancelled gets the shows`() = runBlocking {
+        var requests = 0
+        val requestStarted = CompletableDeferred<Unit>()
+        val client = TraktWatchedPageClient(
+            engine = TraktWatchedHttpEngine { url, _, _ ->
+                requests += 1
+                if (requests == 1) {
+                    requestStarted.complete(Unit)
+                    awaitCancellation()
+                }
+                response(url)
+            },
+        )
+        val store = TraktWatchedShowSnapshotStore(pageClient = client, nowEpochMs = { 1_000L })
+
+        val starter = launch { store.get(headers()) }
+        requestStarted.await()
+        // Undispatched: it waits on the starter's request once this returns.
+        val waiter = async(start = CoroutineStart.UNDISPATCHED) { runCatching { store.get(headers()) } }
+        starter.cancelAndJoin()
+
+        assertEquals(1, waiter.await().getOrThrow().size)
         assertEquals(2, requests)
     }
 

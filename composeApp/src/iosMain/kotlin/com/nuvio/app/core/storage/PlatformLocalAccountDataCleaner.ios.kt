@@ -70,6 +70,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         "pending_watch_progress_source",
         "collection_mobile_settings_payload",
         "collections_payload",
+        "profile_settings_sync_base",
     )
 
     actual fun wipe() {

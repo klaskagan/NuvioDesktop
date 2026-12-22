@@ -57,4 +57,17 @@ internal actual object WatchProgressStorage {
                 .filterTo(mutableSetOf()) { it in entries },
         )
     }
+
+    /**
+     * Profile delete: removes [profileId]'s progress from its own file and from the shared file of older
+     * builds, or the next load would move the deleted profile's progress to a new profile at this index.
+     */
+    fun removeProfile(profileId: Int): Unit = synchronized(this) {
+        profileStore(profileId).removeAll(listOf(key(profileId), movedKey(profileId)))
+        sharedStore.remove(key(profileId))
+        // The removal is on disk before the shared file leaves memory again (see loadPayload).
+        DesktopStorage.flush()
+        sharedStore.clearInMemory()
+        sharedFileChecked.remove(profileId)
+    }
 }

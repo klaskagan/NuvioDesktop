@@ -10,15 +10,20 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.awt.Desktop
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.createDirectories
 
 private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
@@ -27,6 +32,15 @@ private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
     .build()
 
 internal actual object DownloadsPlatformDownloader {
+    /**
+     * One writer per partial file. A cancelled job stops only when its current read or request ends,
+     * so a job resumed meanwhile waits here before it looks at the file.
+     */
+    private val writerLocks = ConcurrentHashMap<String, Mutex>()
+    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun writerLock(tempFile: File): Mutex = writerLocks.computeIfAbsent(tempFile.absolutePath) { Mutex() }
+
     /** The app's own folder, used when no folder was chosen (and by downloads from before the choice). */
     internal val defaultDownloadsDir: File
         get() = desktopDefaultDownloadsDir(
@@ -56,53 +70,59 @@ internal actual object DownloadsPlatformDownloader {
     ): DownloadsTaskHandle {
         val job = SupervisorJob()
         val scope = CoroutineScope(job + Dispatchers.IO)
+        val handle = DesktopDownloadsTaskHandle(job)
 
         scope.launch {
             val folder = folderFor(request.destinationDirectory)
             val destination = File(folder, request.destinationFileName)
             val tempFile = File(folder, "${request.destinationFileName}.part")
 
-            // Dropped connections are retried in place (resuming from the .part file) with backoff.
-            // The retry budget resets whenever an attempt makes progress, so long downloads survive
-            // periodic disconnects and only fail after repeated attempts that receive nothing.
-            var failedAttemptsWithoutProgress = 0
-            while (true) {
-                val bytesBeforeAttempt = tempFile.partialLength()
-                try {
-                    val totalBytes = transferToTempFile(request, tempFile, onProgress)
+            writerLock(tempFile).withLock {
+                // Dropped connections are retried in place (resuming from the .part file) with backoff.
+                // The retry budget resets whenever an attempt makes progress, so long downloads survive
+                // periodic disconnects and only fail after repeated attempts that receive nothing.
+                var failedAttemptsWithoutProgress = 0
+                while (true) {
+                    val bytesBeforeAttempt = tempFile.partialLength()
+                    try {
+                        val totalBytes = transferToTempFile(request, tempFile, handle, onProgress)
+                        currentCoroutineContext().ensureActive()
 
-                    if (destination.exists()) {
-                        destination.delete()
-                    }
-                    if (!tempFile.renameTo(destination)) {
-                        tempFile.copyTo(destination, overwrite = true)
-                        tempFile.delete()
-                    }
+                        if (destination.exists()) {
+                            destination.delete()
+                        }
+                        if (!tempFile.renameTo(destination)) {
+                            tempFile.copyTo(destination, overwrite = true)
+                            tempFile.delete()
+                        }
 
-                    val finalSize = destination.length()
-                    onSuccess(destination.toURI().toString(), totalBytes ?: finalSize)
-                    return@launch
-                } catch (error: CancellationException) {
-                    onPaused()
-                    throw error
-                } catch (error: IOException) {
-                    if (tempFile.partialLength() > bytesBeforeAttempt) {
-                        failedAttemptsWithoutProgress = 0
-                    }
-                    failedAttemptsWithoutProgress++
-                    if (failedAttemptsWithoutProgress > MaxTransientRetries) {
-                        onFailure(error.message?.takeIf { it.isNotBlank() && it != "closed" } ?: "Connection lost")
+                        val finalSize = destination.length()
+                        onSuccess(destination.toURI().toString(), totalBytes ?: finalSize)
+                        return@launch
+                    } catch (error: CancellationException) {
+                        onPaused()
+                        throw error
+                    } catch (error: IOException) {
+                        // A cancel closes the stream: not a dropped connection.
+                        currentCoroutineContext().ensureActive()
+                        if (tempFile.partialLength() > bytesBeforeAttempt) {
+                            failedAttemptsWithoutProgress = 0
+                        }
+                        failedAttemptsWithoutProgress++
+                        if (failedAttemptsWithoutProgress > MaxTransientRetries) {
+                            onFailure(error.message?.takeIf { it.isNotBlank() && it != "closed" } ?: "Connection lost")
+                            return@launch
+                        }
+                        delay(retryDelayMs(failedAttemptsWithoutProgress))
+                    } catch (error: Throwable) {
+                        onFailure(error.message ?: "Download failed")
                         return@launch
                     }
-                    delay(retryDelayMs(failedAttemptsWithoutProgress))
-                } catch (error: Throwable) {
-                    onFailure(error.message ?: "Download failed")
-                    return@launch
                 }
             }
         }
 
-        return DesktopDownloadsTaskHandle(job)
+        return handle
     }
 
     actual fun removeFile(localFileUri: String?): Boolean {
@@ -113,6 +133,11 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun removePartialFile(destinationFileName: String, directory: String?): Boolean {
         val tempFile = File(folderFor(directory), "$destinationFileName.part")
+        val writer = writerLock(tempFile)
+        if (writer.isLocked) {
+            // The cancelled job may still hold the file, or create it again: delete it once that job ended.
+            cleanupScope.launch { writer.withLock { runCatching { tempFile.delete() } } }
+        }
         if (!tempFile.exists()) return true
         return runCatching { tempFile.delete() }.getOrDefault(false)
     }
@@ -146,18 +171,19 @@ internal actual object DownloadsPlatformDownloader {
     private suspend fun transferToTempFile(
         request: DownloadPlatformRequest,
         tempFile: File,
+        handle: DesktopDownloadsTaskHandle,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Long? {
         var resumeFromBytes = tempFile.partialLength()
         var attemptedRangeRequest = resumeFromBytes > 0L
-        var response = sendDownloadRequest(request, if (attemptedRangeRequest) resumeFromBytes else null)
+        var response = sendDownloadRequest(request, handle, if (attemptedRangeRequest) resumeFromBytes else null)
 
         if (attemptedRangeRequest && response.statusCode() == 416) {
             response.body().close()
             tempFile.delete()
             resumeFromBytes = 0L
             attemptedRangeRequest = false
-            response = sendDownloadRequest(request, null)
+            response = sendDownloadRequest(request, handle, null)
         }
 
         val statusCode = response.statusCode()
@@ -207,10 +233,11 @@ internal actual object DownloadsPlatformDownloader {
         return totalBytes
     }
 
-    private fun sendDownloadRequest(
+    private suspend fun sendDownloadRequest(
         request: DownloadPlatformRequest,
+        handle: DesktopDownloadsTaskHandle,
         rangeStart: Long?,
-    ): HttpResponse<java.io.InputStream> {
+    ): HttpResponse<InputStream> {
         val builder = HttpRequest.newBuilder()
             .uri(URI(request.sourceUrl))
             .timeout(Duration.ofSeconds(60))
@@ -223,7 +250,11 @@ internal actual object DownloadsPlatformDownloader {
         if (rangeStart != null && rangeStart > 0L) {
             builder.header("Range", "bytes=$rangeStart-")
         }
-        return desktopDownloadHttpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream())
+        // Interruptible, so a cancel does not wait for a slow server's answer.
+        return runInterruptible {
+            desktopDownloadHttpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream())
+                .also { handle.attach(it.body()) }
+        }
     }
 }
 
@@ -240,8 +271,18 @@ private fun openDirectoryWithPlatformCommand(directory: File): Boolean {
 private class DesktopDownloadsTaskHandle(
     private val job: Job,
 ) : DownloadsTaskHandle {
+    @Volatile
+    private var input: InputStream? = null
+
+    /** The response being read now: a cancel closes it, or a read from a stalled server would go on. */
+    fun attach(stream: InputStream) {
+        input = stream
+        if (job.isCancelled) runCatching { stream.close() }
+    }
+
     override fun cancel() {
         job.cancel()
+        runCatching { input?.close() }
     }
 }
 

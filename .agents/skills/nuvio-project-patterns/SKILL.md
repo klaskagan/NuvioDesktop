@@ -162,8 +162,9 @@ match the design".
   cancelled retries; a waiter's own cancellation is rethrown, never turned into an empty result.
   Without this, closing the player a second after an episode started left the show's Trakt
   episode lookup pending, and every later scrobble of that show waited forever (Dec 2026).
-  References: `LandscapeArtworkCache.get`, `TraktEpisodeMappingService.loadShared`. Regression:
-  `TraktEpisodeMappingCancellationTest`.
+  References: `LandscapeArtworkCache.get`, `TraktEpisodeMappingService.loadShared`,
+  `MdbListEpisodeMappingService.resolve` (NUVIO-BUG-187). Regressions:
+  `TraktEpisodeMappingCancellationTest`, `MdbListEpisodeMappingCancellationTest`.
 - **Trailer language follows Settings → Audio, not the TMDB language** (6 Dec 2026). TMDB's
   `/videos` returns only the request's `language`, so English metadata meant English trailers.
   `fetchTrailers` adds `include_video_language` (`TmdbTrailerLanguages.kt`) and stamps
@@ -1078,6 +1079,15 @@ save to that profile explicitly, and drop pulls for a non-active profile.
 `HomeCatalogSettingsRepository` is the reference; `HomeCatalogSettingsProfileSwitchTest`
 replays the switch order.
 
+A pull never replaces synced local state without knowing what was last synced. Pushes wait for a
+debounce, so a quit, a crash or no connection leaves a change on this device only, and the next
+start's pull put the account's older copy over it (NUVIO-BUG-190). Keep what device and account last
+agreed on (written after a successful push or pull, per profile, tagged with the account), carry
+settings that differ from it over the pulled copy, then push the result. That record is removed with
+the profile and on sign-out, and a store that comes back empty is not a change. `ProfileSettingsSync`
+with `mergeProfileSettings` is the reference; `ProfileSettingsSyncRestartTest` and
+`ProfileSettingsMergeTest` cover it.
+
 A stored value is never deleted or skipped on load. A size cap on load deleted a large
 watched history at every start, and a synced profile pulled it all again (NUVIO-BUG-144).
 Load a stored value of any size. One that does not decode loads what it can (field by
@@ -1140,8 +1150,14 @@ or they recreate the wiped file and the next account loads the previous one's li
 (NUVIO-BUG-142). `DownloadsRepository` (`DownloadOwner`, `mutateOwnedItem`) is the reference;
 `DownloadsProfileLifetimeTest` switches profile and signs out during a real download.
 
+A cancelled job stops some time after the cancel, so a job started again meanwhile overlaps it.
+Its callbacks count only while its handle is the registered one, and one job at a time writes a
+partial file: the next one waits for the file's lock before it reads the length to resume from.
+Pause then Resume otherwise left two writers on one file and a running download shown as paused
+(NUVIO-BUG-178). `DownloadsPauseResumeTest` holds the first transfer back on a local server.
+
 A store that keeps data per profile (it has `onProfileChanged` or `clearLocalState`, or its
-storage calls `ProfileScopedKey.of(`) goes into all three lists: `ProfileRepository.selectProfile`
+storage calls `ProfileScopedKey.of(` or builds a key such as `"library_$profileId"`) goes into all three lists: `ProfileRepository.selectProfile`
 (reload), `LocalAccountDataCleaner.wipe` (sign-out) and the profile clean-up
 `ProfileLocalDataCleaner` / `PlatformProfileDataCleaner` (a storage `removeProfile(profileId)`
 that removes every key it keeps for that index). Profile delete runs the clean-up for the deleted
@@ -1149,7 +1165,9 @@ index and profile create for the index it is about to take, because a new profil
 free index: with a store missing there, a new profile reusing the index loaded the deleted
 profile's stored sign-ins and keys (NUVIO-BUG-155). Removers list their keys;
 only hashed key names are read from the store's file (`desktopStoreSavedKeys`, which calls
-`DesktopStorage.flush()` first so queued saves are on disk).
+`DesktopStorage.flush()` first so queued saves are on disk). Data in memory counts too: deleting the
+active profile switches to a remaining one before the clean-up, and a repository that remembers
+which profile it loaded forgets it (`forgetProfile`), or the old data is saved again (NUVIO-BUG-177).
 `ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
 a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
 deletes and re-creates a profile with fixture values.

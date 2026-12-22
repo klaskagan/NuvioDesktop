@@ -172,6 +172,14 @@ internal object TrailerReelsRepository {
             ?: ReelsMemory()
     }
 
+    /** Profile delete: a new profile at this index reads its own saved feed, not the one in memory. */
+    fun forgetProfile(profileId: Int) {
+        if (loadedFor != profileId) return
+        loadedFor = null
+        day = null
+        memory = ReelsMemory()
+    }
+
     fun muted(): Boolean {
         ensureLoaded(ProfileRepository.activeProfileId)
         return memory.muted

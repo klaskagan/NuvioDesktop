@@ -12,4 +12,9 @@ internal actual object CollectionMobileSettingsStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of("collection_mobile_settings"), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("collection_mobile_settings", profileId))
+    }
 }

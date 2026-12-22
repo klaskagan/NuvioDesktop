@@ -12,4 +12,9 @@ internal actual object EpisodeReleaseNotificationsStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of("episode_release_notifications"), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("episode_release_notifications", profileId))
+    }
 }

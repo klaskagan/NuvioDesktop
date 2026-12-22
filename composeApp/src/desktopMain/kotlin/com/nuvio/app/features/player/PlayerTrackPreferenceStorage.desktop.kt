@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.storage.ProfileScopedKey
+import com.nuvio.app.core.storage.desktopStoreSavedKeys
 
 internal actual object PlayerTrackPreferenceStorage {
     private const val subtitleTypeKey = "subtitle_type"
@@ -27,7 +28,8 @@ internal actual object PlayerTrackPreferenceStorage {
     private const val secondaryAddonSubtitleAddonNameKey = "secondary_addon_subtitle_addon_name"
     private const val subtitleDelayMsKey = "subtitle_delay_ms"
     private const val audioDelayMsKey = "audio_delay_ms"
-    private val store = DesktopStorage.store("nuvio_player_track_preferences")
+    private const val storeName = "nuvio_player_track_preferences"
+    private val store = DesktopStorage.store(storeName)
 
     actual fun load(contentId: String): PersistedPlayerTrackPreference? {
         val id = contentId.normalizedStorageId() ?: return null
@@ -152,4 +154,10 @@ internal actual object PlayerTrackPreferenceStorage {
 
     private fun String.normalizedStorageId(): String? =
         trim().takeIf { it.isNotBlank() }
+
+    /** Profile delete: removes what is saved for [profileId] (every key ends in its index). */
+    fun removeProfile(profileId: Int) {
+        val suffix = ProfileScopedKey.of("", profileId)
+        store.removeAll(desktopStoreSavedKeys(storeName).filter { it.endsWith(suffix) })
+    }
 }

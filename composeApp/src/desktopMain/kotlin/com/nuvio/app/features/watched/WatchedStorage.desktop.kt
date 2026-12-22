@@ -15,4 +15,9 @@ actual object WatchedStorage {
     actual fun keepUnreadablePayload(profileId: Int, payload: String) {
         store.putString("watched_${profileId}_unreadable", payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll(listOf("watched_$profileId", "watched_${profileId}_unreadable"))
+    }
 }

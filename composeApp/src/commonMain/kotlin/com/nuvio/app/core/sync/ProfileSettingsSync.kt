@@ -60,6 +60,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 private const val PUSH_DEBOUNCE_MS = 500L
@@ -117,22 +118,20 @@ object ProfileSettingsSync {
                 return@withLock false
             }
             isServerSyncInFlight = true
-            try {
-                val localBlob = exportSettingsBlob()
-                if (ProfileRepository.activeProfileId != profileId) return@withLock false
-                val localSignature = buildSignature(localBlob)
-
+            var unsentSettings: UnsentSettings? = null
+            val applied = try {
                 val params = buildJsonObject {
                     put("p_profile_id", profileId)
                     put("p_platform", profileSettingsPlatform)
                 }
                 val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", params)
-                if (ProfileRepository.activeProfileId != profileId) return@withLock false
                 val response = result.decodeList<SettingsBlobResponse>().firstOrNull()
+                if (ProfileRepository.activeProfileId != profileId) return@withLock false
                 val remoteJson = response?.settingsJson
 
                 if (remoteJson == null) {
                     log.i { "pull(profileId=$profileId) — no remote settings blob found" }
+                    sendChangesToEmptyAccount(profileId)
                     return@withLock false
                 }
 
@@ -144,27 +143,56 @@ object ProfileSettingsSync {
                         log.e(error) { "pull(profileId=$profileId) — failed to decode remote settings blob" }
                         return@withLock false
                     }
-                    val remoteSignature = buildSignature(remoteBlob)
-                    if (remoteSignature == localSignature) {
-                        log.d { "pull(profileId=$profileId) — remote matches local" }
-                        return@withLock false
+                    // Read after the response: a change made while it was on its way is unsent too.
+                    val localBlob = exportSettingsBlob()
+                    if (ProfileRepository.activeProfileId != profileId) return@withLock false
+                    val accountId = currentAccountId()
+                    val merge = mergeProfileSettings(
+                        base = accountId?.let { loadSyncBase(it, profileId) },
+                        local = localBlob.featuresToMerge(),
+                        remote = remoteBlob.featuresJson(),
+                    )
+                    val mergedBlob = remoteBlob.copy(features = decodeFeatures(merge.merged))
+                    val differs = buildSignature(mergedBlob) != buildSignature(localBlob)
+                    if (differs) {
+                        applyRemoteBlob(mergedBlob)
+                        skipNextPushSignature = currentObservedStateSignature()
                     }
 
+                    val currentFeatures = (if (differs) exportSettingsBlob() else localBlob).featuresJson()
+                    // A profile switch while applying: what was exported may be the other profile's.
                     if (ProfileRepository.activeProfileId != profileId) return@withLock false
-                    applyRemoteBlob(remoteBlob)
-                    skipNextPushSignature = currentObservedStateSignature()
+                    if (accountId != null) {
+                        if (merge.hasUnsentChanges) {
+                            saveSyncBase(accountId, profileId, merge.baseUntilSent(currentFeatures))
+                            // The merged copy, so settings only a newer version knows stay on the account.
+                            unsentSettings = UnsentSettings(accountId, mergedBlob, currentFeatures)
+                        } else {
+                            saveSyncBase(accountId, profileId, currentFeatures)
+                        }
+                    }
+                    if (differs) {
+                        log.i { "pull(profileId=$profileId) — applied remote settings blob" }
+                    } else {
+                        log.d { "pull(profileId=$profileId) — nothing to apply" }
+                    }
+                    differs
                 } finally {
                     isApplyingRemoteBlob = false
                 }
-
-                log.i { "pull(profileId=$profileId) — applied remote settings blob" }
-                true
             } catch (error: Exception) {
                 log.e(error) { "pull(profileId=$profileId) — FAILED" }
                 false
             } finally {
                 isServerSyncInFlight = false
             }
+
+            unsentSettings?.let { unsent ->
+                log.i { "pull(profileId=$profileId) — sending settings changed since the last sync" }
+                runCatching { pushToRemoteLocked(profileId, unsent.blob, unsent.accountId, unsent.localFeatures) }
+                    .onFailure { error -> log.e(error) { "pull(profileId=$profileId) — sending settings FAILED, kept for the next sync" } }
+            }
+            applied
         }
     }
 
@@ -173,9 +201,10 @@ object ProfileSettingsSync {
         return syncMutex.withLock {
             runCatching {
                 val profileId = ProfileRepository.activeProfileId
+                val accountId = currentAccountId()
                 val blob = exportSettingsBlob()
                 if (ProfileRepository.activeProfileId != profileId) return@runCatching false
-                pushToRemoteLocked(profileId, blob)
+                pushToRemoteLocked(profileId, blob, accountId, blob.featuresJson())
                 true
             }.onFailure { error ->
                 log.e(error) { "pushCurrentProfileToRemote() — FAILED" }
@@ -233,7 +262,13 @@ object ProfileSettingsSync {
         }
     }
 
-    private suspend fun pushToRemoteLocked(profileId: Int, blob: MobileProfileSettingsBlob) {
+    /** [localFeatures]: this device's settings that [blob] was made from, the new last synced state. */
+    private suspend fun pushToRemoteLocked(
+        profileId: Int,
+        blob: MobileProfileSettingsBlob,
+        accountId: String?,
+        localFeatures: JsonObject,
+    ) {
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_platform", profileSettingsPlatform)
@@ -241,8 +276,59 @@ object ProfileSettingsSync {
             putSyncOriginClientId()
         }
         SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        if (accountId != null && accountId == currentAccountId()) {
+            saveSyncBase(accountId, profileId, localFeatures)
+        }
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
     }
+
+    /**
+     * The account has no settings for this profile yet. The first pull remembers the settings as they
+     * are, so a later one finds a change that was never sent; nothing is sent without such a change.
+     */
+    private suspend fun sendChangesToEmptyAccount(profileId: Int) {
+        val accountId = currentAccountId() ?: return
+        val localBlob = exportSettingsBlob()
+        if (ProfileRepository.activeProfileId != profileId) return
+        val localFeatures = localBlob.featuresJson()
+        val base = loadSyncBase(accountId, profileId)
+        if (base == null) {
+            saveSyncBase(accountId, profileId, localFeatures)
+        } else if (mergeProfileSettings(base, localBlob.featuresToMerge(), remote = base).hasUnsentChanges) {
+            pushToRemoteLocked(profileId, localBlob, accountId, localFeatures)
+        }
+    }
+
+    private fun currentAccountId(): String? =
+        (AuthRepository.state.value as? AuthState.Authenticated)?.takeUnless { it.isAnonymous }?.userId
+
+    /** What [accountId] and this device last agreed on for the profile; null when unknown. */
+    private fun loadSyncBase(accountId: String, profileId: Int): JsonObject? {
+        val payload = ProfileSettingsSyncBaseStorage.loadPayload(profileId) ?: return null
+        return runCatching {
+            json.decodeFromString(ProfileSettingsSyncBase.serializer(), payload)
+        }.onFailure { error ->
+            log.w(error) { "Last synced settings of profile $profileId could not be read" }
+        }.getOrNull()?.takeIf { it.accountId == accountId }?.let { MobileProfileSettingsBlob(features = it.features).featuresJson() }
+    }
+
+    private fun saveSyncBase(accountId: String, profileId: Int, features: JsonObject) {
+        val base = ProfileSettingsSyncBase(accountId = accountId, features = decodeFeatures(features))
+        ProfileSettingsSyncBaseStorage.savePayload(profileId, json.encodeToString(ProfileSettingsSyncBase.serializer(), base))
+    }
+
+    private fun MobileProfileSettingsBlob.featuresJson(): JsonObject =
+        json.encodeToJsonElement(MobileProfileSettingsFeatures.serializer(), features).jsonObject
+
+    /** [featuresJson] of this device's settings, with a notifications switch that is not saved left out: it is no change. */
+    private fun MobileProfileSettingsBlob.featuresToMerge(): JsonObject {
+        val features = featuresJson()
+        if (EpisodeReleaseNotificationsRepository.storedEnabled() != null) return features
+        return JsonObject(features + ("notifications_settings" to JsonObject(emptyMap())))
+    }
+
+    private fun decodeFeatures(features: JsonObject): MobileProfileSettingsFeatures =
+        json.decodeFromJsonElement(MobileProfileSettingsFeatures.serializer(), features)
 
     private fun exportSettingsBlob(): MobileProfileSettingsBlob {
         ensureRepositoriesLoaded()
@@ -277,7 +363,7 @@ object ProfileSettingsSync {
                 traktSettingsPayload = TraktSettingsStorage.loadPayload().orEmpty().trim(),
                 traktCommentsSettings = TraktCommentsStorage.exportToSyncPayload(),
                 notificationsSettings = NotificationsSettingsPayload(
-                    episodeReleaseAlertsEnabled = EpisodeReleaseNotificationsRepository.uiState.value.isEnabled,
+                    episodeReleaseAlertsEnabled = EpisodeReleaseNotificationsRepository.storedEnabled() ?: false,
                 ),
                 settingsOverviewLayout = com.nuvio.app.features.settings.desktop.DesktopOverviewLayoutRepository.exportForSync(),
             ),
@@ -417,6 +503,18 @@ object ProfileSettingsSync {
     ).joinToString(separator = "||")
 
 }
+
+private class UnsentSettings(
+    val accountId: String,
+    val blob: MobileProfileSettingsBlob,
+    val localFeatures: JsonObject,
+)
+
+@Serializable
+private data class ProfileSettingsSyncBase(
+    val accountId: String,
+    val features: MobileProfileSettingsFeatures,
+)
 
 @Serializable
 private data class MobileProfileSettingsBlob(
