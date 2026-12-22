@@ -27,6 +27,12 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nuvio.app.AppEnvironment
 import com.nuvio.app.AppKeyboardShortcuts
 import com.nuvio.app.features.details.DesktopHeroTrailerEnd
@@ -35,6 +41,7 @@ import com.nuvio.app.features.details.components.DesktopHeroTrailerClock
 import com.nuvio.app.features.details.components.DesktopHeroTrailerPreview
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.trailer.HeroTrailerRendition
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -80,6 +87,13 @@ internal class FakeReelsBackend(private val count: Int = 8, private val morePage
 internal class FakeReelPlayer : ReelPlayerFactory {
     val started = mutableListOf<String>()
     val played = mutableListOf<String>()
+
+    /** Titles playing right now, muted or not, and each title's way to report its trailer's end. */
+    val playing = mutableSetOf<String>()
+    val end = mutableMapOf<String, (DesktopHeroTrailerEnd) -> Unit>()
+
+    /** Turned off, a player opens but never shows a picture until it is turned on. */
+    var showsPicture by androidx.compose.runtime.mutableStateOf(true)
     private val alive = mutableSetOf<Any>()
     var maxAlive = 0
         private set
@@ -98,10 +112,19 @@ internal class FakeReelPlayer : ReelPlayerFactory {
             val token = Any()
             alive += token
             maxAlive = maxOf(maxAlive, alive.size)
-            onDispose { alive -= token }
+            onDispose {
+                alive -= token
+                playing -= preview.title
+            }
+        }
+        val title = preview.title
+        androidx.compose.runtime.SideEffect {
+            end[title] = onTerminal
+            if (playWhenReady) playing += title else playing -= title
         }
         LaunchedEffect(preview.attemptIdentity) {
             started += preview.title
+            androidx.compose.runtime.snapshotFlow { showsPicture }.first { it }
             clock.durationMs = 150_000
             clock.positionMs = 30_000
             clock.seeker = {}
@@ -112,7 +135,6 @@ internal class FakeReelPlayer : ReelPlayerFactory {
         LaunchedEffect(preview.attemptIdentity, audible) {
             if (audible) played += preview.title
         }
-        val title = preview.title
         return { modifier, _ -> Box(modifier.testTag("fake_player_$title")) }
     }
 }
@@ -301,6 +323,104 @@ class TrailerReelsScreenTest {
             }
         }
         onNodeWithTag("hero_meta_genres").assertTextEquals("Adventure, Comedy, Family, Fantasy, Animation")
+    }
+
+    /** NUVIO-BUG-160: Reels kept playing, trailer after trailer, while the window was minimized. */
+    @Test
+    fun aMinimizedWindowPausesTheReelAndTheFeedStaysPut() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        val window = WindowLifecycle()
+        setContent { AppEnvironment { window.Provide { Screen() } } }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
+        waitForIdle()
+        val titles = feedTitles()
+        assertEquals(setOf(titles[0]), player.playing)
+
+        runOnIdle { window.minimized(true) }
+        waitForIdle()
+        assertEquals(emptySet(), player.playing, "Nothing plays while the window is minimized")
+
+        // The trailer reached its end just as the window went away.
+        runOnIdle { player.end.getValue(titles[0])(DesktopHeroTrailerEnd.Completed) }
+        mainClock.advanceTimeBy(5_000)
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("1")
+        assertEquals(listOf(titles[0]), player.played)
+
+        runOnIdle { window.minimized(false) }
+        waitUntil(timeoutMillis = 5_000) { player.played.size == 2 }
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("2")
+        assertEquals(setOf(titles[1]), player.playing)
+    }
+
+    @Test
+    fun aReelPausedByHandStaysPausedAfterMinimizing() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        val window = WindowLifecycle()
+        setContent { AppEnvironment { window.Provide { Screen() } } }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
+        waitForIdle()
+        runOnIdle { AppKeyboardShortcuts.handleMediaKey(Key.Spacebar) }
+        waitForIdle()
+        runOnIdle { window.minimized(true) }
+        waitForIdle()
+        runOnIdle { window.minimized(false) }
+        waitForIdle()
+        assertEquals(emptySet(), player.playing)
+    }
+
+    /** A reel that can't play counts down and moves on: not while nobody can see it. */
+    @Test
+    fun aBlockedReelWaitsWhileMinimized() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        val window = WindowLifecycle()
+        setContent { AppEnvironment { window.Provide { Screen() } } }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
+        waitForIdle()
+        val titles = feedTitles()
+        runOnIdle {
+            window.minimized(true)
+            player.end.getValue(titles[0])(DesktopHeroTrailerEnd.Failed)
+        }
+        mainClock.advanceTimeBy(8_000)
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("1")
+        runOnIdle { window.minimized(false) }
+        mainClock.advanceTimeBy(8_000)
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("2")
+    }
+
+    /** Minimized while a trailer still loads: it gets its first picture silently, then holds. */
+    @Test
+    fun aReelStillLoadingWhenMinimizedHoldsAtItsFirstPicture() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        val window = WindowLifecycle()
+        player.showsPicture = false
+        setContent { AppEnvironment { window.Provide { Screen() } } }
+        waitUntil(timeoutMillis = 5_000) { player.started.isNotEmpty() }
+        val titles = feedTitles()
+        runOnIdle { window.minimized(true) }
+        waitForIdle()
+        assertTrue(titles[0] in player.playing, "The player needs to run to reach its first picture")
+        val audible = player.played.size
+        runOnIdle { player.showsPicture = true }
+        waitUntil(timeoutMillis = 5_000) { player.playing.isEmpty() }
+        assertEquals(audible, player.played.size, "No sound from a minimized window")
+        runOnIdle { window.minimized(false) }
+        waitUntil(timeoutMillis = 5_000) { player.playing == setOf(titles[0]) }
+        onNodeWithTag("reels_counter").assertTextEquals("1")
+    }
+
+    /** The lifecycle Compose gives a desktop window: started while open, only created while minimized. */
+    private class WindowLifecycle : LifecycleOwner {
+        private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+
+        fun minimized(value: Boolean) {
+            registry.currentState = if (value) Lifecycle.State.CREATED else Lifecycle.State.RESUMED
+        }
+
+        @Composable
+        fun Provide(content: @Composable () -> Unit) =
+            CompositionLocalProvider(LocalLifecycleOwner provides this, content = content)
     }
 
     private fun feedIds(): List<Int> = kotlinx.coroutines.runBlocking { TrailerReelsRepository.today().feed.map { it.tmdbId } }
