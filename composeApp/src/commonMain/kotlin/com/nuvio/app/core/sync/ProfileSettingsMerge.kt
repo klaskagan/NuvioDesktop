@@ -34,7 +34,8 @@ internal class ProfileSettingsMerge(
  * "features" object. [base] is what this device and the account last agreed on. A setting that
  * differs from it was changed here and never sent (the app quit, crashed or was offline first), so
  * it is kept, also when another device changed the same setting. Every other setting takes the
- * account's value. Without a base nothing is known to be unsent and the account's copy wins.
+ * account's value, and so does one the base does not know (an update added it) once the account has
+ * it. Without a base nothing is known to be unsent and the account's copy wins.
  */
 internal fun mergeProfileSettings(base: JsonObject?, local: JsonObject, remote: JsonObject): ProfileSettingsMerge {
     val knownBase = base?.withoutLostFeatures(local) ?: local
@@ -70,7 +71,8 @@ private fun carryChanges(from: JsonObject, relativeTo: JsonObject, onto: JsonObj
 
 private fun carryFeature(from: JsonElement?, relativeTo: JsonElement?, onto: JsonElement?): JsonElement? {
     val fromSettings = from.asSettings() ?: return from
-    val relativeToSettings = relativeTo.asSettings() ?: return from
+    val relativeToSettings = relativeTo.asSettings()
+        ?: if (relativeTo.isEmptyFeature()) JsonObject(emptyMap()) else return from
     val ontoSettings = onto.asSettings() ?: return from
     val carried = carryKeys(fromSettings, relativeToSettings, ontoSettings) { value, _, _ -> value }
     return when {
@@ -89,6 +91,7 @@ private inline fun carryKeys(
     val result = onto.toMutableMap()
     (from.keys + relativeTo.keys).forEach { key ->
         if (from[key] == relativeTo[key]) return@forEach
+        if (key !in relativeTo && key in onto) return@forEach
         val value = carry(from[key], relativeTo[key], onto[key])
         if (value == null) result.remove(key) else result[key] = value
     }

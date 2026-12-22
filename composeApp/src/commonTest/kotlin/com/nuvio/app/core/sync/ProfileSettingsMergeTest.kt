@@ -91,6 +91,20 @@ class ProfileSettingsMergeTest {
     }
 
     @Test
+    fun a_setting_the_last_sync_did_not_know_is_sent_only_when_the_account_has_none() {
+        val merge = mergeProfileSettings(
+            base = features("""{"player_settings":{"a":1},"meta":""}"""),
+            local = features("""{"player_settings":{"a":1,"first":1,"added":1},"meta":"{\"x\":1,\"y\":1}"}"""),
+            remote = features("""{"player_settings":{"a":1,"added":2},"meta":"{\"x\":2}"}"""),
+        )
+
+        assertEquals(
+            features("""{"player_settings":{"a":1,"first":1,"added":2},"meta":"{\"x\":2,\"y\":1}"}"""),
+            merge.merged,
+        )
+    }
+
+    @Test
     fun a_cleared_custom_poster_address_stays_cleared() {
         val synced = features("""{"custom_poster_url_pattern":"https://posters.example/{id}"}""")
         val cleared = features("""{"custom_poster_url_pattern":""}""")

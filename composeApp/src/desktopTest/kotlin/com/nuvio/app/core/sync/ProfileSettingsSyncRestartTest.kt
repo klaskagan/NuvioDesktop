@@ -7,7 +7,9 @@ import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsStorage
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -17,7 +19,9 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assume.assumeTrue
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -25,6 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -44,6 +49,9 @@ class ProfileSettingsSyncRestartTest {
     @Volatile
     private var refusePushes = false
 
+    @Volatile
+    private var beforePullReply: () -> Unit = {}
+
     @BeforeTest
     fun setUp() {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
@@ -51,6 +59,7 @@ class ProfileSettingsSyncRestartTest {
         assumeTrue(!homeRoot.isNullOrBlank() && DesktopStorage.rootDir.toString().startsWith(homeRoot))
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/rest/v1/rpc/sync_pull_profile_settings_blob") { exchange ->
+                beforePullReply()
                 exchange.reply(200, account?.let { """[{"profile_id":1,"settings_json":$it}]""" } ?: "[]")
             }
             createContext("/rest/v1/rpc/sync_push_profile_settings_blob") { exchange ->
@@ -143,6 +152,61 @@ class ProfileSettingsSyncRestartTest {
     }
 
     @Test
+    fun a_change_reaches_an_account_that_had_no_settings_yet() {
+        startAgain()
+        assertNull(account, "nothing changed, so nothing is sent")
+        PlayerSettingsRepository.setShowLoadingOverlay(false)
+
+        startAgain()
+
+        assertFalse(PlayerSettingsRepository.uiState.value.showLoadingOverlay)
+        assertEquals(false, accountSetting("show_loading_overlay"))
+    }
+
+    @Test
+    fun a_setting_only_a_newer_version_knows_stays_on_the_account() {
+        push()
+        PlayerSettingsRepository.setShowLoadingOverlay(false)
+        changeOnAnotherDevice("setting_of_a_newer_version", true)
+
+        startAgain()
+
+        assertEquals(false, accountSetting("show_loading_overlay"))
+        assertEquals(true, accountSetting("setting_of_a_newer_version"))
+    }
+
+    @Test
+    fun a_lost_notifications_store_does_not_turn_the_accounts_alerts_off() {
+        EpisodeReleaseNotificationsStorage.savePayload("""{"enabled":true}""")
+        push()
+        assertEquals(true, accountAlerts(), "setup: the alerts switch was not sent")
+        DesktopStorage.store("nuvio_episode_release_notifications").remove("episode_release_notifications_1")
+
+        startAgain()
+
+        assertEquals(true, accountAlerts())
+    }
+
+    @Test
+    fun another_profile_picked_while_the_account_answers_is_left_alone() {
+        push()
+        PlayerSettingsRepository.setShowLoadingOverlay(false)
+        val before = account
+        val index = ProfileRepository::class.java.getDeclaredField("activeProfileIndex").apply { isAccessible = true }
+        beforePullReply = { index.setInt(ProfileRepository, 2) }
+        try {
+            startAgain()
+            assertEquals(before, account, "nothing may be sent for a profile that is no longer active")
+        } finally {
+            beforePullReply = {}
+            index.setInt(ProfileRepository, 1)
+        }
+
+        startAgain()
+        assertEquals(false, accountSetting("show_loading_overlay"))
+    }
+
+    @Test
     fun another_accounts_last_sync_is_not_used() {
         push()
         PlayerSettingsRepository.setShowLoadingOverlay(false)
@@ -172,6 +236,10 @@ class ProfileSettingsSyncRestartTest {
 
     private fun accountSetting(key: String): Boolean? =
         checkNotNull(account).jsonObject.getValue("features").jsonObject.getValue("player_settings").jsonObject.decodeSyncBoolean(key)
+
+    private fun accountAlerts(): Boolean? =
+        checkNotNull(account).jsonObject.getValue("features").jsonObject.getValue("notifications_settings").jsonObject
+            .getValue("episode_release_alerts_enabled").jsonPrimitive.booleanOrNull
 
     private fun HttpExchange.reply(status: Int, body: String) {
         val bytes = body.encodeToByteArray()

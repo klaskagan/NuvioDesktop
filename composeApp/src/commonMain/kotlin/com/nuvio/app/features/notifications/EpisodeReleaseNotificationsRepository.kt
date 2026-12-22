@@ -97,6 +97,12 @@ object EpisodeReleaseNotificationsRepository {
         }
     }
 
+    /**
+     * The active profile's saved switch, for settings sync; null when nothing is saved. Read from
+     * storage, because [uiState] still holds the previous profile's value during a switch.
+     */
+    internal fun storedEnabled(): Boolean? = readStored()?.enabled
+
     internal fun applyFromSyncEnabled(enabled: Boolean) {
         ensureLoaded()
         if (_uiState.value.isEnabled == enabled) return
@@ -246,15 +252,7 @@ object EpisodeReleaseNotificationsRepository {
     private fun loadFromDisk() {
         hasLoaded = true
 
-        val payload = EpisodeReleaseNotificationsStorage.loadPayload().orEmpty().trim()
-        val stored = payload.takeIf { it.isNotEmpty() }
-            ?.let { rawPayload ->
-                runCatching {
-                    json.decodeFromString<StoredEpisodeReleaseNotificationsPayload>(rawPayload)
-                }.onFailure { error ->
-                    log.w { "Failed to decode episode release notifications payload: ${error.message}" }
-                }.getOrNull()
-            }
+        val stored = readStored()
 
         trackedShowsByKey = buildMap {
             stored?.followedShows.orEmpty().forEach { trackedShow ->
@@ -271,6 +269,17 @@ object EpisodeReleaseNotificationsRepository {
         )
         updateTestTargetState()
     }
+
+    private fun readStored(): StoredEpisodeReleaseNotificationsPayload? =
+        EpisodeReleaseNotificationsStorage.loadPayload().orEmpty().trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let { rawPayload ->
+                runCatching {
+                    json.decodeFromString<StoredEpisodeReleaseNotificationsPayload>(rawPayload)
+                }.onFailure { error ->
+                    log.w { "Failed to decode episode release notifications payload: ${error.message}" }
+                }.getOrNull()
+            }
 
     private fun persist() {
         EpisodeReleaseNotificationsStorage.savePayload(
