@@ -406,6 +406,12 @@ for that reason, and the user rejected it.
   21 Dec 2026). Checks: `NativePausedRenderLiveTest` (`NUVIO_QUALITY_NATIVE_TEST=1`, counts
   renders through `NativePlayerBridge.renderedFrameCount`) and `MacPausedPipelineIdleTest` (counts
   loop wake-ups in the vendored Mac trailer player).
+- **A source that resolves late checks that it is still the latest pick.** Debrid, media-server and
+  YouTube sources take seconds, and the first pick used to replace the source or episode picked
+  after it, and was saved for reuse under the wrong episode (NUVIO-BUG-156). Every new way to pick
+  playback bumps `sourceSelectionGeneration` (`beginSourceSelection`), and a late result, its error
+  toast and its opened server session are dropped when the check fails. Recovery the user did not
+  ask for (link refresh, next matching source) does not bump it. Check: `PlayerStaleSourcePickTest`.
 
 ## Stable layout through state changes
 

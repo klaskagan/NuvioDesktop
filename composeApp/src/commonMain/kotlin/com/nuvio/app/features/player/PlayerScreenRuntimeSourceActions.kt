@@ -30,6 +30,7 @@ internal fun PlayerScreenRuntime.resolveDebridForPlayer(
     stream: StreamItem,
     season: Int?,
     episode: Int?,
+    isCurrentSelection: () -> Boolean,
     onResolved: (StreamItem) -> Unit,
     onStale: () -> Unit,
 ): Boolean {
@@ -40,6 +41,7 @@ internal fun PlayerScreenRuntime.resolveDebridForPlayer(
             season = season,
             episode = episode,
         )
+        if (!isCurrentSelection()) return@launch
         when (resolved) {
             is DirectDebridPlayableResult.Success -> onResolved(resolved.stream)
             else -> {
@@ -55,25 +57,37 @@ internal fun PlayerScreenRuntime.resolveDebridForPlayer(
 
 internal fun PlayerScreenRuntime.prepareServerForPlayer(
     stream: StreamItem,
+    isCurrentSelection: () -> Boolean,
     onPrepared: suspend (StreamItem) -> Unit,
 ): Boolean {
     if (!stream.needsServerPreparation) return false
     scope.launch {
         runCatching { ServerPlayback.prepare(stream) }
             .onFailure { if (it is CancellationException) throw it }
-            .onSuccess { onPrepared(it) }
-            .onFailure { NuvioToastController.show(it.serverPlaybackMessage()) }
+            .onSuccess { prepared ->
+                // Nothing will play this session, so the server must not keep it open.
+                if (isCurrentSelection()) onPrepared(prepared) else stopUnusedServerPlayback(prepared)
+            }
+            .onFailure { if (isCurrentSelection()) NuvioToastController.show(it.serverPlaybackMessage()) }
     }
     return true
 }
 
+/** The same file picked again gets the same address, which may be the one now playing. */
+private fun PlayerScreenRuntime.stopUnusedServerPlayback(prepared: StreamItem) {
+    val url = prepared.playableDirectUrl
+    if (url != activeSourceUrl) ServerPlayback.stop(url)
+}
+
 internal fun PlayerScreenRuntime.resolveYouTubeForPlayer(
     stream: StreamItem,
+    isCurrentSelection: () -> Boolean,
     onResolved: (StreamItem) -> Unit,
 ): Boolean {
     if (stream.youTubeIdToResolve == null) return false
     scope.launch {
         val resolved = YouTubeStreamResolver.Default.resolve(stream)
+        if (!isCurrentSelection()) return@launch
         if (resolved == null) {
             NuvioToastController.show(getString(Res.string.youtube_resolution_failed))
             return@launch
@@ -300,20 +314,44 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
     applyEpisodeStreamMetadata(stream, episode, resume)
 }
 
+/**
+ * Makes the caller's source or episode the latest pick and returns whether it still is. A source
+ * that takes seconds to resolve checks it before it plays, so it can't take over from a newer pick
+ * or another episode (NUVIO-BUG-156). Playback that only recovers on its own (a refreshed link,
+ * the next matching source) is not a pick and leaves the user's pending one alone.
+ */
+internal fun PlayerScreenRuntime.beginSourceSelection(): () -> Boolean {
+    val generation = ++sourceSelectionGeneration
+    val videoId = activeVideoId
+    val season = activeSeasonNumber
+    val episode = activeEpisodeNumber
+    return {
+        generation == sourceSelectionGeneration &&
+            videoId == activeVideoId && season == activeSeasonNumber && episode == activeEpisodeNumber
+    }
+}
+
 internal fun PlayerScreenRuntime.switchToSource(
     stream: StreamItem,
     saveForReuse: Boolean = true,
+    isCurrentSelection: () -> Boolean = beginSourceSelection(),
 ) {
+    if (!isCurrentSelection()) return
     cancelPlayerQuality()
-    if (prepareServerForPlayer(stream) { switchToSource(it) }) return
+    if (prepareServerForPlayer(stream, isCurrentSelection) { switchToSource(it, isCurrentSelection = isCurrentSelection) }) return
     // The resolved URL expires after a few hours, so it isn't kept for reuse.
-    if (resolveYouTubeForPlayer(stream) { switchToSource(it, saveForReuse = false) }) return
+    if (
+        resolveYouTubeForPlayer(stream, isCurrentSelection) {
+            switchToSource(it, saveForReuse = false, isCurrentSelection = isCurrentSelection)
+        }
+    ) return
     if (
         resolveDebridForPlayer(
             stream = stream,
             season = activeSeasonNumber,
             episode = activeEpisodeNumber,
-            onResolved = { switchToSource(it) },
+            isCurrentSelection = isCurrentSelection,
+            onResolved = { switchToSource(it, isCurrentSelection = isCurrentSelection) },
             onStale = {
                 val vid = activeVideoId
                 if (vid != null) {
@@ -393,8 +431,10 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     isCurrentSelection: () -> Boolean = currentEpisodeSelectionGuard(),
 ) {
     if (!isCurrentSelection()) return
+    // A source of the current episode that is still resolving gives way to this one.
+    sourceSelectionGeneration++
     if (
-        prepareServerForPlayer(stream) {
+        prepareServerForPlayer(stream, isCurrentSelection) {
             switchToEpisodeStream(
                 it,
                 episode,
@@ -405,7 +445,7 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
         }
     ) return
     if (
-        resolveYouTubeForPlayer(stream) { resolved ->
+        resolveYouTubeForPlayer(stream, isCurrentSelection) { resolved ->
             switchToEpisodeStream(resolved, episode, saveForReuse = false, autoSelection = autoSelection, isCurrentSelection = isCurrentSelection)
         }
     ) return
@@ -414,9 +454,9 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
             stream = stream,
             season = episode.season,
             episode = episode.episode,
+            isCurrentSelection = isCurrentSelection,
             onResolved = { resolvedStream -> switchToEpisodeStream(resolvedStream, episode, autoSelection = autoSelection, isCurrentSelection = isCurrentSelection) },
             onStale = {
-                if (!isCurrentSelection()) return@resolveDebridForPlayer
                 PlayerStreamsRepository.loadEpisodeStreams(
                     type = contentType ?: parentMetaType,
                     videoId = episode.id,
@@ -537,6 +577,8 @@ private fun PlayerScreenRuntime.launchEpisodeSelection(episode: MetaVideo?, auto
                 !nextEpisodeCardDismissed && isAtNextEpisodeAutoPlayPoint()
             ))
     if (!isCurrentRequest()) return
+    // Automatic Up next is not a pick: a source the user just chose may still win over its search.
+    if (!automatic) sourceSelectionGeneration++
     nextEpisodeAutoPlayAutomatic = automatic
 
     scope.launchPlayerNextEpisodeAutoPlay(

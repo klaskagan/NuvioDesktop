@@ -29,6 +29,8 @@ internal class FakeServerProvider(
     val episodes = mutableMapOf<Pair<Int, Int>, ServerEpisode>()
     val reported = mutableListOf<ServerPlaybackEventType>()
     val playbackRequests = mutableListOf<ServerPlaybackRequest>()
+    /** Runs before a prepared playback is returned, to hold it back like a slow server. */
+    var beforePlayback: suspend (ServerPlaybackRequest) -> Unit = {}
     val searches = mutableListOf<Pair<ServerMediaKind, List<String>>>()
     val playedChanges = mutableListOf<Pair<String, Boolean>>()
     val userStates = mutableMapOf<String, List<ServerUserState>>()
@@ -97,6 +99,7 @@ internal class FakeServerProvider(
 
     override suspend fun preparePlayback(session: ServerSession, request: ServerPlaybackRequest): ServerPlaybackSession {
         playbackRequests += request
+        beforePlayback(request)
         if (transcodes) {
             val audio = request.audioStreamIndex ?: 1
             val subtitle = request.subtitleStreamIndex

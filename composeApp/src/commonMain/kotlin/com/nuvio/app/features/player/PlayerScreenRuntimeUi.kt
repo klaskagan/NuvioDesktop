@@ -1265,6 +1265,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             prepareSourcesForPlayerControls(forceRefresh = true)
         }
         "tryNextSource" -> {
+            cancelNextEpisodeAutoPlay()
             val stream = sourceStreamsState.groups.flatMap { it.streams }.getOrNull(value.toInt()) ?: return true
             // The failed source is not offered again by the next Try next source.
             activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
@@ -1575,6 +1576,8 @@ private fun PlayerScreenRuntime.requestP2pConsentForPlayerControls(
         p2pEnabled = P2pSettingsRepository.uiState.value.p2pEnabled,
     )
     if (!shouldRequestConsent) return false
+    // Asking about this torrent already makes it the latest pick.
+    sourceSelectionGeneration++
     playerControlsPendingP2pSwitch = PendingPlayerP2pSwitch(
         stream = stream,
         episode = episode,
