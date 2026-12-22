@@ -406,6 +406,18 @@ for that reason, and the user rejected it.
   21 Dec 2026). Checks: `NativePausedRenderLiveTest` (`NUVIO_QUALITY_NATIVE_TEST=1`, counts
   renders through `NativePlayerBridge.renderedFrameCount`) and `MacPausedPipelineIdleTest` (counts
   loop wake-ups in the vendored Mac trailer player).
+- **Out of sight, nothing plays and nothing loops.** `LocalScreenActive` and a `STARTED` lifecycle stay
+  true for a window behind another app, so they alone never stop idle work there. Two signals:
+  - Idle animation (a countdown, a rotating hero) also holds while `WindowInfo.isWindowFocused` is
+    false, by suspending on `snapshotFlow`, and carries on from where it was. Home's hero redrew the
+    window ten times a second behind other apps (NUVIO-BUG-172). Check:
+    `HomeHeroPagerTest.unfocusedWindowHoldsTheCountdownAndTheTitle`.
+  - Trailers keep playing beside another app, and hold only when `isWindowShown()` is false (minimized,
+    or hidden with ⌘H). Keep that apart from the user's own pause, and let nothing advance meanwhile:
+    a finished trailer, a "moves on in 5 s" countdown. Reels played trailer after trailer while
+    minimized (NUVIO-BUG-160). Check: the minimized-window tests in `TrailerReelsScreenTest`.
+- An animated cover plays on hover only, with its first frame as the still when it has no other
+  (NUVIO-BUG-173, `CollectionCardRemoteImageTest.gifWithoutAStillCoverHoldsItsFirstFrameUntilHovered`).
 
 ## Stable layout through state changes
 
