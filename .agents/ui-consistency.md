@@ -417,7 +417,9 @@ for that reason, and the user rejected it.
   after it, and was saved for reuse under the wrong episode (NUVIO-BUG-156). Every new way to pick
   playback bumps `sourceSelectionGeneration` (`beginSourceSelection`), and a late result, its error
   toast and its opened server session are dropped when the check fails. Recovery the user did not
-  ask for (link refresh, next matching source) does not bump it. Check: `PlayerStaleSourcePickTest`.
+  ask for (link refresh, next matching source) does not bump it, and its search ends once a pick plays
+  (`stopSourceFallback`). `ServerPlayback.prepare` ends only sessions asked for before its own. Checks:
+  `PlayerStaleSourcePickTest`, `PlayerDebridStatusClipFallbackTest`.
 
 ## Stable layout through state changes
 

@@ -367,6 +367,7 @@ internal fun PlayerScreenRuntime.switchToSource(
         )
     ) return
     if (isP2pStream(stream)) {
+        stopSourceFallback()
         switchToP2pSourceStream(stream)
         return
     }
@@ -377,6 +378,7 @@ internal fun PlayerScreenRuntime.switchToSource(
         activeSourceIdentityKey = sourceIdentityKey ?: activeSourceIdentityKey
         return
     }
+    stopSourceFallback()
     val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
     flushWatchProgress()
     stopActiveP2pStream()
@@ -435,10 +437,15 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     sourceSelectionGeneration++
     if (
         prepareServerForPlayer(stream, isCurrentSelection) {
+            val resumeMs = newerServerResumeMs(it, episode)
+            if (!isCurrentSelection()) {
+                stopUnusedServerPlayback(it)
+                return@prepareServerForPlayer
+            }
             switchToEpisodeStream(
                 it,
                 episode,
-                serverResumeMs = newerServerResumeMs(it, episode),
+                serverResumeMs = resumeMs,
                 autoSelection = autoSelection,
                 isCurrentSelection = isCurrentSelection,
             )

@@ -101,6 +101,8 @@ class PlayerStaleSourcePickTest {
             pick(runtime, slowB)
             order.forEach { finish(it) }
             assertEquals(url("b"), runtime.activeSourceUrl, "finished in order $order")
+            assertTrue(ServerPlayback.isServerSource(url("b")), "the playing session was ended in order $order")
+            assertFalse(ServerPlayback.isServerSource(url("a")), "the unused session stayed open in order $order")
         }
     }
 

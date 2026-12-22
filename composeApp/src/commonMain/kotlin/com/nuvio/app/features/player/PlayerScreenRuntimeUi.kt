@@ -1577,6 +1577,7 @@ private fun PlayerScreenRuntime.enableP2pForPlayerControls() {
     if (episode != null) {
         switchToP2pEpisodeStream(pending.stream, episode, pending.isAutoPlay)
     } else {
+        stopSourceFallback()
         switchToP2pSourceStream(pending.stream)
     }
     playerControlsCloseModalsToken += 1
@@ -1926,7 +1927,11 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         onP2pEpisodeStreamSelected = { stream, episode, isAutoPlay ->
             switchToP2pEpisodeStream(stream, episode, isAutoPlay)
         },
-        onP2pSourceStreamSelected = { stream -> switchToP2pSourceStream(stream) },
+        onP2pSourceStreamSelected = { stream ->
+            beginSourceSelection()
+            stopSourceFallback()
+            switchToP2pSourceStream(stream)
+        },
         onNextEpisodeAutoPlaySearchingChanged = { nextEpisodeAutoPlaySearching = it },
         onNextEpisodeAutoPlayCountdownChanged = { nextEpisodeAutoPlayCountdown = it },
         onNextEpisodeAutoPlaySourceNameChanged = { nextEpisodeAutoPlaySourceName = it },
