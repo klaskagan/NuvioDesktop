@@ -102,6 +102,24 @@ class DesktopSecondarySubtitleTest {
     }
 
     @Test
+    fun aSnapshotDoesNotWaitForAPassThatIsReadingThePlayer() {
+        player.copy = "/copies/good.srt"
+        subtitle.select(SecondarySubtitleSource.External(URL)) {}
+        var waited: Boolean? = null
+        // The snapshot may hold the player's lock, which the pass needs to go on: waiting is a deadlock.
+        player.onCommand = {
+            player.onCommand = {}
+            val snapshot = kotlin.concurrent.thread(isDaemon = true) { subtitle.onPlayback(isPlaying = true, isLoading = false) }
+            snapshot.join(2_000L)
+            waited = snapshot.isAlive
+        }
+
+        time.advance(1_000L)
+
+        assertEquals(false, waited)
+    }
+
+    @Test
     fun turningItOffClearsTheTextAndEndsThePasses() {
         player.copy = "/copies/good.srt"
         player.acceptsFiles = true
@@ -152,6 +170,7 @@ class DesktopSecondarySubtitleTest {
         var loaded: String? = null
         var text = "text"
         var shown: String? = null
+        var onCommand: () -> Unit = {}
         val properties = mutableMapOf<String, String>()
         override val handle = 42L
         override var isOnScreen = true
@@ -163,6 +182,7 @@ class DesktopSecondarySubtitleTest {
         }
         override fun set(property: String, value: String): Boolean { properties[property] = value; return true }
         override fun command(vararg args: String): Boolean {
+            onCommand()
             when (args[0]) {
                 "sub-add" -> { adds++; if (acceptsFiles) loaded = args[1] }
                 "sub-remove" -> loaded = null

@@ -116,8 +116,9 @@ internal class DesktopSecondarySubtitle(
         mediaReady = !isLoading
         if (playing == isPlaying) return
         playing = isPlaying
-        // Playing again: the text must not wait for the end of a slow pause.
-        if (isPlaying) synchronized(lock) { restartPassesLocked() }
+        // Playing again: the text must not wait for the end of a slow pause. Never on this thread: the
+        // caller may hold the player's own lock, which a pass takes while it holds this one.
+        if (isPlaying && source != null) schedule(0L) { synchronized(lock) { restartPassesLocked() } }
     }
 
     private fun restartPassesLocked() {
