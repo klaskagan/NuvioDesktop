@@ -1,5 +1,6 @@
 package com.nuvio.app.core.storage
 
+import com.nuvio.app.core.sync.ProfileSettingsSyncBaseStorage
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
@@ -20,6 +21,7 @@ internal object ProfileLocalDataCleaner {
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.removeStoredProfiles(listOf(profileId))
         DownloadsRepository.removeProfile(profileId)
+        ProfileSettingsSyncBaseStorage.removeProfile(profileId)
         PlatformProfileDataCleaner.removeProfile(profileId)
     }
 }

@@ -1068,6 +1068,15 @@ save to that profile explicitly, and drop pulls for a non-active profile.
 `HomeCatalogSettingsRepository` is the reference; `HomeCatalogSettingsProfileSwitchTest`
 replays the switch order.
 
+A pull never replaces synced local state without knowing what was last synced. Pushes wait for a
+debounce, so a quit, a crash or no connection leaves a change on this device only, and the next
+start's pull put the account's older copy over it (NUVIO-BUG-190). Keep what device and account last
+agreed on (written after a successful push or pull, per profile, tagged with the account), carry
+settings that differ from it over the pulled copy, then push the result. That record is removed with
+the profile and on sign-out, and a store that comes back empty is not a change. `ProfileSettingsSync`
+with `mergeProfileSettings` is the reference; `ProfileSettingsSyncRestartTest` and
+`ProfileSettingsMergeTest` cover it.
+
 A stored value is never deleted or skipped on load. A size cap on load deleted a large
 watched history at every start, and a synced profile pulled it all again (NUVIO-BUG-144).
 Load a stored value of any size. One that does not decode loads what it can (field by
