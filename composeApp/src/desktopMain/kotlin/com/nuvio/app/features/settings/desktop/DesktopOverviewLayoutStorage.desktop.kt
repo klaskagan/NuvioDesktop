@@ -12,4 +12,9 @@ internal actual object DesktopOverviewLayoutStorage {
     actual fun savePayload(payload: String, profileId: Int) {
         store.putString(ProfileScopedKey.of("settings_overview_layout", profileId), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("settings_overview_layout", profileId))
+    }
 }

@@ -104,6 +104,13 @@ internal object PaletteRecentsRepository {
         PaletteRecentsStorage.save(profile, json.encodeToString(updated))
     }
 
+    /** Profile delete: a new profile at this index reads its own saved picks, not the ones in memory. */
+    fun forgetProfile(profileId: Int) {
+        if (loadedFor != profileId) return
+        loadedFor = null
+        _picks.value = emptyList()
+    }
+
     private fun ensureLoaded(profile: Int) {
         if (loadedFor == profile) return
         loadedFor = profile

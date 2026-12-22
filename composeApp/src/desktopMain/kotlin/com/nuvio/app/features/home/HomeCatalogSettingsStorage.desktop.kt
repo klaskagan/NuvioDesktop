@@ -12,4 +12,9 @@ internal actual object HomeCatalogSettingsStorage {
     actual fun savePayload(payload: String, profileId: Int) {
         store.putString(ProfileScopedKey.of("home_catalog_settings", profileId), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("home_catalog_settings", profileId))
+    }
 }

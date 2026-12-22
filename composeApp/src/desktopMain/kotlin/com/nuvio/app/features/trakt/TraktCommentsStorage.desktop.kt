@@ -27,4 +27,9 @@ internal actual object TraktCommentsStorage {
         store.remove(ProfileScopedKey.of(enabledKey))
         payload.decodeSyncBoolean(enabledKey)?.let(::saveEnabled)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of(enabledKey, profileId))
+    }
 }

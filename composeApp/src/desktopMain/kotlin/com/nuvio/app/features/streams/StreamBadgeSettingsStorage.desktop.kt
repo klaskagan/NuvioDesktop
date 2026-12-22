@@ -74,4 +74,10 @@ internal actual object StreamBadgeSettingsStorage {
         payload.decodeSyncString(streamBackgroundModeKey)?.let(::saveStreamBackgroundMode)
         payload.decodeSyncString(streamBadgePlacementKey)?.let(::saveStreamBadgePlacement)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll((syncKeys + showAddonLogoKey + sheetLanguageKey + learnedPickKey).map { ProfileScopedKey.of(it, profileId) })
+        legacyDebridStore.remove(ProfileScopedKey.of(legacyDebridStreamBadgeRulesKey, profileId))
+    }
 }

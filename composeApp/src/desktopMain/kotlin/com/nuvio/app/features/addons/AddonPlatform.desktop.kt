@@ -55,6 +55,11 @@ internal actual object AddonStorage {
     actual fun saveAddonEnabledStates(profileId: Int, states: Map<String, Boolean>) {
         store.putString("addon_enabled_states_$profileId", json.encodeToString(states))
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll(listOf("installed_addon_urls_$profileId", "addon_enabled_states_$profileId"))
+    }
 }
 
 /** Same size as Android's addon HTTP cache (`AddonHttpClientProvider`). */

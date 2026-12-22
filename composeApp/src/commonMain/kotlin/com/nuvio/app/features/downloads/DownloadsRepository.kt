@@ -291,6 +291,8 @@ object DownloadsRepository {
 
         takeActiveHandle(downloadId)?.cancel()
         mutateItem(downloadId) { current ->
+            // It can have finished or failed since it was read above.
+            if (current.status != DownloadStatus.Downloading) return@mutateItem current
             current.copy(
                 status = DownloadStatus.Paused,
                 updatedAtEpochMs = DownloadsClock.nowEpochMs(),
@@ -425,19 +427,22 @@ object DownloadsRepository {
     /**
      * Applies a running download's change to the list of the profile it was started in: the shown
      * list while that profile is active, else that profile's stored list (only changes meant to be
-     * saved). Changes nothing once a sign-out came after the download started. A job's last
-     * callback passes its handle as [releasing]: released under the same lock, so a profile load
-     * sees the job either running or with its final status saved, never in between.
+     * saved). Changes nothing once a sign-out came after the download started, or once [handle] is no
+     * longer the download's registered one: a job stops some time after Pause took its handle, and
+     * its late callbacks must not change the download that Resume started since. A job's [last]
+     * callback releases its handle under the same lock, so a profile load sees the job either running
+     * or with its final status saved, never in between.
      */
     private fun mutateOwnedItem(
         owner: DownloadOwner,
         downloadId: String,
+        handle: DownloadsTaskHandle,
         persist: Boolean = true,
-        releasing: DownloadsTaskHandle? = null,
+        last: Boolean = false,
         transform: (DownloadItem) -> DownloadItem,
     ) {
         synchronized(profileLock) {
-            releasing?.let { releaseActiveHandle(downloadId, it) }
+            if (!isActiveHandle(downloadId, handle, release = last)) return
             if (owner.generation != generation) return
             if (owner.profileId == loadedProfileId) {
                 mutateItem(downloadId, persist, transform)
@@ -503,7 +508,7 @@ object DownloadsRepository {
             onProgress = onProgress@ { downloadedBytes, totalBytes ->
                 val step = progress.next(downloadedBytes, totalBytes)
                 if (step == DownloadProgressThrottle.Step.Skip) return@onProgress
-                mutateOwnedItem(owner, item.id, persist = step == DownloadProgressThrottle.Step.PublishAndSave) { current ->
+                mutateOwnedItem(owner, item.id, handle, persist = step == DownloadProgressThrottle.Step.PublishAndSave) { current ->
                     if (current.status != DownloadStatus.Downloading) {
                         current
                     } else {
@@ -517,7 +522,7 @@ object DownloadsRepository {
                 }
             },
             onSuccess = { localFileUri, totalBytes ->
-                mutateOwnedItem(owner, item.id, releasing = handle) { current ->
+                mutateOwnedItem(owner, item.id, handle, last = true) { current ->
                     if (current.status != DownloadStatus.Downloading) return@mutateOwnedItem current
                     current.copy(
                         status = DownloadStatus.Completed,
@@ -541,7 +546,7 @@ object DownloadsRepository {
                 ) {
                     return@onFailure
                 }
-                mutateOwnedItem(owner, item.id, releasing = handle) { current ->
+                mutateOwnedItem(owner, item.id, handle, last = true) { current ->
                     if (current.status != DownloadStatus.Downloading) {
                         current
                     } else {
@@ -554,7 +559,7 @@ object DownloadsRepository {
                 }
             },
             onPaused = {
-                mutateOwnedItem(owner, item.id, releasing = handle) { current ->
+                mutateOwnedItem(owner, item.id, handle, last = true) { current ->
                     if (current.status != DownloadStatus.Downloading) return@mutateOwnedItem current
                     current.copy(status = DownloadStatus.Paused, errorMessage = null)
                 }
@@ -566,12 +571,13 @@ object DownloadsRepository {
     private fun takeActiveHandle(downloadId: String): DownloadsTaskHandle? =
         synchronized(handlesLock) { activeHandles.remove(downloadId) }
 
-    private fun releaseActiveHandle(downloadId: String, handle: DownloadsTaskHandle) {
+    /** Whether [handle] is still the download's registered one; [release] removes it when it is. */
+    private fun isActiveHandle(downloadId: String, handle: DownloadsTaskHandle, release: Boolean): Boolean =
         synchronized(handlesLock) {
-            if (activeHandles[downloadId] === handle) activeHandles.remove(downloadId)
+            val active = activeHandles[downloadId] === handle
+            if (active && release) activeHandles.remove(downloadId)
+            active
         }
-    }
-
 
     /** Changes one download; saves the list when [persist] and the item changed. */
     internal fun mutateItem(

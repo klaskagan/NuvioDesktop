@@ -26,4 +26,12 @@ internal actual object P2pSettingsStorage {
     private fun saveBoolean(key: String, value: Boolean) = store.putBoolean(ProfileScopedKey.of(key), value)
     private fun loadString(key: String): String? = store.getString(ProfileScopedKey.of(key))
     private fun saveString(key: String, value: String) = store.putString(ProfileScopedKey.of(key), value)
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll(
+            listOf(p2pEnabledKey, enableUploadKey, hideTorrentStatsKey, torrentProfileKey, cacheSizeKey)
+                .map { ProfileScopedKey.of(it, profileId) },
+        )
+    }
 }

@@ -12,4 +12,9 @@ internal actual object ContinueWatchingPreferencesStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of("continue_watching_preferences"), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("continue_watching_preferences", profileId))
+    }
 }

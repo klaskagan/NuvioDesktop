@@ -12,4 +12,9 @@ internal actual object DiscoverSelectionStorage {
     actual fun saveCatalogKey(catalogKey: String) {
         store.putString(ProfileScopedKey.of("discover_catalog_key"), catalogKey)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("discover_catalog_key", profileId))
+    }
 }

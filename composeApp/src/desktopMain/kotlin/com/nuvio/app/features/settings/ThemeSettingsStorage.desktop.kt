@@ -192,4 +192,9 @@ internal actual object ThemeSettingsStorage {
         payload.decodeSyncBoolean(navBarGlowEnabledKey)?.let(::saveNavBarGlowEnabled)
         applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.ENGLISH.code)
     }
+
+    /** Profile delete: removes [profileId]'s keys. The app language is shared by every profile and stays. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll((profileScopedSyncKeys + settingsBackgroundKey).map { ProfileScopedKey.of(it, profileId) })
+    }
 }

@@ -13,4 +13,9 @@ internal actual object CardDepthStyleStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of(payloadKey), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of(payloadKey, profileId))
+    }
 }
