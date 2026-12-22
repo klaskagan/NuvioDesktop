@@ -54,7 +54,7 @@ internal data class PlayerControlSubtitleSelection(
 @Composable
 internal fun PlayerScreenRuntime.rememberPlayerControlLists(allLabel: String): PlayerControlLists {
     val episodeItems = rememberEpisodeItems()
-    val visibleSubtitles = remember(addonSubtitles, playerSettingsUiState, selectedAddonSubtitleId) { visibleAddonSubtitles }
+    val visibleSubtitles = rememberVisibleAddonSubtitles()
     return PlayerControlLists(
         sourceFilters = rememberFilters(sourceStreamsState.groups, allLabel),
         sourceItems = rememberStreamItems(sourceStreamsState.groups, marksCurrent = true),
@@ -68,6 +68,13 @@ internal fun PlayerScreenRuntime.rememberPlayerControlLists(allLabel: String): P
             buildSubtitleCueItems(playerControlsNearestSubtitleCues())
         },
     )
+}
+
+@Composable
+internal fun PlayerScreenRuntime.rememberVisibleAddonSubtitles(): List<AddonSubtitle> {
+    // "Device language" is one of the languages the list can be limited to.
+    val deviceLanguages = DeviceLanguagePreferences.preferredLanguageCodes()
+    return remember(addonSubtitles, playerSettingsUiState, selectedAddonSubtitleId, deviceLanguages) { visibleAddonSubtitles }
 }
 
 @Composable
@@ -180,7 +187,7 @@ private fun PlayerScreenRuntime.rememberEpisodeItems(): List<PlayerControlEpisod
     val simklRevision = SimklAnimeWatchedFallback.revision
     return remember(
         playerMetaVideos, watchProgressUiState, watchedUiState.watchedKeys, simklSnapshot, simklRevision,
-        activeSeasonNumber, activeEpisodeNumber, fullCode, episodeCode, localeTag,
+        activeSeasonNumber, activeEpisodeNumber, parentMetaId, parentMetaType, fullCode, episodeCode, localeTag,
     ) {
         playerMetaVideos.mapIndexedNotNull { index, video ->
             if (video.season == null && video.episode == null) return@mapIndexedNotNull null

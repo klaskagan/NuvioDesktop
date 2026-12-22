@@ -3,10 +3,15 @@ package com.nuvio.app.features.player
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.watched.WatchedUiState
+import com.nuvio.app.features.watched.watchedItemKey
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.WatchProgressUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -94,6 +99,18 @@ class PlayerControlListsUiTest {
         assertEquals(listOf(false, true, false), seen.last().episodeSeasons.map { it.isSelected })
         assertEquals("Full", seen.last().subtitles.options.single { it.isSelected }.title)
 
+        // The player hands these over on its next recomposition, here the next tick.
+        runtime.watchedUiState = WatchedUiState(watchedKeys = setOf(watchedItemKey("series", "lists", 1, 1)))
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 1_250L)
+        waitForIdle()
+        assertEquals(listOf(false, true, false), seen.last().episodeItems.map { it.isWatched })
+        runtime.watchProgressUiState = WatchProgressUiState(entries = listOf(WatchProgressEntry(
+            contentType = "series", parentMetaId = "lists", parentMetaType = "series", videoId = "lists:2:1", title = "Lists",
+            seasonNumber = 2, episodeNumber = 1, lastPositionMs = 30_000L, durationMs = 60_000L, lastUpdatedEpochMs = 1L)))
+        runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 1_500L)
+        waitForIdle()
+        assertEquals(listOf(0f, 0f, 0.5f), seen.last().episodeItems.map { it.progress })
+
         runtime.selectedAddonSubtitleId = "s1"
         runtime.sourceStreamsState = runtime.sourceStreamsState.copy(groups = runtime.sourceStreamsState.groups.take(1).map { it.copy(streams = streams.take(1)) })
         waitForIdle()
@@ -101,5 +118,13 @@ class PlayerControlListsUiTest {
         assertEquals(emptyList(), seen.last().sourceFilters)
         assertEquals(true, seen.last().addonSubtitles.single().isSelected)
         assertEquals("addon", seen.last().subtitles.options.single { it.isSelected }.kind)
+
+        AutoSyncSyncedSubtitle.mark("https://example.test/s1")
+        try {
+            waitForIdle()
+            assertEquals(true, seen.last().subtitles.options.single { it.isSelected }.isAutoSynced)
+        } finally {
+            AutoSyncSyncedSubtitle.clear()
+        }
     }
 }

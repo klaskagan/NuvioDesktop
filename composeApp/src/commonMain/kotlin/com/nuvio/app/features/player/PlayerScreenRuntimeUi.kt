@@ -1968,7 +1968,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         } else {
             serverSubtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
         },
-        addonSubtitles = visibleAddonSubtitles,
+        addonSubtitles = rememberVisibleAddonSubtitles(),
         selectedAddonSubtitleId = selectedAddonSubtitleId,
         isLoadingAddonSubtitles = isLoadingAddonSubtitles,
         subtitleStyle = subtitleStyle,
@@ -2062,7 +2062,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         parentMetaId = parentMetaId,
         activeSeasonNumber = activeSeasonNumber,
         activeEpisodeNumber = activeEpisodeNumber,
-        watchProgressByVideoId = watchProgressUiState.byVideoIdForContent(parentMetaId),
+        watchProgressByVideoId = remember(watchProgressUiState, parentMetaId) { watchProgressUiState.byVideoIdForContent(parentMetaId) },
         watchedKeys = watchedUiState.watchedKeys,
         blurUnwatchedEpisodes = metaScreenSettingsUiState.blurUnwatchedEpisodes,
         episodeStreamsPanelState = episodeStreamsPanelState,
