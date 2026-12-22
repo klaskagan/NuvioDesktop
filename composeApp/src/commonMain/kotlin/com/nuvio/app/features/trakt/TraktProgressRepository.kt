@@ -56,7 +56,6 @@ private const val METADATA_FETCH_TIMEOUT_MS = 3_500L
 private const val METADATA_FETCH_CONCURRENCY = 5
 private const val METADATA_HYDRATION_LIMIT = 110
 private const val REFRESH_BASE_INTERVAL_MS = 60L * 1000L
-private const val ACTIVITY_CHECK_TIMEOUT_MS = 3_000L
 private const val EPISODE_PROGRESS_CACHE_TTL_MS = 30L * 60L * 1000L
 private const val EPISODE_PROGRESS_FETCH_THROTTLE_MS = 60L * 1000L
 private const val OPTIMISTIC_PROGRESS_TTL_MS = 3L * 60L * 1000L
@@ -355,7 +354,7 @@ object TraktProgressRepository {
 
         // Read before the download and kept only once it worked: a change made meanwhile, or a
         // failed download, still counts as new at the next check.
-        val fingerprint = withTimeoutOrNull(ACTIVITY_CHECK_TIMEOUT_MS) { readActivities(headers) }
+        val fingerprint = withTimeoutOrNull(TRAKT_ACTIVITY_CHECK_TIMEOUT_MS) { readActivities(headers) }
             ?.let(::progressFingerprint)
         if (!isLatestRefreshRequest(requestId)) return
 
@@ -394,6 +393,7 @@ object TraktProgressRepository {
             hasLoadedRemoteProgress = false,
         )
 
+        var hiddenShowsLoaded = false
         val completedEntries = runCatching {
             coroutineScope {
                 val history = async { fetchHistoryEntries(headers) }
@@ -401,7 +401,10 @@ object TraktProgressRepository {
                 val hiddenShows = async { fetchHiddenShowIds(headers) }
                 
                 val list = history.await() + watchedShowSeeds.await()
-                hiddenShows.await()?.let { hiddenProgressShowIds.value = it }
+                hiddenShows.await()?.let {
+                    hiddenProgressShowIds.value = it
+                    hiddenShowsLoaded = true
+                }
                 list
             }
         }.onFailure { error ->
@@ -422,7 +425,8 @@ object TraktProgressRepository {
         if (!isLatestRefreshRequest(requestId)) return
 
         remoteEntriesSnapshot = mergeNewestByVideoId(playbackEntries + completedEntries)
-        lastKnownActivityFingerprint = fingerprint
+        // Without the hidden shows a newly dropped one would stay, so the next check downloads again.
+        lastKnownActivityFingerprint = fingerprint.takeIf { hiddenShowsLoaded }
         lastFullRefreshAtMs = TraktPlatformClock.nowEpochMs()
         reconcileOptimisticProgress(remoteEntriesSnapshot)
 

@@ -4,8 +4,13 @@ import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeTrue
+import java.util.concurrent.CountDownLatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -110,6 +115,50 @@ class TraktChangeDetectionTest {
             trakt.clear()
             TraktTrackingLibraryProvider.refresh(TrackingRefreshIntent.AUTOMATIC)
             assertEquals(0, trakt.checks, "asked at most once a minute")
+        }
+    }
+
+    @Test
+    fun `a dropped show whose list failed to load is asked for again`() = runBlocking {
+        assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
+        FakeTraktAccount(profileId = 77).use { trakt ->
+            TraktTrackingProgressProvider.refresh(force = true, sourceChanged = false)
+            trakt.droppedAt = "2026-12-02T10:00:00.000Z"
+            trakt.droppedShowsFail = true
+            traktActivities.invalidate()
+            TraktTrackingProgressProvider.refresh(force = false, sourceChanged = false)
+
+            trakt.clear()
+            trakt.droppedShowsFail = false
+            TraktTrackingProgressProvider.refresh(force = false, sourceChanged = false)
+            assertTrue("/users/hidden/dropped" in trakt.downloads, "${trakt.downloads}")
+
+            trakt.clear()
+            TraktTrackingProgressProvider.refresh(force = false, sourceChanged = false)
+            assertEquals(emptyList(), trakt.downloads)
+        }
+    }
+
+    @Test
+    fun `retry downloads the library even while an automatic check is running`() = runBlocking {
+        assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
+        FakeTraktAccount(profileId = 78).use { trakt ->
+            TraktTrackingLibraryProvider.refresh(TrackingRefreshIntent.AUTOMATIC)
+
+            trakt.clear()
+            val gate = CountDownLatch(1)
+            trakt.activitiesGate = gate
+            val automatic = launch(Dispatchers.Default) { browse() }
+            withTimeout(5_000) { while (trakt.checks == 0) delay(5) }
+            val retry = launch(Dispatchers.Default) {
+                TraktTrackingLibraryProvider.refresh(TrackingRefreshIntent.USER_INITIATED)
+            }
+            delay(100)
+            gate.countDown()
+            automatic.join()
+            retry.join()
+
+            assertEquals(1, trakt.downloads.count { it == "/users/me/watchlist/movies/rank" }, "${trakt.downloads}")
         }
     }
 }

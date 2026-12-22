@@ -1,7 +1,10 @@
 package com.nuvio.app.features.trakt
 
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.testing.FakeDesktopHttp
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** A signed-in Trakt test profile whose requests are answered in memory and counted. */
 internal class FakeTraktAccount(private val profileId: Int) : AutoCloseable {
@@ -9,6 +12,9 @@ internal class FakeTraktAccount(private val profileId: Int) : AutoCloseable {
     @Volatile var watchlistedAt = "2026-12-01T10:00:00.000Z"
     @Volatile var droppedAt = "2026-12-01T10:00:00.000Z"
     @Volatile var activitiesFail = false
+    @Volatile var droppedShowsFail = false
+    /** Holds the "has anything changed" answer open until released. */
+    @Volatile var activitiesGate: CountDownLatch? = null
 
     private val profileField = ProfileRepository.javaClass.getDeclaredField("activeProfileIndex").apply { isAccessible = true }
     private val originalProfile = profileField.getInt(ProfileRepository)
@@ -17,7 +23,9 @@ internal class FakeTraktAccount(private val profileId: Int) : AutoCloseable {
     private val http = FakeDesktopHttp { request, _ ->
         when {
             request.url.host != "api.trakt.tv" -> null
+            request.url.encodedPath == "/users/hidden/dropped" && droppedShowsFail -> null
             request.url.encodedPath != ACTIVITIES -> "[]"
+            activitiesGate?.await(10, TimeUnit.SECONDS) == false -> null
             activitiesFail -> null
             else -> """{"all":"$watchedAt",
                 "movies":{"watched_at":"$watchedAt","paused_at":"2026-11-01T10:00:00.000Z","watchlisted_at":"$watchlistedAt"},
@@ -29,6 +37,8 @@ internal class FakeTraktAccount(private val profileId: Int) : AutoCloseable {
     }
 
     init {
+        // A source observer left running by another test would refresh this account on its own.
+        WatchProgressSourceCoordinator.clearLocalState()
         profileField.setInt(ProfileRepository, profileId)
         TraktAuthRepository.credentialsConfigured = { true }
         val now = System.currentTimeMillis() / 1_000
@@ -50,6 +60,7 @@ internal class FakeTraktAccount(private val profileId: Int) : AutoCloseable {
     private fun traktPaths() = http.requests.filter { it.url.host == "api.trakt.tv" }.map { it.url.encodedPath }
 
     override fun close() {
+        WatchProgressSourceCoordinator.clearLocalState()
         TraktLibraryRepository.clearLocalState()
         TraktProgressRepository.clearLocalState()
         TraktAuthStorage.removeProfile(profileId)

@@ -7,6 +7,7 @@ import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingWatchedProvider
+import com.nuvio.app.features.trakt.TRAKT_ACTIVITY_CHECK_TIMEOUT_MS
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktEpisodeMappingService
 import com.nuvio.app.features.trakt.TraktPlatformClock
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -127,7 +129,10 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
 
     override suspend fun remoteRevision(profileId: Int): String? {
         val headers = TraktAuthRepository.authorizedHeaders() ?: return null
-        return traktActivities.read(headers) { url -> httpGetTextWithHeaders(url, headers) }.watchedFingerprint
+        val activities = withTimeoutOrNull(TRAKT_ACTIVITY_CHECK_TIMEOUT_MS) {
+            traktActivities.read(headers) { url -> httpGetTextWithHeaders(url, headers) }
+        } ?: error("Trakt activity check timed out")
+        return activities.watchedFingerprint
     }
 
     override suspend fun pullExtraWatchedKeys(profileId: Int): Set<String> =

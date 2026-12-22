@@ -17,6 +17,7 @@ import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveLibrarySourceMode
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
+import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -290,12 +291,13 @@ object SyncManager {
     private var activityPullFreshness = ProfilePullFreshness()
     private var fullPullFreshness = ProfilePullFreshness()
 
-    private val profileSyncOperations = ProfileSyncOperations(
+    /** Sync now asks trackers for the whole library, not only for what they report as changed. */
+    private fun profileSyncOperations(libraryIntent: TrackingRefreshIntent) = ProfileSyncOperations(
         pullAddons = { profileId -> AddonRepository.pullFromServer(profileId) },
         pullPlugins = { profileId -> PluginRepository.pullFromServer(profileId) },
         pullProfileSettings = { profileId -> ProfileSettingsSync.pull(profileId) },
         syncProviderCredentials = { profileId -> ProviderCredentialSync.syncFromRemote(profileId) },
-        pullLibrary = { profileId -> LibraryRepository.pullFromServer(profileId) },
+        pullLibrary = { profileId -> LibraryRepository.pullFromServer(profileId, libraryIntent) },
         refreshActiveWatchSource = { profileId ->
             val result = WatchProgressSourceCoordinator.refreshActiveSource(profileId = profileId, force = true)
             check(result.succeeded) {
@@ -439,7 +441,13 @@ object SyncManager {
                 runOrderedProfileSync(
                     profileId = profileId,
                     pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
-                    operations = profileSyncOperations,
+                    operations = profileSyncOperations(
+                        libraryIntent = if (force) {
+                            TrackingRefreshIntent.USER_INITIATED
+                        } else {
+                            TrackingRefreshIntent.AUTOMATIC
+                        },
+                    ),
                     onFailure = { step, error ->
                         log.e(error) { "Full profile sync step failed profile=$profileId step=$step" }
                     },

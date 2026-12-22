@@ -280,6 +280,8 @@ object WatchedRepository {
     private var providersLoadedFromRemote: MutableSet<TrackingProviderId> = mutableSetOf()
     /** What each provider's loaded history was pulled for. Dropped on a local change, which may not reach the provider. */
     private val pulledRevisions = MutableStateFlow<Map<TrackingProviderId, PulledRevision>>(emptyMap())
+    /** Counts local changes, so a pull they overlap isn't kept as up to date. */
+    private val localProviderEdits = MutableStateFlow(0L)
     private var lastSuccessfulPushEpochMs: Long = 0L
     private var deltaCursorEventId: Long = 0L
     private var deltaInitialized: Boolean = false
@@ -597,6 +599,7 @@ object WatchedRepository {
         }
 
         pulledRevisions.update { it - providerId }
+        val editsBeforePull = localProviderEdits.value
         val pulledAt = WatchedClock.nowEpochMs()
         val applied = pullSnapshotFromAdapter(
             adapter = provider,
@@ -604,10 +607,15 @@ object WatchedRepository {
             profileId = profileId,
             resetDeltaState = true,
         )
-        if (applied && revision != null) {
+        if (applied && revision != null && localProviderEdits.value == editsBeforePull) {
             pulledRevisions.update { it + (providerId to PulledRevision(revision, pulledAt)) }
         }
         return applied
+    }
+
+    private fun dropPulledRevision(providerId: TrackingProviderId) {
+        localProviderEdits.update { it + 1L }
+        pulledRevisions.update { it - providerId }
     }
 
     private suspend fun refreshNuvioSnapshot(
@@ -977,7 +985,7 @@ object WatchedRepository {
         ensureLoaded()
         if (items.isEmpty()) return
         val source = activeSource
-        source.providerId?.let { providerId -> pulledRevisions.update { it - providerId } }
+        source.providerId?.let(::dropPulledRevision)
         val markedAt = WatchedClock.nowEpochMs()
         val timestampedItems = items.map { watchedItem ->
             watchedItem.copy(markedAtEpochMs = markedAt)
@@ -1066,7 +1074,7 @@ object WatchedRepository {
         ensureLoaded()
         if (items.isEmpty()) return
         val source = activeSource
-        source.providerId?.let { providerId -> pulledRevisions.update { it - providerId } }
+        source.providerId?.let(::dropPulledRevision)
         val (removedItems, removedExtraKeys) = itemsStore.update { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
             val targetItems = source.providerId
                 ?.let { providerId -> providerItems.getOrPut(providerId, ::mutableMapOf) }

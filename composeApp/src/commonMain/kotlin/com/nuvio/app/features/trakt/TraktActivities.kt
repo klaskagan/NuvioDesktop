@@ -17,6 +17,9 @@ private const val ACTIVITIES_SHARE_WINDOW_MS = 5_000L
  */
 internal const val TRAKT_UNCHANGED_SNAPSHOT_MAX_AGE_MS = 30L * 60L * 1_000L
 
+/** A slow answer must not hold up the refresh that asked. */
+internal const val TRAKT_ACTIVITY_CHECK_TIMEOUT_MS = 3_000L
+
 @Serializable
 internal data class TraktLastActivities(
     val movies: Media? = null,

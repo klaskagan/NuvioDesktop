@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -81,6 +82,7 @@ object TraktLibraryRepository {
     @Volatile
     private var profileGeneration = 0L
     private var refreshJobGeneration = 0L
+    private var refreshJobForced = false
 
     /** Trakt headers for library refreshes. Tests replace it with fixed fake headers. */
     internal var refreshHeaders: suspend () -> Map<String, String>? = { TraktAuthRepository.authorizedHeaders() }
@@ -175,6 +177,8 @@ object TraktLibraryRepository {
 
     private suspend fun refresh(force: Boolean) {
         ensureLoaded()
+        // An automatic refresh may end after only asking for changes, so a forced one runs after it.
+        var joinedAutomatic = false
         val job = refreshJobMutex.withLock {
             // A job launched for an earlier profile no longer counts as running for this one.
             val runningRefresh = refreshJob?.takeIf { it.isActive && refreshJobGeneration == profileGeneration }
@@ -183,6 +187,7 @@ object TraktLibraryRepository {
                 // network is unavailable the request can stay suspended and every queued waiter
                 // would be retained, eventually exhausting the heap.
                 if (!force) return
+                joinedAutomatic = !refreshJobForced
                 runningRefresh
             } else {
                 // A profile change cancels the running job, so the new profile's refresh starts here.
@@ -190,10 +195,12 @@ object TraktLibraryRepository {
                 val generation = profileGeneration
                 val profileId = ProfileRepository.activeProfileId
                 refreshJobGeneration = generation
+                refreshJobForced = force
                 scope.launch { refreshOnce(force, generation, profileId) }.also { refreshJob = it }
             }
         }
         job.join()
+        if (joinedAutomatic) refresh(force = true)
     }
 
     private suspend fun refreshOnce(force: Boolean, generation: Long, profileId: Int) {
@@ -284,7 +291,9 @@ object TraktLibraryRepository {
 
     private suspend fun readLibraryFingerprint(headers: Map<String, String>): String? =
         try {
-            traktActivities.read(headers) { url -> getJsonResponse(headers = headers, url = url).body }.libraryFingerprint
+            withTimeoutOrNull(TRAKT_ACTIVITY_CHECK_TIMEOUT_MS) {
+                traktActivities.read(headers) { url -> getJsonResponse(headers = headers, url = url).body }
+            }?.libraryFingerprint
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -343,11 +352,13 @@ object TraktLibraryRepository {
         )
         _uiState.value = optimisticState
 
+        var wroteToTrakt = false
         try {
             for ((key, before) in current) {
                 val after = desired[key] == true
                 if (before == after) continue
 
+                wroteToTrakt = true
                 if (key == WATCHLIST_KEY) {
                     if (after) {
                         addToWatchlist(headers, item)
@@ -370,8 +381,10 @@ object TraktLibraryRepository {
             throw error
         } finally {
             // Whatever reached Trakt, the loaded lists no longer match a known activity time.
-            loadedFingerprint = null
-            traktActivities.invalidate()
+            if (wroteToTrakt) {
+                loadedFingerprint = null
+                traktActivities.invalidate()
+            }
         }
     }
 
