@@ -1,5 +1,7 @@
 package com.nuvio.app.features.simkl
 
+import kotlin.concurrent.Volatile
+
 /**
  * Provides a fallback watched check for anime franchise-parent content IDs.
  *
@@ -14,6 +16,11 @@ package com.nuvio.app.features.simkl
 object SimklAnimeWatchedFallback {
     private val optimisticallyRemoved = mutableSetOf<String>()
 
+    /** Changes with the optimistic removals, for callers that remember an [isWatched] answer. */
+    @Volatile
+    var revision = 0
+        private set
+
     fun isWatched(videoId: String, episode: Int): Boolean {
         if (videoId in optimisticallyRemoved) return false
         return isWatchedByAnimeVideoId(
@@ -25,6 +32,7 @@ object SimklAnimeWatchedFallback {
 
     fun markOptimisticallyRemoved(videoId: String) {
         optimisticallyRemoved += videoId
+        revision++
     }
 
     /**
@@ -33,5 +41,6 @@ object SimklAnimeWatchedFallback {
      */
     fun clearOptimisticRemovals() {
         optimisticallyRemoved.clear()
+        revision++
     }
 }

@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.format.formatReleaseDateForDisplay
-import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.PresenceSnapshot
 import com.nuvio.app.core.ui.nuvio
@@ -32,7 +30,6 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.p2p.P2pSettingsRepository
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -48,18 +45,8 @@ import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
 import com.nuvio.app.features.player.skip.SkipIntroRepository
-import com.nuvio.app.features.streams.AddonStreamGroup
-import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.StreamRowInfo
-import com.nuvio.app.features.debrid.DebridStreamResolution
-import com.nuvio.app.features.streams.formatStreamSize
-import com.nuvio.app.features.streams.streamQualityLabel
-import com.nuvio.app.features.streams.streamRowInfo
 import com.nuvio.app.features.streams.isSelectableForPlayback
-import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
-import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.servers.ServerStreams
@@ -67,7 +54,6 @@ import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.isIos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -259,21 +245,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val allFilterLabel = stringResource(Res.string.collections_tab_all)
     val playingLabel = stringResource(Res.string.compose_player_playing)
-    val sourceFilters = buildPlayerControlFilters(
-        allLabel = allFilterLabel,
-        selectedFilter = null,
-    )
-    val sourceItems = buildPlayerControlSourceItems()
-    val episodeItems = buildPlayerControlEpisodeItems()
-    val episodeSeasons = buildPlayerControlSeasonItems(episodeItems)
-    val episodeStreamFilters = buildPlayerControlEpisodeStreamFilters(
-        allLabel = allFilterLabel,
-        selectedFilter = null,
-    )
-    val episodeStreamItems = buildPlayerControlEpisodeStreamItems()
-    val playerControlAddonSubtitles = buildPlayerControlAddonSubtitleItems()
-    val playerControlSubtitleSelection = buildPlayerControlSubtitleSelection()
-    val playerControlAutoSyncCues = buildPlayerControlSubtitleCueItems()
+    val controlLists = rememberPlayerControlLists(allFilterLabel)
     val themeColors = MaterialTheme.nuvio.colors
     val selectedEpisodeLabel = episodeStreamsPanelState.selectedEpisode?.let { selected ->
         val selectedCode = selected.playerControlsEpisodeCode()
@@ -553,8 +525,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         positionMs = displayedPositionMs,
         bufferedPositionMs = playbackSnapshot.bufferedPositionMs.coerceAtLeast(0L),
         sourceIsLoading = sourceStreamsState.isAnyLoading,
-        sourceFilters = sourceFilters,
-        sourceItems = sourceItems,
+        sourceFilters = controlLists.sourceFilters,
+        sourceItems = controlLists.sourceItems,
         qualityLabel = stringResource(Res.string.player_quality_title),
         qualityPlayingLabelFormat = stringResource(Res.string.player_quality_playing),
         qualityItems = qualityChoices.map { PlayerControlQualityItem(it.height, it.disabledReason == null, it.disabledReason.orEmpty()) },
@@ -564,13 +536,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         qualityActualHeight = if (isQualityStatusVideo(activeStream, playbackSnapshot.durationMs)) 0 else
             standardQualityHeight(playbackSnapshot.videoWidth, playbackSnapshot.videoHeight)
                 ?: activeStream?.let(::reportedStreamQuality) ?: qualityRequestedHeight,
-        episodeItems = episodeItems,
-        episodeSeasons = episodeSeasons,
+        episodeItems = controlLists.episodeItems,
+        episodeSeasons = controlLists.episodeSeasons,
         episodeStreamsVisible = episodeStreamsPanelState.showStreams,
         episodeStreamsIsLoading = episodeStreamsRepoState.isAnyLoading,
         selectedEpisodeLabel = selectedEpisodeLabel,
-        episodeStreamFilters = episodeStreamFilters,
-        episodeStreamItems = episodeStreamItems,
+        episodeStreamFilters = controlLists.episodeStreamFilters,
+        episodeStreamItems = controlLists.episodeStreamItems,
         blurUnwatchedEpisodes = metaScreenSettingsUiState.blurUnwatchedEpisodes,
         submitIntroSegmentType = submitIntroSegmentType,
         submitIntroContentKey = activeSubmitIntroContentKey(),
@@ -580,11 +552,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         submitIntroStatusMessage = submitIntroStatusMessage.orEmpty(),
         showP2pConsent = playerControlsPendingP2pSwitch != null,
         subtitleActiveTab = activeSubtitleTab.name,
-        subtitleLanguageItems = playerControlSubtitleSelection.languages,
-        subtitleOptionItems = playerControlSubtitleSelection.options,
-        selectedSubtitleLanguageKey = playerControlSubtitleSelection.selectedLanguageKey,
-        selectedSubtitleOptionId = playerControlSubtitleSelection.selectedOptionId,
-        addonSubtitleItems = playerControlAddonSubtitles,
+        subtitleLanguageItems = controlLists.subtitles.languages,
+        subtitleOptionItems = controlLists.subtitles.options,
+        selectedSubtitleLanguageKey = controlLists.subtitles.selectedLanguageKey,
+        selectedSubtitleOptionId = controlLists.subtitles.selectedOptionId,
+        addonSubtitleItems = controlLists.addonSubtitles,
         isLoadingAddonSubtitles = isLoadingAddonSubtitles,
         selectedAddonSubtitleId = selectedAddonSubtitleId.orEmpty(),
         useCustomSubtitles = useCustomSubtitles,
@@ -592,7 +564,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         subtitleDelayMs = subtitleDelayMs,
         hasSelectedAddonSubtitle = selectedAddonSubtitle != null,
         subtitleAutoSyncCapturedPositionMs = subtitleAutoSyncState.capturedPositionMs ?: -1L,
-        subtitleAutoSyncCues = playerControlAutoSyncCues,
+        subtitleAutoSyncCues = controlLists.autoSyncCues,
         subtitleAutoSyncIsLoading = subtitleAutoSyncState.isLoading,
         subtitleAutoSyncErrorMessage = subtitleAutoSyncState.errorMessage.orEmpty(),
         closeModalsToken = playerControlsCloseModalsToken,
@@ -1784,160 +1756,6 @@ private fun PlayerScreenRuntime.openInExternalPlayer() {
     )
 }
 
-private fun PlayerScreenRuntime.buildPlayerControlFilters(
-    groups: List<AddonStreamGroup> = sourceStreamsState.groups,
-    allLabel: String,
-    selectedFilter: String?,
-): List<PlayerControlFilterItem> {
-    if (groups.size <= 1) return emptyList()
-    return buildList {
-        add(PlayerControlFilterItem(id = "", label = allLabel, isSelected = selectedFilter == null))
-        groups.distinctBy { it.addonId }.forEach { group ->
-            add(
-                PlayerControlFilterItem(
-                    id = group.addonId,
-                    label = group.addonName,
-                    isSelected = selectedFilter == group.addonId,
-                    isLoading = group.isLoading,
-                    hasError = group.error != null,
-                ),
-            )
-        }
-    }
-}
-
-private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamFilters(
-    allLabel: String,
-    selectedFilter: String?,
-): List<PlayerControlFilterItem> =
-    buildPlayerControlFilters(
-        groups = episodeStreamsRepoState.groups,
-        allLabel = allLabel,
-        selectedFilter = selectedFilter,
-    )
-
-@Composable
-private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerControlSourceItem> {
-    val canResolveDebrid = DebridSettingsRepository.uiState.value.canResolvePlayableLinks
-    val streamBadgeState = StreamBadgeSettingsRepository.uiState.value
-    val showFileSizeBadges = streamBadgeState.showFileSizeBadges
-    val showAddonLogo = streamBadgeState.showAddonLogo
-    val badgePlacement = streamBadgeState.badgePlacement.name
-    val rows = rememberSheetRows(sourceStreamsState.groups)
-    val unknownQuality = streamQualityLabel(DebridStreamResolution.UNKNOWN)
-    return sourceStreamsState.groups.flatMap { group ->
-        group.streams.map { stream -> group.addonId to stream }
-    }.mapIndexed { index, (filterId, stream) ->
-        PlayerControlSourceItem(
-            index = index,
-            filterId = filterId,
-            label = stream.streamLabel,
-            subtitle = stream.streamSubtitle.orEmpty(),
-            addonName = stream.addonName,
-            addonLogo = stream.addonLogo.orEmpty(),
-            showAddonLogo = showAddonLogo,
-            isCurrent = isCurrentPlayerControlStream(stream),
-            isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
-            badges = stream.badges.map {
-                PlayerControlSourceBadgeItem(
-                    name = it.name,
-                    imageURL = it.imageURL,
-                    tagColor = it.tagColor,
-                    tagStyle = it.tagStyle,
-                    borderColor = it.borderColor,
-                )
-            },
-            formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
-            badgePlacement = badgePlacement,
-        ).let { item ->
-            val row = rows[index]
-            item.withSheetRow(row, sheetQualityLabel(row.resolution, unknownQuality))
-        }
-    }
-}
-
-@Composable
-private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<PlayerControlSourceItem> {
-    val canResolveDebrid = DebridSettingsRepository.uiState.value.canResolvePlayableLinks
-    val streamBadgeState = StreamBadgeSettingsRepository.uiState.value
-    val showFileSizeBadges = streamBadgeState.showFileSizeBadges
-    val showAddonLogo = streamBadgeState.showAddonLogo
-    val badgePlacement = streamBadgeState.badgePlacement.name
-    val rows = rememberSheetRows(episodeStreamsRepoState.groups)
-    val unknownQuality = streamQualityLabel(DebridStreamResolution.UNKNOWN)
-    return episodeStreamsRepoState.groups.flatMap { group ->
-        group.streams.map { stream -> group.addonId to stream }
-    }.mapIndexed { index, (filterId, stream) ->
-        PlayerControlSourceItem(
-            index = index,
-            filterId = filterId,
-            label = stream.streamLabel,
-            subtitle = stream.streamSubtitle.orEmpty(),
-            addonName = stream.addonName,
-            addonLogo = stream.addonLogo.orEmpty(),
-            showAddonLogo = showAddonLogo,
-            isCurrent = false,
-            isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
-            badges = stream.badges.map {
-                PlayerControlSourceBadgeItem(
-                    name = it.name,
-                    imageURL = it.imageURL,
-                    tagColor = it.tagColor,
-                    tagStyle = it.tagStyle,
-                    borderColor = it.borderColor,
-                )
-            },
-            formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
-            badgePlacement = badgePlacement,
-        ).let { item ->
-            val row = rows[index]
-            item.withSheetRow(row, sheetQualityLabel(row.resolution, unknownQuality))
-        }
-    }
-}
-
-/** Decodes each release once per stream list, not on every recomposition. */
-@Composable
-private fun rememberSheetRows(groups: List<AddonStreamGroup>): List<StreamRowInfo> =
-    remember(groups) { groups.flatMap { group -> group.streams.map(::streamRowInfo) } }
-
-private fun sheetQualityLabel(resolution: DebridStreamResolution, unknown: String): String = when (resolution) {
-    DebridStreamResolution.P2160 -> "4K"
-    DebridStreamResolution.UNKNOWN -> unknown
-    else -> resolution.label
-}
-
-/** Adds the Details Sources sheet's plain labels, so the player's Sources panel reads the same. */
-private fun PlayerControlSourceItem.withSheetRow(row: StreamRowInfo, qualityLabel: String): PlayerControlSourceItem =
-    copy(
-        quality = qualityLabel,
-        qualityRank = row.resolution.value,
-        headline = (listOf(qualityLabel) + row.labels).filter { it.isNotBlank() }.distinct().joinToString(" · "),
-        details = listOfNotNull(
-            row.sizeBytes?.let(::formatStreamSize),
-            row.seeds?.let { "$it seeds" },
-            row.service ?: row.stream.sourceName?.takeIf { it.isNotBlank() },
-            row.stream.addonName.takeIf { it.isNotBlank() },
-        ).distinct().joinToString(" · "),
-        releaseName = row.rawName,
-        languages = row.languages,
-        audioTags = row.audioTags,
-    )
-
-@Composable
-private fun formatStreamVideoSize(bytes: Long?): String {
-    if (bytes == null || bytes <= 0L) return ""
-    val gib = bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
-    val sizeLabel = if (gib >= 1.0) {
-        val roundedGiB = kotlin.math.round(gib * 10.0) / 10.0
-        "$roundedGiB ${localizedByteUnit("GB")}"
-    } else {
-        val mib = bytes.toDouble() / (1024.0 * 1024.0)
-        "${kotlin.math.round(mib).toInt()} ${localizedByteUnit("MB")}"
-    }
-    return stringResource(Res.string.streams_size, sizeLabel)
-}
-
 /**
  * Where the opening will start playback: the resume position, or the resume share of the duration
  * (from the saved progress until the engine knows the duration). 0 once playback started or when it starts from the beginning.
@@ -1990,7 +1808,7 @@ private fun PlayerScreenRuntime.nextSourceAfterError(): Pair<Int, StreamItem>? {
     return streams.indexOf(pick).takeIf { it >= 0 }?.let { it to pick }
 }
 
-private fun PlayerScreenRuntime.isCurrentPlayerControlStream(stream: StreamItem): Boolean {
+internal fun PlayerScreenRuntime.isCurrentPlayerControlStream(stream: StreamItem): Boolean {
     val activeKey = activeSourceIdentityKey
     val streamKey = stream.playerSourceIdentityKey()
     if (activeKey != null) {
@@ -2004,219 +1822,7 @@ private fun PlayerScreenRuntime.isCurrentPlayerControlStream(stream: StreamItem)
 }
 
 @Composable
-private fun PlayerScreenRuntime.buildPlayerControlAddonSubtitleItems(): List<PlayerControlAddonSubtitleItem> =
-    visibleAddonSubtitles.mapIndexed { index, subtitle ->
-        PlayerControlAddonSubtitleItem(
-            index = index,
-            id = subtitle.id,
-            display = subtitle.display,
-            language = subtitle.language,
-            languageLabel = languageLabelForCode(subtitle.language),
-            addonName = subtitle.addonName.orEmpty(),
-            isSelected = subtitle.id == selectedAddonSubtitleId || subtitle.url == selectedAddonSubtitleId,
-        )
-    }
-
-private data class PlayerControlSubtitleSelection(
-    val languages: List<PlayerControlSubtitleLanguageItem>,
-    val options: List<PlayerControlSubtitleOptionItem>,
-    val selectedLanguageKey: String,
-    val selectedOptionId: String,
-)
-
-@Composable
-private fun PlayerScreenRuntime.buildPlayerControlSubtitleSelection(): PlayerControlSubtitleSelection {
-    val autoSyncedUrl by AutoSyncSyncedSubtitle.url.collectAsState()
-    val selectedAddon = selectedAddonSubtitle
-    val displayedSubtitleIndex = if (rewindSubtitles.isActive) {
-        subtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
-    } else {
-        selectedSubtitleIndex
-    }
-    var selectedLanguageKey = "__off__"
-    var selectedOptionId = ""
-    if (selectedAddon != null || displayedSubtitleIndex != -1) {
-        selectedLanguageKey = selectedSubtitleLanguageKey(
-            subtitleTracks = subtitleTracks,
-            selectedSubtitleIndex = displayedSubtitleIndex,
-            selectedAddonSubtitle = selectedAddon,
-        )
-        selectedOptionId = selectedSubtitleOptionId(
-            subtitleTracks = subtitleTracks,
-            selectedSubtitleIndex = displayedSubtitleIndex,
-            selectedAddonSubtitle = selectedAddon,
-        ).orEmpty()
-    }
-    val languageItems = buildSubtitleLanguageItems(
-        subtitleTracks = subtitleTracks,
-        addonSubtitles = visibleAddonSubtitles,
-        preferredLanguage = playerSettingsUiState.preferredSubtitleLanguage,
-        secondaryPreferredLanguage = playerSettingsUiState.secondaryPreferredSubtitleLanguage,
-        showOnlyPreferredLanguages = subtitleStyle.showOnlyPreferredLanguages,
-        selectedLanguageKey = selectedLanguageKey,
-    )
-    val noneLabel = stringResource(Res.string.compose_player_none)
-    val unknownLabel = stringResource(Res.string.subtitle_language_unknown)
-    val builtInLabel = stringResource(Res.string.compose_player_built_in)
-    val addonLabel = stringResource(Res.string.addon_title)
-    val forcedLabel = stringResource(Res.string.settings_playback_option_forced)
-    val languages = languageItems.map { item ->
-        PlayerControlSubtitleLanguageItem(
-            key = item.key,
-            label = when (item.key) {
-                SubtitleOffLanguageKey -> noneLabel
-                SubtitleUnknownLanguageKey -> unknownLabel
-                else -> languageLabelForCode(item.key)
-            },
-            count = item.count,
-            isSelected = item.key == selectedLanguageKey,
-        )
-    }
-    val options = languageItems.flatMap { language ->
-        buildSubtitleSelectionOptions(
-            languageKey = language.key,
-            subtitleTracks = subtitleTracks,
-            addonSubtitles = visibleAddonSubtitles,
-        ).map { option ->
-            when (option) {
-                is SubtitleSelectionOption.BuiltIn -> PlayerControlSubtitleOptionItem(
-                    id = option.id,
-                    languageKey = language.key,
-                    kind = "builtIn",
-                    index = option.track.index,
-                    sourceLabel = builtInLabel,
-                    title = localizedTrackDisplayName(
-                        option.track.label,
-                        option.track.language,
-                        option.track.index,
-                    ),
-                    metadata = forcedLabel.takeIf { option.track.isForced }.orEmpty(),
-                    isSelected = option.id == selectedOptionId,
-                )
-
-                is SubtitleSelectionOption.Addon -> {
-                    val title = languageLabelForCode(option.subtitle.language)
-                    PlayerControlSubtitleOptionItem(
-                        id = option.id,
-                        languageKey = language.key,
-                        kind = "addon",
-                        index = visibleAddonSubtitles.indexOf(option.subtitle).coerceAtLeast(0),
-                        sourceLabel = option.subtitle.addonName ?: addonLabel,
-                        title = title,
-                        metadata = option.subtitle.display.takeIf {
-                            it.isNotBlank() && it != title
-                        }.orEmpty(),
-                        isSelected = option.id == selectedOptionId,
-                        isAutoSynced = option.id == selectedOptionId && option.subtitle.url == autoSyncedUrl,
-                    )
-                }
-            }
-        }
-    }
-    return PlayerControlSubtitleSelection(
-        languages = languages,
-        options = options,
-        selectedLanguageKey = selectedLanguageKey,
-        selectedOptionId = selectedOptionId,
-    )
-}
-
-private fun PlayerScreenRuntime.buildPlayerControlSubtitleCueItems(): List<PlayerControlSubtitleCueItem> =
-    playerControlsNearestSubtitleCues().mapIndexed { index, cue ->
-        PlayerControlSubtitleCueItem(
-            index = index,
-            timeMs = cue.startTimeMs,
-            timeLabel = formatPlayerControlsCueTimestamp(cue.startTimeMs),
-            text = cue.text,
-        )
-    }
-
-private fun PlayerScreenRuntime.playerControlsNearestSubtitleCues(): List<SubtitleSyncCue> {
-    val capturedPositionMs = subtitleAutoSyncState.capturedPositionMs ?: return emptyList()
-    return subtitleAutoSyncState.cues
-        .sortedBy { abs(it.startTimeMs - capturedPositionMs) }
-        .take(5)
-}
-
-private fun formatPlayerControlsCueTimestamp(timeMs: Long): String {
-    val totalSeconds = (timeMs / 1000L).coerceAtLeast(0L)
-    val minutes = totalSeconds / 60L
-    val seconds = totalSeconds % 60L
-    return "${minutes}:${seconds.toString().padStart(2, '0')}"
-}
-
-@Composable
-private fun PlayerScreenRuntime.buildPlayerControlEpisodeItems(): List<PlayerControlEpisodeItem> {
-    val items = mutableListOf<PlayerControlEpisodeItem>()
-    for ((index, video) in playerMetaVideos.withIndex()) {
-        if (video.season == null && video.episode == null) continue
-        val episodeVideoId = buildPlaybackVideoId(
-            parentMetaId = parentMetaId,
-            seasonNumber = video.season,
-            episodeNumber = video.episode,
-            fallbackVideoId = video.id,
-        )
-        val isWatched = watchProgressUiState.byVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
-            WatchingState.isEpisodeWatched(
-                watchedKeys = watchedUiState.watchedKeys,
-                metaType = parentMetaType,
-                metaId = parentMetaId,
-                episode = video,
-            )
-        items.add(
-            PlayerControlEpisodeItem(
-                index = index,
-                id = video.id,
-                title = video.title,
-                code = video.playerControlsEpisodeCode(),
-                overview = video.overview.orEmpty(),
-                thumbnail = video.thumbnail.orEmpty(),
-                released = video.released
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let(::formatReleaseDateForDisplay)
-                    .orEmpty(),
-                season = video.season?.coerceAtLeast(0) ?: 0,
-                episode = video.episode ?: 0,
-                isCurrent = video.season == activeSeasonNumber && video.episode == activeEpisodeNumber,
-                isWatched = isWatched,
-                runtime = video.runtime?.takeIf { it > 0 }?.let { "$it min" }.orEmpty(),
-                progress = watchProgressUiState.byVideoId[episodeVideoId]?.progressFraction ?: 0f,
-            ),
-        )
-    }
-    return items
-}
-
-@Composable
-private fun PlayerScreenRuntime.buildPlayerControlSeasonItems(
-    episodes: List<PlayerControlEpisodeItem>,
-): List<PlayerControlSeasonItem> {
-    val availableSeasons = episodes
-        .map { it.season }
-        .distinct()
-        .let { seasons ->
-            seasons.filter { it > 0 }.sorted() + seasons.filter { it == 0 }
-        }
-    val items = mutableListOf<PlayerControlSeasonItem>()
-    for (season in availableSeasons) {
-        val label = if (season == 0) {
-            stringResource(Res.string.episodes_specials)
-        } else {
-            stringResource(Res.string.episodes_season, season)
-        }
-        items.add(
-            PlayerControlSeasonItem(
-                season = season,
-                label = label,
-                isSelected = activeSeasonNumber == season,
-            ),
-        )
-    }
-    return items
-}
-
-@Composable
-private fun MetaVideo.playerControlsEpisodeCode(): String =
+internal fun MetaVideo.playerControlsEpisodeCode(): String =
     when {
         season != null && episode != null -> stringResource(Res.string.compose_player_episode_code_full, season, episode)
         episode != null -> stringResource(Res.string.compose_player_episode_code_episode_only, episode)

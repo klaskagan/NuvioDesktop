@@ -398,6 +398,10 @@ for that reason, and the user rejected it.
   on the immutable state). Check: play for a minute, then rank threads with
   `jcmd <pid> Thread.print` (`cpu=`). `AWT-EventQueue-0` should stay near idle. Repeated dumps
   show who is busy. Release builds have no JFR. `PlayerTickLookupCostTest` pins the lookups.
+  The lists themselves live in `PlayerControlLists.kt`, each remembered by every input it reads, so
+  a tick keeps their identity (NUVIO-BUG-161). A builder that starts to read something new adds it
+  to its `remember` keys, words come in as `stringResource` templates, and files read on a tick
+  are cached until the app writes them (`PairedTvFiles`). `PlayerControlListsUiTest` pins both sides.
 - **A paused player draws nothing and parks its loops.** A timer that runs while paused (the native
   player's 0.5 s controls tick) must not ask for a video render unless the size, scale, window or
   resize state (or the screen) changed, and a trailer player's frame, position and play-state loops wait on a wake
