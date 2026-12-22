@@ -40,4 +40,9 @@ internal actual object SearchPreferencesStorage {
     private fun save(key: String, value: Boolean) {
         store.putString(ProfileScopedKey.of(key), value.toString())
     }
+
+    /** Profile delete: removes [profileId]'s keys. The streaming country is shared by every profile and stays. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll(listOf(landscapeKey, showUnplayableKey, tagRowLayoutKey).map { ProfileScopedKey.of(it, profileId) })
+    }
 }

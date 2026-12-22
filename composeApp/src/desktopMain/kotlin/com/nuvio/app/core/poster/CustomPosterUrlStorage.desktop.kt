@@ -23,4 +23,9 @@ internal actual object CustomPosterUrlStorage {
         val key = ProfileScopedKey.of("custom_poster_enabled_screens")
         if (keys == null) store.remove(key) else store.putStringSet(key, keys)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll(listOf("custom_poster_url_pattern", "custom_poster_enabled_screens").map { ProfileScopedKey.of(it, profileId) })
+    }
 }

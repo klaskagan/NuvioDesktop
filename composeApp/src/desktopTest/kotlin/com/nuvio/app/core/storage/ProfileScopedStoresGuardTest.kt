@@ -11,8 +11,9 @@ import kotlin.test.assertTrue
  * a store is missing from a list:
  * - an object with `fun onProfileChanged(` or `fun clearLocalState(` must be reached from
  *   ProfileRepository.selectProfile and from LocalAccountDataCleaner.wipe;
- * - an object that calls `ProfileScopedKey.of(` must be reached from the profile-delete clean-up
- *   (ProfileLocalDataCleaner and PlatformProfileDataCleaner).
+ * - an object that calls `ProfileScopedKey.of(`, or builds such a key by hand (`"name_$profileId"`,
+ *   NUVIO-BUG-177), must be reached from the profile-delete clean-up (ProfileLocalDataCleaner and
+ *   PlatformProfileDataCleaner).
  * Reached: named in the list, or named in the same-named function of a reached object, or
  * dispatched there through an `Interface::function` reference. The exceptions below give their
  * reason; an exception that is no longer needed fails the test too, so the lists stay current.
@@ -55,7 +56,8 @@ class ProfileScopedStoresGuardTest {
     fun profile_delete_and_create_run_the_profile_clean_up() {
         val repository = sourceOf("features/profiles/ProfileRepository.kt")
         val call = Regex("""ProfileLocalDataCleaner\.removeProfile\(""")
-        assertTrue(call.findAll(functionBodies(repository, "deleteProfile")).count() >= 2, "deleteProfile runs the clean-up on the local and the signed-in path")
+        assertTrue(Regex("""\bremoveProfileFromDevice\(""").findAll(functionBodies(repository, "deleteProfile")).count() >= 2, "deleteProfile runs the clean-up on the local and the signed-in path")
+        assertTrue(call.containsMatchIn(functionBodies(repository, "removeProfileFromDevice")), "removeProfileFromDevice runs the clean-up")
         assertTrue(call.containsMatchIn(functionBodies(repository, "createProfile")), "createProfile clears the index it is about to use")
     }
 
@@ -84,7 +86,7 @@ class ProfileScopedStoresGuardTest {
 
     private val objects: List<SourceObject> by lazy { sources.values.flatMap(::topLevelObjects) }
     private val memoryStores by lazy { objects.filter { Regex("""\bfun\s+(onProfileChanged|clearLocalState)\s*\(""").containsMatchIn(it.body) } }
-    private val scopedKeyStores by lazy { objects.filter { it.body.contains("ProfileScopedKey.of(") } }
+    private val scopedKeyStores by lazy { objects.filter { it.name != "ProfileScopedKey" && ScopedKey.containsMatchIn(it.body) } }
     private val interfaces: List<Pair<String, String>> by lazy {
         sources.values.flatMap { text ->
             Regex("""\binterface\s+(\w+)(?:<[^>]*>)?\s*:\s*([^{\n]+)""").findAll(text).map { it.groupValues[1] to it.groupValues[2] }.toList()
@@ -199,8 +201,9 @@ class ProfileScopedStoresGuardTest {
             "shows the previous profile's value until a profile settings pull."
         const val SignOutGap = "Not cleared on sign-out (found by this guard, NUVIO-BUG-155 result): " +
             "keeps the signed-out account's values in memory until the next profile load."
-        const val DeleteGap = "Not removed on profile delete (found by this guard, NUVIO-BUG-155 result): " +
-            "a new profile that reuses the index inherits the deleted profile's values."
+
+        /** A key made by ProfileScopedKey, or by hand from a profile id or index. */
+        val ScopedKey = Regex("""ProfileScopedKey\.of\(|_\$\{?profile(Id|Index)\b""")
 
         val NotReloadedOnSwitch = mapOf(
             "MemberAccessRepository" to "Account-wide membership, not per profile: cleared on sign-out only.",
@@ -222,36 +225,6 @@ class ProfileScopedStoresGuardTest {
                 "called from MdbListTracker.removeStoredProfile; ProfileDeleteLocalDataTest checks it.",
             "PlatformWeTrakrAuthPersistence" to "Removed through WeTrakrAuthStore.removeProfile (persistence.write(profileId, null)), " +
                 "called from WeTrakrTracker.removeStoredProfile; ProfileDeleteLocalDataTest checks it.",
-            "AutoSyncPreferencesDesktop" to DeleteGap,
-            "BingeGroupCacheStorage" to DeleteGap,
-            "CardDepthStyleStorage" to DeleteGap,
-            "CollectionMobileSettingsStorage" to DeleteGap,
-            "CollectionStorage" to DeleteGap,
-            "ContinueWatchingEnrichmentCache" to DeleteGap,
-            "ContinueWatchingEnrichmentStorage" to DeleteGap,
-            "ContinueWatchingPreferencesStorage" to DeleteGap,
-            "CustomPosterUrlStorage" to DeleteGap,
-            "DesktopOverviewLayoutStorage" to DeleteGap,
-            "DiscoverSelectionStorage" to DeleteGap,
-            "EpisodeReleaseNotificationsStorage" to DeleteGap,
-            "EpisodeShuffleStorage" to DeleteGap,
-            "HomeCatalogSettingsStorage" to DeleteGap,
-            "LibraryDisplaySettingsStorage" to DeleteGap,
-            "MetaScreenSettingsStorage" to DeleteGap,
-            "P2pSettingsStorage" to DeleteGap,
-            "PaletteRecentsStorage" to DeleteGap,
-            "PlayerTrackPreferenceStorage" to DeleteGap,
-            "PosterCardStyleStorage" to DeleteGap,
-            "SearchHistoryStorage" to DeleteGap,
-            "SearchPreferencesStorage" to DeleteGap,
-            "SeasonViewModeStorage" to DeleteGap,
-            "StreamBadgeSettingsStorage" to DeleteGap,
-            "ThemeSettingsStorage" to DeleteGap,
-            "TrailerReelsStorage" to DeleteGap,
-            "TrailerVolumeStorage" to DeleteGap,
-            "TraktCommentsStorage" to DeleteGap,
-            "TraktLibraryStorage" to DeleteGap,
-            "TraktSettingsStorage" to DeleteGap,
         )
     }
 }

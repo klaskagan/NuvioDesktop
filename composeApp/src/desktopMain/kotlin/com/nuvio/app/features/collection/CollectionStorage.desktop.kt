@@ -21,4 +21,12 @@ internal actual object CollectionStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of("collections"), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll(
+            listOf("collections", "seasonal_seed_version", "streaming_seed_version", "streaming_addon_urls")
+                .map { ProfileScopedKey.of(it, profileId) },
+        )
+    }
 }

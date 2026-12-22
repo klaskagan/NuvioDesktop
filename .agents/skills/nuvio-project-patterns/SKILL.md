@@ -1138,7 +1138,7 @@ Pause then Resume otherwise left two writers on one file and a running download 
 (NUVIO-BUG-178). `DownloadsPauseResumeTest` holds the first transfer back on a local server.
 
 A store that keeps data per profile (it has `onProfileChanged` or `clearLocalState`, or its
-storage calls `ProfileScopedKey.of(`) goes into all three lists: `ProfileRepository.selectProfile`
+storage calls `ProfileScopedKey.of(` or builds a key such as `"library_$profileId"`) goes into all three lists: `ProfileRepository.selectProfile`
 (reload), `LocalAccountDataCleaner.wipe` (sign-out) and the profile clean-up
 `ProfileLocalDataCleaner` / `PlatformProfileDataCleaner` (a storage `removeProfile(profileId)`
 that removes every key it keeps for that index). Profile delete runs the clean-up for the deleted
@@ -1146,7 +1146,9 @@ index and profile create for the index it is about to take, because a new profil
 free index: with a store missing there, a new profile reusing the index loaded the deleted
 profile's stored sign-ins and keys (NUVIO-BUG-155). Removers list their keys;
 only hashed key names are read from the store's file (`desktopStoreSavedKeys`, which calls
-`DesktopStorage.flush()` first so queued saves are on disk).
+`DesktopStorage.flush()` first so queued saves are on disk). Data in memory counts too: deleting the
+active profile switches to a remaining one before the clean-up, and a repository that remembers
+which profile it loaded forgets it (`forgetProfile`), or the old data is saved again (NUVIO-BUG-177).
 `ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
 a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
 deletes and re-creates a profile with fixture values.

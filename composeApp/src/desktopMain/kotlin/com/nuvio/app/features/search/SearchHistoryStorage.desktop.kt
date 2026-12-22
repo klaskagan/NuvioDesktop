@@ -19,4 +19,9 @@ internal actual object SearchHistoryStorage {
     actual fun saveEnabled(enabled: Boolean) {
         store.putBoolean(ProfileScopedKey.of(enabledKey), enabled)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.removeAll(listOf("search_history", enabledKey).map { ProfileScopedKey.of(it, profileId) })
+    }
 }

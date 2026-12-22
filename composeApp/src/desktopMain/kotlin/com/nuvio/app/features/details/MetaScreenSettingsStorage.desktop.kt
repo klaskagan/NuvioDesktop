@@ -12,4 +12,9 @@ internal actual object MetaScreenSettingsStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of("meta_screen_settings"), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("meta_screen_settings", profileId))
+    }
 }

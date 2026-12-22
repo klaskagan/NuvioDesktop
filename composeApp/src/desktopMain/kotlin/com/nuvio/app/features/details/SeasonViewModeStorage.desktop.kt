@@ -12,4 +12,9 @@ internal actual object SeasonViewModeStorage {
     actual fun save(mode: SeasonViewMode) {
         store.putString(ProfileScopedKey.of("season_view_mode"), SeasonViewMode.persist(mode))
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("season_view_mode", profileId))
+    }
 }

@@ -12,4 +12,9 @@ internal actual object TrailerVolumeStorage {
     actual fun save(payload: String) {
         store.putString(ProfileScopedKey.of(levelKey), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of(levelKey, profileId))
+    }
 }

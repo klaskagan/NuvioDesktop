@@ -12,4 +12,9 @@ internal actual object EpisodeShuffleStorage {
     actual fun save(profileId: Int, payload: String) {
         store.putString(ProfileScopedKey.of("episode_shuffle", profileId), payload)
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        store.remove(ProfileScopedKey.of("episode_shuffle", profileId))
+    }
 }

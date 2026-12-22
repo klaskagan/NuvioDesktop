@@ -43,6 +43,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -311,18 +312,7 @@ object ProfileRepository {
 
     suspend fun deleteProfile(profileIndex: Int) {
         if (AuthRepository.state.value.isAnonymous) {
-            val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
-            ProfilePinCacheStorage.removePayload(profileIndex)
-            ProfileLocalDataCleaner.removeProfile(profileIndex)
-            ServerRepository.removeProfile(profileIndex)
-            _state.value = _state.value.copy(
-                profiles = remaining,
-                activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
-            )
-            if (_state.value.activeProfile != null) {
-                activeProfileIndex = _state.value.activeProfile!!.profileIndex
-            }
-            persist()
+            removeProfileFromDevice(profileIndex)
             return
         }
         try {
@@ -331,12 +321,33 @@ object ProfileRepository {
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
-            ProfileLocalDataCleaner.removeProfile(profileIndex)
-            ServerRepository.removeProfile(profileIndex)
+            removeProfileFromDevice(profileIndex)
             pullProfiles()
         } catch (e: Throwable) {
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile delete")) return
             log.e(e) { "Failed to delete profile $profileIndex" }
+        }
+    }
+
+    /**
+     * Takes a deleted profile off the list and removes what it stored here. When it was the active one,
+     * the first remaining profile is loaded before the removal: otherwise the repositories keep the
+     * deleted profile's data in memory, save it again and show it in a new profile at the same index
+     * (NUVIO-BUG-177). Not cancellable, so closing the edit screen cannot leave it half done.
+     */
+    private suspend fun removeProfileFromDevice(profileIndex: Int) {
+        withContext(NonCancellable) {
+            val wasActive = activeProfileIndex == profileIndex
+            val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
+            _state.value = _state.value.copy(
+                profiles = remaining,
+                activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
+            )
+            _state.value.activeProfile?.let { activeProfileIndex = it.profileIndex }
+            persist()
+            if (wasActive && activeProfileIndex != profileIndex) switchToProfile(activeProfileIndex)
+            ProfileLocalDataCleaner.removeProfile(profileIndex)
+            ServerRepository.removeProfile(profileIndex)
         }
     }
 

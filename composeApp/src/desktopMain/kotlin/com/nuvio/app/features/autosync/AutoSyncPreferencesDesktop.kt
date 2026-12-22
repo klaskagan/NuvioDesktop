@@ -19,4 +19,12 @@ internal object AutoSyncPreferencesDesktop {
             saveSyncToleranceMs = { store.putInt(ProfileScopedKey.of(syncToleranceMsKey), it) },
         )
     }
+
+    /** Profile delete: removes every key this store keeps for [profileId]. */
+    fun removeProfile(profileId: Int) {
+        DesktopStorage.store("nuvio_autosync_settings").removeAll(
+            listOf(preferredSubtitleAutoSyncOnStartKey, aggressiveModeKey, syncToleranceMsKey)
+                .map { ProfileScopedKey.of(it, profileId) },
+        )
+    }
 }
