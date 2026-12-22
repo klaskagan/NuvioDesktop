@@ -405,7 +405,9 @@ for that reason, and the user rejected it.
   redrawn twice a second and a paused trailer woke the app ~85 times a second (NUVIO-BUG-162,
   21 Dec 2026). Checks: `NativePausedRenderLiveTest` (`NUVIO_QUALITY_NATIVE_TEST=1`, counts
   renders through `NativePlayerBridge.renderedFrameCount`) and `MacPausedPipelineIdleTest` (counts
-  loop wake-ups in the vendored Mac trailer player).
+  loop wake-ups in the vendored Mac trailer player). The second subtitle's 40 ms text reads slow to
+  2 a second while the video is paused or the window is minimized, and a file that fails 3 times is
+  given up with a message instead of retried forever (NUVIO-BUG-157, `DesktopSecondarySubtitleTest`).
 - **A source that resolves late checks that it is still the latest pick.** Debrid, media-server and
   YouTube sources take seconds, and the first pick used to replace the source or episode picked
   after it, and was saved for reuse under the wrong episode (NUVIO-BUG-156). Every new way to pick
