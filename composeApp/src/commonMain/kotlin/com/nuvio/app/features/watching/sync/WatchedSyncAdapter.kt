@@ -21,6 +21,13 @@ interface WatchedSyncAdapter {
         pageSize: Int,
     ): List<WatchedItem>
 
+    /**
+     * A cheap token for the remote watched history. While it stays the same as before the last
+     * [pull], pulling again would bring nothing new. Null when the provider has none (always pull).
+     * Throws when the provider can't be asked.
+     */
+    suspend fun remoteRevision(profileId: Int): String? = null
+
     suspend fun pullFullyWatchedSeriesKeys(profileId: Int): Set<String>? = null
 
     /**

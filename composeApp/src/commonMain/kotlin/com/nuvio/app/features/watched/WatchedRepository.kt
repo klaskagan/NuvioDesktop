@@ -16,6 +16,7 @@ import com.nuvio.app.features.servers.ServerWatched
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.tracking.TrackingWatchedProvider
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
 import com.nuvio.app.features.tracking.providerId
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.SetSerializer
@@ -229,6 +231,10 @@ object WatchedRepository {
         val sourceOperation: WatchedSourceOperation,
     )
 
+    private data class PulledRevision(val revision: String, val pulledAtEpochMs: Long)
+
+    /** Not every remote change moves a provider's revision, so an older pull is repeated anyway. */
+    private const val unchangedPullMaxAgeMs = 30L * 60L * 1_000L
     private const val watchedItemsPageSize = 900
     private const val watchedItemsDeltaPageSize = 900
     private const val watchedDeltaOperationUpsert = "upsert"
@@ -272,6 +278,8 @@ object WatchedRepository {
     private var loadedProviders: MutableSet<TrackingProviderId> = mutableSetOf()
     private var nuvioHasLoadedRemote: Boolean = false
     private var providersLoadedFromRemote: MutableSet<TrackingProviderId> = mutableSetOf()
+    /** What each provider's loaded history was pulled for. Dropped on a local change, which may not reach the provider. */
+    private val pulledRevisions = MutableStateFlow<Map<TrackingProviderId, PulledRevision>>(emptyMap())
     private var lastSuccessfulPushEpochMs: Long = 0L
     private var deltaCursorEventId: Long = 0L
     private var deltaInitialized: Boolean = false
@@ -330,6 +338,7 @@ object WatchedRepository {
         loadedProviders.clear()
         nuvioHasLoadedRemote = false
         providersLoadedFromRemote.clear()
+        pulledRevisions.value = emptyMap()
         lastSuccessfulPushEpochMs = 0L
         deltaCursorEventId = 0L
         deltaInitialized = false
@@ -359,6 +368,7 @@ object WatchedRepository {
         loadedProviders.clear()
         nuvioHasLoadedRemote = false
         providersLoadedFromRemote.clear()
+        pulledRevisions.value = emptyMap()
 
         val payload = WatchedStorage.loadPayload(profileId).orEmpty().trim()
         if (payload.isNotEmpty()) {
@@ -527,11 +537,11 @@ object WatchedRepository {
                         log.w { "Watched provider missing provider=${providerId.storageId} source=$effectiveSource" }
                         return false
                     }
-                pullSnapshotFromAdapter(
-                    adapter = provider,
+                pullProviderSnapshotIfChanged(
+                    provider = provider,
                     operation = operation,
                     profileId = profileId,
-                    resetDeltaState = true,
+                    force = forceSnapshot,
                 )
             } ?: if (forceSnapshot) {
                 refreshNuvioSnapshot(
@@ -550,6 +560,54 @@ object WatchedRepository {
             log.e(error) { "Failed to refresh watched items from $effectiveSource" }
             false
         }
+    }
+
+    /**
+     * Pulls a tracker's whole watched history, unless this is an ordinary refresh (each return to
+     * the window) and the provider says nothing changed since the last pull (NUVIO-BUG-167).
+     */
+    private suspend fun pullProviderSnapshotIfChanged(
+        provider: TrackingWatchedProvider,
+        operation: WatchedRefreshOperation,
+        profileId: Int,
+        force: Boolean,
+    ): Boolean {
+        val providerId = provider.providerId
+        val known = pulledRevisions.value[providerId]?.takeIf {
+            !force &&
+                providerId in providersLoadedFromRemote &&
+                WatchedClock.nowEpochMs() - it.pulledAtEpochMs in 0..unchangedPullMaxAgeMs
+        }
+        // Read before the pull and kept only once it is applied, so a change made meanwhile still
+        // counts as new next time.
+        val revision = try {
+            provider.remoteRevision(profileId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            // With history loaded, a failed check is a failed refresh, not a reason to pull it all.
+            if (known != null) throw error
+            log.w { "Watched change check failed provider=${providerId.storageId}: ${error.message}" }
+            null
+        }
+        if (!isActiveOperation(operation)) return false
+        if (known != null && revision == known.revision) {
+            log.i { "Watched refresh skipped, nothing changed provider=${providerId.storageId} profile=$profileId" }
+            return true
+        }
+
+        pulledRevisions.update { it - providerId }
+        val pulledAt = WatchedClock.nowEpochMs()
+        val applied = pullSnapshotFromAdapter(
+            adapter = provider,
+            operation = operation,
+            profileId = profileId,
+            resetDeltaState = true,
+        )
+        if (applied && revision != null) {
+            pulledRevisions.update { it + (providerId to PulledRevision(revision, pulledAt)) }
+        }
+        return applied
     }
 
     private suspend fun refreshNuvioSnapshot(
@@ -919,6 +977,7 @@ object WatchedRepository {
         ensureLoaded()
         if (items.isEmpty()) return
         val source = activeSource
+        source.providerId?.let { providerId -> pulledRevisions.update { it - providerId } }
         val markedAt = WatchedClock.nowEpochMs()
         val timestampedItems = items.map { watchedItem ->
             watchedItem.copy(markedAtEpochMs = markedAt)
@@ -1007,6 +1066,7 @@ object WatchedRepository {
         ensureLoaded()
         if (items.isEmpty()) return
         val source = activeSource
+        source.providerId?.let { providerId -> pulledRevisions.update { it - providerId } }
         val (removedItems, removedExtraKeys) = itemsStore.update { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
             val targetItems = source.providerId
                 ?.let { providerId -> providerItems.getOrPut(providerId, ::mutableMapOf) }

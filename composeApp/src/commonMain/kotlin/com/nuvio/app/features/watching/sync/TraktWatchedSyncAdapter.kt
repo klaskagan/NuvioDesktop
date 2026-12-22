@@ -2,6 +2,7 @@ package com.nuvio.app.features.watching.sync
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
+import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -13,6 +14,7 @@ import com.nuvio.app.features.trakt.TraktWatchedHttpEngine
 import com.nuvio.app.features.trakt.TraktWatchedPageClient
 import com.nuvio.app.features.trakt.TraktWatchedShowSnapshotRepository
 import com.nuvio.app.features.trakt.TraktWatchedSnapshotIds
+import com.nuvio.app.features.trakt.traktActivities
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -121,6 +123,11 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
         val projection = buildTraktWatchedProjection(candidates)
         setExtraWatchedKeys(profileId, projection.extraWatchedKeys)
         return projection.items
+    }
+
+    override suspend fun remoteRevision(profileId: Int): String? {
+        val headers = TraktAuthRepository.authorizedHeaders() ?: return null
+        return traktActivities.read(headers) { url -> httpGetTextWithHeaders(url, headers) }.watchedFingerprint
     }
 
     override suspend fun pullExtraWatchedKeys(profileId: Int): Set<String> =
