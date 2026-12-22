@@ -2,8 +2,14 @@ package com.nuvio.app.features.home
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -18,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.home.components.HomeHeroSection
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.math.abs
 
@@ -121,14 +128,44 @@ class HomeHeroPagerTest {
         assertIndicatorProgressNear(expected = 0.75f, tolerance = 0.05f)
     }
 
-    private fun showHero() {
+    /** NUVIO-BUG-172: behind another app the hero kept counting (a redraw every 100 ms) and rotating. */
+    @Test
+    fun unfocusedWindowHoldsTheCountdownAndTheTitle() {
+        val window = FakeWindowInfo()
+        showHero(window)
+        compose.mainClock.advanceTimeBy(2_000L)
+        assertIndicatorProgressNear(expected = 0.25f, tolerance = 0.04f)
+
+        window.isWindowFocused = false
+        compose.mainClock.advanceTimeBy(200L)
+        val heldProgress = indicatorProgress()
+        repeat(10) {
+            compose.mainClock.advanceTimeBy(2_000L)
+            assertEquals(heldProgress, indicatorProgress(), "Nothing may redraw while another app is in front")
+        }
+        compose.onNodeWithText("Hero 0").assertIsDisplayed()
+
+        window.isWindowFocused = true
+        compose.mainClock.advanceTimeBy(4_000L)
+        assertIndicatorProgressNear(expected = 0.75f, tolerance = 0.05f)
+        advanceUntilIndicatorProgressResets()
+        compose.onNodeWithText("Hero 1").assertIsDisplayed()
+    }
+
+    private class FakeWindowInfo : WindowInfo {
+        override var isWindowFocused by mutableStateOf(true)
+    }
+
+    private fun showHero(window: WindowInfo? = null) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            MaterialTheme {
-                HomeHeroSection(
-                    items = items,
-                    modifier = Modifier.width(960.dp).testTag("hero"),
-                )
+            CompositionLocalProvider(LocalWindowInfo provides (window ?: LocalWindowInfo.current)) {
+                MaterialTheme {
+                    HomeHeroSection(
+                        items = items,
+                        modifier = Modifier.width(960.dp).testTag("hero"),
+                    )
+                }
             }
         }
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
