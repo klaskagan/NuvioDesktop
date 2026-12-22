@@ -77,6 +77,10 @@ internal object Mp4SubtitleSampleTables {
 
     private const val MICROS_PER_SECOND = 1_000_000L
 
+    // A fixed-size stsz has no per-sample bytes to check its count against. Far above any subtitle
+    // track (a cue a second for 11 days), far below a count that cannot be allocated (NUVIO-BUG-158).
+    private const val MAX_FIXED_SIZE_SAMPLES = 1_000_000
+
     /**
      * Parses the text tracks of [moov], a complete `moov` box. Returns null when the box or one of
      * its text tracks is malformed, or when the file is fragmented (`mvex`).
@@ -208,7 +212,7 @@ internal object Mp4SubtitleSampleTables {
     private fun parseElst(elst: Reader): EditList {
         elst.position = HEADER_SIZE
         val version = fullBoxVersion(elst.readInt())
-        val entryCount = elst.readUnsignedIntToInt()
+        val entryCount = elst.readEntryCount(entrySize = if (version == 1) 20 else 12)
         val durations = LongArray(entryCount)
         val mediaTimes = LongArray(entryCount)
         for (i in 0 until entryCount) {
@@ -275,9 +279,12 @@ internal object Mp4SubtitleSampleTables {
             }
         }
 
-        var sizes = IntArray(sampleCount)
-        var timestamps = LongArray(sampleCount)
-        var keyFrames = BooleanArray(sampleCount)
+        // Size the arrays by the samples the size box can hold, not by its count alone (NUVIO-BUG-158).
+        // A loop that goes past them reads past the box first, so the file is rejected as before.
+        val capacity = minOf(sampleCount, sampleSizes.storedSampleCount)
+        var sizes = IntArray(capacity)
+        var timestamps = LongArray(capacity)
+        var keyFrames = BooleanArray(capacity)
         var timestampTimeUnits = 0L
         var remainingSamplesInChunk = 0
 
@@ -398,6 +405,9 @@ internal object Mp4SubtitleSampleTables {
 
     private interface SampleSizes {
         val sampleCount: Int
+
+        /** Samples whose sizes fit in the bytes left in the box. */
+        val storedSampleCount: Int
         fun readNextSampleSize(): Int
     }
 
@@ -409,7 +419,13 @@ internal object Mp4SubtitleSampleTables {
             data.position = FULL_HEADER_SIZE
             fixedSampleSize = data.readUnsignedIntToInt()
             sampleCount = data.readUnsignedIntToInt()
+            if (fixedSampleSize != 0 && sampleCount > MAX_FIXED_SIZE_SAMPLES) {
+                throw Mp4ParseException("fixed-size sample count $sampleCount")
+            }
         }
+
+        override val storedSampleCount: Int =
+            if (fixedSampleSize == 0) data.bytesLeft / 4 else sampleCount
 
         override fun readNextSampleSize(): Int =
             if (fixedSampleSize == 0) data.readUnsignedIntToInt() else fixedSampleSize
@@ -425,6 +441,12 @@ internal object Mp4SubtitleSampleTables {
             data.position = FULL_HEADER_SIZE
             fieldSize = data.readUnsignedIntToInt() and 0xFF
             sampleCount = data.readUnsignedIntToInt()
+        }
+
+        override val storedSampleCount: Int = when (fieldSize) {
+            8 -> data.bytesLeft
+            16 -> data.bytesLeft / 2
+            else -> minOf(data.bytesLeft.toLong() * 2, Int.MAX_VALUE.toLong()).toInt()
         }
 
         override fun readNextSampleSize(): Int = when (fieldSize) {
@@ -478,6 +500,8 @@ internal object Mp4SubtitleSampleTables {
         private val end = box.end
         var position: Int = 0
 
+        val bytesLeft: Int get() = end - start - position
+
         private fun take(count: Int): Int {
             val at = start + position
             if (count < 0 || at < start || at + count > end) throw IndexOutOfBoundsException("box overrun")
@@ -515,6 +539,13 @@ internal object Mp4SubtitleSampleTables {
         }
 
         fun readLong(): Long = (readUnsignedInt() shl 32) or readUnsignedInt()
+
+        /** A table's entry count, rejected before any allocation when its entries cannot fit in the box. */
+        fun readEntryCount(entrySize: Int): Int {
+            val count = readUnsignedIntToInt()
+            if (count > bytesLeft / entrySize) throw Mp4ParseException("$count entries overrun the box")
+            return count
+        }
 
         fun readUnsignedLongToLong(): Long {
             val value = readLong()

@@ -941,6 +941,24 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   Any loop that shrinks a shared map must be bounded and run under a lock. Its `keys`/`entries`
   are snapshots, so remove through the map, not the view. `BoundedCacheMapTest`,
   `BoundedCacheMapConcurrencyTest` (desktop, hangs on an unlocked map).
+- Size such a cache above the number of keys one pass reads back in a fixed order. Because it
+  evicts oldest-first and a read doesn't refresh an entry, a pass over more keys than it holds
+  pushes out the entries the same pass needs next, so every later pass misses all of them: the
+  details cache held 64 while a Trakt refresh read 110 titles (NUVIO-BUG-166,
+  `MetaDetailsCacheCapacityTest`). Better still, don't ask again for what is already complete
+  (`traktHydrationContentGroups`), and remember a per-item result with what it was computed from
+  when a pass repeats after every change (`WatchedBadgeBulkResolver`, `WatchedBadgeLookupTest`).
+- A load that is restarted by a value arriving in steps fetches only what is missing. Each addon
+  manifest that arrives restarts Home's row load, which fetched every row again each time, hidden
+  rows included, four at a time with the next four waiting for the slowest (NUVIO-BUG-168). Now
+  `HomeRepository.refresh` skips rows it has loaded, leaves out rows that are switched off and feed
+  no hero, and keeps 6 rows in flight, publishing each as it lands. A reload of everything stays
+  for pull to refresh and a removed addon. `HomeRowLoadingTest`.
+- Session-long lists are bounded too: the desktop navigation history keeps the newest
+  `DESKTOP_HISTORY_MAX_PAST` (50) places. A cleanup that checks many keys against history builds
+  the key set once per pass (`SavedStateRetention`), not once per key: per-key rebuilds of an
+  unbounded history made every navigation slower in a long session (NUVIO-BUG-171,
+  `DesktopNavigationHistoryCapTest`).
 - Desktop requests go through `desktopHttpClient` (`AddonPlatform.desktop.kt`): one connection
   pool (32 idle), and a 50 MB HTTP cache like Android's `AddonHttpClientProvider`, so addon
   catalogs/metas honour their `Cache-Control: max-age`. Don't build an `OkHttpClient` per call
@@ -1049,6 +1067,22 @@ push when either changed. A profile switch bumps the generation, like a sign-out
 - iOS mpv features go through `NuvioPlayerBridge.getProperty`/`runCommand` and
   shared mpv helpers (`PlayerNightMode.kt`, `MpvQualityPlayback.kt`) rather than
   new per-feature Swift methods.
+
+**Repository state that parallel loads write.** A `MutableStateFlow` that coroutines change from
+`Dispatchers.Default` is written only through `update { }`, and whatever is derived from the change
+(a merged All tab, a loading flag) is computed inside that same lambda from the state it is given.
+A separate `val current = _uiState.value` … `_uiState.value = current.copy(…)` can undo another
+load's update that lands in between: a folder tab kept spinning with no titles (NUVIO-BUG-174).
+`FolderDetailRepository.updateTab` is the reference; `FolderTabsParallelLoadTest` finishes four tabs
+at once 500 times.
+
+**A closed page's cleanup of an app-wide repository.** Pages of one kind share an `object`
+repository (`CatalogRepository`, `FolderDetailRepository`), and Back re-enters the page underneath,
+which loads itself again, before the closed page's route cleanup (`disposeRouteResources`) runs.
+That cleanup clears only what still belongs to the closed page (`CatalogRepository.clear(target)`,
+`FolderDetailRepository.clear(collectionId, folderId)`), never the whole repository: Back from a
+media-server collection left its library page empty (NUVIO-BUG-175).
+`LibraryCollectionBackNavigationTest` opens the collection from the library page and goes Back.
 
 Keep navigation selection live inside retained callbacks and `snapshotFlow`.
 Use the `selectedTab` State delegate in `MainAppContent.kt` as the reference:
@@ -1349,6 +1383,16 @@ pending-source event guards; compile desktop tests and the native bridge, then
 launch MainKt after the final build. `NativePlayerControllerTeardownTest` is the
 lifecycle regression reference.
 
+Anything `NativePlayerController` registers app-wide (the TV handoff observers,
+`observeTvHandoffPlayback`) keeps the player and its screen in memory until it is removed.
+`dispose()` alone ends a watch-party title switch and the Native trailer's error, retry and timeout
+paths, and it also runs when `PlayerEngine` keeps the controller for its next source
+(`DisposableEffect(controller, sourceAvailable)`). So remove such a registration in both `dispose()`
+and `invalidateForRelease()`, register it again in `attach()` for a reused controller, and register
+under `lifecycleLock` only while `releaseRequested` is false, so a release always wins (NUVIO-BUG-143,
+every party title switch leaked a player). Regression: `NativePlayerControllerTvHandoffObserverTest`,
+which checks the map and that a `WeakReference` to a disposed player clears.
+
 Every JNI entry point in `macos/player_bridge.mm` starts with `JniAutoreleasePool pool;`. A JVM
 thread never drains an Objective-C autorelease pool, so whatever a bridge call autoreleases on it
 (`NSJSONSerialization`, Foundation collections) stays until the thread ends. The second subtitle's
@@ -1397,6 +1441,16 @@ initializing its FFmpeg filters. For live audio filter toggles, follow
 `NativePlayerController`'s Night Mode implementation and wait for audio output
 before applying a saved choice. Check the command result and the labeled filter
 in `af`. Verify rejection with an invalid filter during active playback.
+
+AutoSync parses what a stream host sends (MP4 `moov` boxes, subtitle files): treat it as hostile.
+A count read from the file never sizes an array before it is checked against the bytes left in its
+box (`Reader.readEntryCount`, `SampleSizes.storedSampleCount` in `Mp4SubtitleSampleTables`): an
+edit-list count of Int.MAX_VALUE in a 200-byte box threw `OutOfMemoryError`, which `parse`'s
+`catch (Exception)` does not stop. Find tags in a whole file with an index loop, not a lazy pattern
+such as `<p…>(.*?)</p>`: every paragraph without a close rescanned the rest of the file (38 s for
+40,000), and the cancel check ran once per 64 matches. Check for a cancel per item (NUVIO-BUG-158).
+Regressions: `Mp4SubtitleSampleTablesBoundsTest`, `AutoSyncTtmlCueScanTest`; Media3 equivalence
+for well-formed files stays in the androidHostTest `Mp4SubtitleSampleTablesTest`.
 
 For desktop quality reloads, read the implementation contract in
 [the playback capability report](../../../docs/playback-quality-capabilities.md).

@@ -75,6 +75,20 @@ object CatalogRepository {
         _uiState.value = CatalogUiState()
     }
 
+    /**
+     * A closed page's cleanup: drops [target]'s scroll position, and the shared state only while
+     * [target] is still the catalog loaded. Back re-enters the page underneath (a library page under
+     * the collection opened from it) before the closed page's cleanup runs, and clearing that page's
+     * fresh load left it empty (NUVIO-BUG-175).
+     */
+    fun clear(target: CatalogTarget) {
+        scrollPositions.keys.removeAll { it.target == target }
+        if (activeRequest?.target != target) return
+        activeJob?.cancel()
+        activeRequest = null
+        _uiState.value = CatalogUiState()
+    }
+
     fun scrollPosition(
         target: CatalogTarget,
     ): CatalogScrollPosition =

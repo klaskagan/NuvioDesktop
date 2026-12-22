@@ -21,6 +21,13 @@ internal data class DesktopNavigationLocation(
     val isSettingsRootRoute: Boolean get() = tab == AppScreenTab.Settings && routes.lastOrNull() == TabsRoute
 }
 
+/**
+ * How many places Back can return to. Older ones are dropped, and their pages' saved state with them:
+ * a history kept for the whole session made every navigation slower (NUVIO-BUG-171). 50 is about what
+ * browsers keep; the user may pick another number.
+ */
+internal const val DESKTOP_HISTORY_MAX_PAST = 50
+
 /** One desktop history for routes, tabs and inline Settings. Screen models stay in their owners. */
 internal class DesktopNavigationHistory(
     initial: DesktopNavigationLocation,
@@ -74,7 +81,7 @@ internal class DesktopNavigationHistory(
 
     fun visit(location: DesktopNavigationLocation) {
         if (location == current) return
-        if (restorable(current)) past.add(current)
+        if (restorable(current)) addPast(current)
         current = location.copy(routes = location.routes.toList())
         future.clear()
     }
@@ -92,11 +99,33 @@ internal class DesktopNavigationHistory(
     }
 
     /** Routes Back or Forward can still return to; their pages keep their saved state. */
-    fun returnableRoutes(): Set<AppRoute> = buildSet {
+    fun returnableRoutes(): Set<AppRoute> {
+        val dropped = disposed.toHashSet()
+        return heldRoutes().filterTo(mutableSetOf()) { it !is PlayerRoute && it !in dropped }
+    }
+
+    /** [returnableRoutes] as navigation content keys, worked out once per saved-state cleanup. */
+    fun returnableContentKeys(): Set<Any> = returnableRoutes().mapTo(HashSet()) { it.navContentKey() }
+
+    private fun heldRoutes(): Set<AppRoute> = buildSet {
         addAll(current.routes)
         past.forEach { addAll(it.routes) }
         future.forEach { addAll(it.routes) }
-    }.filterTo(mutableSetOf()) { it !is PlayerRoute && it !in disposed }
+    }
+
+    private fun addPast(location: DesktopNavigationLocation) {
+        past.add(location)
+        if (past.size <= DESKTOP_HISTORY_MAX_PAST) return
+        past.subList(0, past.size - DESKTOP_HISTORY_MAX_PAST).clear()
+        forgetUnheldDisposed()
+    }
+
+    /** A disposed route matters only while some history entry holds it; launch ids never come back. */
+    private fun forgetUnheldDisposed() {
+        if (disposed.isEmpty()) return
+        val held = heldRoutes()
+        disposed.retainAll { it in held }
+    }
 
     fun back(): DesktopNavigationLocation? {
         val departed = current
@@ -130,7 +159,7 @@ internal class DesktopNavigationHistory(
         while (future.isNotEmpty()) {
             val next = future.removeAt(future.lastIndex)
             if (next == current || !restorable(next)) continue
-            if (restorable(current)) past.add(current)
+            if (restorable(current)) addPast(current)
             current = next
             return next
         }
@@ -152,6 +181,7 @@ internal class DesktopNavigationHistory(
 
     fun invalidateRoute(route: AppRoute) {
         if ((route is PlayerRoute || route is StreamRoute || route is CatalogRoute) && route !in disposed) disposed.add(route)
+        forgetUnheldDisposed()
     }
 
     /** Returns a fresh root only when the owning account/profile actually changes. */
