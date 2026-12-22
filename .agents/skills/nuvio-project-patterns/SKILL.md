@@ -1131,6 +1131,12 @@ or they recreate the wiped file and the next account loads the previous one's li
 (NUVIO-BUG-142). `DownloadsRepository` (`DownloadOwner`, `mutateOwnedItem`) is the reference;
 `DownloadsProfileLifetimeTest` switches profile and signs out during a real download.
 
+A cancelled job stops some time after the cancel, so a job started again meanwhile overlaps it.
+Its callbacks count only while its handle is the registered one, and one job at a time writes a
+partial file: the next one waits for the file's lock before it reads the length to resume from.
+Pause then Resume otherwise left two writers on one file and a running download shown as paused
+(NUVIO-BUG-178). `DownloadsPauseResumeTest` holds the first transfer back on a local server.
+
 A store that keeps data per profile (it has `onProfileChanged` or `clearLocalState`, or its
 storage calls `ProfileScopedKey.of(`) goes into all three lists: `ProfileRepository.selectProfile`
 (reload), `LocalAccountDataCleaner.wipe` (sign-out) and the profile clean-up
