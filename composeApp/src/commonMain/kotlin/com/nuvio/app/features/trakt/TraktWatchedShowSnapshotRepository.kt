@@ -4,8 +4,11 @@ import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -105,6 +108,10 @@ internal class TraktWatchedShowSnapshotStore(
     private var cachedSnapshot: CachedWatchedShowSnapshot? = null
     private var generation = 0L
 
+    /**
+     * The watched shows, from the cache or one fetch shared by every caller. A caller whose fetch was
+     * cancelled by its starter tries again; a caller that is cancelled itself stays cancelled.
+     */
     suspend fun get(headers: Map<String, String>): List<TraktWatchedShowSnapshotItem> {
         val credentialKey = credentialKey(headers)
         val now = nowEpochMs()
@@ -135,7 +142,12 @@ internal class TraktWatchedShowSnapshotStore(
 
         val deferred = requireNotNull(lease.deferred)
         if (!lease.ownsFetch) {
-            return deferred.await()
+            return try {
+                deferred.await()
+            } catch (_: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                get(headers)
+            }
         }
 
         return try {

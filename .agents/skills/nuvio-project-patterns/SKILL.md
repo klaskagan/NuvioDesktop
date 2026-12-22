@@ -152,8 +152,9 @@ match the design".
   cancelled retries; a waiter's own cancellation is rethrown, never turned into an empty result.
   Without this, closing the player a second after an episode started left the show's Trakt
   episode lookup pending, and every later scrobble of that show waited forever (Dec 2026).
-  References: `LandscapeArtworkCache.get`, `TraktEpisodeMappingService.loadShared`. Regression:
-  `TraktEpisodeMappingCancellationTest`.
+  References: `LandscapeArtworkCache.get`, `TraktEpisodeMappingService.loadShared`,
+  `MdbListEpisodeMappingService.resolve` (NUVIO-BUG-187). Regressions:
+  `TraktEpisodeMappingCancellationTest`, `MdbListEpisodeMappingCancellationTest`.
 - **Trailer language follows Settings → Audio, not the TMDB language** (6 Dec 2026). TMDB's
   `/videos` returns only the request's `language`, so English metadata meant English trailers.
   `fetchTrailers` adds `include_video_language` (`TmdbTrailerLanguages.kt`) and stamps
