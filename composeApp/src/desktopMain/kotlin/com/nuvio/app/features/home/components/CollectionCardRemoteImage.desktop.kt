@@ -28,6 +28,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.contentLength
 import io.ktor.utils.io.readRemaining
 import java.io.IOException
 import java.nio.file.Files
@@ -209,6 +210,8 @@ private suspend fun downloadGif(url: String): ByteArray =
             response.cancel()
             throw IOException("Cover is larger than $MaxImageResponseBytes bytes")
         }
+        // The file is kept on disk, so a connection that broke off early must not pass for a whole cover.
+        response.contentLength()?.let { if (bytes.size.toLong() != it) throw IOException("Cover download broke off") }
         bytes
     }
 

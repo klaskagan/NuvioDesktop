@@ -64,6 +64,25 @@ class CollectionCoverLimitsTest {
     }
 
     @Test
+    fun coverCutOffDuringDownloadIsLoadedAgain() {
+        val whole = gif(320, 180) + ByteArray(100_000)
+        var requests = 0
+        server.createContext("/cut.gif") { ex ->
+            ex.sendResponseHeaders(200, whole.size.toLong())
+            if (requests++ == 0) {
+                ex.responseBody.write(whole, 0, 60_000)
+                ex.responseBody.flush()
+                ex.close()
+            } else {
+                ex.responseBody.use { it.write(whole) }
+            }
+        }
+        assertNull(load("/cut.gif"))
+        synchronized(gifCodecCache) { gifCodecCache.clear() }
+        assertEquals(whole.size, assertNotNull(load("/cut.gif"), "the partial file was kept on disk").encodedBytes)
+    }
+
+    @Test
     fun coversKeptInMemoryStayWithinByteBudget() {
         // Bytes after the GIF's end marker are kept with the file but never decoded.
         val large = gif(320, 180) + ByteArray(20 * 1024 * 1024)
