@@ -1084,6 +1084,11 @@ launch). Each line points to the rule that owns the detail.
   ("Backdrop contrast adapts to the artwork").
 - **Targets:** a clickable target is at least 32 dp on desktop, even when its icon is smaller.
 - **Motion:** state changes animate smoothly ("Smooth transitions"), and nothing flashes.
+- **Reduce motion:** it drops an animation, never the time something stays on screen to be read or
+  clicked. The player's Skip intro, paused details and content warning reused the animation's
+  shortened time for their wait, so they came or left at once (Dec 2026). In `controls.js` such a
+  wait is `readingDelay` or a plain timeout. Checks: `scripts/test-reduced-motion-controls.cjs`,
+  `ReducedMotionWaitsTest`.
 - **Long words:** labels survive Russian and Lithuanian without cutting mid-word (the `ru`
   launch in "Every visible word is a string resource").
 

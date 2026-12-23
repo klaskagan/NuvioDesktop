@@ -777,9 +777,12 @@ const queueSettingToast = command => {
   }, 2500);
 };
 
+// Reduce motion shortens the steps of an animation, never the time something stays on screen to be
+// read or clicked: those waits use readingDelay (or a plain timeout).
 const animationDelay = ms => new Promise(resolve => {
   window.setTimeout(resolve, prefersReducedMotion ? 1 : ms);
 });
+const readingDelay = ms => new Promise(resolve => window.setTimeout(resolve, ms));
 
 const normalizedParentalWarnings = () =>
   Array.isArray(state.parentalWarnings)
@@ -859,7 +862,7 @@ const runParentalGuideAnimation = async (warnings, key, runId) => {
     if (runId !== parentalGuideRunId) return;
   }
 
-  await animationDelay(5000);
+  await readingDelay(5000);
   if (runId !== parentalGuideRunId) return;
 
   for (const row of rows.slice().reverse()) {
@@ -1167,7 +1170,7 @@ const syncPauseMetadataTimer = showOpening => {
     pauseMetadataTimer = 0;
     pauseMetadataReady = true;
     renderChrome();
-  }, prefersReducedMotion ? 1 : 5000);
+  }, 5000);
 };
 
 const renderPauseMetadataOverlay = showOpening => {
@@ -3556,19 +3559,22 @@ const resetSkipPromptAutoHide = () => {
 const startSkipPromptAutoHide = () => {
   if (skipPromptAutoHideActive || skipPromptAutoHidden) return;
   skipPromptAutoHideActive = true;
-  skipPromptProgress.style.transition = "none";
-  skipPromptProgress.style.width = "100%";
-  window.requestAnimationFrame(() => {
+  // Reduce motion leaves out the draining fill; the pill still waits its 8 seconds.
+  if (!prefersReducedMotion) {
+    skipPromptProgress.style.transition = "none";
+    skipPromptProgress.style.width = "100%";
     window.requestAnimationFrame(() => {
-      skipPromptProgress.style.transition = `width ${prefersReducedMotion ? 1 : 8000}ms linear`;
-      skipPromptProgress.style.width = "0%";
+      window.requestAnimationFrame(() => {
+        skipPromptProgress.style.transition = "width 8000ms linear";
+        skipPromptProgress.style.width = "0%";
+      });
     });
-  });
+  }
   skipPromptAutoHideTimer = window.setTimeout(() => {
     skipPromptAutoHideActive = false;
     skipPromptAutoHidden = true;
     renderNativePlaybackPrompts();
-  }, prefersReducedMotion ? 1 : 8000);
+  }, 8000);
 };
 
 const syncSkipPromptPlacement = showSkip => {
