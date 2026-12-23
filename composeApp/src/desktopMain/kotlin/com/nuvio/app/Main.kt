@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.storage.PendingProfileWrites
 import com.nuvio.app.core.diagnostics.SentryInitializer
+import com.nuvio.app.core.ui.LocalAppHidden
 import com.nuvio.app.core.ui.LocalLaunchWindow
+import com.nuvio.app.core.ui.rememberAppHidden
 import com.nuvio.app.core.instance.DesktopSingleInstance
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
@@ -281,7 +283,10 @@ fun main(args: Array<String>) {
                     ProvideDesktopWindowInsets(
                         isFullscreen = windowState.placement == WindowPlacement.Fullscreen,
                     ) {
-                        CompositionLocalProvider(LocalLaunchWindow provides window) {
+                        CompositionLocalProvider(
+                            LocalLaunchWindow provides window,
+                            LocalAppHidden provides rememberAppHidden(),
+                        ) {
                             MiddleClickAutoscroll { App() }
                         }
                     }
