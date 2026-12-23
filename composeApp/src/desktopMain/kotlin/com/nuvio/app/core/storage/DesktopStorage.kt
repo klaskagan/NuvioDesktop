@@ -50,7 +50,8 @@ internal object DesktopStorage {
         synchronized(stores) {
             stores.values.forEach(Store::clearInMemory)
             stores.values.forEach(Store::awaitSaveInProgress)
-            stores.clear()
+            // The stores stay registered: the storage objects keep theirs for the life of the app, so one
+            // forgotten here would keep the next account's values in memory through its sign-out.
         }
         if (!rootDir.exists()) return
         Files.walk(rootDir).use { stream ->
@@ -68,6 +69,8 @@ internal object DesktopStorage {
                     }
                 }
         }
+        // A store read before its file was gone holds the wiped values again.
+        synchronized(stores) { stores.values.forEach(Store::clearInMemory) }
     }
 
     /** Writes every queued store save now and waits for a save in progress. */
