@@ -424,7 +424,10 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   mpv's `track-list` event, never every tick (NUVIO-BUG-165). A thread that shutdown gives up on is
   owned by its waiter, and what it may still use is released when it ends (`shared/bounded_join.h`,
   NUVIO-BUG-164). A helper process that must not outlive the app ends with the app's pipe or pid, not
-  only through `close()` (`linuxSleepInhibitCommand`, NUVIO-BUG-163).
+  only through `close()` (`linuxSleepInhibitCommand`, NUVIO-BUG-163). On Linux, libmpv resets the X error
+  handler to "exit on any error" while a player closes, so a harmless AWT or GTK error then ended the
+  app: the Linux bridge exports `XSetErrorHandler` and keeps the app's handler (NUVIO-BUG-198,
+  `NativeXErrorOnCloseLiveTest`). Do not hide or drop that export.
 - **Iterate fast:** serve `player-ui/` with `python3 -I -m http.server`, open `controls.html` in the
   browser pane, stub `window.webkit.messageHandlers.player`, then call `window.playerControls(state)`
   and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).

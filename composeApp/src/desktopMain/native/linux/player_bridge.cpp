@@ -17,6 +17,7 @@
 #include "../shared/jni_strings.h"
 #include "../shared/player_registry.h"
 
+#include <dlfcn.h>
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
 #include <webkit2/webkit2.h>
@@ -240,11 +241,14 @@ void gtkSync(std::function<void()> fn) {
 
 // ---- X error handler -----------------------------------------------------
 // libmpv's X11 VO resets the process-wide X error handler to NULL (Xlib's
-// default, which exits on any X error) when it shuts down. Put the app's
-// handler back after each mpv instance is destroyed. Both steps run on the
-// GTK thread so a GDK error trap can't capture or undo the change.
+// default, which exits on any X error) when it shuts down, then goes on closing.
+// A harmless AWT or GTK error in that gap ended the app (NUVIO-BUG-198), so the
+// XSetErrorHandler below this namespace turns that reset into the app's handler.
+// Putting it back after each mpv instance is destroyed stays as the fallback for
+// a process where libmpv found libX11's function first. Both steps run on the GTK
+// thread so a GDK error trap can't capture or undo the change.
 
-XErrorHandler gAppXErrorHandler = nullptr;
+std::atomic<XErrorHandler> gAppXErrorHandler{nullptr};
 std::once_flag gAppXErrorHandlerOnce;
 
 int ignoreXError(Display *, XErrorEvent *) { return 0; }
@@ -256,15 +260,29 @@ void rememberAppXErrorHandler() {
             // Xlib has no getter: swap in a no-op handler to read the current one.
             XErrorHandler current = XSetErrorHandler(ignoreXError);
             XSetErrorHandler(current);
-            gAppXErrorHandler = current;
+            gAppXErrorHandler.store(current);
         });
     });
 }
 
 void restoreAppXErrorHandler() {
-    if (!gAppXErrorHandler) return;
-    gtkSync([] { XSetErrorHandler(gAppXErrorHandler); });
+    if (!gAppXErrorHandler.load()) return;
+    gtkSync([] { XSetErrorHandler(gAppXErrorHandler.load()); });
 }
+
+}  // namespace
+
+// Exported on purpose: the dynamic linker looks in this library before libX11 for the
+// libraries this one brings in, so libmpv calls this one. NULL would mean "exit on any
+// X error"; everything else goes to libX11 unchanged.
+extern "C" __attribute__((visibility("default"))) XErrorHandler XSetErrorHandler(XErrorHandler handler) {
+    using SetHandler = XErrorHandler (*)(XErrorHandler);
+    static const auto real = reinterpret_cast<SetHandler>(dlsym(RTLD_NEXT, "XSetErrorHandler"));
+    if (!real) return nullptr;
+    return real(handler ? handler : gAppXErrorHandler.load());
+}
+
+namespace {
 
 // ---- small helpers -------------------------------------------------------
 
