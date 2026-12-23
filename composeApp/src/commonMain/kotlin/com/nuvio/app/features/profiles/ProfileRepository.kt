@@ -145,6 +145,9 @@ object ProfileRepository {
             _state.value = _state.value.copy(
                 profiles = profiles.sortedBy { it.profileIndex },
                 isLoaded = true,
+                // Another device deleted the profile in use.
+                activeProfileNotChosen = _state.value.activeProfileNotChosen ||
+                    profiles.none { it.profileIndex == activeProfileIndex },
                 activeProfile = profiles.find { it.profileIndex == activeProfileIndex }
                     ?: profiles.firstOrNull(),
             )
@@ -161,21 +164,25 @@ object ProfileRepository {
         }
     }
 
-    suspend fun switchToProfile(profileIndex: Int) {
+    /** Opens the profile the user chose; its PIN is checked before. */
+    suspend fun switchToProfile(profileIndex: Int) = switchToProfile(profileIndex, chosen = true)
+
+    private suspend fun switchToProfile(profileIndex: Int, chosen: Boolean) {
         profileSwitchMutex.withLock {
             withContext(Dispatchers.Default) {
-                selectProfile(profileIndex)
+                selectProfile(profileIndex, chosen)
             }
         }
     }
 
-    private fun selectProfile(profileIndex: Int) {
+    private fun selectProfile(profileIndex: Int, chosen: Boolean) {
         activeProfileIndex = profileIndex
         CustomPosterUrlRepository.onProfileChanged()
         val selectedProfile = _state.value.profiles.find { it.profileIndex == profileIndex }
         _state.value = _state.value.copy(
             activeProfile = selectedProfile,
             hasEverSelectedProfile = selectedProfile != null || _state.value.hasEverSelectedProfile,
+            activeProfileNotChosen = !chosen,
         )
         persist()
         WatchedRepository.onProfileChanged(profileIndex)
@@ -348,10 +355,11 @@ object ProfileRepository {
             _state.value = _state.value.copy(
                 profiles = remaining,
                 activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
+                activeProfileNotChosen = wasActive || _state.value.activeProfileNotChosen,
             )
             _state.value.activeProfile?.let { activeProfileIndex = it.profileIndex }
             persist()
-            if (wasActive && activeProfileIndex != profileIndex) switchToProfile(activeProfileIndex)
+            if (wasActive && activeProfileIndex != profileIndex) switchToProfile(activeProfileIndex, chosen = false)
             ProfileLocalDataCleaner.removeProfile(profileIndex)
         }
     }
@@ -449,10 +457,10 @@ object ProfileRepository {
     private fun applyPayloadsLocally(payloads: List<ProfilePushPayload>) {
         val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return
         val profiles = payloads.map { p ->
-            NuvioProfile(
-                id = "",
+            // The payload has no PIN: keep the one the profile has (NUVIO-BUG-199).
+            val existing = _state.value.profiles.find { it.profileIndex == p.profileIndex }
+            (existing ?: NuvioProfile(profileIndex = p.profileIndex)).copy(
                 userId = authState.userId,
-                profileIndex = p.profileIndex,
                 name = p.name,
                 avatarColorHex = p.avatarColorHex,
                 avatarId = p.avatarId,

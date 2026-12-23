@@ -52,7 +52,13 @@ data class ProfileState(
     val isLoaded: Boolean = false,
     val hasEverSelectedProfile: Boolean = false,
     val rememberLastProfileEnabled: Boolean = false,
-)
+    /** The profile in use was deleted and [activeProfile] took its place: nobody chose it yet. */
+    val activeProfileNotChosen: Boolean = false,
+) {
+    /** [activeProfile] has a PIN that nobody entered, so only the profile picker may open it (NUVIO-BUG-199). */
+    val activeProfileNeedsPin: Boolean
+        get() = activeProfileNotChosen && activeProfile?.pinEnabled == true
+}
 
 @Serializable
 data class AvatarCatalogItem(

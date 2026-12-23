@@ -169,6 +169,26 @@ class ProfileDeleteLocalDataTest {
         assertEquals(token(1), TraktAuthStorage.loadPayload(1), "the remaining profile's sign-in changed")
     }
 
+    /** NUVIO-BUG-199: a locked profile stays locked when any profile is renamed or added. */
+    @Test
+    fun changing_or_adding_a_profile_keeps_the_pins() {
+        val locked = NuvioProfile(profileIndex = 1, name = "Locked", pinEnabled = true, updatedAt = "2026-12-23")
+        val open = NuvioProfile(profileIndex = 2, name = "Open")
+        profiles.value = ProfileState(profiles = listOf(locked, open), activeProfile = open, isLoaded = true)
+
+        runBlocking {
+            withTimeout(30_000) {
+                ProfileRepository.updateProfile(profileIndex = 2, name = "Renamed", avatarColorHex = open.avatarColorHex)
+                ProfileRepository.createProfile(name = "Added", avatarColorHex = open.avatarColorHex)
+            }
+        }
+
+        val saved = ProfileRepository.state.value.profiles
+        assertEquals(listOf("Locked", "Renamed", "Added"), saved.map { it.name })
+        assertEquals(listOf(true, false, false), saved.map { it.pinEnabled }, "a PIN was lost or copied")
+        assertEquals("2026-12-23", saved.first().updatedAt, "the saved PIN no longer matches its profile")
+    }
+
     @Test
     fun scraper_code_saved_just_before_the_delete_is_removed_too() {
         val plugins = DesktopStorage.store("nuvio_plugins")
