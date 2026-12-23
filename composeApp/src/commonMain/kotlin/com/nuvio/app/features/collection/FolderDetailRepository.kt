@@ -149,7 +149,9 @@ object FolderDetailRepository {
             return
         }
 
-        val sources = folder.resolvedSources
+        // A source that names no catalog gets no tab. Left in, it shifted the sources after it onto each
+        // other's tabs, and a folder with nothing else kept loading for good (NUVIO-BUG-197).
+        val sources = folder.resolvedSources.filter { it.isTmdb || it.isTrakt || it.addonCatalogSource() != null }
         val showAll = collection.showAllTab && sources.size > 1
         val addons = AddonRepository.uiState.value.addons
 
