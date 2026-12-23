@@ -903,14 +903,20 @@ to show what Search's Netflix tag shows, because the two used different catalog 
   picks the chart for the streaming country, then the UK, then any. "View all" and the slot's
   rows use the region the page ended up with (`StreamingCatalogRegion`). A failed request is
   not an empty catalog and must not trigger the fallback.
-- The tag page's All / Movies / Shows filter is a pill group (`TagScopePills` on the shared `RedesignPillGroup`, inside the shared
-  `TagPageControls`), and Hidden rows is an icon-only button. Underlined text tabs under
-  the merged top bar read as a second copy of the bar's own For you / Movies / Shows. Search's
-  results tabs with counts (`SearchScopeTabs`) stay text tabs, and the bar selects no Home tab
-  on the service page (`DetailNavigationFrame(highlightHomeTab = false)`).
-- The service page's header is one ~60dp row on Home's margins
-  (`desktopPageHorizontalPaddingForWidth`): back, logo, filter, Customize. It floats over the
-  list right under the merged bar and draws the shared pinned surface (below).
+- The All / Movies / Shows filter depends on what sits above it. The service page and every
+  other `TagBrandPage` use text tabs (`TagScopeTabs`, the shared `RedesignTabs`) under the hero,
+  like Details' tabs row (Home design doc, "Streaming service page"). Search's tag page keeps a
+  pill group (`TagScopePills` inside `TagPageControls`), because its filter sits above the hero,
+  close to the merged top bar, where text tabs read as a second copy of the bar's own For you /
+  Movies / Shows. Hidden rows is an icon-only button on both. Search's results tabs with counts
+  (`SearchScopeTabs`) stay text tabs, and the bar selects no Home tab on the service page
+  (`DetailNavigationFrame(highlightHomeTab = false)`).
+- The service page has no header row over its rows. The logo sits alone in the gap above the hero
+  (`StreamingLogoBand`), Back is in the hero's corner, and the tabs row (`StreamingTabsBar`) pins
+  under the merged bar once the hero has scrolled away: Back and the compact logo slide in from
+  the left, on the shared pinned surface (below). Only a row's grid has its bar from the start
+  (`StreamingGridBar`), because no hero sits above it. All of them use Home's margins
+  (`desktopPageHorizontalPaddingForWidth`).
 - Esc is caught at the window (`PlatformEscapeShortcut`) before any `PlatformBackHandler`, so a
   page state Back should undo first must claim `AppKeyboardShortcuts.overlayEscape` while it is
   the top route. An open in-page panel and the service page's "View all" grid both do; without
@@ -1116,8 +1122,16 @@ launch). Each line points to the rule that owns the detail.
 - **Contrast:** text keeps at least 4.5:1 (3:1 for large text and muted labels) on its real
   background, including bright artwork. Fix it in the backdrop, not by restyling labels
   ("Backdrop contrast adapts to the artwork").
+- **Icon colour:** outside a Material `Surface` the default content colour is black, so an `Icon`
+  needs a `tint`, or its container provides `LocalContentColor`. The top bar's profile icon was
+  black until a profile loaded (Dec 2026). Check: `TopBarProfileIconTest`.
 - **Targets:** a clickable target is at least 32 dp on desktop, even when its icon is smaller.
 - **Motion:** state changes animate smoothly ("Smooth transitions"), and nothing flashes.
+- **Reduce motion:** it drops an animation, never the time something stays on screen to be read or
+  clicked. The player's Skip intro, paused details and content warning reused the animation's
+  shortened time for their wait, so they came or left at once (Dec 2026). In `controls.js` such a
+  wait is `readingDelay` or a plain timeout. Checks: `scripts/test-reduced-motion-controls.cjs`,
+  `ReducedMotionWaitsTest`.
 - **Long words:** labels survive Russian and Lithuanian without cutting mid-word (the `ru`
   launch in "Every visible word is a string resource").
 
@@ -1215,6 +1229,25 @@ claims stack, so closing a card menu over Library's open list hands Esc back to 
 `NuvioPosterZoomActionOverlay` and `NuvioModalBottomSheet` claim it themselves. Checks:
 `AppKeyboardShortcutsTest`, and `HistoryNavigationTest` presses the registered Esc with the
 menu open and asserts History stays.
+The sidebar's profile list and PIN pad and the top bar's profile popup claimed nothing, so Esc left
+the page under them (Dec 2026). A key sent straight to the layer in a test hides this, because the
+window's dispatcher never runs: call `AppKeyboardShortcuts.overlayEscape` and expect `true`. Check:
+`SidebarProfileSwitchingTest` and `TopBarProfileSwitchingTest` (`ProfileSwitchingUiTest.kt`).
+
+## Profile menus and their PIN pad
+
+The sidebar and the top bar are two layouts of one feature, so both draw the same `DesktopPinPad`
+(`features/profiles`). Three separate pads had drifted: typing worked in one and not in the other, and
+two of them said "Incorrect PIN" when the PIN could not be checked offline (`PinVerifyResult.message`
+holds the reason). "Who's watching?" and Settings keep their large `PinEntryDialog` (user's choice,
+Dec 2026): do not restyle it to match.
+- What opens in the sidebar sets where the items below start from its measured height, never from a
+  row count: the pad is taller than a two-profile list and covered Home. With no room for both, the
+  items fade out until it closes.
+- The sidebar pad's keys are 48 dp wide, so a word in them shrinks to fit (`TextAutoSize`); "Atšaukti"
+  and "Отмена" were cut at 12 sp.
+- The top bar sits outside the tabs, so `MainTabsDestination` hands it the menu colour
+  (`LocalShellMenuSurfaceHolder`); without that its menu stays grey over artwork.
 
 ## Arrow keys and the focus engine
 
@@ -1271,10 +1304,16 @@ and checks its selected filter and results.
 
 - Clickable desktop cards, including redesign tiles with their own hover look (the Home board's
   `boardClickable`), go through `posterCardClickable` (`hoverScaleEnabled = false` when the tile
-  draws its own hover), never a bare `combinedClickable`. That is what gives right click and
-  press-and-hold the shared zoomed options menu (`NuvioPosterZoomActionOverlay`); without its anchor
-  the app falls back to the plain bottom sheet. Trigger: board Continue Watching cards ignored right
-  click, then opened the bottom sheet instead of the zoomed menu. Check: `HomeBoardResumeTileTest`.
+  draws its own hover), never a bare `combinedClickable`. It gives the card right click and
+  press-and-hold, and stores the card's anchor that the menu opens on; without the anchor the app
+  falls back to the plain bottom sheet. Trigger: board Continue Watching cards ignored right click,
+  then opened the bottom sheet instead of their menu. Check: `HomeBoardResumeTileTest`.
+- The menu itself is the redesign's frosted one, anchored to the card: `HomeCardContextMenu` for
+  Continue Watching and Up next, `BoardContextMenu` or `RedesignContextMenu` elsewhere (project
+  skill, "Home redesign", Menus). The zoomed menu (`NuvioPosterZoomActionOverlay`) is the old one.
+  Posters on Home, Library, Search and the pages they open, History cards and the older Details
+  layout still open it until they are redrawn (Home's "Poster · menu" frame for posters). Keep it
+  working there, build no new menu on it, and never move a card that has the frosted menu back to it.
 - A full-window `Popup` that draws or places things at an anchor's root/window coordinates (the
   lifted card and ring of `HomeCardContextMenu`) passes `PopupProperties(usePlatformInsets = false)`.
   By default desktop popups lay their content out under the 28 dp macOS title-bar inset, so

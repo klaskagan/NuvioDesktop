@@ -19,7 +19,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.AppEnvironment
+import com.nuvio.app.features.mdblist.MdbListAuthState
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.mdblist.MdbListTracker
 import com.nuvio.app.features.settings.desktop.DesktopIntegrationsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopRatingsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage
@@ -29,6 +31,7 @@ import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
 import java.io.File
 import javax.imageio.ImageIO
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -140,6 +143,51 @@ class DesktopServicesPagesTest {
         onNodeWithTag("ratings_enabled").performClick()
         settle()
         assertEquals(0, openedTracking)
+    }
+
+    /**
+     * Design doc "Ratings": the API key belongs to people without a connected MDBList account. A key
+     * saved earlier overrides the account, so it stays reachable until it is cleared.
+     */
+    @Test fun ratingsApiKeyShowsOnlyWithoutAnAccountOrWhileOneIsSaved() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        MdbListSettingsRepository.ensureLoaded()
+        val auth = mdbListAuthState()
+        val signedOut = auth.value
+        var searchKeys = emptyList<String>()
+        try {
+            show {
+                searchKeys = settingsSearchEntries(
+                    isTablet = true, pluginsEnabled = false, notificationsEnabled = false, externalPlayerSupported = false,
+                    supportersContributorsPageEnabled = false, accountDeletionEnabled = false, personalMediaAddonCopyEnabled = false,
+                    liquidGlassNativeTabBarSupported = false, switchProfileAvailable = false, checkForUpdatesAvailable = false,
+                ).map { it.key }
+                DesktopRatingsSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow(), onOpenTracking = {})
+            }
+            assertEquals(1, count("ratings_api_key"))
+            assertTrue("mdb-api-key" in searchKeys)
+
+            auth.value = signedOut.copy(isAuthenticated = true)
+            waitUntil(timeoutMillis = 5_000) { count("ratings_account") == 1 }
+            settle()
+            assertEquals(0, count("ratings_api_key"))
+            assertEquals(0, count("settings_section_key"))
+            assertFalse("mdb-api-key" in searchKeys, "Settings search and the palette must not offer a row the page hides")
+            capture("ratings-account")
+
+            MdbListSettingsRepository.setApiKey("saved-key")
+            waitUntil(timeoutMillis = 5_000) { count("ratings_api_key") == 1 }
+            assertTrue("mdb-api-key" in searchKeys)
+        } finally {
+            auth.value = signedOut
+            MdbListSettingsRepository.setApiKey("")
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun mdbListAuthState(): MutableStateFlow<MdbListAuthState> {
+        fun field(owner: Any, name: String): Any = owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)
+        return field(field(MdbListTracker, "store"), "mutableState") as MutableStateFlow<MdbListAuthState>
     }
 
     @Test fun integrationsHoldDiscordKinopoiskAndFootballLineups() = runDesktopComposeUiTest(width = 1360, height = 850) {

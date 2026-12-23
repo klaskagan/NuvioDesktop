@@ -945,6 +945,12 @@ internal fun StreamDestination(
                 // flashed the card for half a second, too short to read (user, 25 Nov).
                 startingStream = startingStream.takeIf { resolvingDebridStream || preparingServerStream || resolvingYouTubeStream },
                 startingPreparing = resolvingDebridStream || preparingServerStream || resolvingYouTubeStream,
+                // Leaves the sheet for Settings → Addons. Back lands on Details, and Sources searches again.
+                onOpenAddons = if (navController.desktopHistory != null) {
+                    { navController.openDesktopSettings(com.nuvio.app.features.settings.SettingsPage.Addons.name, leavePage = true) }
+                } else {
+                    null
+                },
                 onCancelStarting = {
                     // Stops the resolve or preparation in flight; the sheet comes back as it was.
                     streamRouteScope.coroutineContext.cancelChildren()

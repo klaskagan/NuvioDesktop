@@ -77,6 +77,7 @@ internal fun CalendarScreen(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     repository: CalendarRepository? = null,
     initialDate: String? = null,
+    onOpenTracking: (() -> Unit)? = null,
 ) {
     val session = remember { repository ?: TraktCalendarRepository.createSession() }
     DisposableEffect(session) { onDispose { if (repository == null) TraktCalendarRepository.releaseSession(session) } }
@@ -270,6 +271,12 @@ internal fun CalendarScreen(
             } else if (state.problem == CalendarProblem.NETWORK || state.problem == CalendarProblem.AUTHENTICATION) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (state.problem == CalendarProblem.AUTHENTICATION) Res.string.calendar_auth_expired else if (state.partial) Res.string.calendar_partial else Res.string.calendar_error), modifier = Modifier.weight(1f))
+                    // Retry alone can't fix an expired sign-in: the page that can comes first.
+                    if (state.problem == CalendarProblem.AUTHENTICATION && onOpenTracking != null) {
+                        TextButton(onClick = onOpenTracking, modifier = Modifier.testTag("calendar_open_tracking")) {
+                            Text(stringResource(Res.string.favorites_no_tracker_action))
+                        }
+                    }
                     TextButton(onClick = { TraktCalendarRepository.expireCache(); revision++ }) { Text(stringResource(Res.string.action_retry)) }
                 }
             }
