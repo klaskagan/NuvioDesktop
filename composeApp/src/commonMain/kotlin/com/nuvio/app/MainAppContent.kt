@@ -1993,12 +1993,17 @@ internal fun MainAppContent(
                                     }
                                 },
                                 onConnectTrackingClick = {
-                                    if (useNativeNavigation && !isTabletLayout) {
-                                        activateTab(AppScreenTab.Settings)
-                                        navController.navigate(SettingsPageRoute(pageName = "Integrations", title = integrationsSettingsTitle))
-                                    } else {
-                                        requestedSettingsPageName = "Integrations"
-                                        activateTab(AppScreenTab.Settings)
+                                    when {
+                                        // Desktop's Integrations page has no trackers: they are on Tracking.
+                                        desktopHistory != null -> navController.openDesktopSettings(com.nuvio.app.features.settings.SettingsPage.TraktAuthentication.name)
+                                        useNativeNavigation && !isTabletLayout -> {
+                                            activateTab(AppScreenTab.Settings)
+                                            navController.navigate(SettingsPageRoute(pageName = "Integrations", title = integrationsSettingsTitle))
+                                        }
+                                        else -> {
+                                            requestedSettingsPageName = "Integrations"
+                                            activateTab(AppScreenTab.Settings)
+                                        }
                                     }
                                 },
                                 onBrowseHomeClick = { activateTab(AppScreenTab.Home) },

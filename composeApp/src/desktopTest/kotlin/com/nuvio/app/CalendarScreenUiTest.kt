@@ -428,6 +428,40 @@ class CalendarScreenUiTest {
         save("real-navigation")
     }
 
+    /** "Reconnect Trakt in Settings" had only Retry, which cannot help: the button opens the page that does. */
+    @Test fun expiredTraktSignInOpensTrackingSettings() = runDesktopComposeUiTest(width = 1440, height = 1100) {
+        assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
+        TraktAuthRepository.clearLocalState()
+        ThemeSettingsRepository.ensureLoaded()
+        ThemeSettingsRepository.setDesktopNavigationLayout(DesktopNavigationLayout.TopBar)
+        fun field(owner: Any, name: String): Any = owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)
+        setContent { AppEnvironment { MainAppContent(initialTab = AppScreenTab.Calendar, ownsAppRuntime = false, showLaunchOverlay = false) } }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("calendar-screen").fetchSemanticsNodes().isNotEmpty() }
+        @Suppress("UNCHECKED_CAST")
+        runOnIdle {
+            val session = (field(TraktCalendarRepository, "sessions") as Set<CalendarRepository>).single()
+            (field(session, "mutableState") as MutableStateFlow<CalendarState>).value = CalendarState(problem = CalendarProblem.AUTHENTICATION)
+        }
+        onNodeWithText("Reconnect Trakt in Settings to load your calendar.").assertIsDisplayed()
+        save("auth-expired")
+        onNodeWithTag("calendar_open_tracking").performClick()
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracking_card_trakt").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("tracking_card_trakt").assertIsDisplayed()
+    }
+
+    /** Library's "Connect an account" and Favorites' "Open Tracking" share one callback. It opened Integrations. */
+    @Test fun connectAnAccountInLibraryOpensTrackingSettings() = runDesktopComposeUiTest(width = 1440, height = 1100) {
+        assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
+        ThemeSettingsRepository.ensureLoaded()
+        ThemeSettingsRepository.setDesktopNavigationLayout(DesktopNavigationLayout.TopBar)
+        setContent { AppEnvironment { MainAppContent(initialTab = AppScreenTab.Library, ownsAppRuntime = false, showLaunchOverlay = false) } }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("library-message-secondary").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("library-message-secondary").performClick()
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("settings_page_list").fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        onNodeWithTag("tracking_card_trakt").assertIsDisplayed()
+    }
+
     @Test fun calendarOrientationIsProfileScopedAndIndependentOfHome() {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
         val index = ProfileRepository.javaClass.getDeclaredField("activeProfileIndex").apply { isAccessible = true }

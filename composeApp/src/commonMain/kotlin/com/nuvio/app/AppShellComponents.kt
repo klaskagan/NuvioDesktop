@@ -198,7 +198,7 @@ internal data class AppTabActions(
     val onConnectCloudClick: (() -> Unit)? = null,
     /** Library's lead tile: plays a movie, opens Details for a show (which picks the episode). */
     val onLibraryPlay: ((LibraryItem) -> Unit)? = null,
-    /** Library's empty state: Settings → Integrations (Trakt, Simkl, MDBList). */
+    /** Where accounts such as Trakt, Simkl and MDBList connect: Settings → Tracking on desktop, Integrations elsewhere. */
     val onConnectTrackingClick: (() -> Unit)? = null,
     val onBrowseHomeClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
@@ -348,7 +348,11 @@ internal fun AppTabHost(
             }
 
             AppScreenTab.Calendar -> {
-                CalendarScreen(topChromePadding = state.topChromePadding, onPosterClick = actions.onPosterClick)
+                CalendarScreen(
+                    topChromePadding = state.topChromePadding,
+                    onPosterClick = actions.onPosterClick,
+                    onOpenTracking = actions.onConnectTrackingClick,
+                )
             }
 
             AppScreenTab.History -> {
