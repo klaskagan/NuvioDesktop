@@ -1085,13 +1085,17 @@ field, item by item), stays on disk until the next save, and is logged with its 
 its content. Make a large value cheaper to store instead: watched history groups its items
 per title above the old cap. The desktop dev build shares its data folder with the installed
 app, so a new stored shape stays readable by older builds where it can: watched keeps the old
-shape while it fits under the old cap. `WatchedHistoryStorageTest` covers all three.
+shape while it fits under the old cap. The copy of an unreadable value goes into its own file, never
+back into the store it came from, where every start read it and every save wrote it again
+(NUVIO-BUG-181, `WatchedStorage.keepUnreadablePayload`). `WatchedHistoryStorageTest` covers all four.
 
 A save that a click can start never encodes or writes on the calling thread. Marks from a
 poster, menu or Details run on the UI scope, and the watched history was encoded and written
 there on every mark (NUVIO-BUG-145). Copy the state under its lock, then hand it to
 `ProfilePayloadWriter` (`core/storage`): it encodes and writes in the background, keeps only
-the newest snapshot per profile, and `flush()` writes what is pending. Flush on profile
+the newest snapshot per profile, and `flush()` writes what is pending. Publishing counts too: a mark
+applies its change to the published list (`WatchedRepository.publishChanges`) instead of sorting the
+history and building every key again (NUVIO-BUG-186). Flush on profile
 switch and in `clearLocalState`; app exit flushes through `PendingProfileWrites`, and the
 sign-out wipe runs inside `PendingProfileWrites.discardPendingWhile` so no save lands after
 it. Keep one file per profile for a value saved during playback, so one profile's save does
@@ -1158,6 +1162,12 @@ only hashed key names are read from the store's file (`desktopStoreSavedKeys`, w
 `DesktopStorage.flush()` first so queued saves are on disk). Data in memory counts too: deleting the
 active profile switches to a remaining one before the clean-up, and a repository that remembers
 which profile it loaded forgets it (`forgetProfile`), or the old data is saved again (NUVIO-BUG-177).
+A sign-out clears stores loaded again meanwhile: a repository that a screen can load at any moment
+holds its load lock across the storage wipe (`DownloadsRepository.runAccountStorageWipe`,
+NUVIO-BUG-184), and `DesktopStorage.wipe` keeps its stores registered, because storage objects hold
+theirs for the life of the app and a second sign-out missed the forgotten ones
+(`ProfileProviderKeysLifetimeTest`). A request that ends after a switch or delete never saves the
+current state under the id it started with (`TraktAuthRepository.persist`, NUVIO-BUG-180).
 `ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
 a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
 deletes and re-creates a profile with fixture values.
