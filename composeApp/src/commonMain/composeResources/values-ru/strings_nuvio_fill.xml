@@ -920,7 +920,8 @@
     <string name="seasonal_move_up">Переместить каталог вверх</string>
     <string name="seasonal_move_down">Переместить каталог вниз</string>
     <string name="seasonal_keywords">Сезонные ключевые слова через запятую</string>
-    <string name="seasonal_no_titles">Нет доступных названий. Откройте коллекцию, чтобы просмотреть её каталоги.</string>
+    <string name="seasonal_no_titles">Нет доступных названий</string>
+    <string name="seasonal_no_titles_hint">Откройте коллекцию, чтобы просмотреть её каталоги.</string>
     <string name="seasonal_backgrounds">Сезонные фоны</string>
     <string name="seasonal_background_season">Сезон</string>
     <string name="seasonal_original_artwork">Оригинальная обложка</string>

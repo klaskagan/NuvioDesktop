@@ -3163,7 +3163,8 @@
     <string name="seasonal_move_up">Perkelti katalogą aukštyn</string>
     <string name="seasonal_move_down">Perkelti katalogą žemyn</string>
     <string name="seasonal_keywords">Sezoniniai raktažodžiai, atskirti kableliais</string>
-    <string name="seasonal_no_titles">Pavadinimų nėra. Atidarykite kolekciją ir peržiūrėkite jos katalogus.</string>
+    <string name="seasonal_no_titles">Pavadinimų nėra</string>
+    <string name="seasonal_no_titles_hint">Atidarykite kolekciją ir peržiūrėkite jos katalogus.</string>
     <string name="seasonal_backgrounds">Sezoniniai fonai</string>
     <string name="seasonal_background_season">Sezonas</string>
     <string name="seasonal_original_artwork">Originalus viršelis</string>

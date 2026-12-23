@@ -3247,7 +3247,8 @@
     <string name="seasonal_move_up">Move catalog up</string>
     <string name="seasonal_move_down">Move catalog down</string>
     <string name="seasonal_keywords">Seasonal keywords, separated by commas</string>
-    <string name="seasonal_no_titles">No titles available. Explore the collection to review its catalogs.</string>
+    <string name="seasonal_no_titles">No titles available</string>
+    <string name="seasonal_no_titles_hint">Explore the collection to review its catalogs.</string>
     <string name="seasonal_backgrounds">Seasonal backgrounds</string>
     <string name="seasonal_background_season">Season</string>
     <string name="seasonal_original_artwork">Original artwork</string>

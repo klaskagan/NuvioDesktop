@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,9 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignIconButton
+import com.nuvio.app.core.ui.RedesignMessageTile
 import com.nuvio.app.core.ui.RedesignPillButton
 import com.nuvio.app.core.ui.RedesignTileShape
 import com.nuvio.app.core.ui.redesignText
@@ -58,6 +62,8 @@ private val BandEdgeFade = 90.dp
 private val BandRingRoom = 4.dp
 /** `landscapePosterWidth(158)` ≈ 258 dp: the frame's 258 × 145 cards. */
 private const val BandCardBaseWidthDp = 158
+/** The cards' height, kept while loading or empty so the narrow band doesn't jump. */
+private val BandCardHeight = 145.dp
 private val BandInk = Color(0xFF070606)
 private val BandArtworkAlignment = BiasAlignment(0f, -0.2f)
 
@@ -226,17 +232,53 @@ private fun SeasonalBandCards(
     onNext: () -> Unit,
     modifier: Modifier,
 ) {
-    if (section.items.isEmpty()) {
-        Box(modifier.height(145.dp).padding(contentPadding), contentAlignment = Alignment.Center) {
-            if (section.hasMore) com.nuvio.app.core.ui.NuvioLoadingIndicator(Modifier.size(32.dp))
-            else Text(
-                stringResource(Res.string.seasonal_no_titles),
-                style = redesignText(14.sp, color = RedesignColors.textSecondary),
+    val content = when {
+        section.items.isNotEmpty() -> SeasonalBandContent.Cards
+        section.hasMore -> SeasonalBandContent.Loading
+        else -> SeasonalBandContent.Empty
+    }
+    Crossfade(content, modifier, animationSpec = tween(240), label = "seasonal_band_content") { shown ->
+        when (shown) {
+            SeasonalBandContent.Loading -> Box(
+                Modifier.fillMaxWidth().height(BandCardHeight).padding(contentPadding),
+                contentAlignment = Alignment.Center,
+            ) { NuvioLoadingIndicator(Modifier.size(32.dp)) }
+            SeasonalBandContent.Empty -> Box(
+                Modifier.fillMaxWidth().height(BandCardHeight).padding(contentPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                // The band's ink under the shared tile keeps its text readable on any artwork.
+                RedesignMessageTile(
+                    title = stringResource(Res.string.seasonal_no_titles),
+                    message = stringResource(Res.string.seasonal_no_titles_hint),
+                    modifier = Modifier.clip(RedesignTileShape).background(BandInk.copy(alpha = 0.72f)),
+                    icon = Icons.Rounded.Movie,
+                    compact = true,
+                    tag = "seasonal_empty",
+                )
+            }
+            SeasonalBandContent.Cards -> SeasonalBandShelf(
+                section, listState, contentPadding, watchedKeys, fullyWatchedSeriesKeys,
+                onPosterClick, onPosterLongClick, onNext,
             )
         }
-        return
     }
-    Box(modifier) {
+}
+
+private enum class SeasonalBandContent { Loading, Empty, Cards }
+
+@Composable
+private fun SeasonalBandShelf(
+    section: HomeCatalogSection,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
+    onNext: () -> Unit,
+) {
+    Box {
         NuvioShelfSection(
             title = "",
             entries = section.items,
