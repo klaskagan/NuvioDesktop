@@ -1,6 +1,8 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.ui.Modifier
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,9 +80,35 @@ class PlayerBuiltInSubtitleSelectionTest {
         assertEquals(listOf(frenchAddon.url), controller.subtitleUrls)
     }
 
-    private fun addonSubtitle(language: String) = AddonSubtitle(
+    /** NUVIO-BUG-200: the next episode went back to the preferred language instead of the one picked for the series. */
+    @Test
+    fun addonSubtitleLanguagePickedOnOneEpisodeCarriesToTheNext() {
+        val runtime = runtime(RecordingController())
+        runtime.addonSubtitles = listOf(addonSubtitle("en"), addonSubtitle("fr"))
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+        val frenchIndex = runtime.visibleAddonSubtitles.indexOfFirst { it.language == "fr" }
+        assertTrue(runtime.handlePlayerControlsEvent("selectAddonSubtitle", frenchIndex.toDouble()))
+
+        val controller = RecordingController()
+        runtime.switchToEpisodeStream(
+            StreamItem(url = "https://example.com/episode-2.mp4", addonName = "Test", addonId = "test"),
+            MetaVideo(id = "tt2026:1:2", title = "Episode 2", season = 1, episode = 2),
+        )
+        runtime.resetIdentityStateIfNeeded()
+        runtime.addonSubtitles = listOf(addonSubtitle("en", episode = 2), addonSubtitle("fr", episode = 2))
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+        runtime.playerController = controller
+        runtime.playerControllerSourceUrl = runtime.activeSourceUrl
+
+        runtime.refreshTracks()
+
+        assertEquals(listOf(addonSubtitle("fr", episode = 2).url), controller.subtitleUrls)
+        assertEquals("fr", runtime.selectedAddonSubtitle?.language)
+    }
+
+    private fun addonSubtitle(language: String, episode: Int = 1) = AddonSubtitle(
         id = "addon-$language",
-        url = "https://example.com/episode-1-$language.srt",
+        url = "https://example.com/episode-$episode-$language.srt",
         language = language,
         display = language,
         addonName = "Test",

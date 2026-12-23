@@ -18,6 +18,18 @@ internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
         videoId = activeVideoId,
     )
 
+/** A torrent fetches again once its local URL exists, so that fetch is recorded under its own key. */
+internal fun p2pAddonSubtitleFetchKey(fetchKey: String): String = "$fetchKey|p2p"
+
+/** This episode's addon subtitles are still to be requested. Offline there is no request to wait for. */
+private val PlayerScreenRuntime.isAddonSubtitleFetchPending: Boolean
+    get() {
+        if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) return false
+        val fetchKey = addonSubtitleFetchKey ?: return false
+        val started = autoFetchedAddonSubtitlesForKey
+        return started != fetchKey && started != p2pAddonSubtitleFetchKey(fetchKey) && !isNetworkOffline()
+    }
+
 internal val PlayerScreenRuntime.visibleAddonSubtitles: List<AddonSubtitle>
     get() {
         val filtered = filterAddonSubtitlesForSettings(
@@ -134,13 +146,11 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         }
         PersistedSubtitleSelectionType.ADDON -> {
             if (!isUserExplicitSubtitleSelection) {
-                val storedItemId = preference.addonSubtitleItemId?.trim()
-                val belongsToCurrentItem = storedItemId.isNullOrBlank() || storedItemId == subtitlePreferenceItemId
                 val persistedUrl = persistedAddonSubtitleUrlForItem(
                     preference = preference,
                     itemId = subtitlePreferenceItemId,
                 )
-                if (belongsToCurrentItem && persistedUrl != null) {
+                if (persistedUrl != null) {
                     selectedAddonSubtitleId = preference.addonSubtitleId ?: persistedUrl
                     selectedSubtitleIndex = -1
                     useCustomSubtitles = true
@@ -149,11 +159,10 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                     }
                     preferredSubtitleSelectionApplied = true
                     isUserExplicitSubtitleSelection = true
-                } else if (belongsToCurrentItem) {
-                    val fetchKey = addonSubtitleFetchKey.takeUnless {
-                        activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
-                    }
-                    if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
+                } else {
+                    // Picked on another episode: its URL belongs there, but the addon and language
+                    // the user chose carry over to this episode's own subtitles (NUVIO-BUG-200).
+                    if (isAddonSubtitleFetchPending) return false
 
                     val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
                     val canRestoreWhileLoading = subtitle != null && (
@@ -166,7 +175,9 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                         selectedAddonSubtitleId = subtitle.selectionKey
                         selectedSubtitleIndex = -1
                         useCustomSubtitles = true
-                        playerController?.setSubtitleUri(subtitle.url)
+                        if (!maybeAutoSyncRestoredSubtitleAtStart(subtitle.url)) {
+                            playerController?.setSubtitleUri(subtitle.url)
+                        }
                         preferredSubtitleSelectionApplied = true
                         isUserExplicitSubtitleSelection = true
                     } else {
@@ -174,10 +185,6 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                         selectedSubtitleIndex = -1
                         useCustomSubtitles = false
                     }
-                } else {
-                    selectedAddonSubtitleId = null
-                    selectedSubtitleIndex = -1
-                    useCustomSubtitles = false
                 }
             }
         }
