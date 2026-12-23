@@ -37,6 +37,9 @@ internal object MacNativeBridge {
         time: Double,
     )
 
+    // Grows by one when the frame a paused seek landed on has been captured (the seek is asynchronous).
+    @JvmStatic external fun nGetPausedSeekFrameCount(handle: Long): Long
+
     @JvmStatic external fun nDisposePlayer(handle: Long)
 
     @JvmStatic external fun nSetPlaybackSpeed(

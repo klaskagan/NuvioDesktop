@@ -30,6 +30,13 @@ class MacVideoPlayer {
     private var lockedPixelBuffer: CVPixelBuffer? = nil
     private let bufferLock = NSLock()
 
+    // Counts the pictures captured after a paused seek, so the Kotlin side knows when the frame at
+    // the new position is there to read. Guarded by bufferLock.
+    private var pausedSeekFrameCount: Int64 = 0
+
+    // The newest seek (main thread only): an older seek that lands late captures nothing.
+    private var seekGeneration = 0
+
     // Frame dimensions (scaled output — may be smaller than native to save RAM)
     private var frameWidth: Int = 0
     private var frameHeight: Int = 0
@@ -1363,24 +1370,53 @@ class MacVideoPlayer {
     func seekTo(time: Double) {
         guard let player = player else { return }
         let newTime = CMTime(seconds: time, preferredTimescale: 600)
+        seekGeneration += 1
+        let generation = seekGeneration
+        // The seek is asynchronous: its frame does not exist yet when seek(to:) returns, and while
+        // paused no timer captures it later. Take it when the seek lands (NUVIO-BUG-192).
+        let landed: (Bool) -> Void = { [weak self] finished in
+            guard finished else { return }
+            DispatchQueue.main.async {
+                self?.capturePausedSeekFrame(generation: generation, attemptsLeft: 40)
+            }
+        }
 
         // For HLS, use tolerance for more efficient seeking
         if isHLSStream {
             let tolerance = CMTime(seconds: 1.0, preferredTimescale: 600)
-            player.seek(to: newTime, toleranceBefore: tolerance, toleranceAfter: tolerance)
+            player.seek(to: newTime, toleranceBefore: tolerance, toleranceAfter: tolerance, completionHandler: landed)
         } else {
-            player.seek(to: newTime)
-
-            // Update frame at the new position if paused
-            if !isPlaying, let output = videoOutput {
-                if output.hasNewPixelBuffer(forItemTime: newTime),
-                   let pixelBuffer = output.copyPixelBuffer(
-                       forItemTime: newTime, itemTimeForDisplay: nil)
-                {
-                    retainLatestPixelBuffer(pixelBuffer)
-                }
-            }
+            player.seek(to: newTime, completionHandler: landed)
         }
+    }
+
+    /// Captures the frame a paused seek landed on. The video output can still need a moment after
+    /// the seek ends, so it is asked again every 50 ms, for at most two seconds.
+    private func capturePausedSeekFrame(generation: Int, attemptsLeft: Int) {
+        guard generation == seekGeneration, !isPlaying,
+              let output = videoOutput, let item = player?.currentItem
+        else { return }
+        let currentTime = item.currentTime()
+        if output.hasNewPixelBuffer(forItemTime: currentTime),
+           let pixelBuffer = output.copyPixelBuffer(
+               forItemTime: currentTime, itemTimeForDisplay: nil)
+        {
+            retainLatestPixelBuffer(pixelBuffer)
+            bufferLock.lock()
+            pausedSeekFrameCount += 1
+            bufferLock.unlock()
+            return
+        }
+        guard attemptsLeft > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.capturePausedSeekFrame(generation: generation, attemptsLeft: attemptsLeft - 1)
+        }
+    }
+
+    func getPausedSeekFrameCount() -> Int64 {
+        bufferLock.lock()
+        defer { bufferLock.unlock() }
+        return pausedSeekFrameCount
     }
 
     /// Consumes the end-of-playback flag. Returns true once per playback completion.
@@ -1576,6 +1612,13 @@ public func seekTo(_ context: UnsafeMutableRawPointer?, _ time: Double) {
     DispatchQueue.main.async {
         player.seekTo(time: time)
     }
+}
+
+@_cdecl("getPausedSeekFrameCount")
+public func getPausedSeekFrameCount(_ context: UnsafeMutableRawPointer?) -> Int64 {
+    guard let context = context else { return 0 }
+    let player = Unmanaged<MacVideoPlayer>.fromOpaque(context).takeUnretainedValue()
+    return player.getPausedSeekFrameCount()
 }
 
 @_cdecl("disposeVideoPlayer")
