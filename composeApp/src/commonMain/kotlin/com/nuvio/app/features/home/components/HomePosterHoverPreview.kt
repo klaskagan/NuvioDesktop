@@ -51,7 +51,9 @@ internal fun HomePosterHoverPreview(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     if (!isDesktop || !posterCardStyle.hoverPreviewEnabled || PosterZoomOverlayCoordinator.isVisible ||
-        LocalPosterHoverSuspended.current
+        LocalPosterHoverSuspended.current ||
+        // A Go3 competition or sport badge is a shortcut to its programmes, not a title to preview.
+        item.type == com.nuvio.app.features.go3.Go3Browse.CATEGORY_TYPE
     ) {
         content(modifier, null)
         return

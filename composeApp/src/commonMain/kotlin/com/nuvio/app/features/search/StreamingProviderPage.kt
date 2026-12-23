@@ -372,8 +372,38 @@ internal fun LazyListScope.streamingProviderPage(
     /** The row menu (⋯), reorder and hide; null draws the rows without it. */
     rowControls: TagRowControls? = null,
 ) {
-    val heroItems = tagHeroItems(topTen, shelves, scope)
-    if (heroItems.isNotEmpty() || shelves.loading || topTen.loading) {
+    tagHero(
+        heroItems = tagHeroItems(topTen, shelves, scope),
+        loading = shelves.loading || topTen.loading,
+        heroMeta = heroMeta,
+        gutter = gutter,
+        itemModifier = itemModifier,
+        heroTopPadding = heroTopPadding,
+        onPosterClick = onPosterClick,
+        onHeroBack = onHeroBack,
+    )
+    tagPageBody(
+        selection, shelves, topTen, collectionRows, layout, scope, gutter, itemModifier, watchedKeys,
+        fullyWatchedSeriesKeys, onPosterClick, onPosterLongClick, onViewAll, onCollectionRowViewAll, eyebrow,
+        tabsBar, listState, tabsSettling, rowControls,
+    )
+}
+
+/**
+ * A service page's hero: Home's rotating hero as a card in the column, with Back in its corner,
+ * and the same-sized placeholder while [loading]. Shared by the streaming service and Go3 pages.
+ */
+internal fun LazyListScope.tagHero(
+    heroItems: List<MetaPreview>,
+    loading: Boolean,
+    heroMeta: HomeHeroMetaStore,
+    gutter: Dp,
+    itemModifier: LazyItemScope.() -> Modifier,
+    heroTopPadding: Dp,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+    onHeroBack: (() -> Unit)?,
+) {
+    if (heroItems.isNotEmpty() || loading) {
         // One item for placeholder and hero, so the hero crossfades in at the placeholder's size
         // instead of a 300dp box being replaced by the full-height hero.
         item(key = "tag-hero") {
@@ -442,6 +472,30 @@ internal fun LazyListScope.streamingProviderPage(
             }
         }
     }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun LazyListScope.tagPageBody(
+    selection: SearchDiscovery,
+    shelves: SearchDiscoveryShelvesUi,
+    topTen: SearchTopTenUi,
+    collectionRows: List<HomeCatalogSection>,
+    layout: StreamingRowLayout,
+    scope: SearchScope,
+    gutter: Dp,
+    itemModifier: LazyItemScope.() -> Modifier,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
+    onViewAll: (SearchShelfView) -> Unit,
+    onCollectionRowViewAll: ((HomeCatalogSection) -> Unit)?,
+    eyebrow: String?,
+    tabsBar: (@Composable () -> Unit)?,
+    listState: androidx.compose.foundation.lazy.LazyListState?,
+    tabsSettling: () -> Boolean,
+    rowControls: TagRowControls?,
+) {
     if (tabsBar != null) {
         stickyHeader(key = TAG_TABS_KEY, contentType = "tag-tabs") { tabsBar() }
         item(key = "tag-tabs-gap") { Spacer(Modifier.height(12.dp)) }
@@ -690,7 +744,7 @@ internal fun TagTabsSettleEffect(state: TagTabsPinState, tab: Any) {
  * from the pinned row dropped the row back down and its frosted surface, Back and logo went away.
  * Never zero high: a zero-height last item never counts as visible, so the filler could not grow.
  */
-private fun LazyListScope.tagTabsFillItem(listState: androidx.compose.foundation.lazy.LazyListState, settling: () -> Boolean) {
+internal fun LazyListScope.tagTabsFillItem(listState: androidx.compose.foundation.lazy.LazyListState, settling: () -> Boolean) {
     item(key = TAG_FILL_KEY, contentType = "tag-fill") {
         val density = LocalDensity.current
         val defaultTabsPx = with(density) { com.nuvio.app.features.details.components.DetailBoardTabsHeight.roundToPx() }

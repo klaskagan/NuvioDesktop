@@ -23,7 +23,10 @@ Person Details opening with no transition). Apply these to every redesigned scre
   The style is a user setting (Settings → Layout → Page transitions, synced as
   `page_transition`): `HeroParallax` (default, Home hero values) or `FullSlide`. Screens read it
   from `LocalNavTransitionStyle`, provided with the nav scope in `MainAppContent.kt`. New screens
-  get both styles by applying `navTransitionLayer` to their background and content.
+  get both styles by applying `navTransitionLayer` to their background and content. A screen
+  must also be opaque (its `ShellBackdrop`, or the theme background when the backdrop is Solid):
+  Go3's event page drew only the board and let the previous grid show under it mid-transition.
+  `PersonDetailScreen` and `StreamingProviderScreen` are the reference.
   A whole page sliding a third of the screen plus a shared-element avatar flying over it was rejected
   as too busy. Don't fly individual elements across pages; let them move with their layer.
 - **Placeholders are the real layout, not an approximation:** build skeletons and late-section

@@ -110,6 +110,8 @@ import com.nuvio.app.features.details.components.BoardPlayButton
 import com.nuvio.app.features.details.components.RatingsRow
 import com.nuvio.app.features.details.components.rememberRatingState
 import com.nuvio.app.features.details.seriesPrimaryAction
+import com.nuvio.app.Go3Playback
+import com.nuvio.app.features.go3.Go3Browse
 import com.nuvio.app.features.home.HomeHeroMetaStore
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
@@ -338,13 +340,14 @@ private fun QuickLookLayer(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .testTag("poster_quick_look_panel"),
         ) {
+            val subject = rememberQuickLookSubject(target.item)
             AnimatedContent(
-                targetState = target,
-                contentKey = { it.item.stableKey() },
+                targetState = target to subject,
+                contentKey = { it.second.item.stableKey() },
                 transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
                 label = "quick_look_item",
-            ) { shownTarget ->
-                QuickLookPanel(shownTarget, expanded, onPlay, onOpenDetails)
+            ) { (shownTarget, shownSubject) ->
+                QuickLookPanel(shownTarget, shownSubject, expanded, onPlay, onOpenDetails)
             }
         }
     }
@@ -355,20 +358,48 @@ private fun interface QuickLookPlay {
     fun invoke(play: ContentPlayAction)
 }
 
+/**
+ * What Quick look shows for a poster. A Go3 poster shows Nuvio's matched title (ratings, details,
+ * Play through Sources); unmatched, only what Go3 says, and Play opens it in the Go3 window
+ * ([go3Watch]). While the match is looked up ([pending]) the slots keep their skeletons.
+ */
+private data class QuickLookSubject(val item: MetaPreview, val go3Watch: String? = null, val pending: Boolean = false) {
+    val go3Only: Boolean get() = go3Watch != null
+}
+
+@Composable
+private fun rememberQuickLookSubject(item: MetaPreview): QuickLookSubject {
+    val go3 = remember(item.stableKey()) { Go3Browse.item(item.id) }
+    var subject by remember(item.stableKey()) { mutableStateOf(QuickLookSubject(item, pending = go3 != null)) }
+    if (go3 != null) {
+        LaunchedEffect(go3) {
+            // A series' Go3 link is its first episode, looked up here so Play opens it at once.
+            subject = Go3Browse.match(go3)?.let { QuickLookSubject(it) }
+                ?: Go3Browse.watchUrl(go3)?.let { QuickLookSubject(item, go3Watch = it) }
+                ?: QuickLookSubject(item, go3Watch = "")
+        }
+    }
+    return subject
+}
+
 @Composable
 private fun QuickLookPanel(
     target: QuickLookTarget,
+    subject: QuickLookSubject,
     expanded: Boolean,
     onPlay: ((QuickLookPlay) -> Unit)?,
     onOpenDetails: (QuickLookTarget) -> Unit,
 ) {
-    val item = target.item
+    val item = subject.item
+    // Go3's own titles have nothing for Nuvio's metadata to load: their slots show Go3's facts at once.
+    val bare = subject.go3Only
     val store = remember(item.stableKey()) { HomeHeroMetaStore() }
     val mdbList by remember {
         MdbListSettingsRepository.ensureLoaded()
         MdbListSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    LaunchedEffect(store, mdbList.isActive) {
+    LaunchedEffect(store, mdbList.isActive, subject.pending, bare) {
+        if (subject.pending || bare) return@LaunchedEffect
         store.load(listOf(item), mdbList.takeIf { it.isActive })
     }
     val metas by store.metas.collectAsStateWithLifecycle()
@@ -429,9 +460,9 @@ private fun QuickLookPanel(
             // slot from the first frame (a skeleton until then), and its content fades in there.
             Column(Modifier.weight(1f)) {
                 QuickLookMetaLine(item, details)
-                QuickLookRatings(item, details, ratings, mdbList.isActive)
+                QuickLookRatings(item, details, ratings, mdbList.isActive, bare)
                 val overview = (item.description?.takeIf { it.isNotBlank() } ?: details?.description)?.takeIf { it.isNotBlank() }
-                SlotCrossfade(ready = overview != null || details != null, modifier = Modifier.fillMaxWidth().height(OverviewHeight)) { ready ->
+                SlotCrossfade(ready = overview != null || details != null || bare, modifier = Modifier.fillMaxWidth().height(OverviewHeight)) { ready ->
                     if (ready) {
                         Text(
                             overview.orEmpty(),
@@ -450,6 +481,7 @@ private fun QuickLookPanel(
                 Spacer(Modifier.height(18.dp))
                 QuickLookActions(
                     target = target,
+                    subject = subject,
                     details = details,
                     isSeries = isSeries,
                     seriesAction = seriesAction,
@@ -459,7 +491,7 @@ private fun QuickLookPanel(
                     onOpenDetails = onOpenDetails,
                 )
             }
-            QuickLookSide(item, details, seriesAction, progress)
+            QuickLookSide(item, details, seriesAction, progress, bare)
         }
         }
     }
@@ -656,10 +688,10 @@ private fun QuickLookMetaLine(item: MetaPreview, details: MetaDetails?) {
 }
 
 @Composable
-private fun QuickLookRatings(item: MetaPreview, details: MetaDetails?, ratings: List<com.nuvio.app.features.details.MetaExternalRating>, mdbListActive: Boolean) {
+private fun QuickLookRatings(item: MetaPreview, details: MetaDetails?, ratings: List<com.nuvio.app.features.details.MetaExternalRating>, mdbListActive: Boolean, bare: Boolean) {
     // A fixed slot the badges fill (or the IMDb score, or nothing): its height never changes.
     val imdb = displayRatingText(item.imdbRating ?: details?.imdbRating)
-    val ready = details != null || (mdbListActive && ratings.isNotEmpty())
+    val ready = details != null || (mdbListActive && ratings.isNotEmpty()) || bare
     SlotCrossfade(ready = ready, modifier = Modifier.padding(top = 10.dp, bottom = 12.dp).fillMaxWidth().height(RatingsHeight)) { isReady ->
         when {
             !isReady -> Row(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
@@ -697,6 +729,7 @@ private val OverviewHeight = 63.dp
 @Composable
 private fun QuickLookActions(
     target: QuickLookTarget,
+    subject: QuickLookSubject,
     details: MetaDetails?,
     isSeries: Boolean,
     seriesAction: SeriesPrimaryAction?,
@@ -705,11 +738,26 @@ private fun QuickLookActions(
     onPlay: ((QuickLookPlay) -> Unit)?,
     onOpenDetails: (QuickLookTarget) -> Unit,
 ) {
-    val item = target.item
+    val item = subject.item
     val playText = stringResource(Res.string.action_play)
     val resumeText = stringResource(Res.string.action_resume)
+    val go3Watch = subject.go3Watch
+    // A Go3 title Nuvio doesn't know plays in the Go3 window; while the match is looked up nothing plays.
+    val go3Poster = subject.pending || go3Watch != null
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (onPlay != null) {
+        if (go3Poster) {
+            BoardPlayButton(
+                label = playText,
+                // Empty: Go3 gave no link for it (a series whose episodes couldn't be read).
+                enabled = !go3Watch.isNullOrEmpty(),
+                onLongClick = null,
+                modifier = Modifier.widthIn(min = PlayPillMinWidth).testTag("poster_quick_look_play"),
+                onClick = {
+                    PosterQuickLook.close()
+                    go3Watch?.let { Go3Playback.open?.invoke(Go3Playback.Request(it)) }
+                },
+            )
+        } else if (onPlay != null) {
             val label = when {
                 isSeries && seriesAction != null -> seriesAction.label
                 !isSeries && movieResumeMs != null -> resumeText
@@ -746,20 +794,23 @@ private fun QuickLookActions(
                 },
             )
         }
-        WithPosterLibraryToggle(item) { isSaved, toggle ->
+        // Library and Watched keep Nuvio titles: a Go3-only title has no Nuvio id to keep.
+        if (!go3Poster) {
+            WithPosterLibraryToggle(item) { isSaved, toggle ->
+                RedesignIconButton(
+                    contentDescription = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+                    onClick = toggle,
+                    vector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    size = 44.dp,
+                )
+            }
             RedesignIconButton(
-                contentDescription = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
-                onClick = toggle,
-                vector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                contentDescription = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
+                onClick = rememberPosterWatchedToggle(item),
+                vector = if (isWatched) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                 size = 44.dp,
             )
         }
-        RedesignIconButton(
-            contentDescription = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
-            onClick = rememberPosterWatchedToggle(item),
-            vector = if (isWatched) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-            size = 44.dp,
-        )
         ViewDetailsLink { onOpenDetails(target) }
     }
 }
@@ -788,13 +839,16 @@ private fun QuickLookSide(
     details: MetaDetails?,
     seriesAction: SeriesPrimaryAction?,
     progress: com.nuvio.app.features.watchprogress.WatchProgressUiState,
+    bare: Boolean,
 ) {
     val episode = seriesAction?.takeIf { it.seasonNumber != null && it.episodeNumber != null }
     // Where it streams in the user's streaming country (Search's setting, else the device's), from
-    // TMDB. Only when TMDB can't say does a series fall back to the networks that aired it.
-    var providers by remember(item.stableKey()) { mutableStateOf<List<String>?>(null) }
-    var providersResolved by remember(item.stableKey()) { mutableStateOf(false) }
-    LaunchedEffect(item.stableKey()) {
+    // TMDB. Only when TMDB can't say does a series fall back to the networks that aired it. A Go3
+    // title Nuvio doesn't know streams on Go3.
+    var providers by remember(item.stableKey(), bare) { mutableStateOf(if (bare) listOf("Go3") else null) }
+    var providersResolved by remember(item.stableKey(), bare) { mutableStateOf(bare) }
+    LaunchedEffect(item.stableKey(), bare) {
+        if (bare) return@LaunchedEffect
         val region = (SearchStreamingCountry.override.value ?: SearchPreferencesStorage.deviceRegion() ?: "US").uppercase()
         providers = try {
             TmdbMetadataService.streamingProviders(item.id, item.type, region)
@@ -818,7 +872,7 @@ private fun QuickLookSide(
     val isSeries = item.type.lowercase() in SeriesTypes || details?.videos?.any { (it.episode ?: 0) > 0 } == true
     Column(Modifier.width(SideColumnWidth)) {
         if (isSeries) {
-            SlotCrossfade(ready = details != null, modifier = Modifier.fillMaxWidth().height(NextEpisodeSlotHeight)) { ready ->
+            SlotCrossfade(ready = details != null || bare, modifier = Modifier.fillMaxWidth().height(NextEpisodeSlotHeight)) { ready ->
                 if (!ready) {
                     SideSkeleton(thumbnail = true)
                 } else if (episode != null) {

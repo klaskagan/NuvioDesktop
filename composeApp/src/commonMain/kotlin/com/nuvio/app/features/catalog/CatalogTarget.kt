@@ -37,6 +37,11 @@ sealed interface CatalogTarget {
         override val supportsPagination: Boolean = true
     }
 
+    /** One of Go3's rows (Home's My lists Go3 row is [com.nuvio.app.features.go3.Go3Browse.HOME_ROW_ID]). */
+    data class Go3(val rowId: Long, override val contentType: String = "movie") : CatalogTarget {
+        override val supportsPagination: Boolean = false
+    }
+
     data class CollectionSource(
         val collectionId: String,
         val folderId: String,

@@ -24,6 +24,8 @@ data class HomeCatalogDefinition(
     val descriptorSignature: String,
     val serverConnectionId: String? = null,
     val supportsHero: Boolean = true,
+    /** Go3's own My lists row, while Nuvio is signed in to Go3. */
+    val go3: Boolean = false,
 ) {
     val cacheKey: String
         get() = "$key|$descriptorSignature"
@@ -69,7 +71,7 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
                     descriptorSignature = buildHomeCatalogDescriptorSignature(addon, manifest, catalog),
                 )
             }
-    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions() + traktCalendarDefinitions()
+    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions() + traktCalendarDefinitions() + go3Definitions()
 
 private fun buildHomeCatalogDescriptorSignature(
     addon: ManagedAddon,
@@ -149,6 +151,19 @@ private class CatalogDescriptorSignature {
 }
 
 internal fun String.displayLabel(): String = localizedMediaTypeLabel(this)
+
+/** Go3's My lists row: shown while Nuvio is signed in to Go3, gone after sign-out. */
+internal fun go3Definitions(): List<HomeCatalogDefinition> {
+    val go3 = com.nuvio.app.features.go3.Go3Browse
+    if (!go3.available || !go3.signedIn.value) return emptyList()
+    return listOf(HomeCatalogDefinition(
+        key = GO3_HOME_KEY, defaultTitle = "Go3", catalogName = "Go3", addonName = "",
+        manifestUrl = "", type = "movie", catalogId = "go3", supportsPagination = false,
+        descriptorSignature = "go3-row-v1", supportsHero = false, go3 = true,
+    ))
+}
+
+internal const val GO3_HOME_KEY = "go3:home"
 
 internal fun traktCalendarDefinitions(): List<HomeCatalogDefinition> {
     val connected = com.nuvio.app.features.trakt.TraktAuthRepository.uiState.value.calendarAccountKey != null

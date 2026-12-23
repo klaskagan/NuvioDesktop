@@ -205,7 +205,7 @@ object HomeCatalogSettingsRepository {
     private fun syncCatalogsInternal(addons: List<ManagedAddon>) {
         ensureLoaded()
         val collections = CollectionRepository.collections.value
-        val syncInput = CatalogSyncInput(addons, collections, Locale.current.toLanguageTag(), ServerRepository.uiState.value.revision, traktCalendarDefinitions().isNotEmpty())
+        val syncInput = CatalogSyncInput(addons, collections, Locale.current.toLanguageTag(), ServerRepository.uiState.value.revision, traktCalendarDefinitions().isNotEmpty(), go3Definitions().isNotEmpty())
         if (lastCatalogSync == syncInput) return
         definitions = buildHomeCatalogDefinitions(addons)
         collectionDefinitions = buildCollectionDefinitions(collections)
@@ -918,4 +918,5 @@ private data class CatalogSyncInput(
     val locale: String,
     val serverRevision: Int,
     val calendarRegistered: Boolean,
+    val go3Registered: Boolean = false,
 )

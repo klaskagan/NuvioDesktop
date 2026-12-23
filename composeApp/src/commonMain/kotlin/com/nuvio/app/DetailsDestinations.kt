@@ -50,8 +50,14 @@ internal typealias ContentPlayAction = (
 @Composable
 internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> Unit {
     val scope = rememberCoroutineScope()
-    return { preview ->
+    return { picked ->
         scope.launch {
+            // A Go3 poster opens Nuvio's Details when the title is matched, else the Go3 window.
+            var matched: MetaPreview? = null
+            if (picked.id.startsWith(com.nuvio.app.features.go3.Go3Item.PREVIEW_PREFIX) &&
+                com.nuvio.app.features.go3.Go3Browse.open(picked) { matched = it } && matched == null
+            ) return@launch
+            val preview = matched ?: picked
             val resolvedId = if (preview.id.startsWith("tmdb:")) {
                 val tmdbId = preview.id.removePrefix("tmdb:").toIntOrNull()
                 val resolved = tmdbId?.let {

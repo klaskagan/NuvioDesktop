@@ -75,7 +75,7 @@ internal class Go3PublicCatalog(
         }
     }
 
-    private companion object {
+    internal companion object {
         val digits = Regex("[0-9]+")
         val programmeId = Regex(",programme-([0-9]+)(?:/|$)")
         val artParameters = setOf("dsth", "dstw", "srcmode", "quality", "type", "srcx", "srcy", "srcw", "srch")

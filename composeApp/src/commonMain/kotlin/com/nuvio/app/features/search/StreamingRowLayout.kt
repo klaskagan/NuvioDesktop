@@ -41,6 +41,9 @@ internal data class StreamingRowLayout(
     val order: List<StreamingRowId> = StreamingRowId.entries,
     val hidden: Set<StreamingRowId> = emptySet(),
     val styles: Map<String, String> = emptyMap(),
+    /** Go3's rows (by [go3Key]): the order the user moved them into, and the ones hidden. */
+    val go3Order: List<String> = emptyList(),
+    val go3Hidden: Set<String> = emptySet(),
 ) {
     val visibleOrder: List<StreamingRowId> get() = order.filterNot(hidden::contains)
 
@@ -70,13 +73,42 @@ internal data class StreamingRowLayout(
     fun withHidden(id: StreamingRowId, isHidden: Boolean): StreamingRowLayout =
         copy(hidden = if (isHidden) hidden + id else hidden - id)
 
-    fun encode(): String = json.encodeToString(Stored.serializer(), Stored(order.map { it.name }, hidden.map { it.name }, styles))
+    /**
+     * Go3's rows in the user's order: rows the user moved take back their places among themselves,
+     * in the saved order; rows never moved keep Go3's own place.
+     */
+    fun <T> arrangeGo3(rows: List<T>, keyOf: (T) -> String): List<T> {
+        val saved = go3Order.withIndex().associate { it.value to it.index }
+        val moved = rows.filter { keyOf(it) in saved }.sortedBy { saved.getValue(keyOf(it)) }
+        if (moved.size < 2) return rows
+        val queue = ArrayDeque(moved)
+        return rows.map { if (keyOf(it) in saved) queue.removeFirst() else it }
+    }
+
+    /** [visible] is the Go3 rows a tab showed, in their new order; rows of other tabs keep theirs. */
+    fun withGo3Order(visible: List<String>): StreamingRowLayout {
+        val shown = visible.distinct()
+        return copy(go3Order = (shown + go3Order.filterNot(shown::contains)).take(MAX_GO3_ROWS))
+    }
+
+    fun withGo3Hidden(key: String, isHidden: Boolean): StreamingRowLayout =
+        copy(go3Hidden = if (isHidden) go3Hidden + key else go3Hidden - key)
+
+    fun encode(): String = json.encodeToString(
+        Stored.serializer(),
+        Stored(order.map { it.name }, hidden.map { it.name }, styles, go3Order, go3Hidden.toList()),
+    )
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
         /** A service's own row (Marvel, Pixar…): it has a style of its own, kept by its catalog key. */
         fun collectionStyleKey(sectionKey: String): String = "collection:$sectionKey"
+
+        /** A Go3 row's key for order, hiding and its Row style. */
+        fun go3Key(rowId: Long): String = "go3:$rowId"
+
+        private const val MAX_GO3_ROWS = 400
 
         /** Top 10 shows as Numbered ranking (Large, as before row styles); every other row as Automatic. */
         fun defaultStyle(key: String): HomeRowStyle = when (key) {
@@ -89,6 +121,8 @@ internal data class StreamingRowLayout(
             val order: List<String> = emptyList(),
             val hidden: List<String> = emptyList(),
             val styles: Map<String, String> = emptyMap(),
+            val go3Order: List<String> = emptyList(),
+            val go3Hidden: List<String> = emptyList(),
         )
 
         /**
@@ -106,7 +140,10 @@ internal data class StreamingRowLayout(
                 val previous = StreamingRowId.entries.take(index).lastOrNull { it in order }
                 order.add(if (previous == null) 0 else order.indexOf(previous) + 1, id)
             }
-            return StreamingRowLayout(order, stored.hidden.mapNotNull(byName::get).toSet(), stored.styles)
+            return StreamingRowLayout(
+                order, stored.hidden.mapNotNull(byName::get).toSet(), stored.styles,
+                stored.go3Order.distinct(), stored.go3Hidden.toSet(),
+            )
         }
     }
 }
@@ -135,6 +172,10 @@ internal object StreamingRowLayoutRepository {
     fun setStyle(key: String, style: HomeRowStyle) = update { it.withStyle(key, style) }
 
     fun applyVisibleOrder(visible: List<StreamingRowId>) = update { it.withVisibleOrder(visible) }
+
+    fun applyGo3Order(visible: List<String>) = update { it.withGo3Order(visible) }
+
+    fun setGo3Hidden(key: String, hidden: Boolean) = update { it.withGo3Hidden(key, hidden) }
 
     fun reset() = update { StreamingRowLayout() }
 

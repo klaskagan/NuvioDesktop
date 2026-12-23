@@ -219,6 +219,14 @@ internal suspend fun fetchCatalogTargetPage(
         page = skip.takeIf { it > 0 } ?: 1,
     )
     is CatalogTarget.Server -> ServerCatalog.page(target, skip = skip)
+    is CatalogTarget.Go3 -> com.nuvio.app.features.go3.Go3Browse.let { go3 ->
+        val items = when {
+            skip > 0 -> emptyList()
+            target.rowId == go3.HOME_ROW_ID -> go3.homeRow()?.items.orEmpty()
+            else -> go3.rowItems(target.rowId).orEmpty()
+        }
+        CatalogPage(items = items, rawItemCount = items.size, nextSkip = null, totalCount = items.size)
+    }
     is CatalogTarget.Library -> error(getString(Res.string.catalog_load_failed))
 }
 

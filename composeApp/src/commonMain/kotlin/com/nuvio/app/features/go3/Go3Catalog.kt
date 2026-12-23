@@ -21,7 +21,7 @@ internal enum class Go3CatalogSource(val key: String, val title: String, val cat
     FA_CUP("facup", "Go3 FA Cup", "6886370"),
 }
 
-private val go3CompetitionPrefix = Regex(
+internal val go3CompetitionPrefix = Regex(
     """^(?:UEFA (?:Champions|Europa(?: Conference)?|Conference) League|UCL|(?:English )?Premier League|La\s*Liga|Bundesliga|Bundeslyga|Ligue 1|Serie A|Italijos lyga: Serija A|(?:Emirates )?FA (?:Cup|Taurė))\s*(?:[.:]\s*|[-–—]\s+)""",
     RegexOption.IGNORE_CASE,
 )
@@ -85,4 +85,9 @@ object Go3Catalog {
         rows.filter {filter==null || it.state.equals(filter,true)}.sortedBy {when(it.state){"live"->0;"upcoming"->1;else->2}}.map {if(isStale(kind))it.preview().copy(status="stale") else it.preview()}
     }
     fun find(id: String): Go3Event? = known.value[id]
+
+    /** Programmes listed elsewhere (the Go3 page's Sport rows), so their event page opens at once. */
+    fun remember(events: List<Go3Event>) {
+        if (events.isNotEmpty()) known.value = known.value + events.associateBy { it.id }
+    }
 }

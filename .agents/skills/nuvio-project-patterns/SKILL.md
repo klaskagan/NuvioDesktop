@@ -746,7 +746,13 @@ Use `./gradlew :composeApp:desktopTest --tests '<affected test class>'` for focu
 JVM tests. Run Compose UI test classes one per Gradle invocation: classes that wrap
 content in `AppEnvironment` share one JVM, and the second one fails in
 `SingletonImageLoader.setSafe` ("singleton image loader has already been created"),
-which is not a real failure (seen with `LandscapeMediaCardTest` + `NumberedRankingShelfTest`). See the repository's build scripts and `composeApp/build.gradle.kts`
+which is not a real failure (seen with `LandscapeMediaCardTest` + `NumberedRankingShelfTest`).
+A capture test of a page with the hero carousel (or any endless animation) never idles:
+`waitForIdle`/`waitUntil` hang until the run is killed. Set `mainClock.autoAdvance = false`
+and let real time pass with few frames (each costs ~150 ms there). The body has runTest's
+1 minute, which `testTimeout` did not lift: load network data before
+`runDesktopComposeUiTest`, and remove the page at the end so its loops stop
+(`Go3PageCaptureTest` is the reference). See the repository's build scripts and `composeApp/build.gradle.kts`
 for the current JDK and packaging requirements. After implementation, launch the
 actual MainKt application with `./gradlew :composeApp:run` and leave its development
 window open for user review before handoff. Tests, screenshots and probe windows

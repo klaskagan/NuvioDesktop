@@ -513,7 +513,10 @@ internal fun MainAppContent(
         ServerRepository.uiState
     }.collectMappedAsState { it.revision }
 
-    LaunchedEffect(appContentGeneration, serversRevision) {
+    // My lists' Go3 row comes with a Go3 sign-in and goes with a sign-out.
+    val go3SignedIn by com.nuvio.app.features.go3.Go3Browse.signedIn.collectAsStateWithLifecycle()
+
+    LaunchedEffect(appContentGeneration, serversRevision, go3SignedIn) {
         if (!ownsAppRuntime) return@LaunchedEffect
         AddonRepository.uiState
             .map { state -> buildAddonCatalogRefreshSignature(state.addons) }
@@ -1348,7 +1351,10 @@ internal fun MainAppContent(
                 CollectionRepository.getCollection(com.nuvio.app.features.collection.SeasonalCollection.ID)
                     ?.folders?.firstOrNull { it.seasonalThemeId == target.themeId }
             }
-            if (seasonalFolder != null) {
+            if (section.target is CatalogTarget.Go3) {
+                // My lists' Go3 row: Open, › and See all lead to the Go3 page, not a plain grid.
+                if (navController.currentRoute !is Go3ServiceRoute) navController.navigate(Go3ServiceRoute())
+            } else if (seasonalFolder != null) {
                 navController.navigate(FolderDetailRoute(
                     collectionId = com.nuvio.app.features.collection.SeasonalCollection.ID,
                     folderId = seasonalFolder.id, title = seasonalFolder.title))
@@ -1694,9 +1700,14 @@ internal fun MainAppContent(
                 }
 
                 // Home's poster Quick look and its strip's trailer, drawn above navigation.
+                // A Go3 poster opens its matched title's Details, or the Go3 window when there is none.
+                val openGo3Meta = rememberOpenMeta(navController)
                 com.nuvio.app.features.home.components.PosterQuickLookHost(
                     onPlay = onPlay,
-                    openMeta = { item -> navController.navigate(DetailRoute(type = item.type, id = item.id, title = item.name)) },
+                    openMeta = { item ->
+                        if (item.id.startsWith(com.nuvio.app.features.go3.Go3Item.PREVIEW_PREFIX)) openGo3Meta(item)
+                        else navController.navigate(DetailRoute(type = item.type, id = item.id, title = item.name))
+                    },
                 )
 
                 PlatformEscapeShortcut {
@@ -2366,6 +2377,35 @@ internal fun MainAppContent(
                                 navController = navController,
                                 onCatalogClick = onCatalogClick,
                                 onPosterLongClick = openPosterActions,
+                            )
+                        }
+                    }
+                }
+                entry<Go3ServiceRoute>(
+                    // As the streaming service page it mirrors: the page animates its own layers.
+                    metadata = NavDisplay.transitionSpec { EnterTransition.None togetherWith ExitTransition.None } +
+                        NavDisplay.popTransitionSpec { EnterTransition.None togetherWith ExitTransition.None },
+                ) { route ->
+                    CompositionLocalProvider(
+                        com.nuvio.app.core.ui.LocalNavLayerScope provides LocalNavAnimatedContentScope.current,
+                        com.nuvio.app.core.ui.LocalNavTransitionStyle provides pageTransitionStyle,
+                        com.nuvio.app.core.ui.LocalShellBackdropMode provides shellBackdropMode,
+                    ) {
+                        DetailNavigationFrame(
+                            route = route,
+                            selectedTab = selectedTab,
+                            onTabSelected = ::selectDetailNavigationTab,
+                            onProfileSelected = selectNavigationProfile,
+                            onAddProfileRequested = onSwitchProfile,
+                            frostedSidebar = shellBackdropMode != com.nuvio.app.core.ui.ShellBackdropMode.Solid,
+                            sidebarHandedOff = currentRoute is TabsRoute && selectedTab in com.nuvio.app.core.ui.ShellBackdropTabs,
+                            highlightHomeTab = false,
+                        ) {
+                            com.nuvio.app.features.go3.Go3ServiceScreen(
+                                isTopRoute = navController.currentRoute == route,
+                                onBack = rememberGuardedPopBackStack(navController, route),
+                                onPosterClick = rememberOpenMeta(navController),
+                                onPosterLongClick = { openPosterActions(PosterActionTarget(preview = it)) },
                             )
                         }
                     }

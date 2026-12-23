@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="go3_filter_age">Age</string>
+    <string name="go3_all_ages">All ages</string>
+    <string name="go3_any_language">Any</string>
+    <string name="go3_language_lithuanian">Lithuanian</string>
+    <string name="go3_language_latvian">Latvian</string>
+    <string name="go3_language_estonian">Estonian</string>
+    <string name="go3_language_russian">Russian</string>
+    <string name="go3_language_english">English</string>
+    <string name="go3_signed_out">Sign in to Go3 to see what your plan includes.</string>
+    <string name="go3_sign_in">Sign in to Go3</string>
+    <string name="go3_unavailable">Go3 didn\'t answer. Check your connection and try again.</string>
+    <string name="go3_empty">Nothing on this tab plays with your plan or another source.</string>
+    <string name="go3_hidden_rows_show">Show %1$s</string>
+</resources>

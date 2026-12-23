@@ -386,6 +386,8 @@ internal fun StreamingGridBar(
     onBack: () -> Unit,
     logo: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** A page's own menus in place of the streaming row's (Go3: Age, Audio, Subtitles); with [filters] null. */
+    menus: GridBarMenus? = null,
 ) {
     Row(modifier.testTag("streaming_grid_bar"), verticalAlignment = Alignment.CenterVertically) {
         com.nuvio.app.core.ui.RedesignIconButton(
@@ -410,7 +412,7 @@ internal fun StreamingGridBar(
         // or loading more never pushes the menus.
         Box(Modifier.width(GridCountSlot), contentAlignment = Alignment.CenterStart) {
             if (loaded > 0) {
-                val narrowed = filters?.narrows == true
+                val narrowed = filters?.narrows == true || menus?.narrows == true
                 Text(
                     if (narrowed) stringResource(Res.string.library_grid_showing, shown, loaded)
                     else stringResource(Res.string.search_titles_count, loaded),
@@ -423,15 +425,30 @@ internal fun StreamingGridBar(
         if (filters != null) {
             GridBarHairline()
             StreamingGridMenus(filters, loadedItems, onFiltersChange)
+        } else if (menus != null) {
+            GridBarHairline()
+            menus.content()
         }
         Spacer(Modifier.weight(1f))
         Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
-            androidx.compose.animation.AnimatedVisibility(visible = filters?.isActive == true, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-                SearchTextAction(stringResource(Res.string.action_clear), onClick = { filters?.let { onFiltersChange(it.cleared()) } })
+            val active = filters?.isActive == true || menus?.active == true
+            androidx.compose.animation.AnimatedVisibility(visible = active, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+                SearchTextAction(stringResource(Res.string.action_clear), onClick = {
+                    filters?.let { onFiltersChange(it.cleared()) }
+                    menus?.onClear?.invoke()
+                })
             }
         }
     }
 }
+
+/** A page's own grid menus for [StreamingGridBar]: whether they narrow or differ from default, and Clear. */
+internal class GridBarMenus(
+    val narrows: Boolean,
+    val active: Boolean,
+    val onClear: () -> Unit,
+    val content: @Composable () -> Unit,
+)
 
 private val GridCountSlot = 118.dp
 

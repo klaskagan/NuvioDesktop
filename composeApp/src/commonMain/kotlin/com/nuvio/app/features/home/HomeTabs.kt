@@ -128,9 +128,10 @@ internal fun HomeCatalogSection.homeMediaTab(): HomeTab? =
         ?: items.mapNotNull { it.type.homeMediaTab() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
 
 internal fun HomeCatalogSection.belongsTo(tab: HomeTab): Boolean = when (tab) {
-    HomeTab.ForYou -> true
-    HomeTab.Movies, HomeTab.Shows -> target !is CatalogTarget.Seasonal && homeMediaTab() == tab
-    HomeTab.MyLists -> target is CatalogTarget.Library || target is CatalogTarget.CollectionSource
+    // Go3's row is a list of the user's own service: My lists only (Home design, "Go3 · My lists row").
+    HomeTab.ForYou -> target !is CatalogTarget.Go3
+    HomeTab.Movies, HomeTab.Shows -> target !is CatalogTarget.Seasonal && target !is CatalogTarget.Go3 && homeMediaTab() == tab
+    HomeTab.MyLists -> target is CatalogTarget.Library || target is CatalogTarget.CollectionSource || target is CatalogTarget.Go3
 }
 
 internal fun ContinueWatchingItem.belongsTo(tab: HomeTab): Boolean = when (tab) {

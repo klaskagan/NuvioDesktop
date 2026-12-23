@@ -309,6 +309,7 @@ object HomeRepository {
             return calendarSection(com.nuvio.app.features.trakt.TraktCalendarRepository.uiState.value)
         }
         serverConnectionId?.let { connectionId -> return toServerSection(connectionId) }
+        if (go3) return toGo3Section()
         CustomPosterUrlRepository.ensureLoaded()
         val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
         val page = if (isDesktop) {
@@ -399,6 +400,23 @@ object HomeRepository {
             items = page.items,
             availableItemCount = page.rawItemCount,
             hasMore = page.nextSkip != null,
+        )
+    }
+
+    private suspend fun HomeCatalogDefinition.toGo3Section(): HomeCatalogSection {
+        val go3 = com.nuvio.app.features.go3.Go3Browse
+        val items = go3.homeRow()?.items.orEmpty()
+        return HomeCatalogSection(
+            key = key,
+            title = defaultTitle,
+            subtitle = "Go3",
+            // Empty, so the Collage banner's eyebrow is the count alone: Go3's logo is the name.
+            addonName = "",
+            target = CatalogTarget.Go3(go3.HOME_ROW_ID),
+            items = items.take(HOME_CATALOG_PREVIEW_FETCH_LIMIT),
+            availableItemCount = items.size,
+            // The row's ›, See all and Open always lead to the Go3 page.
+            hasMore = true,
         )
     }
 

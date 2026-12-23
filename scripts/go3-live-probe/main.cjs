@@ -9,7 +9,9 @@ if(sessionRoot) {fs.mkdirSync(sessionRoot,{recursive:true,mode:0o700});fs.chmodS
 app.setName('Go3');
 if(process.platform==='darwin') app.setActivationPolicy('accessory');
 app.setPath('userData', path.join(sessionRoot || profile, 'runtime'));
-const emit = event => { const line=JSON.stringify({at:Math.floor(Date.now()/1000),...event})+'\n'; fs.appendFileSync(path.join(profile,'evidence.jsonl'),line,{mode:0o600}); process.stdout.write(line); };
+const emit = event => { const line=JSON.stringify({at:Math.floor(Date.now()/1000),...event})+'\n'; fs.appendFileSync(path.join(profile,'evidence.jsonl'),line,{mode:0o600}); if(!process.stdout.destroyed)process.stdout.write(line); };
+// Nuvio gone (its end of the pipe closed): quit quietly instead of an "EPIPE" error dialog.
+process.stdout.on('error',()=>app.quit());
 let player, catalog, busy = false;
 let drmReady;
 let catalogueQueue=Promise.resolve();
@@ -44,11 +46,29 @@ function hideFromDockWhenNoPlayer() {
   if(BrowserWindow.getAllWindows().some(w=>!w.isDestroyed() && w.go3Role==='player' && w.isVisible()))return;
   app.dock.hide();app.setActivationPolicy('accessory');
 }
+const REDIRECT_MS=5000;
 function returnToNuvio(win) {
   win.go3FromNuvio=false;
   emit({kind:'status',message:'Back to Nuvio.'});
-  const finish=()=>{if(win.isDestroyed())return;win.webContents.loadURL('about:blank').catch(()=>{});win.hide();if(process.platform==='darwin')app.hide();};
-  if(win.isFullScreen()){win.once('leave-full-screen',()=>setTimeout(finish,50));win.setFullScreen(false);} else finish();
+  // A later watch (go3FromNuvio again) or a newer Back cancels this one.
+  const token=(win.go3ReturnToken||0)+1;win.go3ReturnToken=token;
+  const current=()=>!win.isDestroyed() && !win.go3FromNuvio && win.go3ReturnToken===token;
+  let done=false;
+  // The window is closed, not hidden: on macOS a hide that follows leaving full screen is often
+  // ignored, which left a blank Go3 window on screen. The next watch opens a fresh window with the
+  // same saved session.
+  const finish=()=>{
+    if(done || !current())return;
+    done=true;
+    win.destroy();
+    if(process.platform==='darwin')app.hide();
+    emit({kind:'returned'});
+  };
+  if(win.isFullScreen()){
+    win.once('leave-full-screen',()=>setTimeout(finish,300));
+    setTimeout(finish,2000); // In case leave-full-screen never arrives.
+    win.setFullScreen(false);
+  } else finish();
 }
 function present(win) {showInDock();if(win.isMinimized())win.restore();win.show();win.focus();}
 // The IDs of every product the signed-in account can play, as Go3's own page loads them.
@@ -143,7 +163,10 @@ function createWindow(show, role="player") {
     let shown=win.webContents.getURL();
     const followed=(_e,url)=>{
       const from=shown;shown=url;
-      if(win.go3FromNuvio && leavesPlayer(from,url)) returnToNuvio(win);
+      // Go3 itself moves away from a watch link at once for some titles (a series opens its own
+      // page): that is a redirect, not Back, so it doesn't send the user back to Nuvio.
+      const redirect=Date.now()-(win.go3WatchStarted||0)<REDIRECT_MS;
+      if(win.go3FromNuvio && !redirect && leavesPlayer(from,url)) returnToNuvio(win);
     };
     win.webContents.on('did-navigate',followed);
     win.webContents.on('did-navigate-in-page',(e,url,isMainFrame)=>{if(isMainFrame)followed(e,url);});win.on('closed',()=>setImmediate(hideFromDockWhenNoPlayer));win.on('hide',()=>setImmediate(hideFromDockWhenNoPlayer));}
@@ -210,8 +233,8 @@ readline.createInterface({input:process.stdin}).on('line',async line=>{
       if(!player || player.isDestroyed()) player=createWindow(false);
       player.setFullScreen(command.fullscreen===true);
       player.go3ProgrammeTitle=typeof command.programmeTitle==='string' ? command.programmeTitle.trim().slice(0,250) : null;
-      player.go3WatchDeadline=Date.now()+20000;player.go3FromNuvio=true;
-      await player.loadURL(u.href);present(player);
+      player.go3WatchDeadline=Date.now()+20000;player.go3FromNuvio=true;player.go3WatchStarted=Date.now();
+      await player.loadURL(u.href);player.go3WatchStarted=Date.now();present(player);
       emit({kind:"watch",programme:u.pathname.match(/programme-(\d+)/)?.[1]||null});
     } else if(command.action==='refresh') await discover();
     else if(command.action==='play') {

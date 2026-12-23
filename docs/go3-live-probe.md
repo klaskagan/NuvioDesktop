@@ -244,7 +244,11 @@ not a regression check for this path. MainKt also stages the helper in its build
 resources, so the checkout runtime fallback uses the Gradle working directory
 to find the source checkout independently. This lets an isolated MainKt profile
 launch Go3 even when its temporary home has no vendor runtime.
-`Go3RuntimePathsTest` covers all three layouts.
+A review launch from a worktree (`.claude/worktrees/<task>`) sits deeper than the
+checkout, so the runtime and the approved `go3-feasibility/local-session` are also
+looked for in every folder above the working directory. Before that, a worktree
+launch found no runtime, Go3 stayed off and the My lists Go3 row never appeared
+(2 Dec 2026). `Go3RuntimePathsTest` covers all four layouts.
 
 The existing vendor browser remains a local prerequisite at
 `~/Library/Application Support/Nuvio/Go3Runtime/Electron.app`; it is not included
@@ -357,3 +361,57 @@ client against Go3's licence server: both are unofficial use of Go3's service,
 so the Castlabs window stays the playback route. Nuvio's own player (mpv) can't
 play Go3 at all: Widevine is available only to licensed browsers, and anything
 else would mean circumventing DRM.
+
+## Helper lifecycle lessons (2 Dec)
+
+- The helper runs from `~/Library/Application Support/Nuvio/Go3Runtime/Go3.app`, an APFS clone of
+  the runtime with only the Info.plist name set to Go3 (`Go3RuntimePaths.namedRuntime`), so the menu
+  bar and Dock say Go3. `app.setName` alone does not change them. The bundle is unsigned and the
+  VMP signature lives in the framework, so the clone keeps Widevine working.
+- Only Go3's own "signed out" reply (`error: "signin"` → `Go3SignedOut`) may clear the remembered
+  sign-in. A plan check that merely fails (helper starting, busy, a stale helper holding the
+  session) leaves it as it is, or one failure hides the Go3 row from every later launch.
+  Regression: `Go3BrowseTest.onlyGo3SayingNoOneIsSignedInSignsNuvioOut`.
+- The helper quits quietly when Nuvio's end of the pipe closes (`process.stdout` error handler);
+  without it a status line after Nuvio quit showed an "EPIPE" JavaScript error dialog.
+- Back to Nuvio closes the player window (`destroy`), it doesn't hide it: a hide right after
+  leaving full screen is ignored by macOS and left a blank window. The helper then reports
+  `returned` and Nuvio asks to come to the front.
+- Go3 moves away from some watch links on its own right after loading; navigation in the first
+  5 s after a watch is a redirect, not Back. A series has no watch link of its own
+  (`watch/…,vod-<series id>` is Go3's error page): an unmatched series opens its first episode
+  (`Go3VodCatalog.firstEpisodeUrl`).
+- A signed-in Go3 counts as a playback source in `ServerStreams.canServe`, so Play opens Sources
+  instead of "Playback isn't available" when no stream addon is installed.
+
+## Sport badges (2 Dec)
+
+The Sport tab leads with two round badge rows, both Go3's own: Competitions is the
+"Related competitions" row of `products/sections/v2/category_detail_sport?categoryId=4699682`
+(football, the list Go3's site shows), and Sports categories is the `ONE_LINE_ROUND` row of
+`products/sections/sports`. Use these category ids, not the older ones in `Go3CatalogSource`
+(LaLiga 8272112, Serie A 7495922, Bundesliga 7934060, Ligue 1 7498236): those are mostly
+re-broadcasts and their badges (`/images/epg_…`) answer HTTP 500. A badge shows only when
+`products/lives/programmes/catalog?categoryId[]=` lists programmes, and opens a page grouped
+as on Go3's site: Live now, Upcoming (soonest first), Catch-up (newest first). Past programmes
+without a recording are left out. Both rows are always service-style landscape cards
+(`Go3BadgeRow`), whatever the row style; their ⋯ offers Reorder and Hide only. Go3's
+competition badges are shaded circles baked into the image, so the card is filled with the
+colour sampled inside the badge's edge and the edge fades out (radial DstIn mask). Sports use
+Nuvio's own cards (`sportArt`: an icon on a colour gradient per Go3 sport id), not Go3's black icons.
+Regression check: `Go3BrowseTest.sportShowsBadgesWithProgrammesAndABadgeListsLiveThenSoonestUpcomingThenReplays`.
+
+## Event page (3 Dec)
+
+`Go3EventScreen` is Details' board: `DetailBoard` with only the featured tile (`DetailFeatureTile`),
+under the merged top bar like `PersonBoard`. The title block is a `BoardKicker`
+("Go3 · competition · Live now / Upcoming / Catch-up"), the match, the schedule and `BoardPlayButton`
+(its `disabledLabel` keeps "Upcoming on Go3" and "Checking Go3…" instead of "Unavailable").
+`go3SplitTitle` splits "Basketball: NCAA. Duke - Florida" into the kicker's competition and the match.
+The refresh keeps the listed (Nuvio-language) title, as Go3's programme call may answer in Lithuanian.
+`Go3IntegrationTest` asserts the board; its later Settings steps still look for the old "Media" page.
+Motion: the page is opaque and moves like Person and a service page, its `ShellBackdrop` on
+`navTransitionLayer(Background, Above)` and the board on `(Content, Above)`. A see-through page let the
+grid show under the board while navigation ran. The Watch pill is one `BoardPlayButton` with
+`animateContentSize`, not a crossfade of two pills. A badge page's loading skeleton is landscape
+like its cards, and `go3Status(skeleton = false)` stops a second, portrait skeleton under it.

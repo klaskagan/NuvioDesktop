@@ -75,6 +75,10 @@ internal object Go3Streams {
         }
     }
 
+    /** Whether Go3 would be asked for this item: a film, or an episode of a series. */
+    fun canSource(type: String, videoId: String): Boolean =
+        source(type, videoId, season = null, episode = null, meta = { _, _ -> null }) != null
+
     private suspend fun metaFor(type: String, id: String): MetaDetails? =
         MetaDetailsRepository.peek(type, id) ?: try {
             MetaDetailsRepository.fetch(type, id)

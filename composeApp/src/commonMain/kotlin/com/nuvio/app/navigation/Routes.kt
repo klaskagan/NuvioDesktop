@@ -137,6 +137,12 @@ data class FolderDetailRoute(
     override val title: String = "",
 ) : AppRoute
 
+/** Go3's page (Home design "Go3 · service page"), opened from My lists' Go3 row (desktop). */
+@Serializable
+data class Go3ServiceRoute(
+    override val title: String = "Go3",
+) : AppRoute
+
 /** A streaming service's page, opened from its folder in the streaming collection (desktop). */
 @Serializable
 data class StreamingProviderRoute(

@@ -104,6 +104,8 @@ internal fun rememberCollageLogo(section: HomeCatalogSection): CollageLogo? = re
 /** The brand logo for any page or row reading [target] (the Collage banner and the See all page it opens). */
 @Composable
 internal fun rememberBrandLogo(target: CatalogTarget): CollageLogo? {
+    // Go3's own logo (white GO, blue and yellow 3) in the name's place, as the Go3 frames draw it.
+    if (target is CatalogTarget.Go3) return remember { CollageLogo(com.nuvio.app.features.go3.Go3Browse.LOGO_URL, whiten = false) }
     if (target !is CatalogTarget.CollectionSource) return null
     val context = LocalPlatformContext.current
     LaunchedEffect(target) {

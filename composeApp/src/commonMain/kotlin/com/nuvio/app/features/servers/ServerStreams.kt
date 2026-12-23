@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers
 
+import com.nuvio.app.features.go3.Go3Browse
 import com.nuvio.app.features.go3.Go3Streams
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBehaviorHints
@@ -37,6 +38,9 @@ internal object ServerStreams {
 
     fun canServe(type: String, videoId: String): Boolean {
         ServerItemRef.parse(videoId)?.let { ref -> return ServerRepository.connection(ref.connectionId)?.enabled == true }
+        // A signed-in Go3 is a source of its own: Play opens Sources even with no stream addon
+        // (it showed "Playback isn't available" for the very titles Go3 plays).
+        if (Go3Browse.signedIn.value && Go3Streams.canSource(type, videoId)) return true
         val connections = ServerRepository.enabledConnections().ifEmpty { return false }
         val request = ServerMatcher.shared.request(type, videoId, season = null, episode = null) ?: return false
         return connections.any { ServerMatcher.shared.supports(it, request.kind) }

@@ -19,9 +19,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** The account can't be asked which titles it owns: Go3 is signed out, or the helper is missing. */
-internal class Go3PlanUnknown : Exception()
-
 /**
  * Go3 films and series for the Sources sheet. The title list, seasons and film details come from
  * Go3's public API. Which titles the account may play comes from [accountProducts], the product IDs
@@ -126,13 +123,28 @@ internal class Go3VodCatalog(
             addQueryParameter("maxResults", PAGE_SIZE.toString())
         } as? JsonObject ?: throw IOException(UNAVAILABLE)
 
-    private suspend fun episodes(seriesId: Long, season: Int): Map<Int, Episode>? {
-        val seasonId = synchronized(seasons) { seasons[seriesId] }
+    /**
+     * The watch link of a series' first episode. Go3 has no watch link for a series as a whole
+     * (`watch/…,vod-<series id>` is its error page), so a series Nuvio doesn't know opens there.
+     */
+    suspend fun firstEpisodeUrl(seriesId: Long): String? = try {
+        seasonIds(seriesId).keys.sorted().firstNotNullOfOrNull { season ->
+            episodes(seriesId, season)?.minByOrNull { it.key }?.value
+        }?.let { "https://go3.lt/watch/${it.slug},episode-${it.id}" }
+    } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        null
+    }
+
+    private suspend fun seasonIds(seriesId: Long): Map<Int, Long> =
+        synchronized(seasons) { seasons[seriesId] }
             ?: (api.get("products/vods/serials/$seriesId/seasons", UNAVAILABLE) as? JsonArray).orEmpty()
                 .mapNotNull { row -> (row as? JsonObject)?.let { it.int("number") to it.long("id") } }
                 .mapNotNull { (number, id) -> if (number != null && id != null) number to id else null }
                 .toMap().also { synchronized(seasons) { seasons[seriesId] = it } }
-        val id = seasonId[season] ?: return null
+
+    private suspend fun episodes(seriesId: Long, season: Int): Map<Int, Episode>? {
+        val id = seasonIds(seriesId)[season] ?: return null
         synchronized(episodes) { episodes[id] }?.let { return it }
         return (api.get("products/vods/serials/$seriesId/seasons/$id/episodes", UNAVAILABLE) as? JsonArray).orEmpty()
             .mapNotNull { row ->
@@ -168,13 +180,16 @@ internal class Go3VodCatalog(
         val loaded = try {
             accountProducts()
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            if (error is CancellationException || error is Go3SignedOut) throw error
             throw Go3PlanUnknown()
         }
         if (loaded.isEmpty()) throw Go3PlanUnknown()
         products = nowMs() to loaded
         loaded
     }
+
+    /** The titles the signed-in account may play, shared with the Go3 page; throws [Go3PlanUnknown]. */
+    suspend fun owned(): Set<Long> = products()
 
     /** Forgets the account's titles, after a sign-in or sign-out. */
     fun forgetAccount() {

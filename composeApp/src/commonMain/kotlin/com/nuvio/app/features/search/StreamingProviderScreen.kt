@@ -465,7 +465,7 @@ internal fun StreamingProviderScreen(
 
 /** The service's logo image, or its name when it has none or the image fails. */
 @Composable
-private fun StreamingServiceLogo(logoUrl: String?, name: String, height: Dp, maxWidth: Dp, textSize: TextUnit) {
+internal fun StreamingServiceLogo(logoUrl: String?, name: String, height: Dp, maxWidth: Dp, textSize: TextUnit) {
     // The logo's transparent border is cut away, so [height] is the artwork's own height: service
     // logos sit in very different canvases (Crunchyroll's showed at a third of its box).
     val state = rememberTrimmedLogo(logoUrl)
@@ -512,6 +512,38 @@ private fun StreamingTabsBar(
     hazeState: HazeState,
     tint: Color?,
     plainBackground: Color?,
+) = ServiceTabsBar(
+    pinned = pinned,
+    logoUrl = logoUrl,
+    serviceName = serviceName,
+    onBack = onBack,
+    horizontalPadding = horizontalPadding,
+    hazeState = hazeState,
+    tint = tint,
+    plainBackground = plainBackground,
+    tabs = { TagScopeTabs(scope, onScopeChange, it) },
+    trailing = {
+        TagFallbackNote(fallbackCountry)
+        TagRowsCustomizeButton()
+    },
+)
+
+/**
+ * A service page's tabs row (the streaming service page's, and Go3's with Go3's own tabs): Details'
+ * tabs row, pinning under the top bar with Back and the service's logo sliding in.
+ */
+@Composable
+internal fun ServiceTabsBar(
+    pinned: Boolean,
+    logoUrl: String?,
+    serviceName: String,
+    onBack: () -> Unit,
+    horizontalPadding: Dp,
+    hazeState: HazeState,
+    tint: Color?,
+    plainBackground: Color?,
+    tabs: @Composable (Modifier) -> Unit,
+    trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     val pinnedNow by rememberUpdatedState(pinned)
     Box(
@@ -540,10 +572,9 @@ private fun StreamingTabsBar(
                     Box(Modifier.padding(horizontal = 18.dp).width(1.dp).height(24.dp).background(RedesignColors.hairline))
                 }
             }
-            TagScopeTabs(scope, onScopeChange, Modifier.align(Alignment.Bottom))
+            tabs(Modifier.align(Alignment.Bottom))
             Spacer(Modifier.weight(1f))
-            TagFallbackNote(fallbackCountry)
-            TagRowsCustomizeButton()
+            trailing()
         }
     }
 }

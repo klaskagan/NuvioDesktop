@@ -33,7 +33,9 @@ class Go3IntegrationTest {
             onNodeWithText("Go3").performClick()
             mainClock.advanceTimeBy(600)
             onNodeWithContentDescription("Back").assertIsDisplayed()
-            onNodeWithTag("go3-detail-backdrop").assertHeightIsEqualTo(900.dp)
+            // The event page is Details' board: the art as the featured tile.
+            onNodeWithTag("detail_board_featured").assertExists()
+            onNodeWithTag("go3_event_title").assertTextEquals("Go3 test replay")
             onNodeWithContentDescription("Back").assertWidthIsEqualTo(48.dp)
             onNodeWithText("Refresh Go3").assertDoesNotExist()
             onNodeWithText("Playback opens in Nuvio’s Go3 window. Your Go3 subscription applies.").assertDoesNotExist()

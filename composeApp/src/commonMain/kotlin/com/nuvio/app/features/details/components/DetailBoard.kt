@@ -286,6 +286,8 @@ internal fun BoardPlayButton(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     icon: ImageVector = Icons.Rounded.PlayArrow,
+    /** Said while disabled, when "Unavailable" isn't the reason (Go3's "Upcoming on Go3"). */
+    disabledLabel: String? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -320,7 +322,7 @@ internal fun BoardPlayButton(
         Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(if (compact) 18.dp else 22.dp))
         Spacer(Modifier.width(6.dp))
         Text(
-            text = if (enabled) label else stringResource(Res.string.playback_unavailable),
+            text = if (enabled) label else disabledLabel ?: stringResource(Res.string.playback_unavailable),
             style = redesignText(if (compact) 13.5.sp else 14.5.sp, FontWeight.SemiBold, content),
             maxLines = 1,
         )
