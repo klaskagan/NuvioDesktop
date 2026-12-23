@@ -1,6 +1,8 @@
 package com.nuvio.app.features.profiles
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -11,10 +13,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,8 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -53,20 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.ContentScale
@@ -84,10 +77,12 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.hazeEffect
+import com.nuvio.app.OverlayEscapeHandler
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.platformTouchScroll
 import dev.chrisbanes.haze.HazeState
 import com.nuvio.app.isIos
@@ -95,7 +90,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.getString
 import kotlin.math.max
 import kotlin.math.min
 import com.nuvio.app.navigation.excludeFromHistoryGestures
@@ -279,6 +273,7 @@ fun ProfileSwitcherTab(
             var opensBelow by remember { mutableStateOf(popupBelowAnchor) }
             var availableHeight by remember { mutableStateOf<Dp?>(null) }
             val dismissPopup = { if (pinProfile != null) pinProfile = null else showPopup = false }
+            OverlayEscapeHandler(enabled = showPopup, onEscape = dismissPopup)
             Popup(
                 popupPositionProvider = remember(density, popupBelowAnchor) {
                     ProfilePopupPositionProvider(
@@ -366,17 +361,43 @@ fun SidebarProfileSwitcherStack(
         }
     }
 
-    Box(modifier = modifier) {
-        if (pinProfile == null) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+    OverlayEscapeHandler { if (pinProfile != null) pinProfile = null else onDismissRequest() }
+    var closedPinIndex by remember { mutableStateOf<Int?>(null) }
+
+    AnimatedContent(
+        targetState = pinProfile,
+        modifier = modifier,
+        transitionSpec = {
+            (fadeIn(tween(180, delayMillis = 20)) togetherWith fadeOut(tween(120)))
+                .using(SizeTransform(sizeAnimationSpec = { _, _ -> tween(200, easing = FastOutSlowInEasing) }))
+        },
+        label = "sidebar_profile_stack",
+    ) { lockedProfile ->
+        if (lockedProfile != null) {
+            DisposableEffect(Unit) { onDispose { closedPinIndex = lockedProfile.profileIndex } }
+            DesktopPinPad(
+                title = stringResource(Res.string.pin_enter_for, lockedProfile.name),
+                size = DesktopPinPadSize.Sidebar,
+                verifyPin = { pin -> ProfileRepository.verifyPin(lockedProfile.profileIndex, pin) },
+                onVerified = {
+                    // The check can finish while a cancelled pad is still fading away.
+                    if (pinProfile?.profileIndex == lockedProfile.profileIndex) {
+                        onProfileSelected(lockedProfile)
+                        onDismissRequest()
+                    }
+                },
+                onCancel = { pinProfile = null },
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 profiles.forEach { profile ->
                     SidebarProfileSwitcherRow(
                         profile = profile,
                         avatars = avatars,
                         isActive = profile.profileIndex == activeProfile?.profileIndex,
                         onClick = { chooseProfile(profile) },
+                        modifier = Modifier.focusAfterPinPad(closed = profile.profileIndex == closedPinIndex),
                     )
                 }
 
@@ -389,21 +410,6 @@ fun SidebarProfileSwitcherStack(
                     )
                 }
             }
-        } else {
-            pinProfile?.let { profile ->
-                SidebarCompactPinEntry(
-                    profileName = profile.name,
-                    onVerified = {
-                        onProfileSelected(profile)
-                        pinProfile = null
-                        onDismissRequest()
-                    },
-                    onCancel = { pinProfile = null },
-                    verifyPin = { pin ->
-                        ProfileRepository.verifyPin(profile.profileIndex, pin)
-                    },
-                )
-            }
         }
     }
 }
@@ -414,10 +420,11 @@ private fun SidebarProfileSwitcherRow(
     avatars: List<AvatarCatalogItem>,
     isActive: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
             .clip(tokens.shapes.compactCard)
@@ -428,6 +435,7 @@ private fun SidebarProfileSwitcherRow(
                     tokens.colors.surface.copy(alpha = 0f)
                 },
             )
+            .nuvioFocusBorder(tokens.shapes.compactCard)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -458,7 +466,7 @@ private fun SidebarProfileSwitcherRow(
         if (profile.pinEnabled) {
             Icon(
                 imageVector = Icons.Rounded.Lock,
-                contentDescription = null,
+                contentDescription = stringResource(Res.string.profile_security_pin_enabled),
                 tint = tokens.colors.textMuted,
                 modifier = Modifier.size(12.dp),
             )
@@ -476,6 +484,7 @@ private fun SidebarAddProfileRow(
             .fillMaxWidth()
             .height(40.dp)
             .clip(tokens.shapes.compactCard)
+            .nuvioFocusBorder(tokens.shapes.compactCard)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -504,222 +513,6 @@ private fun SidebarAddProfileRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun SidebarCompactPinEntry(
-    profileName: String,
-    onVerified: () -> Unit,
-    onCancel: () -> Unit,
-    verifyPin: suspend (String) -> PinVerifyResult,
-) {
-    val tokens = MaterialTheme.nuvio
-    var pin by remember(profileName) { mutableStateOf("") }
-    var error by remember(profileName) { mutableStateOf<String?>(null) }
-    var isVerifying by remember(profileName) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
-    val focusRequester = remember { FocusRequester() }
-
-    fun submitDigit(digit: String) {
-        if (pin.length < 4 && !isVerifying) {
-            error = null
-            pin += digit
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            if (pin.length == 4) {
-                isVerifying = true
-                scope.launch {
-                    val result = verifyPin(pin)
-                    if (result.unlocked) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onVerified()
-                    } else {
-                        error = if (result.retryAfterSeconds > 0) {
-                            getString(Res.string.pin_locked_try_again, result.retryAfterSeconds)
-                        } else {
-                            getString(Res.string.pin_incorrect)
-                        }
-                        pin = ""
-                    }
-                    isVerifying = false
-                }
-            }
-        }
-    }
-
-    fun deleteDigit() {
-        if (pin.isNotEmpty() && !isVerifying) {
-            pin = pin.dropLast(1)
-            error = null
-        }
-    }
-
-    LaunchedEffect(profileName) {
-        focusRequester.requestFocus()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester)
-            .focusable()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val digit = event.utf16CodePoint.takeIf { it in '0'.code..'9'.code }?.toChar()?.toString()
-                when {
-                    digit != null -> {
-                        submitDigit(digit)
-                        true
-                    }
-                    event.key == Key.Backspace || event.key == Key.Delete -> {
-                        deleteDigit()
-                        true
-                    }
-                    event.key == Key.Escape -> {
-                        onCancel()
-                        true
-                    }
-                    else -> false
-                }
-            }
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(tokens.shapes.avatar)
-                    .background(tokens.colors.surfaceCard)
-                    .clickable(onClick = onCancel),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(Res.string.action_back),
-                    tint = tokens.colors.textPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Text(
-                text = stringResource(Res.string.pin_enter_for, profileName),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(4) { index ->
-                val filled = index < pin.length
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(tokens.shapes.avatar)
-                        .then(
-                            if (filled) {
-                                Modifier.background(tokens.colors.accent)
-                            } else {
-                                Modifier.border(tokens.borders.thin, tokens.colors.borderDefault, tokens.shapes.avatar)
-                            },
-                        ),
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = error != null,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
-            Text(
-                text = error.orEmpty(),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.colors.danger,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        SidebarCompactPinKeypad(
-            onDigit = ::submitDigit,
-            onBackspace = ::deleteDigit,
-        )
-    }
-}
-
-@Composable
-private fun SidebarCompactPinKeypad(
-    onDigit: (String) -> Unit,
-    onBackspace: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val rows = listOf(
-        listOf("1", "2", "3"),
-        listOf("4", "5", "6"),
-        listOf("7", "8", "9"),
-        listOf("", "0", "⌫"),
-    )
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        rows.forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            ) {
-                row.forEach { key ->
-                    when (key) {
-                        "" -> Spacer(modifier = Modifier.size(30.dp))
-                        "⌫" -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(tokens.shapes.avatar)
-                                    .background(tokens.colors.surface)
-                                    .clickable(onClick = onBackspace),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
-                                    contentDescription = stringResource(Res.string.pin_backspace),
-                                    tint = tokens.colors.textPrimary,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
-                        else -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(tokens.shapes.avatar)
-                                    .background(tokens.colors.surface)
-                                    .clickable { onDigit(key) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = key,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = tokens.colors.textPrimary,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

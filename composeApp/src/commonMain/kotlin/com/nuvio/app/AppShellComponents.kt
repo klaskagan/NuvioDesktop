@@ -3,7 +3,6 @@ package com.nuvio.app
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -68,13 +67,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.core.ui.BackdropSurface
 import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.ui.LaunchIntro
@@ -102,7 +105,6 @@ import com.nuvio.app.features.player.PlayerBackRequest
 import com.nuvio.app.features.profiles.ActiveProfileMiniAvatar
 import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.AvatarRepository
-import com.nuvio.app.features.profiles.MAX_PROFILES
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileBackgroundBackdrop
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -139,8 +141,6 @@ private val DesktopSidebarExpandedContentWidth = 156.dp
 private val DesktopSidebarItemHeight = 56.dp
 private val DesktopSidebarIconSlotSize = 38.dp
 private val DesktopSidebarIconSize = NuvioTokens.Icon.lg
-private val DesktopSidebarProfileStackRowHeight = 44.dp
-private val DesktopSidebarProfileStackRowGap = 4.dp
 private val DesktopSidebarProfileStackTopGap = 6.dp
 private val DesktopSidebarProfileStackNavGap = 12.dp
 
@@ -850,7 +850,6 @@ internal fun DesktopHoverSidebar(
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     val activeProfile = profileState.activeProfile
-    val profiles = profileState.profiles
     val activeProfileName = activeProfile?.name ?: stringResource(Res.string.compose_nav_profile)
     val profileTopPadding = statusBarPadding + 18.dp
     fun selectTab(tab: AppScreenTab) {
@@ -877,19 +876,16 @@ internal fun DesktopHoverSidebar(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
         ) {
-            val profileStackRows = profiles.size + if (profiles.size < MAX_PROFILES) 1 else 0
-            val profileStackHeight = if (profileStackRows > 0) {
-                DesktopSidebarProfileStackRowHeight * profileStackRows +
-                    DesktopSidebarProfileStackRowGap * (profileStackRows - 1)
-            } else {
-                0.dp
-            }
             val profileStackTop = profileTopPadding + DesktopSidebarItemHeight + DesktopSidebarProfileStackTopGap
-            val minNavTop = if (profileStackVisible) {
-                profileStackTop + profileStackHeight + DesktopSidebarProfileStackNavGap
-            } else {
-                0.dp
-            }
+            // The items below follow what is really drawn: the PIN pad is taller than a short profile list.
+            var profileStackHeight by remember { mutableStateOf(0.dp) }
+            val density = LocalDensity.current
+            val profileStackBottom = profileStackTop + profileStackHeight
+            val profileStackOpen by animateFloatAsState(
+                targetValue = if (profileStackVisible) 1f else 0f,
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                label = "desktop_sidebar_profile_stack",
+            )
             if (frost > 0f) {
                 Box(
                     Modifier
@@ -905,13 +901,12 @@ internal fun DesktopHoverSidebar(
             val navColumnHeight = DesktopSidebarItemHeight * itemCount
             val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
             val availableNavOffset = (maxHeight - navColumnHeight - centeredNavTop).coerceAtLeast(0.dp)
-            val navColumnOffset = (minNavTop - centeredNavTop)
-                .coerceIn(0.dp, availableNavOffset)
-            val animatedNavColumnOffset by animateDpAsState(
-                targetValue = navColumnOffset,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                label = "desktop_sidebar_nav_offset",
-            )
+            val navColumnOffset = (profileStackBottom + DesktopSidebarProfileStackNavGap - centeredNavTop)
+                .coerceIn(0.dp, availableNavOffset) * profileStackOpen
+            // A low window has no room for both: the items step aside until the profiles close.
+            val navFits = !profileStackVisible || profileStackBottom <= maxHeight - navColumnHeight
+            val navAlpha by animateFloatAsState(if (navFits) 1f else 0f, tween(160), label = "desktop_sidebar_nav_alpha")
+            val profileTriggerFocus = remember { FocusRequester() }
 
             Box(
                 modifier = Modifier
@@ -920,6 +915,8 @@ internal fun DesktopHoverSidebar(
                     .fillMaxWidth()
                     .height(DesktopSidebarItemHeight)
                     .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .focusRequester(profileTriggerFocus)
+                    .nuvioFocusBorder(tokens.shapes.compactCard)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -939,19 +936,24 @@ internal fun DesktopHoverSidebar(
                 SidebarProfileSwitcherStack(
                     onProfileSelected = onProfileSelected,
                     onAddProfileRequested = onAddProfileRequested,
-                    onDismissRequest = { onProfileStackVisibleChange(false) },
+                    onDismissRequest = {
+                        onProfileStackVisibleChange(false)
+                        if (ControllerManager.isNavigationActive.value) profileTriggerFocus.requestFocus()
+                    },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = profileStackTop)
                         .width(DesktopSidebarExpandedContentWidth)
+                        .onSizeChanged { profileStackHeight = with(density) { it.height.toDp() } }
                         .zIndex(NuvioTokens.Z.sheet),
                 )
             }
 
-            Column(
+            if (navAlpha > 0f) Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .offset(y = animatedNavColumnOffset)
+                    .offset(y = navColumnOffset)
+                    .graphicsLayer { alpha = navAlpha }
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

@@ -1195,6 +1195,25 @@ claims stack, so closing a card menu over Library's open list hands Esc back to 
 `NuvioPosterZoomActionOverlay` and `NuvioModalBottomSheet` claim it themselves. Checks:
 `AppKeyboardShortcutsTest`, and `HistoryNavigationTest` presses the registered Esc with the
 menu open and asserts History stays.
+The sidebar's profile list and PIN pad and the top bar's profile popup claimed nothing, so Esc left
+the page under them (Dec 2026). A key sent straight to the layer in a test hides this, because the
+window's dispatcher never runs: call `AppKeyboardShortcuts.overlayEscape` and expect `true`. Check:
+`SidebarProfileSwitchingTest` and `TopBarProfileSwitchingTest` (`ProfileSwitchingUiTest.kt`).
+
+## Profile menus and their PIN pad
+
+The sidebar and the top bar are two layouts of one feature, so both draw the same `DesktopPinPad`
+(`features/profiles`). Three separate pads had drifted: typing worked in one and not in the other, and
+two of them said "Incorrect PIN" when the PIN could not be checked offline (`PinVerifyResult.message`
+holds the reason). "Who's watching?" and Settings keep their large `PinEntryDialog` (user's choice,
+Dec 2026): do not restyle it to match.
+- What opens in the sidebar sets where the items below start from its measured height, never from a
+  row count: the pad is taller than a two-profile list and covered Home. With no room for both, the
+  items fade out until it closes.
+- The sidebar pad's keys are 48 dp wide, so a word in them shrinks to fit (`TextAutoSize`); "Atšaukti"
+  and "Отмена" were cut at 12 sp.
+- The top bar sits outside the tabs, so `MainTabsDestination` hands it the menu colour
+  (`LocalShellMenuSurfaceHolder`); without that its menu stays grey over artwork.
 
 ## Arrow keys and the focus engine
 
