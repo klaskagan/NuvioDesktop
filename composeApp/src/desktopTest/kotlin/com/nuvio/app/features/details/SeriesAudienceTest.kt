@@ -155,4 +155,13 @@ class SeriesAudienceTest {
         assertEquals(1f, fingerprintAlpha(100))
     }
 
+
+    /** NUVIO-BUG-80: the last cell read 0% under an 80% headline, because it printed its place in the season. */
+    @Test
+    fun retentionCellsPrintTheShareOfE1AndTintByTheSeason() {
+        assertEquals(
+            listOf(FingerprintCell(100, 100), FingerprintCell(90, 50), null, FingerprintCell(80, 0)),
+            retentionCells(listOf(100.0, 90.2, null, 80.4)),
+        )
+    }
 }

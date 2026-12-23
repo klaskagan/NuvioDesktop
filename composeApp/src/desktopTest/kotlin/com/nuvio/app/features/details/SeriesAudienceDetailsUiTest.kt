@@ -115,7 +115,8 @@ class SeriesAudienceDetailsUiTest {
         val summary = "E8 had 80% as many Trakt watchers as E1 (8,000 of 10,000). Biggest drop: E1 → E2, 6.0 points."
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText(summary).fetchSemanticsNodes().isNotEmpty() }
         // The design's grid: Retention with its total, then Ratings and the personal tiles beside it.
-        onNodeWithText("80%").assertExists()
+        // NUVIO-BUG-80: the headline and E8's fingerprint cell are the same share of E1 (the cell read 0%).
+        onAllNodesWithText("80%").assertCountEquals(2)
         onNodeWithText("SEASON 1 · 80,200 PLAYS · 10,000 TRAKT WATCHERS").assertExists()
         onNodeWithText("Relative to this season").assertExists()
         onNodeWithText("Ratings by episode").assertIsDisplayed()
