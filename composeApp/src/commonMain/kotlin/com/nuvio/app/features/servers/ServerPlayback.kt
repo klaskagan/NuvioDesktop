@@ -27,16 +27,21 @@ internal object ServerPlayback {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = SynchronizedObject()
     private val active = mutableMapOf<String, ActivePlayback>()
+    private var requests = 0L
 
     suspend fun prepare(stream: StreamItem): StreamItem {
         val target = stream.serverTarget ?: return stream
+        val request = nextRequest()
         val (provider, playback, session) = ServerRepository.call(target.item.connectionId) { provider, session ->
             Triple(provider, provider.preparePlayback(session, ServerPlaybackRequest(target, capabilities())), session)
         }
         val orphans = synchronized(lock) {
-            val unstarted = active.filterValues { !it.started }.keys.toList()
-            active[playback.url] = ActivePlayback(provider, session, playback)
-            unstarted.mapNotNull(active::remove)
+            // Only sessions asked for earlier: a slow answer must not end the one picked after it.
+            val unstarted = active.filterValues { !it.started && it.request < request }.keys.toList()
+            // Before the new one is added: the same file asked for again can have the same address.
+            unstarted.mapNotNull(active::remove).also {
+                active[playback.url] = ActivePlayback(provider, session, playback, request)
+            }
         }
         orphans.forEach { it.stop() }
         return stream.copy(
@@ -145,7 +150,7 @@ internal object ServerPlayback {
             .getOrNull()
             ?: return null
         stop(url)
-        synchronized(lock) { active[playback.url] = ActivePlayback(current.provider, current.session, playback) }
+        synchronized(lock) { active[playback.url] = ActivePlayback(current.provider, current.session, playback, nextRequest()) }
         return playback
     }
 
@@ -156,6 +161,8 @@ internal object ServerPlayback {
             PlayerSettingsRepository.uiState.value.androidPlaybackEngine == AndroidPlaybackEngine.Libmpv,
     )
 
+    private fun nextRequest(): Long = synchronized(lock) { ++requests }
+
     /** A queued report with its enqueue order, so stale progress reports can be skipped. */
     private class QueuedEvent(val sequence: Long, val event: ServerPlaybackEvent)
 
@@ -163,6 +170,8 @@ internal object ServerPlayback {
         val provider: ServerProvider,
         val session: ServerSession,
         val playback: ServerPlaybackSession,
+        /** The order in which playback was asked for, not the order in which the server answered. */
+        val request: Long,
     ) {
         val label = "${provider.id} item ${playback.target.item.itemId}"
         // Control events (start, pause, resume, stop) must never be lost, so they keep an

@@ -398,6 +398,10 @@ for that reason, and the user rejected it.
   on the immutable state). Check: play for a minute, then rank threads with
   `jcmd <pid> Thread.print` (`cpu=`). `AWT-EventQueue-0` should stay near idle. Repeated dumps
   show who is busy. Release builds have no JFR. `PlayerTickLookupCostTest` pins the lookups.
+  The lists themselves live in `PlayerControlLists.kt`, each remembered by every input it reads, so
+  a tick keeps their identity (NUVIO-BUG-161). A builder that starts to read something new adds it
+  to its `remember` keys, words come in as `stringResource` templates, and files read on a tick
+  are cached until the app writes them (`PairedTvFiles`). `PlayerControlListsUiTest` pins both sides.
 - **A paused player draws nothing and parks its loops.** A timer that runs while paused (the native
   player's 0.5 s controls tick) must not ask for a video render unless the size, scale, window or
   resize state (or the screen) changed, and a trailer player's frame, position and play-state loops wait on a wake
@@ -405,7 +409,17 @@ for that reason, and the user rejected it.
   redrawn twice a second and a paused trailer woke the app ~85 times a second (NUVIO-BUG-162,
   21 Dec 2026). Checks: `NativePausedRenderLiveTest` (`NUVIO_QUALITY_NATIVE_TEST=1`, counts
   renders through `NativePlayerBridge.renderedFrameCount`) and `MacPausedPipelineIdleTest` (counts
-  loop wake-ups in the vendored Mac trailer player).
+  loop wake-ups in the vendored Mac trailer player). The second subtitle's 40 ms text reads slow to
+  2 a second while the video is paused or the window is minimized, and a file that fails 3 times is
+  given up with a message instead of retried forever (NUVIO-BUG-157, `DesktopSecondarySubtitleTest`).
+- **A source that resolves late checks that it is still the latest pick.** Debrid, media-server and
+  YouTube sources take seconds, and the first pick used to replace the source or episode picked
+  after it, and was saved for reuse under the wrong episode (NUVIO-BUG-156). Every new way to pick
+  playback bumps `sourceSelectionGeneration` (`beginSourceSelection`), and a late result, its error
+  toast and its opened server session are dropped when the check fails. Recovery the user did not
+  ask for (link refresh, next matching source) does not bump it, and its search ends once a pick plays
+  (`stopSourceFallback`). `ServerPlayback.prepare` ends only sessions asked for before its own. Checks:
+  `PlayerStaleSourcePickTest`, `PlayerDebridStatusClipFallbackTest`.
 
 ## Stable layout through state changes
 

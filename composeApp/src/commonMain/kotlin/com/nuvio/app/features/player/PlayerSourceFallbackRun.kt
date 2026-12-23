@@ -57,6 +57,12 @@ internal suspend fun <T : Any, F : Any> resolveWithSourceFallback(
     }
 }
 
+/** Ends a search for a replacement of the failed source, which must not replace a source picked meanwhile. */
+internal fun PlayerScreenRuntime.stopSourceFallback() {
+    sourceFallbackJob?.cancel()
+    sourceFallbackStatus = ""
+}
+
 /**
  * Starts the fallback over for a source that replaced the playing one in place, such as the next
  * episode. Only a source auto source selection picked falls back, [autoSelection] then holds the
@@ -66,8 +72,7 @@ internal fun PlayerScreenRuntime.restartSourceFallback(
     sourceUrl: String,
     autoSelection: PlayerSourceFallbackTried?,
 ) {
-    sourceFallbackJob?.cancel()
-    sourceFallbackStatus = ""
+    stopSourceFallback()
     autoSelectedSourceUrl = sourceUrl.takeIf { autoSelection != null && it.isNotBlank() }
     sourceFallbackAttempts = autoSelection?.attempts ?: 0
     sourceFallbackTriedKeys.clear()
