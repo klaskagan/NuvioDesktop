@@ -48,8 +48,9 @@ interface PlayerEngineController {
     /**
      * Desktop: decodes a second subtitle track next to the main one (mpv secondary-sid) and hands
      * its text to the controls, which draw it above the main subtitle. Null turns it off.
+     * [onUnavailable] runs on the UI thread when the file can't be loaded and was given up.
      */
-    fun setSecondarySubtitle(source: SecondarySubtitleSource?) {}
+    fun setSecondarySubtitle(source: SecondarySubtitleSource?, onUnavailable: () -> Unit = {}) {}
     /** Desktop: keeps the right [fraction] of the window free of picture (the docked party chat). */
     fun setVideoMarginRight(fraction: Float) {}
     fun setSubtitleDelayMs(delayMs: Int) {}

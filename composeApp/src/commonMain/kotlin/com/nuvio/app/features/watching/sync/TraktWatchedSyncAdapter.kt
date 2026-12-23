@@ -2,10 +2,12 @@ package com.nuvio.app.features.watching.sync
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
+import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingWatchedProvider
+import com.nuvio.app.features.trakt.TRAKT_ACTIVITY_CHECK_TIMEOUT_MS
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktEpisodeMappingService
 import com.nuvio.app.features.trakt.TraktPlatformClock
@@ -13,6 +15,7 @@ import com.nuvio.app.features.trakt.TraktWatchedHttpEngine
 import com.nuvio.app.features.trakt.TraktWatchedPageClient
 import com.nuvio.app.features.trakt.TraktWatchedShowSnapshotRepository
 import com.nuvio.app.features.trakt.TraktWatchedSnapshotIds
+import com.nuvio.app.features.trakt.traktActivities
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -21,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -121,6 +125,14 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
         val projection = buildTraktWatchedProjection(candidates)
         setExtraWatchedKeys(profileId, projection.extraWatchedKeys)
         return projection.items
+    }
+
+    override suspend fun remoteRevision(profileId: Int): String? {
+        val headers = TraktAuthRepository.authorizedHeaders() ?: return null
+        val activities = withTimeoutOrNull(TRAKT_ACTIVITY_CHECK_TIMEOUT_MS) {
+            traktActivities.read(headers) { url -> httpGetTextWithHeaders(url, headers) }
+        } ?: error("Trakt activity check timed out")
+        return activities.watchedFingerprint
     }
 
     override suspend fun pullExtraWatchedKeys(profileId: Int): Set<String> =

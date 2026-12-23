@@ -98,9 +98,10 @@ object TraktProgressRepository {
     private var metadataHydrationJob: Job? = null
     private var remoteEntriesSnapshot: List<WatchProgressEntry> = emptyList()
     private var refreshIntervalMs = REFRESH_BASE_INTERVAL_MS
-    private var lastKnownMoviesWatchedAt: String? = null
     private var lastKnownEpisodeActivityFingerprint: String? = null
+    /** What [remoteEntriesSnapshot] was downloaded for, see [progressFingerprint]. Null when not known. */
     private var lastKnownActivityFingerprint: String? = null
+    private var lastFullRefreshAtMs = 0L
     private val episodeProgressMutex = Mutex()
     private val episodeProgressFetchedAtMsByContentId = mutableMapOf<String, Long>()
     private val episodeProgressLastAttemptAtMsByContentId = mutableMapOf<String, Long>()
@@ -208,6 +209,7 @@ object TraktProgressRepository {
         ensureLoaded()
         invalidateInFlightRefreshes()
         resetActivitySnapshot()
+        traktActivities.invalidate()
         episodeProgressMutex.withLock {
             episodeProgressFetchedAtMsByContentId.clear()
             episodeProgressLastAttemptAtMsByContentId.clear()
@@ -261,36 +263,26 @@ object TraktProgressRepository {
         }
     }
 
-    private suspend fun refreshIfActivityChanged() {
-        val headers = TraktAuthRepository.authorizedHeaders() ?: return
-        if (hasActivityChanged(headers) || !_uiState.value.hasLoadedRemoteProgress) {
+    /**
+     * Asks Trakt whether anything changed and downloads the progress only then. A return to the
+     * window also passes [maxAgeMs], because not every change on Trakt moves the activity times.
+     */
+    internal suspend fun refreshIfActivityChanged(maxAgeMs: Long? = null) {
+        ensureLoaded()
+        val headers = TraktAuthRepository.authorizedHeaders() ?: run {
+            // Signed out: only a return to the window clears what is shown, not the background poll.
+            if (maxAgeMs != null) refreshNow()
+            return
+        }
+        val state = _uiState.value
+        if (!state.hasLoadedRemoteProgress || state.errorMessage != null) {
             refreshNow()
+            return
         }
-    }
+        // Trakt can't be asked: keep what is loaded instead of following up with a full download.
+        val activities = readActivities(headers) ?: return
 
-    private suspend fun hasActivityChanged(headers: Map<String, String>): Boolean {
-        val activities = runCatching {
-            val endpoint = "$BASE_URL/sync/last_activities"
-            val payload = httpGetTextWithHeaders(
-                url = endpoint,
-                headers = headers,
-            )
-            json.decodeFromString<TraktLastActivitiesResponse>(
-                payload,
-            )
-        }.onFailure { error ->
-            if (error is CancellationException) throw error
-        }.getOrNull() ?: return !_uiState.value.hasLoadedRemoteProgress
-
-        val moviesWatchedAt = activities.movies?.watchedAt
-        if (moviesWatchedAt != lastKnownMoviesWatchedAt) {
-            lastKnownMoviesWatchedAt = moviesWatchedAt
-        }
-
-        val episodeFingerprint = listOfNotNull(
-            activities.episodes?.pausedAt,
-            activities.episodes?.watchedAt,
-        ).joinToString("|")
+        val episodeFingerprint = activities.episodeFingerprint
         if (episodeFingerprint != lastKnownEpisodeActivityFingerprint) {
             lastKnownEpisodeActivityFingerprint = episodeFingerprint
             episodeProgressMutex.withLock {
@@ -298,15 +290,33 @@ object TraktProgressRepository {
             }
         }
 
-        val fingerprint = listOfNotNull(
-            activities.movies?.pausedAt,
-            activities.movies?.watchedAt,
-            activities.episodes?.pausedAt,
-            activities.episodes?.watchedAt,
-        ).joinToString("|")
-        val changed = fingerprint != lastKnownActivityFingerprint
-        lastKnownActivityFingerprint = fingerprint
-        return changed
+        val fingerprint = progressFingerprint(activities)
+        val isStale = maxAgeMs != null && TraktPlatformClock.nowEpochMs() - lastFullRefreshAtMs > maxAgeMs
+        if (fingerprint == null || fingerprint != lastKnownActivityFingerprint || isStale) {
+            refreshNow()
+        } else if (optimisticProgress.value.isNotEmpty()) {
+            // A refresh also drops local progress Trakt never confirmed once its time is up.
+            publishProgressState()
+        }
+    }
+
+    private suspend fun readActivities(headers: Map<String, String>): TraktLastActivities? =
+        try {
+            traktActivities.read(headers) { url -> httpGetTextWithHeaders(url, headers) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.w { "Trakt activity check failed: ${error.message}" }
+            null
+        }
+
+    /** The activity times plus the two settings that decide what the download asks for and keeps. */
+    private fun progressFingerprint(activities: TraktLastActivities): String? {
+        ContinueWatchingPreferencesRepository.ensureLoaded()
+        return activities.progressFingerprint?.let { times ->
+            "$times|${TraktSettingsRepository.uiState.value.continueWatchingDaysCap}" +
+                "|${ContinueWatchingPreferencesRepository.uiState.value.upNextFromFurthestEpisode}"
+        }
     }
 
     private fun resetRefreshInterval() {
@@ -314,7 +324,7 @@ object TraktProgressRepository {
     }
 
     private fun resetActivitySnapshot() {
-        lastKnownMoviesWatchedAt = null
+        lastFullRefreshAtMs = 0L
         lastKnownEpisodeActivityFingerprint = null
         lastKnownActivityFingerprint = null
         refreshIntervalMs = REFRESH_BASE_INTERVAL_MS
@@ -342,6 +352,12 @@ object TraktProgressRepository {
 
         publishProgressState(isLoading = true, errorMessage = null)
 
+        // Read before the download and kept only once it worked: a change made meanwhile, or a
+        // failed download, still counts as new at the next check.
+        val fingerprint = withTimeoutOrNull(TRAKT_ACTIVITY_CHECK_TIMEOUT_MS) { readActivities(headers) }
+            ?.let(::progressFingerprint)
+        if (!isLatestRefreshRequest(requestId)) return
+
         val playbackEntries = runCatching {
             fetchPlaybackEntries(headers)
         }.onFailure { error ->
@@ -351,8 +367,7 @@ object TraktProgressRepository {
 
         if (playbackEntries == null) {
             if (!isLatestRefreshRequest(requestId)) return
-            // The activity fingerprint already counts this change, so without clearing it the next
-            // poll would see nothing new and the last snapshot would stay until the next activity.
+            // Without this an earlier fingerprint could make the next poll see nothing new.
             lastKnownActivityFingerprint = null
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
@@ -378,6 +393,7 @@ object TraktProgressRepository {
             hasLoadedRemoteProgress = false,
         )
 
+        var hiddenShowsLoaded = false
         val completedEntries = runCatching {
             coroutineScope {
                 val history = async { fetchHistoryEntries(headers) }
@@ -385,7 +401,10 @@ object TraktProgressRepository {
                 val hiddenShows = async { fetchHiddenShowIds(headers) }
                 
                 val list = history.await() + watchedShowSeeds.await()
-                hiddenShows.await()?.let { hiddenProgressShowIds.value = it }
+                hiddenShows.await()?.let {
+                    hiddenProgressShowIds.value = it
+                    hiddenShowsLoaded = true
+                }
                 list
             }
         }.onFailure { error ->
@@ -406,6 +425,9 @@ object TraktProgressRepository {
         if (!isLatestRefreshRequest(requestId)) return
 
         remoteEntriesSnapshot = mergeNewestByVideoId(playbackEntries + completedEntries)
+        // Without the hidden shows a newly dropped one would stay, so the next check downloads again.
+        lastKnownActivityFingerprint = fingerprint.takeIf { hiddenShowsLoaded }
+        lastFullRefreshAtMs = TraktPlatformClock.nowEpochMs()
         reconcileOptimisticProgress(remoteEntriesSnapshot)
 
         publishProgressState(
@@ -1618,19 +1640,6 @@ private data class TraktPlaybackItem(
     @SerialName("movie") val movie: TraktMedia? = null,
     @SerialName("show") val show: TraktMedia? = null,
     @SerialName("episode") val episode: TraktEpisode? = null,
-)
-
-@Serializable
-private data class TraktLastActivitiesResponse(
-    @SerialName("all") val all: String? = null,
-    @SerialName("movies") val movies: TraktLastActivitiesMedia? = null,
-    @SerialName("episodes") val episodes: TraktLastActivitiesMedia? = null,
-)
-
-@Serializable
-private data class TraktLastActivitiesMedia(
-    @SerialName("watched_at") val watchedAt: String? = null,
-    @SerialName("paused_at") val pausedAt: String? = null,
 )
 
 @Serializable
