@@ -93,6 +93,7 @@
     <string name="settings_dest_account_description">Your Nuvio account and what syncs between devices.</string>
     <string name="settings_dest_profiles">Profiles</string>
     <string name="settings_dest_profiles_description">Who’s watching, and how profiles open.</string>
+    <string name="settings_profile_edit_description">Name, avatar and add-ons.</string>
     <string name="settings_dest_watch_party">Watch party</string>
     <string name="settings_dest_watch_party_description">Watch together with synced playback, chat and reactions.</string>
     <string name="settings_dest_appearance">Appearance</string>
@@ -210,6 +211,8 @@
     <string name="settings_overview_synced">Synced %1$s</string>
     <string name="settings_overview_enrichment_on">Enrichment on</string>
     <string name="settings_overview_off">Off</string>
+    <string name="settings_overview_hover_actions">Quick look</string>
+    <string name="settings_overview_hover_inline">Expand</string>
     <string name="settings_overview_skip_ask">Ask</string>
     <string name="settings_overview_skip_auto">Auto</string>
     <!-- Appearance page -->

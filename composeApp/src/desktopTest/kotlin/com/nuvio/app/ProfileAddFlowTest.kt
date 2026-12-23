@@ -2,11 +2,19 @@ package com.nuvio.app
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -14,11 +22,13 @@ import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.NuvioProfile
+import com.nuvio.app.features.profiles.ProfileEditScreen
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileState
 import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assume.assumeTrue
@@ -51,7 +61,7 @@ class ProfileAddFlowTest {
     private fun <T> stateOf(owner: Any): MutableStateFlow<T> = field<T>(owner, "_state").get(owner) as MutableStateFlow<T>
 
     /** An anonymous account (Continue without account) with the given local profiles and avatar catalog. */
-    private fun seed(profiles: List<NuvioProfile>) {
+    private fun seed(profiles: List<NuvioProfile>, avatars: List<AvatarCatalogItem> = this.avatars) {
         stateOf<AuthState>(AuthRepository).value = AuthState.Authenticated("bug78-user", null, isAnonymous = true)
         if (profiles.isNotEmpty()) {
             field<Any>(ProfileRepository, "loadedCacheForUserId").set(ProfileRepository, "bug78-user")
@@ -148,6 +158,53 @@ class ProfileAddFlowTest {
         assertEquals(1, count("Create Profile"), "The add form must be open")
         // Bram and Mila are taken: the form starts on the next one.
         waitForText("Avatar: Otto")
+    }
+
+    /** NUVIO-BUG-108: the form is the redesign's settings page, with its save button always in view. */
+    @Test fun addFormIsARedesignedPageWithItsSaveButtonInView() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        requireIsolatedStorage()
+        // More avatars than fit the window, as the real catalog has.
+        seed(listOf(first, second), avatars + (1..200).map {
+            AvatarCatalogItem(id = "extra-$it", displayName = "Extra $it", category = "character", sortOrder = 10 + it)
+        })
+        showApp(AppScreenTab.Settings)
+        openSettingsAddProfile()
+        waitForText("Create Profile")
+        waitForTag("profile_edit_page")
+        onNodeWithTag("settings_page_layout").assertExists()
+        // The scrolling area starts under the 28 dp macOS title bar, so no text passes behind its buttons.
+        val listTop = onNodeWithTag("settings_page_list").fetchSemanticsNode().boundsInRoot.top / density.density
+        assertTrue(listTop >= 28f, "The page scrolls under the window buttons: its list starts at $listTop dp")
+        onNodeWithTag("profile_edit_save").assertIsDisplayed().assertIsNotEnabled()
+        onNodeWithTag("profile_edit_name").performTextInput("Guest")
+        waitForIdle()
+        onNodeWithTag("profile_edit_save").assertIsDisplayed().assertIsEnabled()
+        val dir = java.io.File("build/reports/profile-edit").apply { mkdirs() }
+        javax.imageio.ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", java.io.File(dir, "add.png"))
+        // Back leaves the form for Settings, without the picker in between.
+        onNodeWithTag("settings_page_back").performClick()
+        waitForTag("settings_rail_Profiles")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("profile_edit_page")).fetchSemanticsNodes().isEmpty() }
+        assertEquals(0, count("Who's watching?"))
+    }
+
+    /** NUVIO-BUG-108: Edit is the same page, with the PIN and Delete rows after the avatars. */
+    @Test fun editFormKeepsSecurityAndDelete() = runDesktopComposeUiTest(width = 1360, height = 1000) {
+        requireIsolatedStorage()
+        seed(listOf(first, second))
+        setContent { AppEnvironment { ProfileEditScreen(profile = second, onBack = {}, onSaved = {}) } }
+        waitForTag("profile_edit_save")
+        waitForText("Avatar: Mila")
+        onNodeWithTag("profile_edit_save").assertIsEnabled()
+        onNodeWithTag("profile_edit_pin").assertIsDisplayed()
+        onNodeWithTag("profile_edit_avatar_url").performTextInput("not a link")
+        waitForText("Enter a valid http:// or https:// image URL.")
+        onNodeWithTag("profile_edit_save").assertIsNotEnabled()
+        waitForIdle()
+        val dir = java.io.File("build/reports/profile-edit").apply { mkdirs() }
+        javax.imageio.ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", java.io.File(dir, "edit.png"))
+        onNodeWithTag("profile_edit_delete").performClick()
+        waitForText("All data for \"Kids\" will be permanently deleted.")
     }
 
     @Test fun emptyProfileFolderPickerOffersAddAndOpensTheForm() = runDesktopComposeUiTest(width = 1360, height = 850) {

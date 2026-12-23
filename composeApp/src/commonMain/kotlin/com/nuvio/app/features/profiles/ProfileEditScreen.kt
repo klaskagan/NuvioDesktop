@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
+import com.nuvio.app.isDesktop
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.ui.NuvioInputField
@@ -113,8 +114,88 @@ fun ProfileEditScreen(
     val previewAccent = remember(visibleAvatarItem, fallbackColorHex) {
         parseHexColor(visibleAvatarItem?.bgColor ?: fallbackColorHex)
     }
+    val save: () -> Unit = {
+        isSaving = true
+        scope.launch {
+            val avatarColorHex = visibleAvatarItem?.bgColor ?: fallbackColorHex
+            if (isNew) {
+                ProfileRepository.createProfile(
+                    name = name,
+                    avatarColorHex = avatarColorHex,
+                    avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
+                    avatarUrl = customAvatarUrl,
+                    usesPrimaryAddons = usesPrimaryAddons,
+                )
+            } else {
+                ProfileRepository.updateProfile(
+                    profileIndex = currentProfile!!.profileIndex,
+                    name = name,
+                    avatarColorHex = avatarColorHex,
+                    avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
+                    avatarUrl = customAvatarUrl,
+                    profileBackgroundId = selectedBackgroundId,
+                    profileBackgroundUrl = selectedBackgroundUrl,
+                    usesPrimaryAddons = usesPrimaryAddons,
+                )
+            }
+            isSaving = false
+            onSaved()
+        }
+    }
+    val canSave = name.isNotBlank() && !avatarUrlIsInvalid && !isSaving
 
-    NuvioScreen(modifier = modifier) {
+    if (isDesktop) {
+        DesktopProfileEditPage(
+            isNew = isNew,
+            preview = NuvioProfile(
+                profileIndex = currentProfile?.profileIndex ?: 0,
+                name = name,
+                avatarColorHex = visibleAvatarItem?.bgColor ?: fallbackColorHex,
+                avatarId = visibleAvatarItem?.id,
+                avatarUrl = customAvatarUrl,
+                usesPrimaryAddons = usesPrimaryAddons,
+                pinEnabled = currentProfile?.pinEnabled == true,
+            ),
+            avatars = avatars,
+            selectedAvatar = visibleAvatarItem,
+            avatarUrl = avatarUrl,
+            avatarUrlIsInvalid = avatarUrlIsInvalid,
+            isSaving = isSaving,
+            canSave = canSave,
+            canDelete = !isNew && (currentProfile?.profileIndex ?: 0) > 1,
+            onNameChange = { name = it },
+            onUsesPrimaryAddonsChange = { usesPrimaryAddons = it },
+            onAvatarSelected = { avatar ->
+                avatarUrl = ""
+                selectedAvatarId = avatar.id
+            },
+            onAvatarUrlChange = { value ->
+                avatarUrl = value
+                if (value.isNotBlank()) selectedAvatarId = null
+            },
+            backgroundPicker = if (canChooseBackground) {
+                {
+                    ProfileBackgroundPicker(
+                        backgrounds = backgroundCatalog,
+                        selectedBackgroundId = selectedBackgroundId,
+                        selectedBackgroundUrl = selectedBackgroundUrl,
+                        customBackgroundUrl = currentProfile?.profileBackgroundUrl,
+                        standardBackgroundColor = previewAccent,
+                        onSelectionChange = { id, url ->
+                            selectedBackgroundId = id
+                            selectedBackgroundUrl = url
+                        },
+                    )
+                }
+            } else null,
+            onSetPin = { showPinSetup = true },
+            onClearPin = { showPinClear = true },
+            onDelete = { showDeleteConfirm = true },
+            onSave = save,
+            onBack = onBack,
+            modifier = modifier,
+        )
+    } else NuvioScreen(modifier = modifier) {
         stickyHeader {
             NuvioScreenHeader(
                 title = if (isNew) {
@@ -280,35 +361,8 @@ fun ProfileEditScreen(
                 } else {
                     stringResource(Res.string.collections_editor_save_changes)
                 },
-                enabled = name.isNotBlank() && !avatarUrlIsInvalid && !isSaving,
-                onClick = {
-                    isSaving = true
-                    scope.launch {
-                        val avatarColorHex = visibleAvatarItem?.bgColor ?: fallbackColorHex
-                        if (isNew) {
-                            ProfileRepository.createProfile(
-                                name = name,
-                                avatarColorHex = avatarColorHex,
-                                avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
-                                avatarUrl = customAvatarUrl,
-                                usesPrimaryAddons = usesPrimaryAddons,
-                            )
-                        } else {
-                            ProfileRepository.updateProfile(
-                                profileIndex = currentProfile!!.profileIndex,
-                                name = name,
-                                avatarColorHex = avatarColorHex,
-                                avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
-                                avatarUrl = customAvatarUrl,
-                                profileBackgroundId = selectedBackgroundId,
-                                profileBackgroundUrl = selectedBackgroundUrl,
-                                usesPrimaryAddons = usesPrimaryAddons,
-                            )
-                        }
-                        isSaving = false
-                        onSaved()
-                    }
-                },
+                enabled = canSave,
+                onClick = save,
             )
         }
 

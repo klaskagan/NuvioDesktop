@@ -82,6 +82,7 @@
     <string name="settings_dest_account_description">Jūsų Nuvio paskyra ir kas sinchronizuojama tarp įrenginių.</string>
     <string name="settings_dest_profiles">Profiliai</string>
     <string name="settings_dest_profiles_description">Kas žiūri ir kaip atidaromi profiliai.</string>
+    <string name="settings_profile_edit_description">Vardas, avataras ir priedai.</string>
     <string name="settings_dest_watch_party">Bendra peržiūra</string>
     <string name="settings_dest_watch_party_description">Žiūrėkite kartu su sinchronizuotu atkūrimu, pokalbiu ir reakcijomis.</string>
     <string name="settings_dest_appearance">Išvaizda</string>
@@ -186,6 +187,8 @@
     <string name="settings_overview_synced">Sinchronizuota %1$s</string>
     <string name="settings_overview_enrichment_on">Papildymas įjungtas</string>
     <string name="settings_overview_off">Išj.</string>
+    <string name="settings_overview_hover_actions">Greitoji peržiūra</string>
+    <string name="settings_overview_hover_inline">Išskleidimas</string>
     <string name="settings_overview_skip_ask">Klausti</string>
     <string name="settings_overview_skip_auto">Automatiškai</string>
     <string name="settings_appearance_theme_section">Tema</string>
