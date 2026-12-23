@@ -221,6 +221,8 @@ class SettingsPagesTest {
                     liquidGlassNativeTabBarSupported = true,
                     switchProfileAvailable = true,
                     checkForUpdatesAvailable = true,
+                    notificationsEnabled = true,
+                    externalPlayerSupported = true,
                 )
             }
         }
