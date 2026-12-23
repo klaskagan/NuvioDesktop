@@ -9,6 +9,7 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watching.sync.WatchedDeltaEvent
 import com.nuvio.app.features.watching.sync.WatchedSyncAdapter
+import com.nuvio.app.testing.BlockedNetwork
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -17,6 +18,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,6 +35,9 @@ class WatchedSaveOffCallerTest {
         ignoreUnknownKeys = true
         encodeDefaults = false
     }
+
+    @BeforeTest
+    fun setUp() = BlockedNetwork.install()
 
     @AfterTest
     fun tearDown() {

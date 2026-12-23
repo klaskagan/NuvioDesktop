@@ -11,6 +11,7 @@ import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktAuthStorage
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
+import com.nuvio.app.testing.BlockedNetwork
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -27,7 +28,7 @@ import kotlin.test.assertTrue
  * NUVIO-BUG-155 and NUVIO-BUG-177: deleting a profile removes what it stored on this computer
  * (tracker sign-ins, provider keys, library, watched history, progress, addons, settings, caches,
  * its downloads list), and a new profile that reuses the index starts clean. Runs the local (not signed-in) account path with fixture values
- * in the isolated test home; no request is made.
+ * in the isolated test home; no request leaves this computer.
  */
 class ProfileDeleteLocalDataTest {
 
@@ -41,6 +42,7 @@ class ProfileDeleteLocalDataTest {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
         val homeRoot = System.getProperty("nuvio.test.homeRoot")
         assumeTrue(!homeRoot.isNullOrBlank() && DesktopStorage.rootDir.toString().startsWith(homeRoot))
+        BlockedNetwork.install()
         savedProfileList = profileStore.getString("profiles")
         auth.value = AuthState.Authenticated(userId = "fixture-local-user", email = null, isAnonymous = true)
     }

@@ -13,6 +13,7 @@ import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsStorage
 import com.nuvio.app.features.trakt.TraktCommentsSettings
+import com.nuvio.app.testing.BlockedNetwork
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeTrue
@@ -27,7 +28,7 @@ import kotlin.test.assertTrue
 /**
  * NUVIO-BUG-152: debrid and Kinopoisk keys are stored per profile. A profile switch shows and uses
  * the new profile's own keys, and sign-out leaves no key of the signed-out account in memory.
- * Fixture keys only, isolated test home, no request is made.
+ * Fixture keys only, isolated test home, no request leaves this computer.
  */
 class ProfileProviderKeysLifetimeTest {
 
@@ -36,6 +37,7 @@ class ProfileProviderKeysLifetimeTest {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
         val homeRoot = System.getProperty("nuvio.test.homeRoot")
         assumeTrue(!homeRoot.isNullOrBlank() && DesktopStorage.rootDir.toString().startsWith(homeRoot))
+        BlockedNetwork.install()
     }
 
     @AfterTest

@@ -1171,6 +1171,9 @@ current state under the id it started with (`TraktAuthRepository.persist`, NUVIO
 `ProfileScopedStoresGuardTest` scans the sources and fails when a store is missing from a list;
 a store left out on purpose goes in its commented exceptions. `ProfileDeleteLocalDataTest`
 deletes and re-creates a profile with fixture values.
+A test that stores a fixture sign-in or key calls `BlockedNetwork.install()` (desktopTest `testing/`)
+in `@BeforeTest`: a build with real Trakt keys sends the fixture token, and Trakt's late rejection
+cleared the sign-in of the next test. It passed on machines without keys.
 
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when
