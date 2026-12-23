@@ -47,6 +47,9 @@ import com.nuvio.app.features.settings.desktop.SettingsToggleRow
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+/** The macOS title bar, drawn over the page: the scrolling area starts under its window buttons. */
+private val WindowTitleBarHeight = 28.dp
+
 /**
  * Add and Edit profile on desktop (NUVIO-BUG-108): Settings' own page layout and rows, as Settings →
  * Profiles that opens it. The avatar catalog is long, so the save button sits in a bar under the page
@@ -155,7 +158,7 @@ internal fun DesktopProfileEditPage(
             title = stringResource(if (isNew) Res.string.profile_edit_add_title else Res.string.profile_edit_edit_title),
             description = stringResource(Res.string.settings_profile_edit_description),
             sections = sections,
-            topInset = MaterialTheme.nuvio.spacing.screenTop,
+            topInset = WindowTitleBarHeight,
             modifier = Modifier.weight(1f),
             preview = { height -> ProfilePreview(preview, avatars, sShownName, height) },
             onBack = onBack,

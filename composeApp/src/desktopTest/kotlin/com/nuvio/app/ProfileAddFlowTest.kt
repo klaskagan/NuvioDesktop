@@ -28,6 +28,7 @@ import com.nuvio.app.features.profiles.ProfileState
 import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assume.assumeTrue
@@ -171,6 +172,9 @@ class ProfileAddFlowTest {
         waitForText("Create Profile")
         waitForTag("profile_edit_page")
         onNodeWithTag("settings_page_layout").assertExists()
+        // The scrolling area starts under the 28 dp macOS title bar, so no text passes behind its buttons.
+        val listTop = onNodeWithTag("settings_page_list").fetchSemanticsNode().boundsInRoot.top / density.density
+        assertTrue(listTop >= 28f, "The page scrolls under the window buttons: its list starts at $listTop dp")
         onNodeWithTag("profile_edit_save").assertIsDisplayed().assertIsNotEnabled()
         onNodeWithTag("profile_edit_name").performTextInput("Guest")
         waitForIdle()
