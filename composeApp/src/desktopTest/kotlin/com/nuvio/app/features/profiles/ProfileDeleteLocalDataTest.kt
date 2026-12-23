@@ -3,12 +3,11 @@ package com.nuvio.app.features.profiles
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.storage.holdStoreWriter
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.plugins.PluginStorage
 import com.nuvio.app.features.reels.TrailerReelsRepository
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -148,22 +147,6 @@ class ProfileDeleteLocalDataTest {
             release()
         }
         assertNull(plugins.getString(key), "scraper code saved just before the delete is still stored")
-    }
-
-    /** Keeps the stores' background writer busy until the returned function is called. */
-    private fun holdStoreWriter(): () -> Unit {
-        val saver = DesktopStorage::class.java.getDeclaredField("saver\$delegate")
-            .apply { isAccessible = true }
-            .get(DesktopStorage)
-            .let { (it as Lazy<*>).value as ExecutorService }
-        val busy = CountDownLatch(1)
-        val done = CountDownLatch(1)
-        saver.execute {
-            busy.countDown()
-            done.await()
-        }
-        busy.await()
-        return { done.countDown() }
     }
 
     private fun seed(profileId: Int) {
