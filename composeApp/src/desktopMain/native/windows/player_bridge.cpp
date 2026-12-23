@@ -55,6 +55,7 @@ typedef enum mpv_event_id {
     MPV_EVENT_END_FILE = 7,
     MPV_EVENT_VIDEO_RECONFIG = 17,
     MPV_EVENT_PLAYBACK_RESTART = 21,
+    MPV_EVENT_PROPERTY_CHANGE = 22,
 } mpv_event_id;
 
 typedef struct mpv_event {
@@ -529,6 +530,7 @@ struct MpvApi {
     using mpv_set_property_fn = int (*)(mpv_handle *, const char *, mpv_format, void *);
     using mpv_set_property_string_fn = int (*)(mpv_handle *, const char *, const char *);
     using mpv_get_property_fn = int (*)(mpv_handle *, const char *, mpv_format, void *);
+    using mpv_observe_property_fn = int (*)(mpv_handle *, uint64_t, const char *, mpv_format);
     using mpv_command_fn = int (*)(mpv_handle *, const char **);
     using mpv_error_string_fn = const char *(*)(int);
     using mpv_free_fn = void (*)(void *);
@@ -547,6 +549,7 @@ struct MpvApi {
     mpv_set_property_fn setProperty = nullptr;
     mpv_set_property_string_fn setPropertyString = nullptr;
     mpv_get_property_fn getProperty = nullptr;
+    mpv_observe_property_fn observeProperty = nullptr;
     mpv_command_fn command = nullptr;
     mpv_error_string_fn errorString = nullptr;
     mpv_free_fn freeValue = nullptr;
@@ -606,6 +609,7 @@ struct MpvApi {
         setProperty = loadSymbol<mpv_set_property_fn>("mpv_set_property");
         setPropertyString = loadSymbol<mpv_set_property_string_fn>("mpv_set_property_string");
         getProperty = loadSymbol<mpv_get_property_fn>("mpv_get_property");
+        observeProperty = loadSymbol<mpv_observe_property_fn>("mpv_observe_property");
         command = loadSymbol<mpv_command_fn>("mpv_command");
         errorString = loadSymbol<mpv_error_string_fn>("mpv_error_string");
         freeValue = loadSymbol<mpv_free_fn>("mpv_free");
@@ -1415,6 +1419,10 @@ private:
     std::mutex mpvMutex;
     mpv_handle *mpv = nullptr;
     std::thread eventThread;
+    // Set by the event thread when mpv reports a track change, taken by the UI thread's next tick.
+    std::atomic_bool tracksChanged = true;
+    std::string pageAudioTracks = "[]";     // UI thread only
+    std::string pageSubtitleTracks = "[]";  // UI thread only
     std::atomic_bool stopping = false;
     bool rtxSuperResolution = false;
     bool rtxHdr = false;
@@ -1836,6 +1844,9 @@ private:
                 throw std::runtime_error(std::string("mpv_initialize failed: ") + api.errorText(initResult));
             }
 
+            // Without a value: the event only says that the lists the controls page got are out of date.
+            api.observeProperty(mpv, 0, "track-list", MPV_FORMAT_NONE);
+
             std::vector<const char *> loadCommand = {"loadfile", sourceUrl.c_str()};
             std::string loadOptions;
             if (initialPositionMs > 0) {
@@ -1927,8 +1938,12 @@ private:
         double volumeLevel = volume();
         bool paused = isPaused();
         bool loading = isLoading();
-        std::string audioTracks = audioTracksJson();
-        std::string subtitleTracks = subtitleTracksJson();
+        // One mpv read per field per track: only after a change, never on every tick (NUVIO-BUG-165).
+        // Cleared before the read, so a change during it is read again on the next tick.
+        if (tracksChanged.exchange(false)) {
+            pageAudioTracks = audioTracksJson();
+            pageSubtitleTracks = subtitleTracksJson();
+        }
 
         std::ostringstream script;
         script << "window.playerUpdate({duration:" << duration
@@ -1937,8 +1952,8 @@ private:
                << ",volumeLevel:" << volumeLevel
                << ",paused:" << (paused ? "true" : "false")
                << ",loading:" << (loading ? "true" : "false")
-               << ",audioTracks:" << audioTracks
-               << ",subtitleTracks:" << subtitleTracks
+               << ",audioTracks:" << pageAudioTracks
+               << ",subtitleTracks:" << pageSubtitleTracks
                << "})";
         std::wstring wideScript = toWide(script.str());
         webView->ExecuteScript(wideScript.c_str(), nullptr);
@@ -1957,6 +1972,7 @@ private:
         }
         if (type == "selectSubtitleTrack") {
             selectSubtitleTrackId((int)std::llround(value));
+            tracksChanged.store(true);  // mpv's own event may arrive after this sync
             syncControls();
             return;
         }
@@ -2090,6 +2106,11 @@ private:
             }
             if (event->event_id == MPV_EVENT_VIDEO_RECONFIG) {
                 updateRtxVideoFilter();
+            }
+            // track-list is the only observed property. The restart covers what a decoder fills in
+            // after the list was reported (decoder-desc, the channel layout).
+            if (event->event_id == MPV_EVENT_PROPERTY_CHANGE || event->event_id == MPV_EVENT_PLAYBACK_RESTART) {
+                tracksChanged.store(true);
             }
         }
     }

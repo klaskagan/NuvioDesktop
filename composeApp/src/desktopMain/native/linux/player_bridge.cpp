@@ -111,6 +111,10 @@ struct Player {
     int snapSkip = 0;           // composite ticks left before the next request while still
     bool overlayDirtyReported = false;
     std::string lastUpdateJs;
+    // Set by the event thread when mpv reports a track change, taken by the next pushPlayerUpdate.
+    std::atomic<bool> tracksChanged{true};
+    std::string pageAudioTracks = "[]";
+    std::string pageSubtitleTracks = "[]";
     // Controls-state payload buffering (macOS/Windows parity): the first
     // updateControls arrives before the page defines window.playerControls, so a
     // fire-and-forget eval loses it and the loading screen shows a bare spinner
@@ -1018,14 +1022,18 @@ gboolean pushPlayerUpdate(gpointer data) {
     volumeLevel = std::max(0.0, std::min(kMaxVolumePercent / 100.0, volumeLevel));
     bool paused = mpvGetFlag(player->mpv, "pause");
     bool loading = playerLoading(player);
-    std::string audioTracks = buildTracksJson(player->mpv, "audio");
-    std::string subtitleTracks = buildTracksJson(player->mpv, "sub");
+    // One mpv read per field per track: only after a change, never on every tick (NUVIO-BUG-165).
+    // Cleared before the read, so a change during it is read again on the next tick.
+    if (player->tracksChanged.exchange(false)) {
+        player->pageAudioTracks = buildTracksJson(player->mpv, "audio");
+        player->pageSubtitleTracks = buildTracksJson(player->mpv, "sub");
+    }
     char head[224];
     snprintf(head, sizeof(head),
              "window.playerUpdate&&window.playerUpdate({duration:%0.3f,position:%0.3f,bufferedPosition:%0.3f,volumeLevel:%0.3f,paused:%s,loading:%s,audioTracks:",
              duration, position, bufferedPosition, volumeLevel, paused ? "true" : "false", loading ? "true" : "false");
-    std::string js = std::string(head) + audioTracks +
-                     ",subtitleTracks:" + subtitleTracks + "})";
+    std::string js = std::string(head) + player->pageAudioTracks +
+                     ",subtitleTracks:" + player->pageSubtitleTracks + "})";
     if (js == player->lastUpdateJs) return G_SOURCE_CONTINUE;
     player->lastUpdateJs = js;
     evalJs(player->webview, js);
@@ -1659,6 +1667,11 @@ void runEventLoop(Player *player) {
                 break;
             case MPV_EVENT_PLAYBACK_RESTART:
                 player->firstFrameShown.store(true);
+                // A decoder can fill in track fields (the channel layout) after the list was reported.
+                player->tracksChanged.store(true);
+                break;
+            case MPV_EVENT_PROPERTY_CHANGE:  // track-list is the only observed property
+                player->tracksChanged.store(true);
                 break;
             case MPV_EVENT_SHUTDOWN:
                 player->running.store(false);
@@ -1891,6 +1904,8 @@ JNIEXPORT jlong JNICALL NP(create)(
         gLivePlayers.insert(player);
     }
 
+    // Without a value: the event only says that the lists the controls page got are out of date.
+    mpv_observe_property(player->mpv, 0, "track-list", MPV_FORMAT_NONE);
     player->running.store(true);
     player->eventThread = std::thread(runEventLoop, player);
 
