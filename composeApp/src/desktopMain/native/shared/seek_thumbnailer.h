@@ -3,7 +3,7 @@
 //
 // Included by each host bridge after quality_bridge.h, so the Q_* aliases
 // (static libmpv on macOS/Linux, the dynamically loaded API on Windows) and
-// qualityUtf8 are already defined. The bridge must also define Q_WAKEUP.
+// nuvioJavaStringUtf8 are already defined. The bridge must also define Q_WAKEUP.
 //
 // Uses only mpv_create/initialize/command/get_property/wait_event/wakeup/
 // terminate_destroy: no render context, no video output (vo=null) and no GPU,
@@ -181,12 +181,12 @@ extern "C" JNIEXPORT jlong JNICALL STJNI(seekThumbnailerCreate)(JNIEnv *env, job
     if (headerLines) {
         for (jsize i = 0; i < env->GetArrayLength(headerLines); i++) {
             auto line = (jstring)env->GetObjectArrayElement(headerLines, i);
-            headers.push_back(qualityUtf8(env, line));
+            headers.push_back(nuvioJavaStringUtf8(env, line));
             env->DeleteLocalRef(line);
         }
     }
     try {
-        return (jlong)(intptr_t)nuvio_seek_thumbs::create(qualityUtf8(env, url), headers);
+        return (jlong)(intptr_t)nuvio_seek_thumbs::create(nuvioJavaStringUtf8(env, url), headers);
     } catch (...) {
         return 0;  // Windows: libmpv could not be loaded.
     }
@@ -194,7 +194,7 @@ extern "C" JNIEXPORT jlong JNICALL STJNI(seekThumbnailerCreate)(JNIEnv *env, job
 extern "C" JNIEXPORT jlong JNICALL STJNI(seekThumbnailerFrame)(JNIEnv *env, jobject, jlong handle, jlong positionMs, jstring outputPath, jlong timeoutMs) {
     auto *t = (nuvio_seek_thumbs::Thumbnailer *)(intptr_t)handle;
     if (!t) return -1;
-    return (jlong)nuvio_seek_thumbs::frame(t, (long long)positionMs, qualityUtf8(env, outputPath), (long long)timeoutMs);
+    return (jlong)nuvio_seek_thumbs::frame(t, (long long)positionMs, nuvioJavaStringUtf8(env, outputPath), (long long)timeoutMs);
 }
 extern "C" JNIEXPORT void JNICALL STJNI(seekThumbnailerDestroy)(JNIEnv *, jobject, jlong handle) {
     nuvio_seek_thumbs::destroy((nuvio_seek_thumbs::Thumbnailer *)(intptr_t)handle);

@@ -14,6 +14,7 @@
 #include <jni.h>
 #include <mpv/client.h>
 
+#include "../shared/jni_strings.h"
 #include "../shared/player_registry.h"
 
 #include <gtk/gtk.h>
@@ -263,34 +264,13 @@ void restoreAppXErrorHandler() {
 
 // ---- small helpers -------------------------------------------------------
 
-std::string jstringToUtf8(JNIEnv *env, jstring value) {
-    if (value == nullptr) return {};
-    // Not GetStringUTFChars: that returns Modified UTF-8 (CESU-8), where any
-    // non-BMP character (emoji in an episode overview, decorative characters in
-    // stream names) becomes a 6-byte surrogate-pair encoding that is NOT valid
-    // UTF-8. WebKit then rejects the whole controls eval script, and since the
-    // Kotlin side dedups payloads, the page can stay on defaults (no theme, no
-    // episode list) for the entire session. Convert from UTF-16 like the
-    // macOS/Windows bridges do.
-    const jchar *chars = env->GetStringChars(value, nullptr);
-    if (!chars) return {};
-    jsize len = env->GetStringLength(value);
-    glong written = 0;
-    gchar *utf8 = g_utf16_to_utf8(reinterpret_cast<const gunichar2 *>(chars),
-                                  len, nullptr, &written, nullptr);
-    env->ReleaseStringChars(value, chars);
-    if (!utf8) {
-        NUVIO_ERR("jstringToUtf8: UTF-16 -> UTF-8 conversion failed (len=%d)", (int)len);
-        return {};
-    }
-    std::string result(utf8, (size_t)written);
-    g_free(utf8);
-    return result;
-}
+// Both directions go through UTF-16 (shared/jni_strings.h), never JNI's modified UTF-8. Into the
+// page it is a 6-byte surrogate pair for an emoji, WebKit rejects the whole controls eval script,
+// and since the Kotlin side dedups payloads, the page can stay on defaults (no theme, no episode
+// list) for the entire session. Out of mpv it broke the track lists (NUVIO-BUG-159).
+std::string jstringToUtf8(JNIEnv *env, jstring value) { return nuvioJavaStringUtf8(env, value); }
 
-jstring utf8ToJstring(JNIEnv *env, const std::string &value) {
-    return env->NewStringUTF(value.c_str());
-}
+jstring utf8ToJstring(JNIEnv *env, const std::string &value) { return nuvioNewJavaString(env, value); }
 
 double mpvGetDouble(mpv_handle *mpv, const char *name) {
     double out = 0.0;

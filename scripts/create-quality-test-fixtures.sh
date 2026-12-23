@@ -18,3 +18,16 @@ for height in 720 360; do
   ffmpeg -hide_banner -loglevel error -y -i "$out/${height}p.mp4" \
     -map 0 -c copy -metadata:s:a:0 title=Main "$out/${height}p.mkv"
 done
+# Emoji in the audio, subtitle and chapter names (NUVIO-BUG-159), with many subtitle tracks (NUVIO-BUG-165).
+chapters="$(mktemp)"
+subtitles="$(mktemp)"
+trap 'rm -f "$chapters" "$subtitles"' EXIT
+printf ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=🎬 Start\n' > "$chapters"
+printf '1\n00:00:00,000 --> 00:00:19,000\nHello\n' > "$subtitles"
+subtitle_args=(-map 0:v -map 0:a -map 0:a)
+for index in $(seq 0 29); do
+  subtitle_args+=(-map 2 "-metadata:s:s:$index" "title=🇱🇹 Subtitle $((index + 1))" "-metadata:s:s:$index" language=lit)
+done
+ffmpeg -hide_banner -loglevel error -y -i "$out/720p.mkv" -i "$chapters" -f srt -i "$subtitles" -map_chapters 1 \
+  "${subtitle_args[@]}" -c copy -c:s srt \
+  -metadata:s:a:0 title='🇬🇧 English' -metadata:s:a:1 title='🇱🇹 Lietuvių' -metadata:s:a:1 language=lit "$out/emoji-tracks.mkv"
