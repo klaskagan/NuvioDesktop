@@ -151,9 +151,10 @@ internal fun BoardCastGrid(
             val people = remember(cast, shown, crewRoles) { castFilterPeople(cast, shown, crewRoles) }
             var visibleCount by remember(people) { mutableStateOf(CastPageSize) }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val tileWidth = (maxWidth - CastGap * (CastColumns - 1)) / CastColumns
+                val columns = boardGridColumns(maxWidth, CastColumns)
+                val tileWidth = (maxWidth - CastGap * (columns - 1)) / columns
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    people.take(visibleCount).chunked(CastColumns).forEach { row ->
+                    people.take(visibleCount).chunked(columns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(CastGap)) {
                             row.forEach { person ->
                                 PortraitTile(person, isSeries, Modifier.width(tileWidth), onCastClick)

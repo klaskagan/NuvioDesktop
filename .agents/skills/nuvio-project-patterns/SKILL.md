@@ -62,7 +62,9 @@ orientation setting, and navigation choices are feature-specific.
 Applies to any change or bug on the desktop Details page: the board, its tabs, Rate,
 Watch it your way and the windows it opens (TV picker, party lobby), Quick pick, the
 Sources sheet and the person (actor) page, whose board is the doc's "Person page" section
-(`PersonBoard.kt`; mobile and narrow windows keep the older layout). It applies even when the request only says "match the design" or "doesn't
+(`PersonBoard.kt`; mobile and windows under 1000 dp keep the older person layout). The title's own
+board stays down to 640 dp beside the sidebar: see "Narrow windows keep the board" in
+`.agents/ui-consistency.md`. It applies even when the request only says "match the design" or "doesn't
 match the design".
 
 - **Source of truth:** the Details design artifact,

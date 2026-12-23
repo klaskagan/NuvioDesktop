@@ -160,12 +160,13 @@ internal fun BoardGallery(
         AnimatedContent(targetState = visible, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "gallery_grid") { shown ->
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val gap = 12.dp
-                val tile = (maxWidth - gap * (GalleryColumns - 1)) / GalleryColumns
+                val columns = boardGridColumns(maxWidth, GalleryColumns)
+                val tile = (maxWidth - gap * (columns - 1)) / columns
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                    shown.chunked(GalleryColumns).forEachIndexed { rowIndex, row ->
+                    shown.chunked(columns).forEachIndexed { rowIndex, row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                             row.forEachIndexed { column, image ->
-                                GalleryTile(image, Modifier.width(tile)) { viewerIndex = rowIndex * GalleryColumns + column }
+                                GalleryTile(image, Modifier.width(tile)) { viewerIndex = rowIndex * columns + column }
                             }
                         }
                     }

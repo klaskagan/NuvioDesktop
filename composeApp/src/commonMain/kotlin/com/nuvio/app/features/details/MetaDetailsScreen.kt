@@ -624,7 +624,7 @@ fun MetaDetailsScreen(
             // Settings → Details page → Background Mode decides it: Cinematic blurs the artwork,
             // Dominant Color fills the page with its main colour, Normal keeps the app's own
             // background (Layout → Background) without artwork.
-            val boardLayout = isDesktop && maxWidth >= DetailBoardMinWidth
+            val boardLayout = isDesktop && maxWidth - LocalBackdropContentStartInset.current >= DetailBoardMinWidth
             val boardBackdropMode = LocalShellBackdropMode.current
             val detailBackgroundMode = metaScreenSettingsUiState.backgroundMode
             val boardShowsArtwork = detailBackgroundMode == MetaScreenBackgroundMode.Cinematic
@@ -1761,8 +1761,7 @@ fun MetaDetailsScreen(
                     val isSectionEnabled = { key: MetaScreenSectionKey ->
                         metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
                     }
-                    val useDesktopDetailLayout = isDesktop && screenMaxWidth >= 1000.dp
-                    // The board is the wide desktop layout.
+                    // Only a desktop window too narrow for the board keeps the older layout.
                     val useBoard = boardLayout
                     val viewportHeight = maxHeight
                     val screenHeight = maxHeight
@@ -1786,7 +1785,7 @@ fun MetaDetailsScreen(
                     val dominantColorEnabled = backgroundMode == MetaScreenBackgroundMode.DominantColor &&
                         deferredMetaWorkAllowed &&
                         !backdropUrl.isNullOrBlank()
-                    val adaptiveScrollbarColorEnabled = useDesktopDetailLayout &&
+                    val adaptiveScrollbarColorEnabled = useBoard &&
                         deferredMetaWorkAllowed &&
                         !backdropUrl.isNullOrBlank()
                     val backdropColorExtractionEnabled = dominantColorEnabled || adaptiveScrollbarColorEnabled
@@ -2253,7 +2252,7 @@ fun MetaDetailsScreen(
                             )
                         } else if (!useBoard) when (backgroundMode) {
                             MetaScreenBackgroundMode.Normal -> Unit
-                            MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground && !useDesktopDetailLayout) {
+                            MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
                                 ArtworkBackdrop(image = cinematicBackdrop)
                             }
                             MetaScreenBackgroundMode.DominantColor -> if (deferredMetaWorkAllowed) {
@@ -2436,7 +2435,7 @@ fun MetaDetailsScreen(
                                 .zIndex(2f),
                         )
 
-                        if (!useDesktopDetailLayout && !useTabletLayout && dominantColorEnabled && heroHeightPx.intValue > 0) {
+                        if (!useBoard && !useTabletLayout && dominantColorEnabled && heroHeightPx.intValue > 0) {
                             val blendColor = dominantBackdropColor.takeIf { dominantColorEnabled }
                                 ?: colorScheme.background
                             Box(
@@ -2460,7 +2459,7 @@ fun MetaDetailsScreen(
                             )
                         }
 
-                        if (!isDesktop && !useDesktopDetailLayout && showHeroBackButton) {
+                        if (!isDesktop && showHeroBackButton) {
                             NuvioBackButton(
                                 onClick = onBackFromDetails,
                                 modifier = Modifier.padding(
@@ -2887,7 +2886,7 @@ fun MetaDetailsScreen(
         if (displayedMeta == null) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 // The board's loading skeleton carries its own Back control.
-                if (isDesktop && maxWidth >= DetailBoardMinWidth && uiState.isLoading) return@BoxWithConstraints
+                if (isDesktop && maxWidth - LocalBackdropContentStartInset.current >= DetailBoardMinWidth && uiState.isLoading) return@BoxWithConstraints
                 val loadingBackButtonStartPadding = if (isDesktop) {
                     desktopPageHorizontalPaddingForWidth(maxWidth.value)
                 } else {
@@ -3163,8 +3162,8 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
         genres = genres,
     )
 
-/** Desktop windows at least this wide show the Details board. */
-internal val DetailBoardMinWidth = 1000.dp
+/** Desktop pages with at least this much room beside the sidebar show the Details board. */
+internal val DetailBoardMinWidth = 640.dp
 
 /** What the Details page shows; the states crossfade. */
 private enum class DetailContentState { Loading, Error, Content, Empty }

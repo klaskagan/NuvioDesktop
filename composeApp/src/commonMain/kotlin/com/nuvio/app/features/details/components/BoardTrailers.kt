@@ -125,9 +125,10 @@ internal fun BoardTrailers(
         AnimatedContent(targetState = visible, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "trailers_grid") { shown ->
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columnGap = 16.dp
-                val card = (maxWidth - columnGap * (TrailerColumns - 1)) / TrailerColumns
+                val columns = boardGridColumns(maxWidth, TrailerColumns)
+                val card = (maxWidth - columnGap * (columns - 1)) / columns
                 Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                    shown.chunked(TrailerColumns).forEach { row ->
+                    shown.chunked(columns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(columnGap)) {
                             row.forEach { trailer ->
                                 TrailerTile(

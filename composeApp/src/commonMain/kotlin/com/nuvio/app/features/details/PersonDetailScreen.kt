@@ -233,9 +233,9 @@ fun PersonDetailScreen(
             .fillMaxSize()
             .then(if (backdrop == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier),
     ) {
-        // Desktop at Details' board width: the person board (design doc "Person page"); narrower
+        // Wide desktop windows: the person board (design doc "Person page"); narrower
         // windows and mobile keep the header-and-rails layout.
-        val boardLayout = isDesktop && maxWidth - LocalBackdropContentStartInset.current >= DetailBoardMinWidth
+        val boardLayout = isDesktop && maxWidth - LocalBackdropContentStartInset.current >= PersonBoardMinWidth
         // Layers animate with the shared desktop nav transition (navTransitionLayer): Home hero's
         // layered parallax or a full slide, while the nav entry itself switches instantly.
         if (backdrop != null) {
@@ -474,6 +474,8 @@ private fun PersonDetailContent(
     }
 }
 
+/** Desktop pages with at least this much room beside the sidebar show the person board. */
+private val PersonBoardMinWidth = 1000.dp
 private val PERSON_DETAIL_WIDE_LAYOUT_MIN_WIDTH = 900.dp
 private val PERSON_DETAIL_WIDE_SIDEBAR_WIDTH = 392.dp
 /**
