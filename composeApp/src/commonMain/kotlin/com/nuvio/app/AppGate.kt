@@ -208,6 +208,9 @@ internal fun AppGate(
     // The add form was opened from the app (Settings, sidebar) rather than from the picker: Back returns there.
     var addProfileOpenedFromMain by rememberSaveable { mutableStateOf(false) }
     var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
+    // The picker has no way back and takes any profile: at launch, or when the profile it would go back
+    // to has a PIN nobody entered.
+    val profileMustBeChosen = autoSkipProfileSelection || profileState.activeProfileNeedsPin
     var profileSelectionLoading by rememberSaveable { mutableStateOf(false) }
     var profileSelectionTransitionActive by rememberSaveable { mutableStateOf(false) }
     var skipProfileSelectionEnterAnimation by remember { mutableStateOf(false) }
@@ -648,16 +651,16 @@ internal fun AppGate(
                 // The picker is a Compose-owned screen: keep the spatial engine out of it so its
                 // selection never activates items on the main content hidden underneath the gate.
                 val controllerLabels = controllerLabels()
-                DisposableEffect(Unit) {
+                DisposableEffect(profileMustBeChosen) {
                     ControllerFocusEngine.deferNavigationToCompose = true
                     ControllerFocusEngine.clearFocus()
                     val previousContext = ControllerManager.screenContext.value
                     ControllerManager.updateScreenContext(
                         ControllerScreenContext(
                             screenType = ControllerScreenType.ProfileSelection,
-                            canNavigateBack = !autoSkipProfileSelection,
+                            canNavigateBack = !profileMustBeChosen,
                             selectLabel = "Select",
-                            backLabel = if (!autoSkipProfileSelection) controllerLabels.back else controllerLabels.home,
+                            backLabel = if (!profileMustBeChosen) controllerLabels.back else controllerLabels.home,
                         ),
                     )
                     onDispose {
@@ -665,7 +668,7 @@ internal fun AppGate(
                         ControllerManager.updateScreenContext(previousContext)
                     }
                 }
-                val onBack: (() -> Unit)? = if (!autoSkipProfileSelection) {
+                val onBack: (() -> Unit)? = if (!profileMustBeChosen) {
                     {
                         skipProfileSelectionEnterAnimation = false
                         gateScreen = AppGateScreen.Main.name
@@ -682,7 +685,7 @@ internal fun AppGate(
                     onProfileSelected = { profile ->
                         if (
                             !profileSelectionLoading &&
-                            (autoSkipProfileSelection || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
+                            (profileMustBeChosen || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
                         ) {
                             profileSelectionLoading = true
                             profileSelectionTransitionActive = true
@@ -712,7 +715,7 @@ internal fun AppGate(
                     },
                     interactionEnabled = !profileSelectionLoading,
                     onBack = onBack,
-                    activeProfileIndex = if (autoSkipProfileSelection) null else profileState.activeProfile?.profileIndex,
+                    activeProfileIndex = if (profileMustBeChosen) null else profileState.activeProfile?.profileIndex,
                     contentVisible = !profileSelectionTransitionActive,
                     modifier = Modifier.fillMaxSize(),
                 )

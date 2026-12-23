@@ -1179,6 +1179,8 @@ only hashed key names are read from the store's file (`desktopStoreSavedKeys`, w
 `DesktopStorage.flush()` first so queued saves are on disk). Data in memory counts too: deleting the
 active profile switches to a remaining one before the clean-up, and a repository that remembers
 which profile it loaded forgets it (`forgetProfile`), or the old data is saved again (NUVIO-BUG-177).
+The profile that takes over was not chosen: while `ProfileState.activeProfileNeedsPin` is true, no
+control may open it without its PIN, Back and Esc included (NUVIO-BUG-199, `ProfileAddFlowTest`).
 A sign-out clears stores loaded again meanwhile: a repository that a screen can load at any moment
 holds its load lock across the storage wipe (`DownloadsRepository.runAccountStorageWipe`,
 NUVIO-BUG-184), and `DesktopStorage.wipe` keeps its stores registered, because storage objects hold

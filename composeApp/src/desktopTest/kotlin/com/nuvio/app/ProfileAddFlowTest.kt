@@ -1,15 +1,28 @@
 package com.nuvio.app
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.ServerCapabilities
+import com.nuvio.app.core.network.ServerConfiguration
+import com.nuvio.app.core.network.ServerConfigurationRepository
+import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.AvatarRepository
@@ -18,9 +31,12 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileState
 import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.settings.ThemeSettingsRepository
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
 import kotlin.test.assertEquals
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -30,6 +46,7 @@ import org.junit.Test
  * - Settings -> Profiles -> Add Profile opens the add form, not the Who's watching picker.
  * - A new profile starts on an avatar the existing profiles do not use.
  * - With an empty profile folder the picker offers Add Profile at once and opens the same form.
+ * - After the profile in use is deleted, a remaining profile with a PIN opens only with its PIN (NUVIO-BUG-199).
  *
  * Run with -I scripts/desktop-ui-tests.init.gradle.
  */
@@ -51,13 +68,14 @@ class ProfileAddFlowTest {
     private fun <T> stateOf(owner: Any): MutableStateFlow<T> = field<T>(owner, "_state").get(owner) as MutableStateFlow<T>
 
     /** An anonymous account (Continue without account) with the given local profiles and avatar catalog. */
-    private fun seed(profiles: List<NuvioProfile>) {
+    private fun seed(profiles: List<NuvioProfile>, active: NuvioProfile? = profiles.firstOrNull()) {
         stateOf<AuthState>(AuthRepository).value = AuthState.Authenticated("bug78-user", null, isAnonymous = true)
         if (profiles.isNotEmpty()) {
             field<Any>(ProfileRepository, "loadedCacheForUserId").set(ProfileRepository, "bug78-user")
+            field<Any>(ProfileRepository, "activeProfileIndex").set(ProfileRepository, checkNotNull(active).profileIndex)
             stateOf<ProfileState>(ProfileRepository).value = ProfileState(
                 profiles = profiles,
-                activeProfile = profiles.first(),
+                activeProfile = active,
                 isLoaded = true,
                 hasEverSelectedProfile = true,
                 rememberLastProfileEnabled = true,
@@ -161,5 +179,81 @@ class ProfileAddFlowTest {
         assertEquals(0, count("Who's watching?"))
         // Nothing is taken yet: the first avatar of the catalog.
         waitForText("Avatar: Bram")
+    }
+
+    /** Answers PIN checks on this computer, so the test never asks the real account server. */
+    private fun withPinServer(pin: String, block: () -> Unit) {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/rest/v1/rpc/verify_profile_pin") { exchange ->
+                val right = "\"$pin\"" in exchange.requestBody.readBytes().decodeToString()
+                val body = """[{"unlocked":$right}]""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            start()
+        }
+        try {
+            check(
+                ServerConfigurationRepository.saveCustom(
+                    ServerConfiguration(
+                        backendUrl = "http://127.0.0.1:${server.address.port}",
+                        publishableKey = "fixture-key",
+                        capabilities = ServerCapabilities(emailPasswordAuth = true, tvLogin = false),
+                        isCustom = true,
+                    ),
+                ),
+            )
+            runBlocking { SupabaseProvider.reset() }
+            block()
+        } finally {
+            server.stop(0)
+            ServerConfigurationRepository.useOfficial()
+            runBlocking { SupabaseProvider.reset() }
+        }
+    }
+
+    private fun SkikoComposeUiTest.enterPin(pin: String) = pin.forEach { digit ->
+        onNode(hasText(digit.toString()) and hasClickAction()).performClick()
+    }
+
+    @Test fun afterDeletingTheProfileInUseALockedProfileOpensOnlyWithItsPin() {
+        requireIsolatedStorage()
+        withPinServer("1234") {
+            runDesktopComposeUiTest(width = 1360, height = 850) {
+                seed(listOf(first.copy(pinEnabled = true), second), active = second)
+                showApp(AppScreenTab.Settings)
+                waitForTag("settings_rail_Profiles")
+                onNodeWithTag("settings_rail_Profiles").performClick()
+                waitForTag("profiles_edit")
+                onNodeWithTag("profiles_edit").performClick()
+                waitForText("Who's watching?")
+                waitUntil(timeoutMillis = 180_000) { onAllNodes(hasTestTag("profiles_edit")).fetchSemanticsNodes().isEmpty() }
+                assertEquals(1, onAllNodes(hasContentDescription("Back")).fetchSemanticsNodes().size, "the picker of an open profile has a way back")
+
+                onNodeWithText("Manage Profiles").performClick()
+                onNodeWithText("Kids").performClick()
+                waitForText("Edit Profile")
+                onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Delete Profile"))
+                onNodeWithText("Delete Profile").performClick()
+                waitForText("All data for \"Kids\" will be permanently deleted.")
+                onNode(hasText("Delete") and hasClickAction()).performClick()
+                waitForText("Who's watching?")
+                waitUntil(timeoutMillis = 180_000) { count("Edit Profile") == 0 && count("Kids") == 0 }
+
+                assertEquals(0, onAllNodes(hasContentDescription("Back")).fetchSemanticsNodes().size, "Back opens the locked profile")
+                onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(Key.Escape) }
+                waitForIdle()
+                assertEquals(1, count("Who's watching?"), "Esc opened the locked profile")
+
+                onNodeWithText("Viktoras").performClick()
+                waitForText("Enter PIN")
+                enterPin("9999")
+                waitForText("Incorrect PIN")
+                enterPin("1234")
+                waitForTag("settings_rail_Profiles")
+                assertEquals(1, ProfileRepository.activeProfileId)
+            }
+        }
     }
 }
