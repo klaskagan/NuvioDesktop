@@ -20,6 +20,13 @@ data class MdbListSettings(
     val hasCredentials: Boolean
         get() = hasApiKey || accountScope != null
 
+    /**
+     * The API key is for people without a connected account (desktop Settings → Ratings). A saved key
+     * overrides the account, so it stays in sight until it is cleared.
+     */
+    val showsApiKeySetting: Boolean
+        get() = hasApiKey || accountScope == null
+
     val isActive: Boolean
         get() = enabled && hasCredentials
 

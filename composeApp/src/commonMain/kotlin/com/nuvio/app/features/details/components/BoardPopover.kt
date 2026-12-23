@@ -177,7 +177,10 @@ internal fun boardPopoverPosition(
         }
         BoardPopoverPlacement.Under -> {
             val x = anchor.left.coerceIn(margin, maxX)
-            val y = (anchor.bottom + gap).coerceIn(margin, maxY)
+            val below = anchor.bottom + gap
+            val above = anchor.top - gap - panel.height
+            // Low in a short window it opens above the action rather than sliding up over it.
+            val y = if (below > maxY && above >= margin) above else below.coerceIn(margin, maxY)
             IntOffset(x.roundToInt(), y.roundToInt())
         }
         BoardPopoverPlacement.Beside -> {

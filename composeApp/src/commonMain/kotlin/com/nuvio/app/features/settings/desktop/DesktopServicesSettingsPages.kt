@@ -128,9 +128,10 @@ private class TmdbModule(val key: String, val title: String, val description: St
 
 /**
  * Settings → Ratings in the desktop redesign (design doc Pages → Services → "Ratings"): MDBList
- * ratings on title pages and on the hero, the connected account (owned by Tracking, a link here),
- * the API key that overrides it, and every rating provider. Without an account or key a line says
- * ratings need one, as today. Provider switches collapse while ratings are off.
+ * ratings on title pages and on the hero, the connected account (owned by Tracking, a link here), and
+ * every rating provider. The API key shows only without an account, or while a saved key overrides
+ * it. Without an account or key a line says ratings need one, as today. Provider switches collapse
+ * while ratings are off.
  */
 @Composable
 internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>, onOpenTracking: () -> Unit) {
@@ -148,8 +149,9 @@ internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToT
     val sAccountOpen = stringResource(Res.string.settings_ratings_account_open)
     val sKeySection = stringResource(Res.string.settings_ratings_section_key)
     val sKeyTitle = stringResource(Res.string.settings_ratings_section_key)
-    val sKeyDescription = stringResource(Res.string.settings_mdb_ratings_key_override_description)
-    val sUsingAccount = stringResource(Res.string.settings_mdb_ratings_connected_account)
+    val sKeyDescription = stringResource(
+        if (settings.accountScope != null) Res.string.settings_mdb_ratings_key_override_description else Res.string.settings_mdb_api_key_description,
+    )
     val sKeyPlaceholder = stringResource(Res.string.settings_mdb_api_key_label)
     val sSave = stringResource(Res.string.action_save)
     val sProviders = stringResource(Res.string.settings_ratings_section_providers)
@@ -163,9 +165,8 @@ internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToT
         MdbListMetadataService.PROVIDER_AUDIENCE to stringResource(Res.string.source_audience_score),
         MdbListMetadataService.PROVIDER_MAL to stringResource(Res.string.source_mal),
     )
-    val usingAccount = settings.accountScope != null && !settings.hasApiKey
 
-    val sections = listOf(
+    val sections = listOfNotNull(
         DesktopSettingsSection("ratings", sSection) {
             SettingsToggleRow(sEnable, settings.enabled, MdbListSettingsRepository::setEnabled, description = sEnableDescription, first = true, tag = "ratings_enabled")
             SettingsDependentRows(settings.enabled) {
@@ -181,7 +182,7 @@ internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToT
             }
         },
         DesktopSettingsSection("key", sKeySection) {
-            SettingsRow(sKeyTitle, description = if (usingAccount) "$sUsingAccount. $sKeyDescription" else sKeyDescription, first = true)
+            SettingsRow(sKeyTitle, description = sKeyDescription, first = true)
             InlineKeyField(
                 value = keyDraft, onValueChange = { keyDraft = it }, stored = settings.apiKey,
                 placeholder = sKeyPlaceholder, saveLabel = sSave, tag = "ratings_api_key",
@@ -190,7 +191,7 @@ internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToT
                     MdbListSettingsRepository.setApiKey(keyDraft)
                 },
             )
-        },
+        }.takeIf { settings.showsApiKeySetting },
         DesktopSettingsSection("providers", sProviders) {
             providers.forEachIndexed { index, (id, label) ->
                 SettingsToggleRow(

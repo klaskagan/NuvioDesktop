@@ -375,8 +375,9 @@ internal fun rememberOverviewControls(onOpenTracking: () -> Unit): Map<String, O
         player.autoSkipSegmentTypes.isEmpty() -> "ask"
         else -> "auto"
     }
-    val hoverActions = stringResource(Res.string.settings_hover_style_actions)
-    val hoverInline = stringResource(Res.string.settings_hover_style_inline)
+    // A card is half as wide as the Appearance page's row, so it has its own short names (NUVIO-BUG-89).
+    val hoverActions = stringResource(Res.string.settings_overview_hover_actions)
+    val hoverInline = stringResource(Res.string.settings_overview_hover_inline)
     val syncNow = stringResource(Res.string.settings_wetrakr_sync_now)
     val connect = stringResource(Res.string.settings_wetrakr_connect)
     val notConnected = stringResource(Res.string.settings_overview_not_connected)

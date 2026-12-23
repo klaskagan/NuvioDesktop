@@ -48,6 +48,13 @@ class WatchItYourWayPopoverTest {
     }
 
     @Test
+    fun underOpensAboveTheActionWithoutRoomBelow() {
+        val action = Rect(990f, 540f, 1100f, 586f)
+        assertEquals(IntOffset(990, 596), boardPopoverPosition(BoardPopoverPlacement.Under, action, tile, IntSize(300, 220), window, 10f, 16f))
+        assertEquals(540 - 10 - 300, boardPopoverPosition(BoardPopoverPlacement.Under, action, tile, IntSize(300, 300), window, 10f, 16f).y)
+    }
+
+    @Test
     fun theArrowPointsAtTheActionFromTheFacingEdge() {
         // Beside the column: on the right edge, level with the action's centre.
         assertEquals(PopoverNubEdge.Right to 150f, popoverNubFor(BoardPopoverPlacement.Beside, lists, IntOffset(568, 483), IntSize(400, 300), 24f))

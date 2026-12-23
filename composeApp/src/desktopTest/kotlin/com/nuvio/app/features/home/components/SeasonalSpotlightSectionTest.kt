@@ -56,10 +56,21 @@ class SeasonalSpotlightSectionTest {
         var explored = false
         show(440, onExplore = { explored = true }, empty = true)
         compose.onNodeWithText("Halloween Nights").assertIsDisplayed()
-        compose.onNodeWithText("No titles available. Explore the collection to review its catalogs.").assertIsDisplayed()
+        // NUVIO-BUG-119: the message sits in the shared tile, not as loose text on the artwork.
+        compose.onNodeWithTag("seasonal_empty").assertIsDisplayed()
+        compose.onNodeWithText("No titles available").assertIsDisplayed()
+        compose.onNodeWithText("Explore the collection to review its catalogs.").assertIsDisplayed()
         compose.onNodeWithText("Explore collection").performClick()
         compose.runOnIdle { assertTrue(explored) }
         savePreview("empty")
+    }
+
+    @Test fun emptySpotlightOnAWideWindowKeepsTheMessageInsideTheBand() {
+        show(1200, empty = true)
+        val band = compose.onNodeWithTag("seasonal_band").fetchSemanticsNode().boundsInRoot
+        val message = compose.onNodeWithTag("seasonal_empty").fetchSemanticsNode().boundsInRoot
+        assertTrue(message.left > band.left + 330f && message.right < band.right, "The message takes the cards' place: $message in $band")
+        savePreview("empty-desktop")
     }
 
     private fun savePreview(name: String) {

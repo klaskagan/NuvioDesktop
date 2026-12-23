@@ -222,7 +222,7 @@ internal fun BoardReviews(
 
     Column(modifier.fillMaxWidth().testTag("detail_board_reviews"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // The tab names it: "<source> · Most liked", Newest and Reviews only on the left (frame "Reviews").
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BoardTabHeader(start = {
             val mostLiked = stringResource(Res.string.detail_reviews_most_liked)
             RedesignPillGroup(
                 options = ReviewsView.entries.toList(),
@@ -237,7 +237,7 @@ internal fun BoardReviews(
                 onSelect = { view = it },
                 optionTag = { "detail_reviews_sort_${it.name}" },
             )
-            Spacer(Modifier.weight(1f))
+        }, end = {
             RedesignSwitchPill(
                 label = stringResource(Res.string.detail_reviews_hide_spoilers),
                 checked = hideSpoilers,
@@ -253,7 +253,7 @@ internal fun BoardReviews(
                     modifier = Modifier.testTag("detail_reviews_write"),
                 )
             }
-        }
+        })
         AnimatedContent(
             targetState = when {
                 shown.isEmpty() && loading -> 0
@@ -329,12 +329,13 @@ private fun ReviewGrid(
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 14.dp
-        val width = (maxWidth - gap * (ReviewColumns - 1)) / ReviewColumns
+        val columns = boardGridColumns(maxWidth, ReviewColumns)
+        val width = (maxWidth - gap * (columns - 1)) / columns
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            comments.chunked(ReviewColumns).forEachIndexed { row, items ->
+            comments.chunked(columns).forEachIndexed { row, items ->
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     items.forEachIndexed { column, comment ->
-                        val index = row * ReviewColumns + column
+                        val index = row * columns + column
                         if (comment == null) {
                             Box(Modifier.width(width).height(ReviewCardHeight).clip(RedesignTileShape).background(RedesignColors.fill))
                         } else {

@@ -233,7 +233,7 @@ Person Details opening with no transition). Apply these to every redesigned scre
   passes `frostedSidebar` to `DetailNavigationFrame` and insets its content, not its backdrop, by
   `LocalBackdropContentStartInset`. While two such entries cross, the one leaving hides its sidebar
   (`sidebarHandedOff`); two overlapping dims would darken the strip for the length of the transition.
-- **Desktop Details is a board** (`DetailBoard.kt`, `DetailBoardLayout.kt`; windows ≥ `DetailBoardMinWidth`):
+- **Desktop Details is a board** (`DetailBoard.kt`, `DetailBoardLayout.kt`; pages ≥ `DetailBoardMinWidth` beside the sidebar):
   the title tile with the shared Back control and actions, a column of personal tiles (Up next, Your
   progress; Collection and Tonight for films; Watch it your way), then section tabs that pin with
   Back, the logo and the primary button. It draws its own `ShellBackdrop` from the title's artwork
@@ -243,6 +243,12 @@ Person Details opening with no transition). Apply these to every redesigned scre
   The page's top gap (`DesktopTopBarContentGap`) lives in the board item (`DetailBoardArgs.topGap`),
   not in the list padding: as padding it left a strip of backdrop between the bar and the pinned
   row, which must read as one band with the bar.
+  - Narrow windows keep the board, not the older layout (NUVIO-BUG-70: at 960 wide it hid Library,
+    Watched and Trailer). Under `DetailBoardSideColumnMinWidth` of board width the side tiles sit in a
+    row under the featured tile (`stackedSide`), tab grids drop columns (`boardGridColumns`), and the
+    tabs row scrolls sideways to the selected tab. Give a new side tile a place in `tiles`, which feeds
+    both arrangements, and a new tab grid `boardGridColumns`. A tab's control row uses `BoardTabHeader`,
+    which wraps; the action row scrolls to ✕ and ✓ when an open Rate strip doesn't fit. Regression: `DetailBoardNarrowWindowUiTest`.
   - Sections are not laid out by the board. Every layout renders them through
     `configuredMetaSectionItems` from one `DetailSectionArgs`; a tab is an entry in
     `DetailBoardTab` listing the section keys it owns, and Settings → Detail Page still decides order
@@ -432,6 +438,14 @@ for that reason, and the user rejected it.
   ask for (link refresh, next matching source) does not bump it, and its search ends once a pick plays
   (`stopSourceFallback`). `ServerPlayback.prepare` ends only sessions asked for before its own. Checks:
   `PlayerStaleSourcePickTest`, `PlayerDebridStatusClipFallbackTest`.
+- **A paused seek shows its frame when the seek lands, not when it is asked for.** AVFoundation seeks
+  are asynchronous: reading the picture right after `seek(to:)` returns the old one, and while
+  paused nothing reads it again (NUVIO-BUG-192). The Mac trailer player captures in the seek's
+  completion handler and the Kotlin side waits for that count, for a bounded time. A paused seek
+  also needs zero tolerance: the default may land on the nearest keyframe, the old picture again
+  (HLS keeps its 1 s). Check pixels,
+  not the bitmap object: a re-read of the old frame is a new bitmap too, which hid this.
+  `MacPausedPipelineIdleTest.seekWhilePausedShowsTheNewFrame`.
 
 ## Stable layout through state changes
 
@@ -606,7 +620,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 - A rebuilt list restores by index, so an item above that appears a frame late (Continue watching,
   the hero slot, Seasonal) lands it one row too far. Lists with conditional items above use
   `KeepScrollAnchorOnRebuild` (core/ui), which also restores by the top item's key
-  (`lateItemAboveDoesNotShiftTheRestoredRow`).
+  (`lateItemAboveDoesNotShiftTheRestoredRow`). The top item is the one `firstVisibleItemIndex` names,
+  not `visibleItemsInfo.first()`: a pinned sticky header (Home's tabs, Details' tabs) leads that list
+  at any scroll position, so saving its key undid the restore (NUVIO-BUG-194,
+  `lateItemAboveDoesNotShiftTheRestoredRowUnderAPinnedHeader`, `HomeBackPositionUiTest`).
+  It also looks for the row by key when one was added or removed above while the page was covered
+  (`aRowAddedAboveWhileCoveredKeepsTheRestoredRow`, `aRowRemovedAboveWhileCoveredKeepsTheRestoredRow`).
 - Desktop keeps a page's saved state while Back or Forward can still reach it
   (`rememberHistorySavedStateDecorator`), so a Details page left through the top bar comes back where
   it was. A fresh open (poster click) still starts at the top (`HistorySavedStateTest`). Home's
@@ -895,14 +914,20 @@ to show what Search's Netflix tag shows, because the two used different catalog 
   picks the chart for the streaming country, then the UK, then any. "View all" and the slot's
   rows use the region the page ended up with (`StreamingCatalogRegion`). A failed request is
   not an empty catalog and must not trigger the fallback.
-- The tag page's All / Movies / Shows filter is a pill group (`TagScopePills` on the shared `RedesignPillGroup`, inside the shared
-  `TagPageControls`), and Hidden rows is an icon-only button. Underlined text tabs under
-  the merged top bar read as a second copy of the bar's own For you / Movies / Shows. Search's
-  results tabs with counts (`SearchScopeTabs`) stay text tabs, and the bar selects no Home tab
-  on the service page (`DetailNavigationFrame(highlightHomeTab = false)`).
-- The service page's header is one ~60dp row on Home's margins
-  (`desktopPageHorizontalPaddingForWidth`): back, logo, filter, Customize. It floats over the
-  list right under the merged bar and draws the shared pinned surface (below).
+- The All / Movies / Shows filter depends on what sits above it. The service page and every
+  other `TagBrandPage` use text tabs (`TagScopeTabs`, the shared `RedesignTabs`) under the hero,
+  like Details' tabs row (Home design doc, "Streaming service page"). Search's tag page keeps a
+  pill group (`TagScopePills` inside `TagPageControls`), because its filter sits above the hero,
+  close to the merged top bar, where text tabs read as a second copy of the bar's own For you /
+  Movies / Shows. Hidden rows is an icon-only button on both. Search's results tabs with counts
+  (`SearchScopeTabs`) stay text tabs, and the bar selects no Home tab on the service page
+  (`DetailNavigationFrame(highlightHomeTab = false)`).
+- The service page has no header row over its rows. The logo sits alone in the gap above the hero
+  (`StreamingLogoBand`), Back is in the hero's corner, and the tabs row (`StreamingTabsBar`) pins
+  under the merged bar once the hero has scrolled away: Back and the compact logo slide in from
+  the left, on the shared pinned surface (below). Only a row's grid has its bar from the start
+  (`StreamingGridBar`), because no hero sits above it. All of them use Home's margins
+  (`desktopPageHorizontalPaddingForWidth`).
 - Esc is caught at the window (`PlatformEscapeShortcut`) before any `PlatformBackHandler`, so a
   page state Back should undo first must claim `AppKeyboardShortcuts.overlayEscape` while it is
   the top route. An open in-page panel and the service page's "View all" grid both do; without
@@ -1108,8 +1133,16 @@ launch). Each line points to the rule that owns the detail.
 - **Contrast:** text keeps at least 4.5:1 (3:1 for large text and muted labels) on its real
   background, including bright artwork. Fix it in the backdrop, not by restyling labels
   ("Backdrop contrast adapts to the artwork").
+- **Icon colour:** outside a Material `Surface` the default content colour is black, so an `Icon`
+  needs a `tint`, or its container provides `LocalContentColor`. The top bar's profile icon was
+  black until a profile loaded (Dec 2026). Check: `TopBarProfileIconTest`.
 - **Targets:** a clickable target is at least 32 dp on desktop, even when its icon is smaller.
 - **Motion:** state changes animate smoothly ("Smooth transitions"), and nothing flashes.
+- **Reduce motion:** it drops an animation, never the time something stays on screen to be read or
+  clicked. The player's Skip intro, paused details and content warning reused the animation's
+  shortened time for their wait, so they came or left at once (Dec 2026). In `controls.js` such a
+  wait is `readingDelay` or a plain timeout. Checks: `scripts/test-reduced-motion-controls.cjs`,
+  `ReducedMotionWaitsTest`.
 - **Long words:** labels survive Russian and Lithuanian without cutting mid-word (the `ru`
   launch in "Every visible word is a string resource").
 
@@ -1207,6 +1240,25 @@ claims stack, so closing a card menu over Library's open list hands Esc back to 
 `NuvioPosterZoomActionOverlay` and `NuvioModalBottomSheet` claim it themselves. Checks:
 `AppKeyboardShortcutsTest`, and `HistoryNavigationTest` presses the registered Esc with the
 menu open and asserts History stays.
+The sidebar's profile list and PIN pad and the top bar's profile popup claimed nothing, so Esc left
+the page under them (Dec 2026). A key sent straight to the layer in a test hides this, because the
+window's dispatcher never runs: call `AppKeyboardShortcuts.overlayEscape` and expect `true`. Check:
+`SidebarProfileSwitchingTest` and `TopBarProfileSwitchingTest` (`ProfileSwitchingUiTest.kt`).
+
+## Profile menus and their PIN pad
+
+The sidebar and the top bar are two layouts of one feature, so both draw the same `DesktopPinPad`
+(`features/profiles`). Three separate pads had drifted: typing worked in one and not in the other, and
+two of them said "Incorrect PIN" when the PIN could not be checked offline (`PinVerifyResult.message`
+holds the reason). "Who's watching?" and Settings keep their large `PinEntryDialog` (user's choice,
+Dec 2026): do not restyle it to match.
+- What opens in the sidebar sets where the items below start from its measured height, never from a
+  row count: the pad is taller than a two-profile list and covered Home. With no room for both, the
+  items fade out until it closes.
+- The sidebar pad's keys are 48 dp wide, so a word in them shrinks to fit (`TextAutoSize`); "Atšaukti"
+  and "Отмена" were cut at 12 sp.
+- The top bar sits outside the tabs, so `MainTabsDestination` hands it the menu colour
+  (`LocalShellMenuSurfaceHolder`); without that its menu stays grey over artwork.
 
 ## Arrow keys and the focus engine
 
@@ -1263,10 +1315,16 @@ and checks its selected filter and results.
 
 - Clickable desktop cards, including redesign tiles with their own hover look (the Home board's
   `boardClickable`), go through `posterCardClickable` (`hoverScaleEnabled = false` when the tile
-  draws its own hover), never a bare `combinedClickable`. That is what gives right click and
-  press-and-hold the shared zoomed options menu (`NuvioPosterZoomActionOverlay`); without its anchor
-  the app falls back to the plain bottom sheet. Trigger: board Continue Watching cards ignored right
-  click, then opened the bottom sheet instead of the zoomed menu. Check: `HomeBoardResumeTileTest`.
+  draws its own hover), never a bare `combinedClickable`. It gives the card right click and
+  press-and-hold, and stores the card's anchor that the menu opens on; without the anchor the app
+  falls back to the plain bottom sheet. Trigger: board Continue Watching cards ignored right click,
+  then opened the bottom sheet instead of their menu. Check: `HomeBoardResumeTileTest`.
+- The menu itself is the redesign's frosted one, anchored to the card: `HomeCardContextMenu` for
+  Continue Watching and Up next, `BoardContextMenu` or `RedesignContextMenu` elsewhere (project
+  skill, "Home redesign", Menus). The zoomed menu (`NuvioPosterZoomActionOverlay`) is the old one.
+  Posters on Home, Library, Search and the pages they open, History cards and the older Details
+  layout still open it until they are redrawn (Home's "Poster · menu" frame for posters). Keep it
+  working there, build no new menu on it, and never move a card that has the frosted menu back to it.
 - A full-window `Popup` that draws or places things at an anchor's root/window coordinates (the
   lifted card and ring of `HomeCardContextMenu`) passes `PopupProperties(usePlatformInsets = false)`.
   By default desktop popups lay their content out under the 28 dp macOS title-bar inset, so

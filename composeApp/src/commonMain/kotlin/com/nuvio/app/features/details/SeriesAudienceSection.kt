@@ -418,9 +418,12 @@ private fun AudienceCards(
 
     val catalogLoading = state.episodes == null && !catalogFailed
     val pending = airedKeys.toSet() - completed.keys
+    // Episodes arrive two at a time. The season's totals wait for the last one, or for a failure, so
+    // they are never the numbers of half a season (NUVIO-BUG-80).
+    val settled = pending.isEmpty() || (statsFailed && !statsLoading)
     val status = stringResource(when {
         catalogFailed -> Res.string.details_stats_unavailable
-        state.episodes == null || statsLoading -> Res.string.details_stats_loading
+        state.episodes == null || !settled -> Res.string.details_stats_loading
         statsFailed -> Res.string.details_stats_partial
         else -> Res.string.details_stats_unavailable
     })
@@ -430,8 +433,8 @@ private fun AudienceCards(
     val watchers = remember(stats) { stats.values.mapNotNull { it.watchers }.maxOrNull() }
     val eyebrow = listOfNotNull(
         season?.let { seasonLabel(it) } ?: stringResource(Res.string.details_stats_season),
-        plays?.let { pluralStringResource(Res.plurals.details_stats_plays, it.pluralCount(), groupedCount(it)) },
-        watchers?.let { pluralStringResource(Res.plurals.details_stats_trakt_watchers, it.pluralCount(), groupedCount(it)) },
+        plays?.takeIf { settled }?.let { pluralStringResource(Res.plurals.details_stats_plays, it.pluralCount(), groupedCount(it)) },
+        watchers?.takeIf { settled }?.let { pluralStringResource(Res.plurals.details_stats_trakt_watchers, it.pluralCount(), groupedCount(it)) },
     ).joinToString(" · ")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints {
@@ -439,7 +442,7 @@ private fun AudienceCards(
             val left: @Composable (Modifier) -> Unit = { modifier ->
                 RetentionTile(
                     eyebrow, seasonKeys, episodes, stats, selected, status, catalogLoading,
-                    if (statsLoading) pending else emptySet(), phase, pick, modifier,
+                    if (statsLoading) pending else emptySet(), settled, phase, pick, modifier,
                 )
             }
             val ratings: @Composable (Modifier, Boolean) -> Unit = { modifier, fill ->
@@ -530,6 +533,8 @@ private fun RetentionTile(
     status: String,
     catalogLoading: Boolean,
     pending: Set<AudienceEpisodeKey>,
+    /** False while the season's episodes are still arriving: the total and the summary wait. */
+    settled: Boolean,
     phase: State<Float>,
     pick: (AudienceEpisodeKey) -> Unit,
     modifier: Modifier,
@@ -540,14 +545,14 @@ private fun RetentionTile(
     val last = keys.getOrNull(lastIndex)
     val baseline = stats[first]?.watchers
     val endCount = stats[last]?.watchers
-    val drop = largestAudienceDrop(ratios)
+    val drop = if (settled) largestAudienceDrop(ratios) else null
     val ratio = ratios.getOrNull(lastIndex)
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            BoardKicker(eyebrow)
+            Crossfade(eyebrow, animationSpec = tween(200), label = "retention_eyebrow") { BoardKicker(it) }
             TileTitle(stringResource(Res.string.details_stats_retention))
         }
-        val totalText = ratio?.takeIf { last != first }?.let { stringResource(Res.string.details_stats_percent, it.roundToInt().toString()) }
+        val totalText = ratio?.takeIf { settled && last != first }?.let { stringResource(Res.string.details_stats_percent, it.roundToInt().toString()) }
         AnimatedContent(
             targetState = totalText,
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
@@ -557,7 +562,7 @@ private fun RetentionTile(
         }
     }
     val summary = when {
-        last == null -> status
+        last == null || !settled -> status
         last == first -> pluralStringResource(Res.plurals.details_stats_watchers_on_first, (baseline ?: 0L).pluralCount(), baseline?.let { groupedCount(it) } ?: "")
         else -> {
             val counts = if (baseline != null && endCount != null) {
@@ -711,7 +716,10 @@ private fun RetentionEpisodeAxis(
     }
 }
 
-/** Fingerprint: rating, retention, rewatch and talk per episode, each relative to this season. */
+/**
+ * Fingerprint: rating, retention, rewatch and talk per episode. Rating and retention print their own
+ * number, rewatch and talk have none out of 100 and print where they sit in this season.
+ */
 @Composable
 private fun Fingerprint(
     keys: List<AudienceEpisodeKey>,
@@ -750,7 +758,13 @@ private fun Fingerprint(
         episodes[key]?.takeUnless { it.firstAired?.take(10)?.let { date -> date > today } == true }
             ?.let(::validRating)?.let { (it * 10).roundToInt() }
     }
-    val values = listOf(ratings, relativeAudienceValues(rawRetention), relativeAudienceValues(rawRewatch), relativeAudienceValues(rawTalk))
+    fun sameCells(values: List<Int?>) = values.map { value -> value?.let { FingerprintCell(it, it) } }
+    val values = listOf(
+        sameCells(ratings),
+        retentionCells(rawRetention),
+        sameCells(relativeAudienceValues(rawRewatch)),
+        sameCells(relativeAudienceValues(rawTalk)),
+    )
     val tints = listOf(fingerprintRatingColor, retentionColor, rewatchColor, talkColor)
     val noStats = stringResource(Res.string.details_stats_no_stats)
     val descriptions = keys.indices.map { i ->
@@ -802,8 +816,8 @@ private fun Fingerprint(
                                     if (value == null && key in pending && row != 0) {
                                         RippleGrid(phase, 1, Modifier.width(cellWidth.dp).height(24.dp), cellWidth, index + row, cellHeight = 24)
                                     } else MetricTile(
-                                        value?.let { stringResource(Res.string.details_stats_percent, it.toString()) } ?: "—",
-                                        value?.let { tints[row].copy(alpha = fingerprintAlpha(it)) },
+                                        value?.let { stringResource(Res.string.details_stats_percent, it.shown.toString()) } ?: "—",
+                                        value?.let { tints[row].copy(alpha = fingerprintAlpha(it.strength)) },
                                         key == (hovered ?: target), cellWidth, 24, 11f,
                                     )
                                 }

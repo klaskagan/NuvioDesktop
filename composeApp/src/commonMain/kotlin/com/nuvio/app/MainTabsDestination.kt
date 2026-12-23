@@ -5,6 +5,7 @@ import androidx.compose.runtime.SideEffect
 import com.nuvio.app.core.ui.LocalShellMenuSurfaceHolder
 import com.nuvio.app.core.ui.rememberRedesignMenuSurface
 import com.nuvio.app.core.ui.LocalRedesignMenuSurface
+import com.nuvio.app.core.ui.RedesignMenuSurfaceFallback
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import com.nuvio.app.core.ui.BackdropFocusController
@@ -399,21 +400,25 @@ internal fun MainTabsDestination(
 
                 if (useDesktopTopBar) {
                     // One bar for the top-bar layout: Home's tabs lead it in place of a Home item.
-                    DesktopMergedTopBar(
-                        tabs = rememberHomeNavigationTabs(
-                            homeSelected = selectedTab == AppScreenTab.Home,
-                            onOpenHome = { onTabSelected(AppScreenTab.Home) },
-                        ),
-                        items = floatingNavigationItems.drop(1),
-                        windowWidth = screenWidth,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        scrollState = navBarScrollState,
-                        hazeState = navBarHazeState,
-                        navBarStyle = navBarStyleSetting,
-                        profileSwitcherOpen = isTopProfileSwitcherOpen,
-                        // Tabs off the backdrop (Settings) must not keep the last artwork's colour.
-                        tint = shellBackdropController?.tint?.takeIf { shellBackdropVisible },
-                    )
+                    // It sits outside the tabs, so its profile menu takes the backdrop's colour from the shell.
+                    val barMenuSurface = LocalShellMenuSurfaceHolder.current?.color ?: RedesignMenuSurfaceFallback
+                    CompositionLocalProvider(LocalRedesignMenuSurface provides barMenuSurface) {
+                        DesktopMergedTopBar(
+                            tabs = rememberHomeNavigationTabs(
+                                homeSelected = selectedTab == AppScreenTab.Home,
+                                onOpenHome = { onTabSelected(AppScreenTab.Home) },
+                            ),
+                            items = floatingNavigationItems.drop(1),
+                            windowWidth = screenWidth,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                            scrollState = navBarScrollState,
+                            hazeState = navBarHazeState,
+                            navBarStyle = navBarStyleSetting,
+                            profileSwitcherOpen = isTopProfileSwitcherOpen,
+                            // Tabs off the backdrop (Settings) must not keep the last artwork's colour.
+                            tint = shellBackdropController?.tint?.takeIf { shellBackdropVisible },
+                        )
+                    }
                 }
 
                 if (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC) {

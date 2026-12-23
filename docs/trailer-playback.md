@@ -139,8 +139,8 @@ ordering, the single-variant master and audio group, and fallback.
 
 **Settings → Detail Page → Hero trailer layout** persists Backdrop or Corner per
 profile. Backdrop is the default. With hero trailer playback enabled, **Corner
-trailer style** controls desktop Details at 1000 dp of content width or wider.
-Narrower windows use the existing compact layout.
+trailer style** controls desktop Details at 640 dp of content width or wider.
+Narrower windows use the older compact layout.
 
 - **TV-style hero** (default) places the preview flush at the top right and fades
   only its bottom edge into the artwork-derived page accent.

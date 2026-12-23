@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.isDesktop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
@@ -81,6 +82,13 @@ internal fun ProfilePopupContent(
     onPinCancelled: () -> Unit,
     onPinVerified: (NuvioProfile) -> Unit,
 ) {
+    if (isDesktop) {
+        DesktopProfilePopup(
+            profiles, avatars, activeProfileIndex, hoveredProfileIndex, pinProfile, opensBelow, availableHeight, modifier,
+            onBoundsChanged, onDismissRequest, onProfileSelected, onAddProfileRequested, onPinCancelled, onPinVerified,
+        )
+        return
+    }
     val tokens = MaterialTheme.nuvio
     val shape = RoundedCornerShape(22.dp)
     val panelAlignment = if (opensBelow) Alignment.TopCenter else Alignment.BottomCenter

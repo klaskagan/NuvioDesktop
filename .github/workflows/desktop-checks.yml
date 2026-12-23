@@ -104,12 +104,24 @@ jobs:
             --stacktrace \
             "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g"
 
+      - name: Run the Mac trailer player tests
+        # The vendored player's paused-trailer tests (NUVIO-BUG-162, NUVIO-BUG-192) only do
+        # something on a Mac, and desktopTest does not include them.
+        if: ${{ !cancelled() }}
+        run: |
+          ./gradlew \
+            :composeMediaPlayer:jvmTest \
+            --tests '*MacPausedPipelineIdleTest' \
+            --stacktrace \
+            "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g"
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: desktop-unit-test-reports
           path: |
+            vendor/compose-media-player/mediaplayer/build/test-results/jvmTest/
             composeApp/build/reports/tests/desktopTest/
             composeApp/build/reports/tests/desktopTest-partial/
             composeApp/build/test-results/desktopTest/

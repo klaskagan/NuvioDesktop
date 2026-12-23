@@ -204,17 +204,7 @@ private class DesktopKeepAwakeController : AutoCloseable {
 
     // Holds a systemd-logind idle/sleep lock for as long as this child process stays alive.
     private fun tryStartSystemdInhibit(): Boolean {
-        linuxInhibitProcess = runCatching {
-            ProcessBuilder(
-                "systemd-inhibit",
-                "--what=idle:sleep",
-                "--who=Nuvio",
-                "--why=Media playback",
-                "--mode=block",
-                "sleep",
-                "infinity",
-            ).start()
-        }.getOrNull()
+        linuxInhibitProcess = runCatching { ProcessBuilder(linuxSleepInhibitCommand()).start() }.getOrNull()
         return linuxInhibitProcess?.isAlive == true
     }
 
@@ -237,3 +227,17 @@ private class DesktopKeepAwakeController : AutoCloseable {
         }
     }
 }
+
+/**
+ * `cat` reads the pipe this app holds open as the child's input and ends with it, so the sleep lock goes
+ * however the app ends: a quit that never reaches [DesktopKeepAwakeController.close], a crash or a kill.
+ * It was `sleep infinity`, which outlived the app and kept the computer awake until logout (NUVIO-BUG-163).
+ */
+internal fun linuxSleepInhibitCommand(): List<String> = listOf(
+    "systemd-inhibit",
+    "--what=idle:sleep",
+    "--who=Nuvio",
+    "--why=Media playback",
+    "--mode=block",
+    "cat",
+)

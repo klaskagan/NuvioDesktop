@@ -27,6 +27,7 @@ extern float  getCaptureFrameRate(void* ctx);
 extern double getVideoDuration(void* ctx);
 extern double getCurrentTime(void* ctx);
 extern void   seekTo(void* ctx, double time);
+extern int64_t getPausedSeekFrameCount(void* ctx);
 extern void   disposeVideoPlayer(void* ctx);
 extern void   setPlaybackSpeed(void* ctx, float speed);
 extern float  getPlaybackSpeed(void* ctx);
@@ -143,6 +144,10 @@ static void JNICALL jni_SeekTo(JNIEnv* env, jclass cls, jlong handle, jdouble ti
     if (handle) seekTo(toCtx(handle), (double)time);
 }
 
+static jlong JNICALL jni_GetPausedSeekFrameCount(JNIEnv* env, jclass cls, jlong handle) {
+    return handle ? (jlong)getPausedSeekFrameCount(toCtx(handle)) : 0;
+}
+
 static void JNICALL jni_DisposePlayer(JNIEnv* env, jclass cls, jlong handle) {
     if (handle) disposeVideoPlayer(toCtx(handle));
 }
@@ -213,6 +218,7 @@ static const JNINativeMethod g_methods[] = {
     { "nGetVideoDuration",       "(J)D",                        (void*)jni_GetVideoDuration },
     { "nGetCurrentTime",         "(J)D",                        (void*)jni_GetCurrentTime },
     { "nSeekTo",                 "(JD)V",                       (void*)jni_SeekTo },
+    { "nGetPausedSeekFrameCount", "(J)J",                       (void*)jni_GetPausedSeekFrameCount },
     { "nDisposePlayer",          "(J)V",                        (void*)jni_DisposePlayer },
     { "nSetPlaybackSpeed",       "(JF)V",                       (void*)jni_SetPlaybackSpeed },
     { "nGetPlaybackSpeed",       "(J)F",                        (void*)jni_GetPlaybackSpeed },

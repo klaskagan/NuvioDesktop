@@ -105,6 +105,18 @@ internal fun relativeAudienceValues(values: List<Double?>): List<Int?> {
     }
 }
 
+/** One fingerprint cell: the number it prints and how strong its tint is (0 to 100). */
+internal data class FingerprintCell(val shown: Int, val strength: Int)
+
+/**
+ * Retention cells print the episode's share of E1, rounded like the tile's headline, so both name the
+ * same number for the same episode (NUVIO-BUG-80). Only the tint compares it with the season.
+ */
+internal fun retentionCells(ratios: List<Double?>): List<FingerprintCell?> =
+    ratios.zip(relativeAudienceValues(ratios)) { ratio, strength ->
+        if (ratio == null || strength == null) null else FingerprintCell(ratio.roundToInt(), strength)
+    }
+
 internal fun largestAudienceDrop(values: List<Double?>): Pair<Int, Double>? =
     values.zipWithNext().mapIndexedNotNull { index, (before, after) ->
         if (before == null || after == null || before - after < 0.999999) null

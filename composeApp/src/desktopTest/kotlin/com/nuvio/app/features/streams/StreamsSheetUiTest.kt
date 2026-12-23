@@ -218,6 +218,81 @@ class StreamsSheetUiTest {
         onNodeWithTag("streams_sheet_play_best").assertDoesNotExist()
     }
 
+    /** The sheet was a dead end when nothing was found: two lines and no button (redesign gap review, Dec 2026). */
+    @Test
+    fun anEmptySheetOffersTheStepThatHelps() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        check(System.getProperty("nuvio.test.isolatedHome") == "true")
+        var refreshes = 0
+        var addonsOpened = 0
+        var reason by mutableStateOf<StreamsEmptyStateReason?>(StreamsEmptyStateReason.StreamFetchFailed)
+        var token by mutableStateOf<String?>("movie::tt::null::null::true")
+        setContent {
+            AppEnvironment {
+                StreamsSheetLayout(
+                    isEpisode = false,
+                    title = "Dune: Part Two",
+                    background = null,
+                    poster = null,
+                    episodeThumbnail = null,
+                    seasonNumber = null,
+                    episodeNumber = null,
+                    episodeTitle = null,
+                    uiState = StreamsUiState(requestToken = token, emptyStateReason = reason),
+                    debridEnabled = true,
+                    resumePositionMs = null,
+                    resumeProgressFraction = null,
+                    onStreamSelected = { _, _, _ -> },
+                    onStreamSecondaryClick = { _, _ -> },
+                    onRefresh = { refreshes++ },
+                    onBack = {},
+                    onOpenAddons = { addonsOpened++ },
+                )
+            }
+        }
+        val dir = File("build/reports/streams-sheet").apply { mkdirs() }
+        fun show(next: StreamsEmptyStateReason?) {
+            reason = next
+            waitForIdle()
+            mainClock.advanceTimeBy(400)
+            waitForIdle()
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "sheet-empty-${next?.name ?: "none"}.png"))
+        }
+
+        // A failed search runs again.
+        show(StreamsEmptyStateReason.StreamFetchFailed)
+        onNodeWithText("Could not load streams").assertIsDisplayed()
+        onNodeWithTag("streams_sheet_empty-action").assertTextEquals("Retry").performClick()
+        assertEquals(1, refreshes)
+
+        // Nothing found: search again, or add another addon.
+        show(StreamsEmptyStateReason.NoStreamsFound)
+        onNodeWithText("No streams found").assertIsDisplayed()
+        onNodeWithTag("streams_sheet_empty-action").assertTextEquals("Retry").performClick()
+        onNodeWithTag("streams_sheet_empty-secondary").assertTextEquals("Open Addons").performClick()
+        assertEquals(2, refreshes)
+        assertEquals(1, addonsOpened)
+
+        // Without an addon that can help, searching again is pointless: only Addons is offered.
+        for ((missing, message) in listOf(
+            StreamsEmptyStateReason.NoAddonsInstalled to "Install an addon first to load streams for this title.",
+            StreamsEmptyStateReason.NoCompatibleAddons to "Your installed addons do not provide streams for this type of title.",
+        )) {
+            val before = addonsOpened
+            show(missing)
+            onNodeWithText("No stream addon available").assertIsDisplayed()
+            onNodeWithText(message).assertIsDisplayed()
+            onNodeWithText("Retry").assertDoesNotExist()
+            onNodeWithTag("streams_sheet_empty-action").assertTextEquals("Open Addons").performClick()
+            assertEquals(before + 1, addonsOpened)
+        }
+
+        // The moment before a search starts shows placeholders, not "No streams found".
+        token = null
+        show(null)
+        onNodeWithTag("streams_sheet_empty").assertDoesNotExist()
+        onNodeWithText("No source matches these filters.").assertDoesNotExist()
+    }
+
     /** The status row, the resume switch, a row opened in place, merged copies and download mode. */
     @Test
     fun aPercentageResumeShowsItsTimeFromTheRuntime() = runDesktopComposeUiTest(width = 1360, height = 850) {

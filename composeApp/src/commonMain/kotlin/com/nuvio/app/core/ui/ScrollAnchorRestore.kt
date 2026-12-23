@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +12,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The item [LazyListState.firstVisibleItemIndex] names. `visibleItemsInfo.first()` is not it while a
+ * sticky header is pinned: the header leads that list wherever the page is scrolled.
+ */
+private fun LazyListState.anchorItem(): LazyListItemInfo? {
+    val index = firstVisibleItemIndex
+    return layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+}
+
+/** How many rows above can have gone for good (the last Continue watching title) and still be found. */
+private const val AnchorLookBehind = 2
+
+/**
+ * Scrolls to the row with [key], which can have moved while the page was covered: a new row above
+ * (Continue watching after playing something) pushes it down, a removed one pulls it up. Falls back
+ * to [index]. Each step measures at once, so only the last one is drawn.
+ */
+private suspend fun LazyListState.scrollToAnchor(key: String, index: Int, offset: Int) {
+    scrollToItem(index, offset)
+    if (anchorItem()?.key?.toString() == key) return
+    layoutInfo.visibleItemsInfo.firstOrNull { it.key.toString() == key && it.index > firstVisibleItemIndex }?.let {
+        return scrollToItem(it.index, offset)
+    }
+    for (above in index - 1 downTo (index - AnchorLookBehind).coerceAtLeast(0)) {
+        scrollToItem(above, offset)
+        if (layoutInfo.visibleItemsInfo.firstOrNull { it.index == above }?.key?.toString() == key) return
+    }
+    scrollToItem(index, offset)
+}
 
 /**
  * A page rebuilt on Back restores its list by index, but conditional items above (Continue
@@ -33,7 +64,7 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
             var applying = false
             withTimeoutOrNull(settleMillis) {
                 snapshotFlow { listState.isScrollInProgress to listState.layoutInfo }.first { (scrolling, info) ->
-                    val first = info.visibleItemsInfo.firstOrNull()
+                    val first = listState.anchorItem()
                     when {
                         scrolling && !applying -> true // the user took over
                         first == null -> false
@@ -50,7 +81,7 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
                                 // Layout info arrives during measure; scroll on the next frame instead.
                                 try {
                                     androidx.compose.runtime.withFrameNanos { }
-                                    listState.scrollToItem(index, offset)
+                                    listState.scrollToAnchor(savedKey, index, offset)
                                 } finally { applying = false }
                             }
                             false
@@ -60,7 +91,7 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
             }
         }
         snapshotFlow {
-            val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+            val first = listState.anchorItem()
             Triple(first?.key?.toString(), listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
         }.collect { (key, index, offset) ->
             if (key != null) {

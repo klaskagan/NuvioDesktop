@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import kotlin.test.assertTrue
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -142,8 +144,39 @@ class DetailBoardExpandedTrailerUiTest {
         assertEquals(850f, onNodeWithTag("detail_board").getUnclippedBoundsInRoot().height.value, 1f)
     }
 
-    private fun trailer(clock: DesktopHeroTrailerClock) = DetailExpandedTrailer(
-        title = "Season 2 Official Trailer",
+    /** A narrow board's tiles under the featured tile fold away for the trailer and come back after it. */
+    @Test
+    fun theTilesUnderANarrowBoardFoldAwayWhileItIsExpanded() = runDesktopComposeUiTest(width = 700, height = 1000) {
+        var expanded by mutableStateOf(false)
+        setContent {
+            AppEnvironment {
+                DetailBoard(expanded = expanded, hasSide = true, viewportHeight = 1000.dp, side = {}, stackedSide = { Box(Modifier.size(700.dp, 144.dp)) }) {}
+            }
+        }
+        fun height() = onNodeWithTag("detail_board").getUnclippedBoundsInRoot().height.value
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(540f + 14f + 144f, height(), 1f)
+        expanded = true
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithTag("detail_board_stacked_side").assertDoesNotExist()
+        assertEquals(850f, height(), 1f)
+        expanded = false
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(540f + 14f + 144f, height(), 1f)
+    }
+
+    /** NUVIO-BUG-70: a long clip title ran under Pause and Play in a narrow window. */
+    @Test
+    fun aLongClipTitleEndsBeforeTheButtonsInANarrowWindow() = runDesktopComposeUiTest(width = 608, height = 430) {
+        setContent { AppEnvironment { Tile(trailer(DesktopHeroTrailerClock(), "Season 2 Official Trailer and a very long name that goes on")) } }
+        mainClock.advanceTimeBy(600)
+        val title = onNodeWithTag("detail_board_trailer_title", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val pause = onNodeWithTag("detail_board_trailer_pause").getUnclippedBoundsInRoot()
+        assertTrue(title.right <= pause.left, "title ends at ${title.right}, Pause starts at ${pause.left}")
+    }
+
+    private fun trailer(clock: DesktopHeroTrailerClock, title: String = "Season 2 Official Trailer") = DetailExpandedTrailer(
+        title = title,
         source = "Severance · YouTube",
         clock = clock,
         paused = false,

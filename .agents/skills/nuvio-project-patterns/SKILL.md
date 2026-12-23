@@ -62,7 +62,9 @@ orientation setting, and navigation choices are feature-specific.
 Applies to any change or bug on the desktop Details page: the board, its tabs, Rate,
 Watch it your way and the windows it opens (TV picker, party lobby), Quick pick, the
 Sources sheet and the person (actor) page, whose board is the doc's "Person page" section
-(`PersonBoard.kt`; mobile and narrow windows keep the older layout). It applies even when the request only says "match the design" or "doesn't
+(`PersonBoard.kt`; mobile and windows under 1000 dp keep the older person layout). The title's own
+board stays down to 640 dp beside the sidebar: see "Narrow windows keep the board" in
+`.agents/ui-consistency.md`. It applies even when the request only says "match the design" or "doesn't
 match the design".
 
 - **Source of truth:** the Details design artifact,
@@ -415,6 +417,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `MPV_EVENT_PLAYBACK_RESTART`, fixed b420feda5, 3 Dec 2026). After touching `native/`, build the
   Windows MSI with `git push --force origin <branch>:windows-test-build`
   (`.github/workflows/windows-test-build.yml`) and install it in the Windows 11 VM.
+- **Native bridge rules** (all three bridges, `NativeSharedHelpersTest`): text from a file or from mpv
+  crosses JNI through UTF-16 (`shared/jni_strings.h`, `javaString` on macOS), never `NewStringUTF` or
+  `GetStringUTFChars`, which break on an emoji and emptied the whole track list (NUVIO-BUG-159,
+  `NativeEmojiTracksLiveTest`). The Linux and Windows controls tick reads the track lists only after
+  mpv's `track-list` event, never every tick (NUVIO-BUG-165). A thread that shutdown gives up on is
+  owned by its waiter, and what it may still use is released when it ends (`shared/bounded_join.h`,
+  NUVIO-BUG-164). A helper process that must not outlive the app ends with the app's pipe or pid, not
+  only through `close()` (`linuxSleepInhibitCommand`, NUVIO-BUG-163).
 - **Iterate fast:** serve `player-ui/` with `python3 -I -m http.server`, open `controls.html` in the
   browser pane, stub `window.webkit.messageHandlers.player`, then call `window.playerControls(state)`
   and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).
@@ -1572,6 +1582,9 @@ Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
   `ResourceAwaiter.await` under `LaunchedEffectImpl.onRemembered` or a `withFrameNanos` resume
   is this. Move the class to v2 rather than reordering app code. Reference:
   `DetailBoardPinnedTabsUiTest`.
+- `performMouseInput { scroll(n) }` moves 10 dp per unit on macOS and 32 dp on Linux. A fixed number of
+  wheel steps reached the row on Linux and stopped short on a Mac (2026-12-23). Scroll until the row is
+  where you need it, then assert that it got there. Reference: `HomeBackPositionUiTest`.
 - A `Flow.debounce` inside a `LaunchedEffect` waits in real time, not on `mainClock`: stepping
   the clock past it passed on a slow Mac and failed every time on a fast one (NUVIO-BUG-49,
   2026-12-04). Loop with a real-time deadline: `Thread.sleep(100)`, a 250 ms clock step and
