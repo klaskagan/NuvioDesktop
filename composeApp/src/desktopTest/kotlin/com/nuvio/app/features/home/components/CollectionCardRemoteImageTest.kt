@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class CollectionCardRemoteImageTest {
     @get:Rule
@@ -34,6 +35,52 @@ class CollectionCardRemoteImageTest {
 
     @Test
     fun animatedImageDoesNotRequireAFileExtension() = assertHoverPlayback("focus", WEBP)
+
+    /** NUVIO-BUG-173: a folder with no still cover played its GIF all the time, so Home never went idle. */
+    @Test
+    fun gifWithoutAStillCoverHoldsItsFirstFrameUntilHovered() {
+        val animation = Base64.getDecoder().decode(GIF)
+        val requests = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            requests.incrementAndGet()
+            exchange.sendResponseHeaders(200, animation.size.toLong())
+            exchange.responseBody.use { it.write(animation) }
+        }
+        server.start()
+        try {
+            compose.setContent {
+                AppEnvironment {
+                    CollectionCardRemoteImage(
+                        imageUrl = "http://127.0.0.1:${server.address.port}/only.gif",
+                        staticImageUrl = null,
+                        contentDescription = "Collection preview",
+                        modifier = Modifier.size(64.dp).testTag("card"),
+                        contentScale = ContentScale.Crop,
+                        animateIfPossible = true,
+                    )
+                }
+            }
+            val card = compose.onNodeWithTag("card")
+            fun red() = card.captureToImage().toPixelMap()[16, 16].let { it.red > 0.8f && it.green < 0.1f }
+            fun green() = card.captureToImage().toPixelMap()[16, 16].let { it.green > 0.4f && it.red < 0.1f }
+            compose.waitUntil(timeoutMillis = 5_000) { red() }
+            // The still and the prefetched animation are both loaded before watching for movement.
+            compose.waitUntil(timeoutMillis = 5_000) { requests.get() >= 2 }
+            // Real playback timing: five times the 200 ms frame length.
+            val until = System.nanoTime() + 1_000_000_000L
+            while (System.nanoTime() < until) {
+                compose.mainClock.advanceTimeBy(50)
+                assertFalse(green(), "The second frame must not show while nobody hovers the card")
+            }
+            card.performMouseInput { enter(center) }
+            compose.waitUntil(timeoutMillis = 5_000) { green() }
+            card.performMouseInput { exit() }
+            compose.waitUntil(timeoutMillis = 5_000) { red() }
+        } finally {
+            server.stop(0)
+        }
+    }
 
     private fun assertHoverPlayback(path: String, encodedImage: String) {
         val requests = AtomicInteger()

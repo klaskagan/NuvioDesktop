@@ -108,6 +108,7 @@ import com.nuvio.app.core.ui.LocalShellBackdropMode
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.containedScroll
+import com.nuvio.app.core.ui.isWindowShown
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignIconButton
@@ -303,6 +304,12 @@ internal fun TrailerReelsScreen(
     val notInterested = remember { mutableStateMapOf<Int, Boolean>() }
     var muted by remember { mutableStateOf(TrailerReelsRepository.muted()) }
     var paused by remember { mutableStateOf(false) }
+    // Minimized or hidden, the reel holds and the feed stays put (NUVIO-BUG-160). Apart from [paused],
+    // so coming back never starts a reel the user paused.
+    val windowShown = isWindowShown()
+    val latestWindowShown by rememberUpdatedState(windowShown)
+    // The reel whose trailer ended while the window was away: the feed moves on once it's back.
+    var endedWhileAway by remember { mutableStateOf<Int?>(null) }
     val backdrop = remember { BackdropFocusController(featured?.banner) }
     val wheel = remember { ReelWheelGesture() }
     val focus = remember { FocusRequester() }
@@ -479,6 +486,12 @@ internal fun TrailerReelsScreen(
             if (slot.ready) logSettleToPicture(slot, preloaded = true)
         }
     }
+    LaunchedEffect(windowShown) {
+        val ended = endedWhileAway
+        if (!windowShown || ended == null) return@LaunchedEffect
+        endedWhileAway = null
+        if (ended == latestPlayableId) feed.move(1)
+    }
     // The current reel counts as seen once its picture is up.
     LaunchedEffect(currentSlot, ready) {
         val slot = currentSlot ?: return@LaunchedEffect
@@ -546,8 +559,14 @@ internal fun TrailerReelsScreen(
                     )
                 },
                 // A neighbour plays (muted) only until its first frame is up, then holds.
-                playWhenReady = attempt != null && if (isCurrent) !paused else !slot.primed,
-                muted = !isCurrent || muted,
+                // So does the current reel while the window is away: opening needs that first frame.
+                playWhenReady = attempt != null &&
+                    if (isCurrent) {
+                        !paused && (windowShown || !slot.ready) && endedWhileAway != slot.tmdbId
+                    } else {
+                        !slot.primed
+                    },
+                muted = !isCurrent || muted || !windowShown,
                 onReady = {
                     if (attempt != null && slot.attempt === attempt && attempt.markReady()) {
                         slot.ready = true
@@ -566,7 +585,7 @@ internal fun TrailerReelsScreen(
                                 slot.ended = true
                                 if (slot.tmdbId == latestPlayableId) {
                                     feed.reels.getOrNull(feed.index)?.let(::pullMoreLike)
-                                    feed.move(1)
+                                    if (latestWindowShown) feed.move(1) else endedWhileAway = slot.tmdbId
                                 }
                             } else {
                                 slot.attempt = null
@@ -717,6 +736,7 @@ private fun ReelsFeed(
     onStartOver: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val windowShown = isWindowShown()
     val stepPx = with(density) { geometry.step.toPx() }
     val position = feed.position
     val count = feed.reels.size
@@ -747,7 +767,7 @@ private fun ReelsFeed(
                     var revealed by remember(id, focused) { mutableStateOf(false) }
                     // Timed from the moment it plays, not read off the trailer clock: that one counts whole
                     // seconds, which held the backdrop a full second.
-                    val playing = focused && slotReady && !paused
+                    val playing = focused && slotReady && !paused && windowShown
                     LaunchedEffect(playing) {
                         if (playing) {
                             delay(ReelIntroHiddenMs)
@@ -976,7 +996,7 @@ private fun ReelVideoTile(
                     )
                 }
                 2 -> ReelBlocked(
-                    hovered = hovered,
+                    held = hovered || !isWindowShown(),
                     onOpenYouTube = { reel?.trailer?.let(onOpenYouTube) },
                     onNext = onNext,
                 )
@@ -1035,16 +1055,17 @@ internal fun formatReelTime(ms: Long): String {
 }
 
 @Composable
-private fun ReelBlocked(hovered: Boolean, onOpenYouTube: () -> Unit, onNext: () -> Unit) {
+private fun ReelBlocked(held: Boolean, onOpenYouTube: () -> Unit, onNext: () -> Unit) {
     var left by remember { mutableIntStateOf(ReelBlockedCountdownSeconds) }
-    val hoveredNow by rememberUpdatedState(hovered)
+    val heldNow by rememberUpdatedState(held)
     val next by rememberUpdatedState(onNext)
-    // Counts down while the pointer is away from the tile, then moves on.
+    // Counts down while the pointer is away from the tile and the window is shown, then moves on.
     LaunchedEffect(Unit) {
         var heldMs = 0L
         while (left > 0) {
+            snapshotFlow { heldNow }.first { !it }
             delay(100)
-            if (hoveredNow) continue
+            if (heldNow) continue
             heldMs += 100
             if (heldMs >= 1_000) {
                 heldMs = 0
