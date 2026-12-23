@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.core.ui.CardDepthStyleRepository
 import com.nuvio.app.core.ui.PosterCardStyleRepository
@@ -139,6 +140,10 @@ internal fun settingsSearchEntries(
     val playerSettings by remember {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val ratingsSettings by remember {
+        MdbListSettingsRepository.ensureLoaded()
+        MdbListSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val playbackSections = visiblePlaybackSections(isIos, playerSettings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
     val entries = mutableListOf<SettingsSearchEntry>()
@@ -247,7 +252,9 @@ internal fun settingsSearchEntries(
             "mdblist" to DesktopRegistryLabel(ratings, ratings, "", stringResource(Res.string.settings_dest_ratings_description)),
             "mdb-enable" to DesktopRegistryLabel(stringResource(Res.string.settings_ratings_enable), ratings, ratingsSection, stringResource(Res.string.settings_ratings_enable_description)),
             "mdb-show-on-hero" to DesktopRegistryLabel(stringResource(Res.string.settings_ratings_hero), ratings, ratingsSection, stringResource(Res.string.settings_ratings_hero_description)),
-            "mdb-api-key" to DesktopRegistryLabel(stringResource(Res.string.settings_mdb_api_key_title), ratings, stringResource(Res.string.settings_ratings_section_key), stringResource(Res.string.settings_mdb_ratings_key_override_description)),
+            // The page hides its key row while an account provides the ratings.
+            "mdb-api-key" to if (!ratingsSettings.showsApiKeySetting) null else
+                DesktopRegistryLabel(stringResource(Res.string.settings_mdb_api_key_title), ratings, stringResource(Res.string.settings_ratings_section_key), stringResource(Res.string.settings_mdb_ratings_key_override_description)),
         ) + listOf(
             "tmdb-trailers" to Res.string.settings_tmdb_module_trailers, "tmdb-artwork" to Res.string.settings_tmdb_module_artwork,
             "tmdb-basic-info" to Res.string.settings_tmdb_module_basic_info, "tmdb-details" to Res.string.settings_tmdb_module_details,
