@@ -125,6 +125,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
@@ -133,9 +136,19 @@ import androidx.compose.ui.state.ToggleableState
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.RedesignDanger
 import com.nuvio.app.core.ui.RedesignMenuSurface
+import com.nuvio.app.core.ui.RedesignMessageTile
 import com.nuvio.app.core.ui.RedesignSwitch
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.action_retry
+import nuvio.composeapp.generated.resources.compose_player_no_streams_found
+import nuvio.composeapp.generated.resources.home_state_open_addons
+import nuvio.composeapp.generated.resources.streams_empty_load_failed_message
+import nuvio.composeapp.generated.resources.streams_empty_load_failed_title
+import nuvio.composeapp.generated.resources.streams_empty_no_addons_message
+import nuvio.composeapp.generated.resources.streams_empty_no_stream_addon_message
+import nuvio.composeapp.generated.resources.streams_empty_no_stream_addon_title
+import nuvio.composeapp.generated.resources.streams_empty_no_streams_message
 import nuvio.composeapp.generated.resources.streams_resume_from_time
 import nuvio.composeapp.generated.resources.streams_sheet_from_start
 import nuvio.composeapp.generated.resources.streams_sheet_resume_toggle
@@ -188,6 +201,8 @@ internal fun StreamsSheetLayout(
     onRefresh: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Settings → Addons, offered when no addon could find a source. */
+    onOpenAddons: (() -> Unit)? = null,
     onStreamSelectedFromStart: (StreamItem) -> Unit = { onStreamSelected(it, null, null) },
     actions: StreamSheetActions = StreamSheetActions(),
     downloadMode: Boolean = false,
@@ -280,7 +295,7 @@ internal fun StreamsSheetLayout(
                     BestMatchCard(
                         picks = picks,
                         preferredLanguages = preferredLanguages,
-                        loading = uiState.isAnyLoading || uiState.groups.any { it.isLoading },
+                        loading = uiState.isSearching,
                         onPlay = play,
                         downloadMode = downloadMode,
                         modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = bestAlpha },
@@ -322,6 +337,8 @@ internal fun StreamsSheetLayout(
                         actions = actions,
                         resumeLabel = resumeLabel,
                         onPlayFromStart = playFromStart,
+                        onRefresh = onRefresh,
+                        onOpenAddons = onOpenAddons,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                 }
@@ -641,7 +658,7 @@ private fun AlternativeRow(label: String, row: StreamRowInfo, onPlay: (StreamIte
 
 @Composable
 private fun SheetHeader(uiState: StreamsUiState, total: Int, downloadMode: Boolean = false, downloadWhat: String? = null) {
-    val loading = uiState.isAnyLoading || uiState.groups.any { it.isLoading }
+    val loading = uiState.isSearching
     val addons = uiState.groups.count { it.streams.isNotEmpty() }
     val count = pluralStringResource(Res.plurals.plural_streams_sheet_count, addons, total, addons)
     Column {
@@ -822,6 +839,60 @@ private fun SheetFilters(
     }
 }
 
+/** Before a search starts there is no token yet: that counts as searching, or the sheet flashes "No streams found". */
+private val StreamsUiState.isSearching: Boolean
+    get() = requestToken == null || isAnyLoading || groups.any { it.isLoading }
+
+/**
+ * No source to list, on the shared message card. Without a suitable addon it leads to Settings →
+ * Addons. A search that failed or found nothing can run again. The addon texts are Quick pick's.
+ */
+@Composable
+private fun SheetEmptyState(
+    reason: StreamsEmptyStateReason?,
+    onRefresh: () -> Unit,
+    onOpenAddons: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val retry = stringResource(Res.string.action_retry)
+    val openAddons = stringResource(Res.string.home_state_open_addons)
+    val tag = "streams_sheet_empty"
+    when (reason) {
+        StreamsEmptyStateReason.NoAddonsInstalled, StreamsEmptyStateReason.NoCompatibleAddons -> RedesignMessageTile(
+            title = stringResource(Res.string.streams_empty_no_stream_addon_title),
+            message = stringResource(
+                if (reason == StreamsEmptyStateReason.NoAddonsInstalled) Res.string.streams_empty_no_addons_message
+                else Res.string.streams_empty_no_stream_addon_message,
+            ),
+            icon = Icons.Rounded.Extension,
+            actionLabel = openAddons,
+            onAction = onOpenAddons,
+            modifier = modifier,
+            tag = tag,
+        )
+        StreamsEmptyStateReason.StreamFetchFailed -> RedesignMessageTile(
+            title = stringResource(Res.string.streams_empty_load_failed_title),
+            message = stringResource(Res.string.streams_empty_load_failed_message),
+            icon = Icons.Rounded.WarningAmber,
+            actionLabel = retry,
+            onAction = onRefresh,
+            modifier = modifier,
+            tag = tag,
+        )
+        StreamsEmptyStateReason.NoStreamsFound, null -> RedesignMessageTile(
+            title = stringResource(Res.string.compose_player_no_streams_found),
+            message = stringResource(Res.string.streams_empty_no_streams_message),
+            icon = Icons.Rounded.SearchOff,
+            actionLabel = retry,
+            onAction = onRefresh,
+            secondaryLabel = openAddons,
+            onSecondary = onOpenAddons,
+            modifier = modifier,
+            tag = tag,
+        )
+    }
+}
+
 @Composable
 private fun SheetList(
     uiState: StreamsUiState,
@@ -831,6 +902,8 @@ private fun SheetList(
     preferredLanguages: List<String>,
     onPlay: (StreamItem) -> Unit,
     onSecondaryClick: (StreamItem, Offset) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenAddons: (() -> Unit)?,
     modifier: Modifier = Modifier,
     expandedKey: String? = null,
     onToggleExpanded: (String) -> Unit = {},
@@ -840,7 +913,7 @@ private fun SheetList(
     onPlayFromStart: (StreamItem) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
-    val loading = uiState.isAnyLoading || uiState.groups.any { it.isLoading }
+    val loading = uiState.isSearching
     val highlightOf = LocalStreamHighlight.current
     val shared = LocalSharedStream.current
     val sharedRow = remember(shared) { shared?.let { streamRowInfo(it.stream) } }
@@ -856,7 +929,9 @@ private fun SheetList(
             }
             when {
                 !hasRows && loading -> items(6, key = { "skeleton-$it" }) { StreamSheetRowSkeleton() }
-                !hasRows -> item(key = "empty") { EmptyStateBlock(reason = uiState.emptyStateReason) }
+                !hasRows -> item(key = "empty") {
+                    SheetEmptyState(uiState.emptyStateReason, onRefresh, onOpenAddons, Modifier.animateItem().padding(top = 16.dp))
+                }
                 grouped.isEmpty() -> item(key = "none") {
                     Text(
                         stringResource(Res.string.streams_sheet_none_filtered),

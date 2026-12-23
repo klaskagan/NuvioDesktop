@@ -157,6 +157,8 @@ fun StreamsScreen(
         resumePositionMs: Long?,
         resumeProgressFraction: Float?,
     ) -> Unit = { _, _, _, _ -> },
+    /** Desktop: Settings → Addons, from the sheet's empty state. */
+    onOpenAddons: (() -> Unit)? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -412,6 +414,7 @@ fun StreamsScreen(
                 startingStream = startingStream,
                 startingPreparing = startingPreparing,
                 onCancelStarting = onCancelStarting,
+                onOpenAddons = onOpenAddons,
                 onRefresh = reloadStreams,
                 onBack = onBack,
             )
@@ -1563,7 +1566,7 @@ internal fun LoadingStateBlock(
 }
 
 @Composable
-internal fun EmptyStateBlock(
+private fun EmptyStateBlock(
     reason: StreamsEmptyStateReason?,
     modifier: Modifier = Modifier,
 ) {
