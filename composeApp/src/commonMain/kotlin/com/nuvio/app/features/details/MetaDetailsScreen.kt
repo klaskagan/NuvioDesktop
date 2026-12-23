@@ -157,6 +157,7 @@ import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.isWindowShown
 import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
@@ -1345,7 +1346,10 @@ fun MetaDetailsScreen(
                     ?.takeIf { it.isNotBlank() && heroTrailerPlaybackEnabled && !heroTrailerFinished && !isLeavingDetails }
                 val heroTrailerSourceAudioUrl = (desktopHeroAttempt?.rendition?.audioUrl ?: heroTrailerPlaybackSource?.audioUrl)
                     ?.takeIf { heroTrailerSourceUrl != null && it.isNotBlank() }
+                // Minimized or hidden, the trailer holds; one still loading runs silently to its first picture.
+                val windowShown = isWindowShown()
                 val heroTrailerPlayWhenReady = heroTrailerSourceUrl != null &&
+                    (windowShown || !heroTrailerReady) &&
                     selectedTrailer == null &&
                     !boardTrailerPaused &&
                     !isLeavingDetails &&
@@ -1366,7 +1370,7 @@ fun MetaDetailsScreen(
                         null
                     },
                     playWhenReady = heroTrailerPlayWhenReady,
-                    muted = heroTrailerMuted,
+                    muted = heroTrailerMuted || !windowShown,
                     onReady = {
                         if (attempt != null && desktopHeroAttempt === attempt && !isLeavingDetails && attempt.markReady()) {
                             heroTrailerReady = true

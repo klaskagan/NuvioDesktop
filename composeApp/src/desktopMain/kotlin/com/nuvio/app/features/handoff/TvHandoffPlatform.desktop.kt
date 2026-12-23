@@ -365,7 +365,7 @@ private class TvHandoffPicker(
 
     private fun busy(value: Boolean) { working = value }
 
-    private fun persistDevices() = privateWrite(devicesFile, json.encodeToString(devices).toByteArray())
+    private fun persistDevices() = PairedTvFiles.change { privateWrite(devicesFile, json.encodeToString(devices).toByteArray()) }
 
     private fun pairTv() {
         val address = tvHost.trim()
@@ -612,15 +612,41 @@ private class TvHandoffPicker(
 
 internal actual val tvHandoffSupported: Boolean = true
 
-private val pairedTvJson = Json { ignoreUnknownKeys = true }
+/**
+ * The paired TVs and the last used one, as saved. The player asks for them on every controls update,
+ * four times a second on the UI thread, so the files are read again only after [change] wrote them
+ * (NUVIO-BUG-161).
+ */
+internal object PairedTvFiles {
+    private class Saved(val home: String, val devices: List<PairedTv>, val lastUsedId: String?)
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private var saved: Saved? = null
+
+    val devices: List<PairedTv> get() = read().devices
+    val lastUsedId: String? get() = read().lastUsedId
+
+    @Synchronized
+    fun <T> change(write: () -> T): T = try { write() } finally { saved = null }
+
+    @Synchronized
+    private fun read(): Saved {
+        val home = System.getProperty("user.home")
+        saved?.takeIf { it.home == home }?.let { return it }
+        val folder = Path.of(home, ".nuvio", "tv-handoff")
+        return Saved(
+            home = home,
+            devices = runCatching { json.decodeFromString<List<PairedTv>>(Files.readString(folder.resolve("devices.json"))) }
+                .getOrDefault(emptyList()),
+            lastUsedId = runCatching { Files.readString(folder.resolve("last-used")).trim() }.getOrNull(),
+        ).also { saved = it }
+    }
+}
 
 internal actual fun tvHandoffPlaybackView(): TvHandoffPlaybackView {
     TvPickerWindow.picker?.takeUnless { it.manageDevices }?.let { return it.playbackView() }
     // A picker is prepared asynchronously after account verification. Display names never include pairing credentials.
-    val paired = runCatching {
-        val path = Path.of(System.getProperty("user.home"), ".nuvio", "tv-handoff", "devices.json")
-        pairedTvJson.decodeFromString<List<PairedTv>>(Files.readString(path))
-    }.getOrDefault(emptyList())
+    val paired = PairedTvFiles.devices
     return TvHandoffPlaybackView(
         paired.map { com.nuvio.app.features.player.PlayerControlTvDevice(it.name, it.platform) },
         lastUsed = lastUsedTvIndex(paired),
@@ -631,12 +657,12 @@ internal actual fun tvHandoffPlaybackView(): TvHandoffPlaybackView {
 private val lastUsedTvFile: Path get() = Path.of(System.getProperty("user.home"), ".nuvio", "tv-handoff", "last-used")
 
 private fun lastUsedTvIndex(devices: List<PairedTv>): Int {
-    val id = runCatching { Files.readString(lastUsedTvFile).trim() }.getOrNull() ?: return -1
+    val id = PairedTvFiles.lastUsedId ?: return -1
     return devices.indexOfFirst { it.id == id }
 }
 
 private fun rememberLastUsedTv(tv: PairedTv) {
-    runCatching { privateWrite(lastUsedTvFile, tv.id.toByteArray()) }
+    runCatching { PairedTvFiles.change { privateWrite(lastUsedTvFile, tv.id.toByteArray()) } }
 }
 
 internal actual fun selectTvHandoffDevice(index: Int) { TvPickerWindow.picker?.selectDevice(index) }

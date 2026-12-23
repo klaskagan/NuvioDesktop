@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -39,7 +40,8 @@ private const val WATCHLIST_KEY = "trakt:watchlist"
 private const val PERSONAL_LIST_PREFIX = "trakt:list:"
 private const val LIST_FETCH_CONCURRENCY = 3
 private const val TRAKT_PAGE_LIMIT = 1_000
-private const val SNAPSHOT_CACHE_TTL_MS = 60_000L
+/** How often browsing may ask Trakt whether the lists changed. */
+private const val CHANGE_CHECK_INTERVAL_MS = 60_000L
 private const val LIST_TABS_CACHE_TTL_MS = 60_000L
 private const val FORCE_REFRESH_DEDUP_MS = 10_000L
 private const val MAX_VISIBLE_ERROR_MESSAGE_LENGTH = 240
@@ -71,11 +73,16 @@ object TraktLibraryRepository {
     private var refreshJob: Job? = null
     private var lastRefreshAtMs: Long = 0L
     private var lastListTabsRefreshAtMs: Long = 0L
+    /** When Trakt last said the lists are unchanged, or they were downloaded. */
+    private var lastCheckedAtMs: Long = 0L
+    /** The Trakt activity times the loaded lists were downloaded for. Null when not known. */
+    private var loadedFingerprint: String? = null
     // Bumped on every profile change and reset, so work started for an earlier profile can tell
     // it no longer owns the state or the saved snapshot.
     @Volatile
     private var profileGeneration = 0L
     private var refreshJobGeneration = 0L
+    private var refreshJobForced = false
 
     /** Trakt headers for library refreshes. Tests replace it with fixed fake headers. */
     internal var refreshHeaders: suspend () -> Map<String, String>? = { TraktAuthRepository.authorizedHeaders() }
@@ -113,8 +120,7 @@ object TraktLibraryRepository {
         profileGeneration += 1L
         refreshJob?.cancel()
         hasLoaded = false
-        lastRefreshAtMs = 0L
-        lastListTabsRefreshAtMs = 0L
+        resetFreshness()
         _uiState.value = TraktLibraryUiState()
         ensureLoaded()
     }
@@ -123,8 +129,7 @@ object TraktLibraryRepository {
         profileGeneration += 1L
         refreshJob?.cancel()
         hasLoaded = false
-        lastRefreshAtMs = 0L
-        lastListTabsRefreshAtMs = 0L
+        resetFreshness()
         _uiState.value = TraktLibraryUiState()
         TraktLibraryStorage.savePayload(ProfileRepository.activeProfileId, "")
     }
@@ -172,6 +177,8 @@ object TraktLibraryRepository {
 
     private suspend fun refresh(force: Boolean) {
         ensureLoaded()
+        // An automatic refresh may end after only asking for changes, so a forced one runs after it.
+        var joinedAutomatic = false
         val job = refreshJobMutex.withLock {
             // A job launched for an earlier profile no longer counts as running for this one.
             val runningRefresh = refreshJob?.takeIf { it.isActive && refreshJobGeneration == profileGeneration }
@@ -180,6 +187,7 @@ object TraktLibraryRepository {
                 // network is unavailable the request can stay suspended and every queued waiter
                 // would be retained, eventually exhausting the heap.
                 if (!force) return
+                joinedAutomatic = !refreshJobForced
                 runningRefresh
             } else {
                 // A profile change cancels the running job, so the new profile's refresh starts here.
@@ -187,10 +195,12 @@ object TraktLibraryRepository {
                 val generation = profileGeneration
                 val profileId = ProfileRepository.activeProfileId
                 refreshJobGeneration = generation
+                refreshJobForced = force
                 scope.launch { refreshOnce(force, generation, profileId) }.also { refreshJob = it }
             }
         }
         job.join()
+        if (joinedAutomatic) refresh(force = true)
     }
 
     private suspend fun refreshOnce(force: Boolean, generation: Long, profileId: Int) {
@@ -198,14 +208,13 @@ object TraktLibraryRepository {
             if (!isCurrentProfile(generation, profileId)) return
             val now = TraktPlatformClock.nowEpochMs()
             val current = _uiState.value
-            val cacheWindowMs = if (force) FORCE_REFRESH_DEDUP_MS else SNAPSHOT_CACHE_TTL_MS
-            if (
-                current.hasLoaded &&
-                current.errorMessage == null &&
-                now - lastRefreshAtMs <= cacheWindowMs
-            ) {
-                return
+            val isUsable = current.hasLoaded && current.errorMessage == null
+            val isRecent = if (force) {
+                now - lastRefreshAtMs <= FORCE_REFRESH_DEDUP_MS
+            } else {
+                now - maxOf(lastRefreshAtMs, lastCheckedAtMs) <= CHANGE_CHECK_INTERVAL_MS
             }
+            if (isUsable && isRecent) return
 
             val headers = refreshHeaders()
             if (!isCurrentProfile(generation, profileId)) return
@@ -220,11 +229,29 @@ object TraktLibraryRepository {
                         },
                     ),
                 )
-                lastRefreshAtMs = 0L
-                lastListTabsRefreshAtMs = 0L
+                resetFreshness()
                 return
             }
 
+            // Read before the download and kept only once it worked, so a change made meanwhile
+            // still counts as new at the next check.
+            val fingerprint = readLibraryFingerprint(headers)
+            if (!isCurrentProfile(generation, profileId)) return
+            // Every Details open and poster hover lands here (NUVIO-BUG-167). When Trakt can't be
+            // asked, the loaded lists stay instead of a full download following the failed check.
+            if (
+                !force &&
+                isUsable &&
+                loadedFingerprint != null &&
+                (fingerprint == null || fingerprint == loadedFingerprint) &&
+                now - lastRefreshAtMs <= TRAKT_UNCHANGED_SNAPSHOT_MAX_AGE_MS
+            ) {
+                lastCheckedAtMs = now
+                return
+            }
+
+            // The change may be a new or renamed list, so the cached tabs don't count either.
+            if (fingerprint != loadedFingerprint) lastListTabsRefreshAtMs = 0L
             _uiState.value = current.copy(isLoading = true, errorMessage = null)
 
             val result = runCatching {
@@ -258,7 +285,27 @@ object TraktLibraryRepository {
             )
             persistSnapshot(profileId, _uiState.value)
             lastRefreshAtMs = now
+            loadedFingerprint = fingerprint
         }
+    }
+
+    private suspend fun readLibraryFingerprint(headers: Map<String, String>): String? =
+        try {
+            withTimeoutOrNull(TRAKT_ACTIVITY_CHECK_TIMEOUT_MS) {
+                traktActivities.read(headers) { url -> getJsonResponse(headers = headers, url = url).body }
+            }?.libraryFingerprint
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.w { "Trakt library change check failed: ${error.message}" }
+            null
+        }
+
+    private fun resetFreshness() {
+        lastRefreshAtMs = 0L
+        lastListTabsRefreshAtMs = 0L
+        lastCheckedAtMs = 0L
+        loadedFingerprint = null
     }
 
     suspend fun getMembershipSnapshot(item: LibraryItem): TraktMembershipSnapshot {
@@ -305,11 +352,13 @@ object TraktLibraryRepository {
         )
         _uiState.value = optimisticState
 
+        var wroteToTrakt = false
         try {
             for ((key, before) in current) {
                 val after = desired[key] == true
                 if (before == after) continue
 
+                wroteToTrakt = true
                 if (key == WATCHLIST_KEY) {
                     if (after) {
                         addToWatchlist(headers, item)
@@ -330,6 +379,12 @@ object TraktLibraryRepository {
             // A profile switch can replace the optimistic state while the request is in flight.
             _uiState.compareAndSet(optimisticState, previousState)
             throw error
+        } finally {
+            // Whatever reached Trakt, the loaded lists no longer match a known activity time.
+            if (wroteToTrakt) {
+                loadedFingerprint = null
+                traktActivities.invalidate()
+            }
         }
     }
 

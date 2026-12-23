@@ -68,6 +68,7 @@
     <string name="compose_player_picture">Изображение</string>
     <string name="compose_player_second_subtitle">Вторые субтитры</string>
     <string name="compose_player_second_subtitle_main">Основные субтитры</string>
+    <string name="compose_player_second_subtitle_unavailable">Не удалось загрузить вторые субтитры</string>
     <string name="compose_player_resize_stretch">Растянуть</string>
     <string name="compose_search_movies_and_tv">Фильмы и сериалы</string>
     <string name="compose_search_people">Люди</string>

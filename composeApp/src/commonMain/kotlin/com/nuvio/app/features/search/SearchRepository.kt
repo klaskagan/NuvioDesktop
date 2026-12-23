@@ -82,6 +82,11 @@ private data class DiscoverRequestKey(
 object SearchRepository {
     private val log = Logger.withTag("SearchRepository")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Cached by TmdbService (misses for 60 s), and concurrent calls for one id share a request. */
+    private val playabilityLookups = PlayabilityLookups(
+        onFailure = { tmdbId, error -> log.w(error) { "IMDb lookup for search result tmdb:$tmdbId failed" } },
+        tmdbToImdb = { tmdbId, type -> TmdbService.tmdbToImdb(tmdbId = tmdbId, mediaType = type) },
+    )
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
     private val _discoverUiState = MutableStateFlow(DiscoverUiState())
@@ -284,7 +289,7 @@ object SearchRepository {
             if (!hideUnplayable) return
             items.forEach { item ->
                 val tmdbId = searchResultTmdbLookupId(item, canPlay) ?: return@forEach
-                warmLookups += launch { lookupImdbForPlayability(tmdbId, item.type) }
+                warmLookups += launch { playabilityLookups.lookup(tmdbId, item.type) }
             }
         }
         val resultChannel = Channel<IndexedSearchResult>(Channel.UNLIMITED)
@@ -506,21 +511,10 @@ object SearchRepository {
         val playable = filterPlayableSearchResults(
             results = results,
             canPlay = canPlay,
-            resolveTmdbImdbId = ::lookupImdbForPlayability,
+            resolveTmdbImdbId = playabilityLookups::lookup,
         )
         return withFilteredResults(playable)
     }
-
-    /** Cached by TmdbService (misses for 60 s), and concurrent calls for one id share a request. */
-    private suspend fun lookupImdbForPlayability(tmdbId: Int, type: String): String? =
-        try {
-            withTimeoutOrNull(PLAYABILITY_LOOKUP_TIMEOUT_MS) { TmdbService.tmdbToImdb(tmdbId = tmdbId, mediaType = type) }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            log.w(error) { "IMDb lookup for search result tmdb:$tmdbId failed" }
-            null
-        }
 
     fun clear() {
         activeJob?.cancel()
@@ -977,7 +971,6 @@ internal class SearchGeneration {
     fun isCurrent(generation: Long): Boolean = generation == current
 }
 
-private const val PLAYABILITY_LOOKUP_TIMEOUT_MS = 2_000L
 
 /** Milliseconds from search start to each phase, logged once per search to tune response time. */
 private class SearchTimings(private val query: String) {

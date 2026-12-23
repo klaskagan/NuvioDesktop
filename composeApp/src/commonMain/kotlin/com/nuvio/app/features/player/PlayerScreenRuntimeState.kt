@@ -325,6 +325,9 @@ internal class PlayerScreenRuntime(
     var stillWatchingPrompt by mutableStateOf(false)
     var episodeSelectionFromPanel by mutableStateOf(false)
     var episodeSelectionGeneration = 0L
+
+    /** Bumped by every source or episode pick, so an older one that resolves late is dropped. */
+    var sourceSelectionGeneration = 0L
     var nextEpisodePreloadJob by mutableStateOf<Job?>(null)
     var nextEpisodePreloadTriggered by mutableStateOf(false)
     var pendingP2pSwitch by mutableStateOf<PendingPlayerP2pSwitch?>(null)

@@ -424,19 +424,28 @@ private val searchImdbIdPattern = Regex("^tt\\d+$")
 /**
  * Keeps only results something can play, mirroring the Details play button: a title is playable
  * when a source accepts its own id, or its IMDb id (carried in the search payload, or resolved
- * from a `tmdb:` id the way Details does). Unresolved `tmdb:`, `tvdb:` and `mal:` titles would open
- * on "Playback unavailable", so they are dropped. Order is preserved.
+ * from a `tmdb:` id the way Details does). `tmdb:` titles without an IMDb id and unresolved `tvdb:`
+ * and `mal:` titles would open on "Playback unavailable", so they are dropped. A title whose lookup
+ * timed out is kept: on a slow connection it may well be playable. Order is preserved.
  */
 internal suspend fun filterPlayableSearchResults(
     results: List<MetaPreview>,
     canPlay: (type: String, id: String) -> Boolean,
-    resolveTmdbImdbId: suspend (tmdbId: Int, type: String) -> String?,
+    resolveTmdbImdbId: suspend (tmdbId: Int, type: String) -> ImdbLookup,
 ): List<MetaPreview> = coroutineScope {
     results.map { item ->
         async {
             val playable = canPlay(item.type, item.id) || run {
-                val imdb = item.knownImdbId() ?: item.tmdbNumericId()?.let { resolveTmdbImdbId(it, item.type) }
-                imdb != null && canPlay(item.type, imdb)
+                val knownImdb = item.knownImdbId()
+                val lookup = when {
+                    knownImdb != null -> ImdbLookup.Found(knownImdb)
+                    else -> item.tmdbNumericId()?.let { resolveTmdbImdbId(it, item.type) } ?: ImdbLookup.None
+                }
+                when (lookup) {
+                    is ImdbLookup.Found -> canPlay(item.type, lookup.imdbId)
+                    ImdbLookup.None -> false
+                    ImdbLookup.TimedOut -> true
+                }
             }
             item.takeIf { playable }
         }

@@ -117,7 +117,7 @@ class StatusClipSubtitleTest {
         override fun setSubtitleUri(url: String) { subtitleUris += url }
         override fun clearExternalSubtitle() { externalClears++ }
         override fun clearExternalSubtitleAndSelect(trackIndex: Int) = Unit
-        override fun setSecondarySubtitle(source: SecondarySubtitleSource?) { secondary = source }
+        override fun setSecondarySubtitle(source: SecondarySubtitleSource?, onUnavailable: () -> Unit) { secondary = source }
 
         override fun play() = Unit
         override fun pause() = Unit

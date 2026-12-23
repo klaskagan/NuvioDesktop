@@ -100,6 +100,7 @@ internal fun PlayerScreenRuntime.selectPlayerQuality(height: Int) {
     if (choice.url.isNotBlank() && choice.url == activeSourceUrl) { qualityRequestedHeight = height; return }
     showQualityModal = false
     playerControlsCloseModalsToken += 1
+    sourceSelectionGeneration++
     val generation = ++qualityGeneration
     val previousJob = qualityJob
     previousJob?.cancel()

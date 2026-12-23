@@ -77,6 +77,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -169,6 +170,7 @@ fun HomeHeroSection(
 ) {
     if (items.isEmpty()) return
     val expandedState = rememberUpdatedState(expanded)
+    val windowInfo by rememberUpdatedState(LocalWindowInfo.current)
 
     val pagerState = key(items.size) {
         rememberPagerState(
@@ -206,8 +208,11 @@ fun HomeHeroSection(
         }
         autoAdvanceProgress.floatValue = 0f
         timedPage = autoScrollPage
-        // An expanded tile is playing a trailer; the carousel waits for the user.
-        autoAdvanceProgress.runHeroCountdown { heroHoldActive || expandedState.value }
+        // An expanded tile is playing a trailer; the carousel waits for the user. Behind another app it
+        // waits too: each countdown step redraws the window (NUVIO-BUG-172).
+        autoAdvanceProgress.runHeroCountdown {
+            heroHoldActive || expandedState.value || (isDesktop && !windowInfo.isWindowFocused)
+        }
         while (pagerState.isScrollInProgress) {
             delay(100L)
         }
