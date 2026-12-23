@@ -432,6 +432,14 @@ for that reason, and the user rejected it.
   ask for (link refresh, next matching source) does not bump it, and its search ends once a pick plays
   (`stopSourceFallback`). `ServerPlayback.prepare` ends only sessions asked for before its own. Checks:
   `PlayerStaleSourcePickTest`, `PlayerDebridStatusClipFallbackTest`.
+- **A paused seek shows its frame when the seek lands, not when it is asked for.** AVFoundation seeks
+  are asynchronous: reading the picture right after `seek(to:)` returns the old one, and while
+  paused nothing reads it again (NUVIO-BUG-192). The Mac trailer player captures in the seek's
+  completion handler and the Kotlin side waits for that count, for a bounded time. A paused seek
+  also needs zero tolerance: the default may land on the nearest keyframe, the old picture again
+  (HLS keeps its 1 s). Check pixels,
+  not the bitmap object: a re-read of the old frame is a new bitmap too, which hid this.
+  `MacPausedPipelineIdleTest.seekWhilePausedShowsTheNewFrame`.
 
 ## Stable layout through state changes
 

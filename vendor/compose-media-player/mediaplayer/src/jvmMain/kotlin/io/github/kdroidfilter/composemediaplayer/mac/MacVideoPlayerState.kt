@@ -71,6 +71,10 @@ private const val PAUSED_PARK_BACKSTOP_MS = 1_000L
 // Paused, with no decoded buffer yet: retry the thumbnail read slowly instead of at frame rate.
 private const val PAUSED_FRAME_RETRY_MS = 250L
 
+// A paused seek's frame arrives when AVFoundation lands the seek, seconds later if it must buffer first.
+private const val PAUSED_SEEK_FRAME_POLL_MS = 50L
+private const val PAUSED_SEEK_FRAME_WAIT_MS = 15_000L
+
 /**
  * macOS implementation of the video player state.
  *
@@ -329,6 +333,34 @@ class MacVideoPlayerState : VideoPlayerState {
     /** Parks until [wakePipeline] runs after [seen] was read, or the backstop passes. */
     private suspend fun parkUntilWoken(seen: Long) {
         withTimeoutOrNull(PAUSED_PARK_BACKSTOP_MS) { pipelineWake.first { it != seen } }
+    }
+
+    /** Waits for the newest paused seek's frame. Started and replaced under [mediaOperationMutex]. */
+    private var pausedSeekFrameJob: Job? = null
+
+    /**
+     * The native seek is asynchronous: right after it the native side still holds the old picture, so the
+     * one paused-frame read it allows re-reads that. Allow another when the new frame is captured
+     * (NUVIO-BUG-192). Ends by itself, so a paused trailer goes back to being parked.
+     */
+    private fun showPausedSeekFrame(ptr: Long, framesBefore: Long) {
+        pausedSeekFrameJob?.cancel()
+        pausedSeekFrameJob = scope.launch {
+            withTimeoutOrNull(PAUSED_SEEK_FRAME_WAIT_MS) {
+                while (!_isPlaying) {
+                    // Under the reader lock: dispose() takes it once before it frees the native player.
+                    val captured = videoReaderMutex.withLock {
+                        if (isDisposing.get() || playerPtr != ptr) return@withTimeoutOrNull
+                        (MacNativeBridge.nGetPausedSeekFrameCount(ptr) != framesBefore).also { if (it) lastFrameHash = Int.MIN_VALUE }
+                    }
+                    if (captured) {
+                        allowPausedFrameRead()
+                        break
+                    }
+                    delay(PAUSED_SEEK_FRAME_POLL_MS)
+                }
+            }
+        }
     }
 
     // Last opened URI, for play()-without-media reload.
@@ -1220,7 +1252,9 @@ class MacVideoPlayerState : VideoPlayerState {
                         lastFrameHash = Int.MIN_VALUE
                         clearFrameChannel()
 
+                        val framesBefore = MacNativeBridge.nGetPausedSeekFrameCount(ptr)
                         MacNativeBridge.nSeekTo(ptr, targetSeconds)
+                        if (!_isPlaying) showPausedSeekFrame(ptr, framesBefore)
                         // The native seek does not clear didPlayToEnd. An end event that fired
                         // before (or while) this seek ran refers to the pre-seek position; drain
                         // it so the producer doesn't later "end" playback at the seek target.

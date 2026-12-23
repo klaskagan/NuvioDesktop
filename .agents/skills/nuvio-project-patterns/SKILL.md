@@ -415,6 +415,14 @@ the opening screen, the moments (skip, up next, buffering, errors) and picture i
   `MPV_EVENT_PLAYBACK_RESTART`, fixed b420feda5, 3 Dec 2026). After touching `native/`, build the
   Windows MSI with `git push --force origin <branch>:windows-test-build`
   (`.github/workflows/windows-test-build.yml`) and install it in the Windows 11 VM.
+- **Native bridge rules** (all three bridges, `NativeSharedHelpersTest`): text from a file or from mpv
+  crosses JNI through UTF-16 (`shared/jni_strings.h`, `javaString` on macOS), never `NewStringUTF` or
+  `GetStringUTFChars`, which break on an emoji and emptied the whole track list (NUVIO-BUG-159,
+  `NativeEmojiTracksLiveTest`). The Linux and Windows controls tick reads the track lists only after
+  mpv's `track-list` event, never every tick (NUVIO-BUG-165). A thread that shutdown gives up on is
+  owned by its waiter, and what it may still use is released when it ends (`shared/bounded_join.h`,
+  NUVIO-BUG-164). A helper process that must not outlive the app ends with the app's pipe or pid, not
+  only through `close()` (`linuxSleepInhibitCommand`, NUVIO-BUG-163).
 - **Iterate fast:** serve `player-ui/` with `python3 -I -m http.server`, open `controls.html` in the
   browser pane, stub `window.webkit.messageHandlers.player`, then call `window.playerControls(state)`
   and `window.playerUpdate({duration, position, bufferedPosition})`. Then check in MainKt (WKWebView).

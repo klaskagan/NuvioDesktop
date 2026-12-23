@@ -3782,6 +3782,14 @@ static void throwJavaError(JNIEnv *env, NSString *message) {
     }
 }
 
+// Never NewStringUTF for text from a file: it expects Java's modified UTF-8, and an emoji in a track
+// or chapter name broke the whole track list (NUVIO-BUG-159, shared/jni_strings.h).
+static jstring javaString(JNIEnv *env, NSString *value) {
+    std::vector<jchar> characters(value.length + 1);
+    [value getCharacters:(unichar *)characters.data() range:NSMakeRange(0, value.length)];
+    return env->NewString(characters.data(), (jsize)value.length);
+}
+
 static std::string jstringToString(JNIEnv *env, jstring value) {
     if (!value) return std::string();
     jsize length = env->GetStringLength(value);
@@ -4568,7 +4576,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_audioTracksJson(
     MpvWebPlayer *player = call.player;
     if (!player) return env->NewStringUTF("[]");
     NSString *json = [player audioTracksJson] ?: @"[]";
-    return env->NewStringUTF(json.UTF8String);
+    return javaString(env, json);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -4586,7 +4594,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_stringProperty(
     const char *chars = env->GetStringUTFChars(name, nullptr);
     NSString *value = [player stringProperty:chars fallback:@""];
     env->ReleaseStringUTFChars(name, chars);
-    return env->NewStringUTF(value.UTF8String);
+    return javaString(env, value);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -4601,7 +4609,7 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_subtitleTracksJson
     MpvWebPlayer *player = call.player;
     if (!player) return env->NewStringUTF("[]");
     NSString *json = [player subtitleTracksJson] ?: @"[]";
-    return env->NewStringUTF(json.UTF8String);
+    return javaString(env, json);
 }
 
 extern "C" JNIEXPORT void JNICALL
