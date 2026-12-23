@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +12,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The item [LazyListState.firstVisibleItemIndex] names. `visibleItemsInfo.first()` is not it while a
+ * sticky header is pinned: the header leads that list wherever the page is scrolled.
+ */
+private fun LazyListState.anchorItem(): LazyListItemInfo? {
+    val index = firstVisibleItemIndex
+    return layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+}
 
 /**
  * A page rebuilt on Back restores its list by index, but conditional items above (Continue
@@ -33,7 +43,7 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
             var applying = false
             withTimeoutOrNull(settleMillis) {
                 snapshotFlow { listState.isScrollInProgress to listState.layoutInfo }.first { (scrolling, info) ->
-                    val first = info.visibleItemsInfo.firstOrNull()
+                    val first = listState.anchorItem()
                     when {
                         scrolling && !applying -> true // the user took over
                         first == null -> false
@@ -60,7 +70,7 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
             }
         }
         snapshotFlow {
-            val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+            val first = listState.anchorItem()
             Triple(first?.key?.toString(), listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
         }.collect { (key, index, offset) ->
             if (key != null) {

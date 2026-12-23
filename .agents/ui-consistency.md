@@ -580,7 +580,10 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 - A rebuilt list restores by index, so an item above that appears a frame late (Continue watching,
   the hero slot, Seasonal) lands it one row too far. Lists with conditional items above use
   `KeepScrollAnchorOnRebuild` (core/ui), which also restores by the top item's key
-  (`lateItemAboveDoesNotShiftTheRestoredRow`).
+  (`lateItemAboveDoesNotShiftTheRestoredRow`). The top item is the one `firstVisibleItemIndex` names,
+  not `visibleItemsInfo.first()`: a pinned sticky header (Home's tabs, Details' tabs) leads that list
+  at any scroll position, so saving its key undid the restore (NUVIO-BUG-194,
+  `lateItemAboveDoesNotShiftTheRestoredRowUnderAPinnedHeader`, `HomeBackPositionUiTest`).
 - Desktop keeps a page's saved state while Back or Forward can still reach it
   (`rememberHistorySavedStateDecorator`), so a Details page left through the top bar comes back where
   it was. A fresh open (poster click) still starts at the top (`HistorySavedStateTest`). Home's

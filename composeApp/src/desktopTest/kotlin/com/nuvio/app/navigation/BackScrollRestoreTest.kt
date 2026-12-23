@@ -148,6 +148,36 @@ class BackScrollRestoreTest {
     }
 
     /**
+     * NUVIO-BUG-194: Home's tabs are a sticky header. Pinned, they lead the visible items at any scroll
+     * position, so the tabs were saved as the top row, matched at once on Back, and a late item above
+     * then moved the page one row down.
+     */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Test fun lateItemAboveDoesNotShiftTheRestoredRowUnderAPinnedHeader() {
+        val late = mutableStateOf(true)
+        val stack = show {
+            val state = rememberLazyListState().also { homeState = it }
+            LaunchedEffect(Unit) {
+                homeCompositions++
+                if (!late.value) {
+                    kotlinx.coroutines.delay(50)
+                    late.value = true
+                }
+            }
+            com.nuvio.app.core.ui.KeepScrollAnchorOnRebuild(state)
+            LazyColumn(state = state) {
+                stickyHeader(key = "tabs") { Text("tabs") }
+                if (late.value) item(key = "late") { Text("seasonal spotlight") }
+                items((0 until 100).toList(), key = { "row $it" }) { Text("row $it") }
+            }
+        }
+        scrollPushAndBack(stack, beforeBack = { late.value = false })
+        val state = homeState!!
+        assertEquals("row 38", state.layoutInfo.visibleItemsInfo.first { it.index == state.firstVisibleItemIndex }.key,
+            "Back must land on the row that was on top, with the tabs pinned over it")
+    }
+
+    /**
      * NUVIO-BUG-41: Details' tab content is one tall item that fills in after the rebuild, so the
      * restored offset inside it was clamped and Back landed near, not at, the spot.
      */
