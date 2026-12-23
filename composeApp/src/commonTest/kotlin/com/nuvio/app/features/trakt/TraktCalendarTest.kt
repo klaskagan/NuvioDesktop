@@ -2,10 +2,11 @@ package com.nuvio.app.features.trakt
 
 import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
 import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.testing.AppStringsTest
 import kotlinx.coroutines.*
 import kotlin.test.*
 
-class TraktCalendarTest {
+class TraktCalendarTest : AppStringsTest() {
     private val show = CalendarMedia("ttshow", "series", "Series")
     private fun episode(n: Int, date: String = "2026-10-24T20:00:00Z", season: Int = 1) =
         CalendarEpisode("episode-$season-$n-$date", show, season, n, null, date, parseZonedIsoDateTimeToEpochMs(date)!!)

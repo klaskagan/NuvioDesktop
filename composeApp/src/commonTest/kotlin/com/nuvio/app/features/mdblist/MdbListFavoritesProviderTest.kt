@@ -6,6 +6,7 @@ import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingFavoritePerson
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
+import com.nuvio.app.testing.AppStringsTest
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -17,7 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class MdbListFavoritesProviderTest {
+class MdbListFavoritesProviderTest : AppStringsTest() {
     private val harness = MdbListTestHarness().also { it.connected(expiresIn = 30L * 24 * 3_600_000) }
     private val provider = MdbListFavoritesProvider(harness.api, harness.store, now = { harness.now }) { max ->
         if (max == null) "limit reached" else "limit of $max reached"

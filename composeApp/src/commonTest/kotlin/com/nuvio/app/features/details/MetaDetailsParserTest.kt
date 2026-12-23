@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.testing.AppStringsTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -15,7 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class MetaDetailsParserTest {
+class MetaDetailsParserTest : AppStringsTest() {
 
     @Test
     fun `parse rejects null meta object without json object cast crash`() {

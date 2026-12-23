@@ -1,12 +1,13 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.testing.AppStringsTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class SeasonPosterParsingTest {
+class SeasonPosterParsingTest : AppStringsTest() {
     @Test
     fun `null specials placeholder does not shift regular season posters`() {
         assertEquals(

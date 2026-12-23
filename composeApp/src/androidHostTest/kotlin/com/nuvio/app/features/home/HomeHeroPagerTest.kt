@@ -75,13 +75,17 @@ class HomeHeroPagerTest {
     }
 
     private fun assertWrapFrames(expectedIndex: Int) {
-        val intermediateTitle = (1..6)
-            .map { hasText("Hero $it") }
-            .reduce { matcher, next -> matcher or next }
+        // Heroes 1 and 6 may be composed as fully transparent neighbors while the pager moves. The
+        // ones between them only show up if it travels through the whole list instead of wrapping.
         repeat(100) {
             compose.mainClock.advanceTimeByFrame()
-            compose.onAllNodes(intermediateTitle).assertCountEquals(0)
+            compose.onAllNodes(heroTitles(2..5)).assertCountEquals(0)
         }
+        compose.onAllNodes(heroTitles(1..6)).assertCountEquals(0)
         compose.onNodeWithText("Hero $expectedIndex").assertIsDisplayed()
     }
+
+    private fun heroTitles(indices: IntRange) = indices
+        .map { hasText("Hero $it") }
+        .reduce { matcher, next -> matcher or next }
 }

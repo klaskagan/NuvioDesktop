@@ -53,6 +53,7 @@ class RootTabHostTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val everyTabEndingAtHome = AppScreenTab.entries - AppScreenTab.Home + AppScreenTab.Home
     private val selected = mutableStateOf(AppScreenTab.Home)
     private val active = mutableStateOf(true)
     private val profileId = mutableStateOf(1)
@@ -70,7 +71,7 @@ class RootTabHostTest {
         val homeToken = tokens.getValue(AppScreenTab.Home)
 
         repeat(2) {
-            for (tab in listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home)) {
+            for (tab in everyTabEndingAtHome) {
                 select(tab)
                 compose.onNodeWithTag(tab.name).assertIsDisplayed()
                 AppScreenTab.entries.filter { it != tab }.forEach { hidden ->
@@ -115,7 +116,7 @@ class RootTabHostTest {
             }
         }
 
-        for (tab in listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home)) {
+        for (tab in everyTabEndingAtHome) {
             select(tab)
             compose.runOnIdle { assertEquals(setOf(tab), runningEffects) }
         }
@@ -183,16 +184,13 @@ class RootTabHostTest {
             dispatcher = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             BackHandler { handled += tab }
         }
-        for (tab in listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home)) {
+        for (tab in everyTabEndingAtHome) {
             select(tab)
             compose.runOnIdle { dispatcher.onBackPressed() }
         }
 
         compose.runOnIdle {
-            assertEquals(
-                listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home),
-                handled,
-            )
+            assertEquals(everyTabEndingAtHome, handled)
         }
     }
 

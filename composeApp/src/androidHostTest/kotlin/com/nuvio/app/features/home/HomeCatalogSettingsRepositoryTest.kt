@@ -167,10 +167,10 @@ class HomeCatalogSettingsRepositoryTest {
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
 
                 withTimeout(5_000) { HomeRepository.uiState.first { it.heroItems.singleOrNull()?.id == "new" } }
-                assertEquals(editCount + 1, preferences.editCount)
                 HomeCatalogSettingsRepository.syncCatalogs(addons)
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
-                assertEquals(editCount + 1, preferences.editCount)
+                // Folder sources are not part of the saved settings, so nothing is written again.
+                assertEquals(editCount, preferences.editCount)
                 assertEquals(3, server.requestCount)
             } finally {
                 HomeRepository.clear()
@@ -181,7 +181,7 @@ class HomeCatalogSettingsRepositoryTest {
     }
 
     @Test
-    fun collectionSourceChangesAreAppliedWithTheSameTitleAndFolderCount(): Unit = runBlocking {
+    fun collectionSourceChangesDoNotRewriteSettings(): Unit = runBlocking {
         val collection = collection()
         HomeCatalogSettingsRepository.syncCollections(listOf(collection))
         val editCount = preferences.editCount
@@ -194,7 +194,7 @@ class HomeCatalogSettingsRepositoryTest {
 
         HomeCatalogSettingsRepository.syncCollections(listOf(changed))
 
-        assertTrue(preferences.editCount > editCount)
+        assertEquals(editCount, preferences.editCount)
         assertEquals(settings, HomeCatalogSettingsRepository.uiState.value)
     }
 
@@ -205,12 +205,16 @@ class HomeCatalogSettingsRepositoryTest {
         HomeCatalogSettingsRepository.syncCatalogs(addons)
         HomeCatalogSettingsRepository.syncCollections(collections)
         val editCount = preferences.editCount
+        val collectionLabel = { HomeCatalogSettingsRepository.uiState.value.items.single { it.isCollection }.addonName }
+        assertEquals("1 folder(s)", collectionLabel())
 
         Locale.setDefault(Locale.FRENCH)
         HomeCatalogSettingsRepository.syncCatalogs(addons)
         HomeCatalogSettingsRepository.syncCollections(collections)
 
-        assertEquals(editCount + 2, preferences.editCount)
+        assertEquals("1 dossier(s)", collectionLabel())
+        // Labels are not saved, so a language change alone writes nothing.
+        assertEquals(editCount, preferences.editCount)
     }
 
     @Test
