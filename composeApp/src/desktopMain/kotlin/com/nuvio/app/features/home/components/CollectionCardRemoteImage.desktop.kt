@@ -262,7 +262,9 @@ internal actual fun CollectionCardRemoteImage(
     val hoverInteractionSource = remember { MutableInteractionSource() }
     val isHovered by hoverInteractionSource.collectIsHoveredAsState()
 
-    val shouldAnimate = animateIfPossible && (isHovered || staticImageUrl.isNullOrBlank())
+    // On hover only, also without a still cover: the base layer below shows the GIF's first frame then.
+    // Playing it all the time kept Home decoding and redrawing on the UI thread (NUVIO-BUG-173).
+    val shouldAnimate = animateIfPossible && isHovered
 
     var composeBitmap by remember(imageUrl) { mutableStateOf<ImageBitmap?>(null) }
 

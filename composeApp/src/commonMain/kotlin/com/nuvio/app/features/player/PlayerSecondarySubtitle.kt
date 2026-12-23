@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.localizedString
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.compose_player_second_subtitle_unavailable
+
 /*
  * Two subtitles: a second track shown above the main subtitle (Player design, "Two subtitles").
  * Delay and style stay with the main track. The second track is off by default and remembered per
@@ -99,7 +103,17 @@ internal fun PlayerScreenRuntime.applySecondarySubtitle() {
     }
     if (source == appliedSecondarySubtitleSource) return
     appliedSecondarySubtitleSource = source
-    controller.setSecondarySubtitle(source)
+    controller.setSecondarySubtitle(source) {
+        if (playerController === controller && appliedSecondarySubtitleSource == source) turnOffUnavailableSecondarySubtitle()
+    }
+}
+
+/** The second subtitle's file can't be loaded: the menu shows it off, and the title keeps the stored choice. */
+private fun PlayerScreenRuntime.turnOffUnavailableSecondarySubtitle() {
+    secondarySubtitle = null
+    appliedSecondarySubtitleSource = null
+    playerNotificationMessage = localizedString(Res.string.compose_player_second_subtitle_unavailable)
+    playerNotificationToken += 1L
 }
 
 /** A new video or episode starts with the stored second subtitle, not the previous one. */

@@ -82,7 +82,8 @@ object TraktTrackingProgressProvider : TrackingProgressProvider {
         if (force || sourceChanged) {
             TraktProgressRepository.invalidateAndRefresh()
         } else {
-            TraktProgressRepository.refreshNow()
+            // Every return to the window lands here (NUVIO-BUG-167).
+            TraktProgressRepository.refreshIfActivityChanged(maxAgeMs = TRAKT_UNCHANGED_SNAPSHOT_MAX_AGE_MS)
         }
     }
 
