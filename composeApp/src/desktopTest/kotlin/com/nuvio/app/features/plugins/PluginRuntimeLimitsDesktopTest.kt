@@ -442,4 +442,175 @@ class PluginRuntimeLimitsDesktopTest {
             Thread.interrupted()
         }
     }
+
+    /** NUVIO-BUG-188: text a plugin hands to the app is copied onto the app's heap, outside the plugin's own limit. */
+    @Test
+    fun `host calls refuse oversized arguments`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    var big = 'a'.repeat(4 * 1024 * 1024 + 2), half = 'a'.repeat(3 * 1024 * 1024);
+                    function attempt(call) {
+                        try { call(); return "allowed"; } catch (e) { return e instanceof RangeError ? "refused" : String(e); }
+                    }
+                    var out = [
+                        attempt(function() { __crypto_digest_hex("SHA256", big); }),
+                        attempt(function() { __crypto_digest_hex_raw("SHA256", big); }),
+                        attempt(function() { __crypto_hmac_hex_raw("SHA256", "00", big); }),
+                        attempt(function() { __crypto_aes_encrypt_hex("AES-CBC", "00".repeat(16), "00".repeat(16), big); }),
+                        attempt(function() { __crypto_base64_decode(big); }),
+                        attempt(function() { __parse_url(big); }),
+                        attempt(function() { __cheerio_load(big); }),
+                        attempt(function() { __crypto_digest_hex("SHA256", half, half); })
+                    ];
+                    try { await fetch("https://example.test/", { method: "POST", body: big }); out.push("allowed"); } catch (e) { out.push("refused"); }
+                    return [{ title: out.join("|"), url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf(List(9) { "refused" }.joinToString("|")), titles)
+    }
+
+    @Test
+    fun `a small array cannot smuggle large text into a host call`() {
+        // Each entry is the same string inside the plugin, but the bridge would copy every one of them.
+        val titles = runPlugin(
+            """
+                var realApply = Reflect.apply, leaked = 0;
+                module.exports.getStreams = async function() {
+                    var text = 'a'.repeat(1024 * 1024), list = [];
+                    for (var i = 0; i < 1000; i++) list.push(text);
+                    Reflect.apply = function() { leaked++; return realApply.apply(null, arguments); };
+                    var outcome;
+                    try { __crypto_digest_hex("SHA256", list); outcome = "allowed"; } catch (e) { outcome = "refused"; }
+                    console.log(list, { nested: "value" }, new Error("logged"), null, undefined);
+                    return [{ title: outcome + "|" + leaked, url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("refused|0"), titles)
+    }
+
+    @Test
+    fun `page parser limits what a plugin can keep in memory`() {
+        val titles = runPlugin(
+            """
+                var cheerio = require('cheerio');
+                module.exports.getStreams = async function() {
+                    function attempt(call) {
+                        try { return call(); } catch (e) { return "refused"; }
+                    }
+                    var parse = attempt(function() { cheerio.load('a'.repeat(2 * 1024 * 1024 + 1)); return "allowed"; });
+                    // Tiny tags take about 150 bytes of heap each once parsed.
+                    var tags = attempt(function() { cheerio.load('<b>'.repeat(300000)); return "allowed"; });
+                    // The largest page fetch returns is 1 MB.
+                    var page = cheerio.load('<p class="x">' + 'a'.repeat(1024 * 1024) + '</p>');
+                    var normal = page('p.x').text().length;
+                    var id = page('p.x')._elementIds[0];
+                    var repeated = attempt(function() { return __cheerio_text(page._docId, (id + ',').repeat(1000)).length; });
+                    var elements = attempt(function() {
+                        // Each selection starts one element later, so every element gets a new id.
+                        var many = cheerio.load('<p>'.repeat(200000));
+                        return many('p').length + many('p:gt(0)').length + many('p:gt(1)').length;
+                    });
+                    return [{ title: [parse, tags, normal, repeated, elements].join("|"), url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("refused|refused|1048576|refused|refused"), titles)
+    }
+
+    @Test
+    fun `oldest parsed pages are dropped once they add up to too much text`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    var ids = [];
+                    for (var i = 0; i < 6; i++) ids.push(__cheerio_load('<p>' + 'a'.repeat(1900000) + '</p>'));
+                    var kept = ids.map(function(id) { return __cheerio_select(id, 'p') === '[]' ? 0 : 1; });
+                    return [{ title: kept.join(""), url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("001111"), titles)
+    }
+
+    @Test
+    fun `a made-up page id is not kept with the found elements`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    var doc = __cheerio_load('<div>' + '<p>a</p>'.repeat(1000) + '</div>');
+                    var div = JSON.parse(__cheerio_select(doc, 'div'))[0];
+                    var forged = 'x'.repeat(1024 * 1024);
+                    var found = JSON.parse(__cheerio_find(forged, div, 'p'));
+                    var next = __cheerio_next(forged, found[0]), prev = __cheerio_prev(forged, found[1]);
+                    var own = found.concat([next, prev]).every(function(id) { return id.indexOf(doc + ':') === 0; });
+                    // The found elements go with their page once newer pages push it out.
+                    for (var i = 0; i < 8; i++) __cheerio_load('<p>b</p>');
+                    return [{ title: found.length + "|" + own + "|" + __cheerio_text(doc, found[0]).length, url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("1000|true|0"), titles)
+    }
+
+    @Test
+    fun `what a plugin script returns is not copied into the app`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    return [{ title: "ran", url: "https://example.test/a.mp4" }];
+                };
+                var text = 'a'.repeat(1024 * 1024), list = [];
+                for (var i = 0; i < 1000; i++) list.push(text);
+                return list;
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("ran"), titles)
+    }
+
+    @Test
+    fun `unfinished async calls share one text limit`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    var text = 'a'.repeat(3 * 1024 * 1024), started = 0, refused = 0, waits = [];
+                    function start() {
+                        try { waits.push(__plugin_sleep(50, text)); started++; } catch (e) { refused++; }
+                    }
+                    for (var i = 0; i < 100; i++) start();
+                    await Promise.all(waits);
+                    start();
+                    return [{ title: started + "|" + refused, url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("3|98"), titles)
+    }
+
+    @Test
+    fun `logging never fails a plugin`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    console.log.apply(console, new Array(100).fill("item"));
+                    console.log('a'.repeat(5 * 1024 * 1024));
+                    var circular = {}; circular.self = circular;
+                    var broken = new Error("x"); broken.toString = function() { throw new Error("no text"); };
+                    console.error(circular, broken, Symbol("s"));
+                    return [{ title: "logged", url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("logged"), titles)
+    }
 }

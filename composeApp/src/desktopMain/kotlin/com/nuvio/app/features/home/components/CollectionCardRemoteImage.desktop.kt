@@ -20,12 +20,17 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.ui.MaxDecodedImagePixels
+import com.nuvio.app.core.ui.MaxImageResponseBytes
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
-import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.contentLength
+import io.ktor.utils.io.readRemaining
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -35,9 +40,11 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.io.readByteArray
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Codec
@@ -51,6 +58,10 @@ private const val MAX_FRAME_DIMENSION = 512
 
 // How many decoded gif bytes we're willing to keep on disk between app runs.
 private const val MAX_DISK_CACHE_FILES = 200
+
+// How many covers, and how many bytes of their encoded files, stay ready in memory.
+private const val MAX_CACHED_CODECS = 15
+private const val MAX_CACHED_CODEC_BYTES = 64L * 1024 * 1024
 
 private val desktopGifHttpClient by lazy {
     HttpClient(CIO) {
@@ -81,7 +92,7 @@ private fun gifDiskCacheFile(url: String): Path {
 private fun readGifDiskCache(url: String): ByteArray? {
     val file = gifDiskCacheFile(url)
     return runCatching {
-        if (Files.exists(file)) Files.readAllBytes(file) else null
+        if (Files.exists(file) && Files.size(file) <= MaxImageResponseBytes) Files.readAllBytes(file) else null
     }.getOrNull()
 }
 
@@ -116,7 +127,7 @@ private fun trimGifDiskCache() {
     }
 }
 
-private class GifCodecHolder(
+internal class GifCodecHolder(
     val codec: Codec,
     val frameDelaysMs: List<Long>,
     val width: Int,
@@ -124,16 +135,27 @@ private class GifCodecHolder(
     val targetWidth: Int,
     val targetHeight: Int,
     val needsScale: Boolean,
+    val encodedBytes: Int,
 )
 
-// LRU Cache holding raw GIF Codecs (max 15 items in memory, tiny compressed bytes ~10-20MB total)
-private val gifCodecCache = object : LinkedHashMap<String, GifCodecHolder?>(16, 0.75f, true) {
+// LRU cache of raw GIF codecs, limited by count and by encoded bytes (trimGifCodecCache).
+internal val gifCodecCache = object : LinkedHashMap<String, GifCodecHolder?>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, GifCodecHolder?>?): Boolean {
         // A visible/hovered card can retain this holder after cache eviction.
         // Codec is a Skia Managed object: let its cleaner release native memory
         // after the last user drops it. Explicit close here invalidates a live
         // card's codec and makes its next readPixels call crash in native code.
-        return size > 15
+        return size > MAX_CACHED_CODECS
+    }
+}
+
+/** Drops the least recently used covers while the rest exceed the byte budget. Called with the cache locked. */
+private fun trimGifCodecCache() {
+    var bytes = gifCodecCache.values.sumOf { it?.encodedBytes?.toLong() ?: 0L }
+    val eldest = gifCodecCache.entries.iterator()
+    while (bytes > MAX_CACHED_CODEC_BYTES && gifCodecCache.size > 1 && eldest.hasNext()) {
+        bytes -= eldest.next().value?.encodedBytes?.toLong() ?: continue
+        eldest.remove()
     }
 }
 
@@ -145,7 +167,7 @@ private val gifLoaderScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 // share one download+decode instead of racing two network requests.
 private val inFlightGifLoads = mutableMapOf<String, Deferred<GifCodecHolder?>>()
 
-private suspend fun loadDesktopGifCodec(url: String): GifCodecHolder? {
+internal suspend fun loadDesktopGifCodec(url: String): GifCodecHolder? {
     synchronized(gifCodecCache) {
         if (gifCodecCache.containsKey(url)) {
             return gifCodecCache[url]
@@ -168,30 +190,47 @@ private suspend fun loadDesktopGifCodec(url: String): GifCodecHolder? {
 
     synchronized(gifCodecCache) {
         gifCodecCache[url] = holder
+        trimGifCodecCache()
     }
     return holder
 }
+
+/** Downloads a cover, or fails once the body goes past the image loader's limit ([MaxImageResponseBytes]). */
+private suspend fun downloadGif(url: String): ByteArray =
+    // prepareGet streams the body; a plain get would hold all of it in memory first.
+    desktopGifHttpClient.prepareGet(url) {
+        header(
+            "User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        )
+    }.execute { response ->
+        val bytes = response.bodyAsChannel().readRemaining(MaxImageResponseBytes + 1).readByteArray()
+        if (bytes.size > MaxImageResponseBytes) {
+            // Drops the connection now; otherwise the client reads on until the request times out.
+            response.cancel()
+            throw IOException("Cover is larger than $MaxImageResponseBytes bytes")
+        }
+        // The file is kept on disk, so a connection that broke off early must not pass for a whole cover.
+        response.contentLength()?.let { if (bytes.size.toLong() != it) throw IOException("Cover download broke off") }
+        bytes
+    }
 
 private suspend fun decodeGifCodec(url: String): GifCodecHolder? {
     return try {
         // Disk cache first - avoids a network round-trip on every fresh app launch.
         val bytes = readGifDiskCache(url) ?: run {
-            val downloaded = desktopGifHttpClient.get(url) {
-                header(
-                    "User-Agent",
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                )
-            }.body<ByteArray>()
+            val downloaded = downloadGif(url)
             writeGifDiskCache(url, downloaded)
             downloaded
         }
 
         val codec = Codec.makeFromData(Data.makeFromBytes(bytes))
-        val count = codec.frameCount
-        if (count <= 1) return null
         val w = codec.width
         val h = codec.height
-        if (w <= 0 || h <= 0) return null
+        // Every frame is decoded at the size the header declares, so a cover above the budget stays still.
+        if (w <= 0 || h <= 0 || w.toLong() * h > MaxDecodedImagePixels) return null
+        val count = codec.frameCount
+        if (count <= 1) return null
 
         val scale = if (w > MAX_FRAME_DIMENSION || h > MAX_FRAME_DIMENSION) {
             minOf(MAX_FRAME_DIMENSION.toFloat() / w, MAX_FRAME_DIMENSION.toFloat() / h)
@@ -205,7 +244,7 @@ private suspend fun decodeGifCodec(url: String): GifCodecHolder? {
             val duration = codec.getFrameInfo(i).duration
             if (duration > 0) duration.toLong() else 100L
         }
-        GifCodecHolder(codec, delays, w, h, tw, th, needsScale)
+        GifCodecHolder(codec, delays, w, h, tw, th, needsScale, bytes.size)
     } catch (_: Exception) {
         null
     }

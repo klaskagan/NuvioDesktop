@@ -1287,7 +1287,9 @@ loaded itself without end and an image header alone decided the bitmap size).
   draws at most 16 embedded images, one level deep, never itself.
 - A new loader, decoder or image read outside Coil keeps these limits. Do not load an image
   string with `Image.makeFromEncoded` or a file API before checking it the same way. The
-  pixel budget decides by the file's content, never by its type or name.
+  pixel budget decides by the file's content, never by its type or name. Animated collection
+  covers (`CollectionCardRemoteImage.desktop.kt`) are such a loader (NUVIO-BUG-182,
+  `CollectionCoverLimitsTest`).
 - UI test fixture images go under the module folder or the temp folder; isolated test runs
   (`nuvio.test.isolatedHome`) allow those two, a real run does not.
 - Regression test: `ImageLoaderLimitsTest`.

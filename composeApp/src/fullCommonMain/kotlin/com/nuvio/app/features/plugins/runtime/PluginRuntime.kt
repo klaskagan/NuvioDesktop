@@ -8,6 +8,7 @@ import com.nuvio.app.features.plugins.runtime.host.HostApiRegistry
 import com.nuvio.app.features.plugins.runtime.host.HostFunctions
 import com.nuvio.app.features.plugins.runtime.js.JsBindings
 import com.nuvio.app.features.plugins.runtime.js.JsRuntime
+import com.nuvio.app.features.plugins.runtime.js.hostCallGuardCode
 import com.nuvio.app.features.plugins.runtime.network.FetchBridge
 import com.nuvio.app.features.plugins.runtime.network.UrlBridge
 import com.nuvio.app.features.plugins.runtime.wasm.WasmBridge
@@ -106,6 +107,7 @@ internal object PluginRuntime {
                         UrlBridge().register(this)
                         CryptoBridge().register(this)
 
+                        evaluate<Any?>(hostCallGuardCode)
                         evaluateCached({ JsRuntime.polyfillBytecode(this) }, JsBindings.staticPolyfillCode)
                         evaluate<Any?>(wrapPluginModule(code))
                         evaluateCached({ JsRuntime.settingsCallBytecode(this) }, JsBindings.staticSettingsCallCode)
@@ -161,6 +163,7 @@ internal object PluginRuntime {
         try {
             jsRuntime.use {
                 hostRegistry.registerAll(this)
+                evaluate<Any?>(hostCallGuardCode)
                 evaluateCached({ JsRuntime.polyfillBytecode(this) }, JsBindings.staticPolyfillCode)
                 evaluate<Any?>(wrapPluginModule(code))
                 evaluateCached({ JsRuntime.callBytecode(this) }, JsBindings.staticCallCode)
@@ -172,12 +175,14 @@ internal object PluginRuntime {
         }
     }
 
+    /** Ends in `void 0`: the script's result is copied to Kotlin, and a plugin could return any amount of text. */
     private fun wrapPluginModule(code: String): String = """
         var module = { exports: {} };
         var exports = module.exports;
         (function() {
             $code
         })();
+        void 0;
     """.trimIndent()
 
     private suspend fun com.dokar.quickjs.QuickJs.evaluateCached(
