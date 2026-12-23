@@ -505,6 +505,7 @@ object SimklAuthRepository : TrackingAuthProvider {
         }
 
     private suspend fun fetchAndStoreUserSettings(activityWatermark: String? = null): Boolean {
+        val generation = profileGeneration
         val response = try {
             SimklApi.client.execute(
                 SimklApiRequest(
@@ -520,6 +521,8 @@ object SimklAuthRepository : TrackingAuthProvider {
         }
         val settings = runCatching { json.decodeFromString<SimklUserSettingsResponse>(response.body) }
             .getOrNull() ?: return false
+        // The profile was switched or deleted meanwhile: the account held now is another profile's.
+        if (profileGeneration != generation) return false
         storedState = storedState.copy(
             username = settings.user?.name,
             accountId = settings.account?.id,

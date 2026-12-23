@@ -227,6 +227,7 @@ object TraktAuthRepository : TrackingAuthProvider {
     suspend fun refreshUserSettings(profileId: Int = currentProfileId): String? {
         ensureLoaded(profileId)
         val headers = authorizedHeaders(profileId) ?: return null
+        val generation = profileGeneration
         val response = runCatching {
             httpGetTextWithHeaders(
                 url = "$BASE_URL/users/settings",
@@ -240,6 +241,8 @@ object TraktAuthRepository : TrackingAuthProvider {
         val parsed = runCatching {
             json.decodeFromString<TraktUserSettingsResponse>(response)
         }.getOrNull() ?: return null
+        // The profile was switched or deleted meanwhile: the sign-in held now is another profile's.
+        if (currentProfileId != profileId || profileGeneration != generation) return null
 
         authState = authState.copy(
             username = parsed.user?.username,
@@ -642,6 +645,12 @@ object TraktAuthRepository : TrackingAuthProvider {
             }
         }
 
+        if (currentProfileId != profileId) {
+            // Switched meanwhile: only the profile that disconnected loses its stored sign-in.
+            TraktAuthStorage.removeProfile(profileId)
+            publish(isLoading = false)
+            return
+        }
         authState = TraktAuthState()
         persist(profileId)
         publish(
@@ -809,7 +818,12 @@ object TraktAuthRepository : TrackingAuthProvider {
         if (calendarAccountChanged) TraktCalendarRepository.invalidate()
     }
 
+    /**
+     * Saves the sign-in in memory, which is the current profile's. A request that ends after a profile
+     * switch or delete saves nothing: it would store this sign-in under the other profile (NUVIO-BUG-180).
+     */
     private fun persist(profileId: Int = currentProfileId) {
+        if (profileId != currentProfileId) return
         TraktAuthStorage.savePayload(profileId, json.encodeToString(authState))
     }
 

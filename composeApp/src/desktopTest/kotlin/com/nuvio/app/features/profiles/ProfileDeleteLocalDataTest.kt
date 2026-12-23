@@ -7,6 +7,9 @@ import com.nuvio.app.core.storage.holdStoreWriter
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.plugins.PluginStorage
 import com.nuvio.app.features.reels.TrailerReelsRepository
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.trakt.TraktAuthRepository
+import com.nuvio.app.features.trakt.TraktAuthStorage
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -131,6 +134,37 @@ class ProfileDeleteLocalDataTest {
 
         assertFalse(LibraryRepository.isSaved("tt0177", "movie"), "the new profile shows the deleted profile's library")
         assertFalse(TrailerReelsRepository.muted(), "the new profile has the deleted profile's trailer settings")
+    }
+
+    /** NUVIO-BUG-180: deleting the profile in use loads the next one like a manual switch does. */
+    @Test
+    fun deleting_the_active_profile_shows_the_next_profiles_own_data() {
+        val owner = NuvioProfile(profileIndex = 1, name = "Owner")
+        val deleted = NuvioProfile(profileIndex = 2, name = "Deleted")
+        profiles.value = ProfileState(profiles = listOf(owner, deleted), activeProfile = owner, isLoaded = true)
+        val token = { profileId: Int -> """{"accessToken":"fixture-token-$profileId","refreshToken":"fixture-refresh-$profileId"}""" }
+
+        runBlocking {
+            withTimeout(60_000) {
+                ProfileRepository.switchToProfile(1)
+                TmdbSettingsRepository.setApiKey("fixture-tmdb-1")
+                TraktAuthStorage.savePayload(1, token(1))
+                TraktAuthStorage.savePayload(2, token(2))
+                ProfileRepository.switchToProfile(2)
+                TmdbSettingsRepository.setApiKey("fixture-tmdb-2")
+                assertTrue(TraktAuthRepository.isAuthenticated.value, "setup: profile 2 is not signed in")
+                ProfileRepository.deleteProfile(2)
+            }
+        }
+
+        assertEquals(1, ProfileRepository.activeProfileId)
+        assertEquals("fixture-tmdb-1", TmdbSettingsRepository.snapshot().apiKey, "the deleted profile's key is still in use")
+        // What a Trakt request of the deleted profile does when it ends only now.
+        TraktAuthRepository::class.java.getDeclaredMethod("persist", Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+            .invoke(TraktAuthRepository, 2)
+        assertNull(TraktAuthStorage.loadPayload(2), "a sign-in was saved for the deleted profile")
+        assertEquals(token(1), TraktAuthStorage.loadPayload(1), "the remaining profile's sign-in changed")
     }
 
     @Test
