@@ -175,12 +175,14 @@ internal object PluginRuntime {
         }
     }
 
+    /** Ends in `void 0`: the script's result is copied to Kotlin, and a plugin could return any amount of text. */
     private fun wrapPluginModule(code: String): String = """
         var module = { exports: {} };
         var exports = module.exports;
         (function() {
             $code
         })();
+        void 0;
     """.trimIndent()
 
     private suspend fun com.dokar.quickjs.QuickJs.evaluateCached(

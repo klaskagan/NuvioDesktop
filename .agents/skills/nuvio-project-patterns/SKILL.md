@@ -1012,7 +1012,9 @@ and `DesktopSingleInstanceTest` catch a repeat.
   check in Kotlin is too late: an 8 MB string repeated in an array crashed the JVM. `HostCallGuard`
   wraps every `__` function and `console` in JavaScript with a size limit (NUVIO-BUG-188). Register
   host functions before the guard runs, and name them with the `__` prefix. Kotlin still limits
-  what a call builds or keeps (`DomBridge`: page size, kept pages, elements, joined text).
+  what a call builds or keeps (`DomBridge`: page text and tags, kept pages, elements, joined text).
+  Never build a kept id from text the plugin passed, and end a plugin script in `void 0`, because
+  its result is copied too.
 - Plugin requests go through `FetchBridge`, which checks every hop (redirects included) with
   `pluginFetchTargetIsPublic`: no loopback, LAN or link-local targets. A new plugin network path
   uses the same check. Plugin code gets only the app's built-in TMDB key.
