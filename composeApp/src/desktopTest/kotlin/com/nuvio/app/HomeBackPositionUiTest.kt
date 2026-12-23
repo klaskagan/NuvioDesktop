@@ -45,6 +45,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * NUVIO-BUG-194: a title opened from a Home row and closed with its Back arrow must leave Home where
@@ -65,15 +66,18 @@ class HomeBackPositionUiTest {
             waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("Explore collection").fetchSemanticsNodes().isNotEmpty() }
             // Wheel down until Popular - Series is around the middle of the window.
             onRoot().performMouseInput { moveTo(center) }
-            for (step in 0 until 40) {
+            // One wheel unit is 10 dp on macOS and 32 dp on Linux, so go by where the row is, not by a step count.
+            for (step in 0 until 60) {
                 if ((topOf("Popular - Series") ?: Float.MAX_VALUE) < 450f) break
-                onRoot().performMouseInput { scroll(2f, ScrollWheel.Vertical) }
+                onRoot().performMouseInput { scroll(6f, ScrollWheel.Vertical) }
                 mainClock.advanceTimeBy(400)
                 waitForIdle()
             }
             mainClock.advanceTimeBy(1_000)
             waitForIdle()
             val before = checkNotNull(topOf("Popular - Series")) { "Popular - Series is not on screen" }
+            assertTrue(before < 450f, "The wheel didn't scroll Home: Popular - Series is still at $before")
+            val visibleBefore = rowTitles.filter { topOf(it) != null }
 
             onAllNodes(hasText(titleOf(1, 2)) and hasClickAction()).onFirst().performClick()
             waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("detail_board").fetchSemanticsNodes().isNotEmpty() }
@@ -81,10 +85,11 @@ class HomeBackPositionUiTest {
             waitForIdle()
             onAllNodesWithContentDescription("Back").onFirst().performClick()
             waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("detail_board").fetchSemanticsNodes().isEmpty() }
-            waitUntil(timeoutMillis = 15_000) { topOf("Featured - Movies") != null }
+            waitUntil(timeoutMillis = 15_000) { rowTitles.any { topOf(it) != null } }
             // Longer than KeepScrollAnchorOnRebuild's settle time, so nothing can still move the page.
             mainClock.advanceTimeBy(3_500)
             waitForIdle()
+            assertEquals(visibleBefore, rowTitles.filter { topOf(it) != null }, "Back shows other rows")
             assertEquals(before, topOf("Popular - Series") ?: Float.NaN, 1f, "Back moved Home")
         } finally {
             HomeRepository.clear()
@@ -92,6 +97,8 @@ class HomeBackPositionUiTest {
             server.stop(0)
         }
     }
+
+    private val rowTitles = listOf("Popular - Movies", "Popular - Series", "Featured - Movies", "Featured - Series")
 
     private fun titleOf(row: Int, index: Int) = rows[row].let { (name, type) -> "$name $type $index" }
 

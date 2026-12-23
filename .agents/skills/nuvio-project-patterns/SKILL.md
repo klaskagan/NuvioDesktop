@@ -1552,6 +1552,9 @@ Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
   `ResourceAwaiter.await` under `LaunchedEffectImpl.onRemembered` or a `withFrameNanos` resume
   is this. Move the class to v2 rather than reordering app code. Reference:
   `DetailBoardPinnedTabsUiTest`.
+- `performMouseInput { scroll(n) }` moves 10 dp per unit on macOS and 32 dp on Linux. A fixed number of
+  wheel steps reached the row on Linux and stopped short on a Mac (2026-12-23). Scroll until the row is
+  where you need it, then assert that it got there. Reference: `HomeBackPositionUiTest`.
 - A `Flow.debounce` inside a `LaunchedEffect` waits in real time, not on `mainClock`: stepping
   the clock past it passed on a slow Mac and failed every time on a fast one (NUVIO-BUG-49,
   2026-12-04). Loop with a real-time deadline: `Thread.sleep(100)`, a 250 ms clock step and
