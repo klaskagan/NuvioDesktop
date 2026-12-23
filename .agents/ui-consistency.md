@@ -1088,6 +1088,9 @@ launch). Each line points to the rule that owns the detail.
 - **Contrast:** text keeps at least 4.5:1 (3:1 for large text and muted labels) on its real
   background, including bright artwork. Fix it in the backdrop, not by restyling labels
   ("Backdrop contrast adapts to the artwork").
+- **Icon colour:** outside a Material `Surface` the default content colour is black, so an `Icon`
+  needs a `tint`, or its container provides `LocalContentColor`. The top bar's profile icon was
+  black until a profile loaded (Dec 2026). Check: `TopBarProfileIconTest`.
 - **Targets:** a clickable target is at least 32 dp on desktop, even when its icon is smaller.
 - **Motion:** state changes animate smoothly ("Smooth transitions"), and nothing flashes.
 - **Reduce motion:** it drops an animation, never the time something stays on screen to be read or

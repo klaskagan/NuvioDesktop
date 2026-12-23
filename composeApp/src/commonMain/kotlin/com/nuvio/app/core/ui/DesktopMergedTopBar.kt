@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -207,7 +209,9 @@ internal fun DesktopMergedTopBar(
                                     val vector = item.icon
                                     val drawable = item.drawable
                                     when {
-                                        custom != null -> custom(item.onClick)
+                                        // An icon without a colour of its own (the profile button before a profile
+                                        // loads) takes the bar's tint. The default content colour is black here.
+                                        custom != null -> CompositionLocalProvider(LocalContentColor provides tint) { custom(item.onClick) }
                                         vector != null -> Icon(vector, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                                         drawable != null -> Icon(painterResource(drawable), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                                     }
