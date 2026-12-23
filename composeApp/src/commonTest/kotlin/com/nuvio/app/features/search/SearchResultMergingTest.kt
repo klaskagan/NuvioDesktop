@@ -404,25 +404,30 @@ class SearchResultMergingTest {
         // A Torrentio-like setup: only IMDb ids stream.
         val canPlay = { _: String, id: String -> id.startsWith("tt") }
         val lookups = mutableListOf<Int>()
-        val resolve: suspend (Int, String) -> String? = { tmdbId, _ ->
+        val resolve: suspend (Int, String) -> ImdbLookup = { tmdbId, _ ->
             lookups += tmdbId
-            if (tmdbId == 624527) "tt9999999" else null
+            when (tmdbId) {
+                624527 -> ImdbLookup.Found("tt9999999")
+                777 -> ImdbLookup.TimedOut
+                else -> ImdbLookup.None
+            }
         }
         val imdb = meta(id = "tt1", name = "Imdb")
         val animeWithImdb = MetaPreview(id = "mal:55813", type = "series", name = "Mashle", alternateIds = setOf("tt21209804"))
         val tmdbResolvable = meta(id = "tmdb:624527", name = "Vision")
         val tmdbUnresolvable = meta(id = "tmdb:255950", name = "VISION", type = "series")
+        val tmdbTimedOut = meta(id = "tmdb:777", name = "Slow Vision")
         val tvdb = meta(id = "tvdb:311110", name = "Night Vision", type = "series")
 
         val kept = filterPlayableSearchResults(
-            listOf(imdb, animeWithImdb, tmdbResolvable, tmdbUnresolvable, tvdb),
+            listOf(imdb, animeWithImdb, tmdbResolvable, tmdbUnresolvable, tmdbTimedOut, tvdb),
             canPlay,
             resolve,
         )
 
-        assertEquals(listOf("tt1", "mal:55813", "tmdb:624527"), kept.map { it.id })
+        assertEquals(listOf("tt1", "mal:55813", "tmdb:624527", "tmdb:777"), kept.map { it.id })
         // Ids that already play, or carry an IMDb id, need no network lookup.
-        assertEquals(setOf(624527, 255950), lookups.toSet())
+        assertEquals(setOf(624527, 255950, 777), lookups.toSet())
     }
 
     @Test
