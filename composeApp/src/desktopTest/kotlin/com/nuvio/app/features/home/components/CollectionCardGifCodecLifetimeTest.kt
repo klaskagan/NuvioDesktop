@@ -12,13 +12,7 @@ import org.jetbrains.skia.ImageInfo
 class CollectionCardGifCodecLifetimeTest {
     @Test
     fun evictingCachedCodecDoesNotCloseAHolderStillUsedByACard() {
-        // Exercise the real private cache without widening the production API.
-        val owner = Class.forName("com.nuvio.app.features.home.components.CollectionCardRemoteImage_desktopKt")
-        val field = owner.getDeclaredField("gifCodecCache").apply { isAccessible = true }
-        @Suppress("UNCHECKED_CAST")
-        val cache = field.get(null) as MutableMap<String, Any?>
-        val holderConstructor = Class.forName("com.nuvio.app.features.home.components.GifCodecHolder")
-            .declaredConstructors.single().apply { isAccessible = true }
+        val cache = gifCodecCache
         val retained = mutableListOf<Codec>()
         synchronized(cache) {
             val previous = cache.toMap()
@@ -29,8 +23,8 @@ class CollectionCardGifCodecLifetimeTest {
                         Codec.makeFromData(it)
                     }
                     retained += codec
-                    cache["codec-lifetime-fixture-$index"] = holderConstructor.newInstance(
-                        codec, listOf(200L, 200L), 2, 2, 2, 2, false,
+                    cache["codec-lifetime-fixture-$index"] = GifCodecHolder(
+                        codec, listOf(200L, 200L), 2, 2, 2, 2, needsScale = false, encodedBytes = 100,
                     )
                 }
                 assertEquals(15, cache.size)
