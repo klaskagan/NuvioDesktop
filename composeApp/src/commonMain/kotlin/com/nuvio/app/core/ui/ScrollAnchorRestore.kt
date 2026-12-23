@@ -22,6 +22,27 @@ private fun LazyListState.anchorItem(): LazyListItemInfo? {
     return layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
 }
 
+/** How many rows above can have gone for good (the last Continue watching title) and still be found. */
+private const val AnchorLookBehind = 2
+
+/**
+ * Scrolls to the row with [key], which can have moved while the page was covered: a new row above
+ * (Continue watching after playing something) pushes it down, a removed one pulls it up. Falls back
+ * to [index]. Each step measures at once, so only the last one is drawn.
+ */
+private suspend fun LazyListState.scrollToAnchor(key: String, index: Int, offset: Int) {
+    scrollToItem(index, offset)
+    if (anchorItem()?.key?.toString() == key) return
+    layoutInfo.visibleItemsInfo.firstOrNull { it.key.toString() == key && it.index > firstVisibleItemIndex }?.let {
+        return scrollToItem(it.index, offset)
+    }
+    for (above in index - 1 downTo (index - AnchorLookBehind).coerceAtLeast(0)) {
+        scrollToItem(above, offset)
+        if (layoutInfo.visibleItemsInfo.firstOrNull { it.index == above }?.key?.toString() == key) return
+    }
+    scrollToItem(index, offset)
+}
+
 /**
  * A page rebuilt on Back restores its list by index, but conditional items above (Continue
  * watching, the hero slot, a seasonal row) can be missing for the first frames and appear a moment
@@ -60,7 +81,7 @@ internal fun KeepScrollAnchorOnRebuild(listState: LazyListState, settleMillis: L
                                 // Layout info arrives during measure; scroll on the next frame instead.
                                 try {
                                     androidx.compose.runtime.withFrameNanos { }
-                                    listState.scrollToItem(index, offset)
+                                    listState.scrollToAnchor(savedKey, index, offset)
                                 } finally { applying = false }
                             }
                             false

@@ -147,6 +147,27 @@ class BackScrollRestoreTest {
             "Back must land on the row that was on top, not the one below it")
     }
 
+    /** Playing something adds Continue watching above. */
+    @Test fun aRowAddedAboveWhileCoveredKeepsTheRestoredRow() = rowAboveChanges(before = false, after = true, expected = "row 40")
+
+    /** Finishing the last title removes Continue watching. */
+    @Test fun aRowRemovedAboveWhileCoveredKeepsTheRestoredRow() = rowAboveChanges(before = true, after = false, expected = "row 39")
+
+    private fun rowAboveChanges(before: Boolean, after: Boolean, expected: String) {
+        val above = mutableStateOf(before)
+        val stack = show {
+            val state = rememberLazyListState().also { homeState = it }
+            LaunchedEffect(Unit) { homeCompositions++ }
+            com.nuvio.app.core.ui.KeepScrollAnchorOnRebuild(state)
+            LazyColumn(state = state) {
+                if (above.value) item(key = "continue watching") { Text("continue watching") }
+                items((0 until 100).toList(), key = { "row $it" }) { Text("row $it") }
+            }
+        }
+        scrollPushAndBack(stack, beforeBack = { above.value = after })
+        assertEquals(expected, homeState!!.layoutInfo.visibleItemsInfo.first().key)
+    }
+
     /**
      * NUVIO-BUG-194: Home's tabs are a sticky header. Pinned, they lead the visible items at any scroll
      * position, so the tabs were saved as the top row, matched at once on Back, and a late item above
