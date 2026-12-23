@@ -82,6 +82,7 @@
     <string name="settings_dest_account_description">Jūsų Nuvio paskyra ir kas sinchronizuojama tarp įrenginių.</string>
     <string name="settings_dest_profiles">Profiliai</string>
     <string name="settings_dest_profiles_description">Kas žiūri ir kaip atidaromi profiliai.</string>
+    <string name="settings_profile_edit_description">Vardas, avataras ir priedai.</string>
     <string name="settings_dest_watch_party">Bendra peržiūra</string>
     <string name="settings_dest_watch_party_description">Žiūrėkite kartu su sinchronizuotu atkūrimu, pokalbiu ir reakcijomis.</string>
     <string name="settings_dest_appearance">Išvaizda</string>

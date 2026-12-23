@@ -82,6 +82,7 @@
     <string name="settings_dest_account_description">Ваш аккаунт Nuvio и что синхронизируется между устройствами.</string>
     <string name="settings_dest_profiles">Профили</string>
     <string name="settings_dest_profiles_description">Кто смотрит и как открываются профили.</string>
+    <string name="settings_profile_edit_description">Имя, аватар и дополнения.</string>
     <string name="settings_dest_watch_party">Совместный просмотр</string>
     <string name="settings_dest_watch_party_description">Смотрите вместе с синхронным воспроизведением, чатом и реакциями.</string>
     <string name="settings_dest_appearance">Внешний вид</string>
