@@ -1386,7 +1386,10 @@ class MacVideoPlayer {
             let tolerance = CMTime(seconds: 1.0, preferredTimescale: 600)
             player.seek(to: newTime, toleranceBefore: tolerance, toleranceAfter: tolerance, completionHandler: landed)
         } else {
-            player.seek(to: newTime, completionHandler: landed)
+            // The default tolerance may stop at the nearest keyframe, which can be the frame already
+            // shown. A paused seek must show its own frame. While playing, the quick seek is fine.
+            let tolerance = isPlaying ? CMTime.positiveInfinity : CMTime.zero
+            player.seek(to: newTime, toleranceBefore: tolerance, toleranceAfter: tolerance, completionHandler: landed)
         }
     }
 
