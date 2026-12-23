@@ -125,14 +125,17 @@ actual object PluginRepository {
     actual suspend fun pullFromServer(profileId: Int) {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         ensureStateLoadedForProfile(effectiveProfileId)
-        runCatching {
+        val startGeneration = persistenceGeneration.value
+        runCatchingUnlessCancelled {
             val rows = SupabaseProvider.client.postgrest
                 .from("plugins")
                 .select {
-                    filter { eq("profile_id", currentProfileId) }
+                    filter { eq("profile_id", effectiveProfileId) }
                     order("sort_order", Order.ASCENDING)
                 }
                 .decodeList<PluginRow>()
+            // The profile was switched during the request: the rows are not the current profile's.
+            if (!isCurrentPersistence(effectiveProfileId, startGeneration)) return@runCatchingUnlessCancelled
 
             val urls = dedupeManifestUrls(rows.map { it.url })
             val existingState = _uiState.value
@@ -168,7 +171,7 @@ actual object PluginRepository {
                 repositories = nextRepos,
                 scrapers = nextScrapers,
             )
-            persist()
+            persist(effectiveProfileId, startGeneration)
 
             nextRepos.filter(PluginRepositoryItem::isRefreshing).forEach { repository ->
                 refreshRepository(repository.manifestUrl, pushAfterRefresh = false)
@@ -182,6 +185,8 @@ actual object PluginRepository {
 
     actual suspend fun addRepository(rawUrl: String): AddPluginRepositoryResult {
         initialize()
+        val startProfileId = currentProfileId
+        val startGeneration = persistenceGeneration.value
         val manifestUrl = try {
             normalizeManifestUrl(rawUrl)
         } catch (error: IllegalArgumentException) {
@@ -197,15 +202,21 @@ actual object PluginRepository {
             val (repo, scrapers) = fetchRepositoryData(
                 manifestUrl = manifestUrl,
                 previousScrapers = previousById,
+                storageProfileId = startProfileId,
             )
+            // After a profile switch the list shown now is another profile's: the repository is not added to it.
+            if (!isCurrentPersistence(startProfileId, startGeneration)) {
+                return AddPluginRepositoryResult.Error(getString(Res.string.plugins_repository_install_failed))
+            }
             _uiState.update { state ->
+                if (!isCurrentPersistence(startProfileId, startGeneration)) return@update state
                 state.copy(
                     repositories = state.repositories + repo,
                     scrapers = state.scrapers.filterNot { it.repositoryUrl == manifestUrl } + scrapers,
                 )
             }
-            persist()
-            pushToServer()
+            persist(startProfileId, startGeneration)
+            pushToServer(startProfileId)
             AddPluginRepositoryResult.Success(repo)
         } catch (error: Throwable) {
             AddPluginRepositoryResult.Error(error.userMessage() ?: getString(Res.string.plugins_repository_install_failed))
@@ -256,7 +267,7 @@ actual object PluginRepository {
             try {
                 val result = runCatchingUnlessCancelled {
                     val previous = _uiState.value.scrapers.associateBy { it.id }
-                    fetchRepositoryData(manifestUrl, previous)
+                    fetchRepositoryData(manifestUrl, previous, startProfileId)
                 }
                 if (!isCurrentPersistence(startProfileId, startGeneration)) return@launch
 
@@ -414,11 +425,12 @@ actual object PluginRepository {
         ) ?: trimmed
     }
 
+    /** Plugin code is cached for [storageProfileId], the profile that started the work, not the current one. */
     private suspend fun fetchRepositoryData(
         manifestUrl: String,
         previousScrapers: Map<String, PluginScraper>,
+        storageProfileId: Int,
     ): Pair<PluginRepositoryItem, List<PluginScraper>> {
-        val storageProfileId = currentProfileId
         return withContext(Dispatchers.Default) {
             val payload = httpGetText(manifestUrl)
             val manifest = PluginManifestParser.parse(payload)
