@@ -2,6 +2,8 @@ package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.background
 import com.nuvio.app.core.ui.TrailerVolume
+import com.nuvio.app.core.ui.WindowAwayEffect
+import com.nuvio.app.core.ui.rememberWindowShown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -118,6 +120,8 @@ private fun rememberDesktopTrailerSession(
     }
     DisposableEffect(preparedSource) { onDispose { preparedSource.close() } }
     val latestPlayWhenReady = rememberUpdatedState(playWhenReady)
+    val latestMuted = rememberUpdatedState(muted)
+    val windowShown = rememberWindowShown()
     val callbackScope = rememberCoroutineScope()
     val latestOnReady = rememberUpdatedState(onReady)
     val latestOnEnded = rememberUpdatedState(onEnded)
@@ -217,8 +221,28 @@ private fun rememberDesktopTrailerSession(
             // A pinned HLS preview may need to play before its first frame arrives.
             snapshotFlow { player.hasMedia }.first { it }
         }
-        if (playWhenReady) player.play() else player.pause()
+        if (playWhenReady && (windowShown.value || !mediaReady)) player.play() else player.pause()
     }
+
+    // Straight to the player: [playWhenReady] and [muted] change only with a recomposition, which a hidden
+    // full-screen window may never get. A trailer still opening is only silenced, it needs its first picture.
+    WindowAwayEffect(
+        key = player,
+        onAway = { player.volume = 0f },
+        onBack = { player.volume = TrailerVolume.playerVolume(latestMuted.value) },
+    )
+    WindowAwayEffect(
+        key = player,
+        ready = { mediaReady && !terminalReported },
+        onAway = {
+            TrailerExtractionPlatform.diagnostic("compose player held: window away")
+            player.pause()
+        },
+        onBack = {
+            TrailerExtractionPlatform.diagnostic("compose player back: playing=${latestPlayWhenReady.value}")
+            if (mediaReady && !terminalReported && latestPlayWhenReady.value) player.play()
+        },
+    )
 
     if (clock != null) {
         // Whole seconds are all the expanded tile's times show, so the clock moves once a second.

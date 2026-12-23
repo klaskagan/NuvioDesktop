@@ -428,6 +428,11 @@ for that reason, and the user rejected it.
     or hidden with ⌘H). Keep that apart from the user's own pause, and let nothing advance meanwhile:
     a finished trailer, a "moves on in 5 s" countdown. Reels played trailer after trailer while
     minimized (NUVIO-BUG-160). Check: the minimized-window tests in `TrailerReelsScreenTest`.
+    A player's hold goes through `WindowAwayEffect`, never only through a parameter: with no frames
+    drawn nothing recomposes, so a changed `playWhenReady` never reaches it (NUVIO-BUG-196). Check:
+    `WindowAwayEffectTest`.
+    ⌘H with a full-screen window sends Java no hidden event, only "moved to background", which also
+    fires while Nuvio is still in view on another display: `AppHiddenWatch` asks macOS then.
 - An animated cover plays on hover only, with its first frame as the still when it has no other
   (NUVIO-BUG-173, `CollectionCardRemoteImageTest.gifWithoutAStillCoverHoldsItsFirstFrameUntilHovered`).
 - **A source that resolves late checks that it is still the latest pick.** Debrid, media-server and

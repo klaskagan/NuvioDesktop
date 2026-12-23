@@ -109,6 +109,7 @@ import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.containedScroll
 import com.nuvio.app.core.ui.isWindowShown
+import com.nuvio.app.core.ui.rememberWindowShown
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignIconButton
@@ -306,8 +307,8 @@ internal fun TrailerReelsScreen(
     var paused by remember { mutableStateOf(false) }
     // Minimized or hidden, the reel holds and the feed stays put (NUVIO-BUG-160). Apart from [paused],
     // so coming back never starts a reel the user paused.
-    val windowShown = isWindowShown()
-    val latestWindowShown by rememberUpdatedState(windowShown)
+    val windowShownNow = rememberWindowShown()
+    val windowShown = windowShownNow.value
     // The reel whose trailer ended while the window was away: the feed moves on once it's back.
     var endedWhileAway by remember { mutableStateOf<Int?>(null) }
     val backdrop = remember { BackdropFocusController(featured?.banner) }
@@ -486,11 +487,12 @@ internal fun TrailerReelsScreen(
             if (slot.ready) logSettleToPicture(slot, preloaded = true)
         }
     }
-    LaunchedEffect(windowShown) {
-        val ended = endedWhileAway
-        if (!windowShown || ended == null) return@LaunchedEffect
-        endedWhileAway = null
-        if (ended == latestPlayableId) feed.move(1)
+    LaunchedEffect(windowShownNow) {
+        snapshotFlow { endedWhileAway.takeIf { windowShownNow.value } }.collect { ended ->
+            if (ended == null) return@collect
+            endedWhileAway = null
+            if (ended == latestPlayableId) feed.move(1)
+        }
     }
     // The current reel counts as seen once its picture is up.
     LaunchedEffect(currentSlot, ready) {
@@ -585,7 +587,7 @@ internal fun TrailerReelsScreen(
                                 slot.ended = true
                                 if (slot.tmdbId == latestPlayableId) {
                                     feed.reels.getOrNull(feed.index)?.let(::pullMoreLike)
-                                    if (latestWindowShown) feed.move(1) else endedWhileAway = slot.tmdbId
+                                    if (windowShownNow.value) feed.move(1) else endedWhileAway = slot.tmdbId
                                 }
                             } else {
                                 slot.attempt = null
@@ -905,6 +907,7 @@ private fun ReelVideoTile(
     val art = item.candidate.backdrop ?: reel?.preview()?.banner
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
+    val windowShown = rememberWindowShown()
     // The volume pill is a popup: while it is open the pointer is on it, not on the tile, and the controls stay up.
     var volumeOpen by remember { mutableStateOf(false) }
     Box(
@@ -996,7 +999,7 @@ private fun ReelVideoTile(
                     )
                 }
                 2 -> ReelBlocked(
-                    held = hovered || !isWindowShown(),
+                    held = { hovered || !windowShown.value },
                     onOpenYouTube = { reel?.trailer?.let(onOpenYouTube) },
                     onNext = onNext,
                 )
@@ -1055,7 +1058,7 @@ internal fun formatReelTime(ms: Long): String {
 }
 
 @Composable
-private fun ReelBlocked(held: Boolean, onOpenYouTube: () -> Unit, onNext: () -> Unit) {
+private fun ReelBlocked(held: () -> Boolean, onOpenYouTube: () -> Unit, onNext: () -> Unit) {
     var left by remember { mutableIntStateOf(ReelBlockedCountdownSeconds) }
     val heldNow by rememberUpdatedState(held)
     val next by rememberUpdatedState(onNext)
@@ -1063,9 +1066,9 @@ private fun ReelBlocked(held: Boolean, onOpenYouTube: () -> Unit, onNext: () -> 
     LaunchedEffect(Unit) {
         var heldMs = 0L
         while (left > 0) {
-            snapshotFlow { heldNow }.first { !it }
+            snapshotFlow { heldNow() }.first { !it }
             delay(100)
-            if (heldNow) continue
+            if (heldNow()) continue
             heldMs += 100
             if (heldMs >= 1_000) {
                 heldMs = 0
