@@ -64,7 +64,10 @@ internal object LocalAccountDataCleaner {
         DownloadsRepository.clearLocalState()
         LibraryRepository.runAccountStorageWipe {
             // Watch progress and watched history save in the background: none may land after the wipe.
-            PendingProfileWrites.discardPendingWhile { wipePlatformStorage() }
+            PendingProfileWrites.discardPendingWhile {
+                // A downloads list loaded again since the clear above must not outlive the wipe.
+                DownloadsRepository.runAccountStorageWipe { wipePlatformStorage() }
+            }
         }
 
         ProfileRepository.clearInMemory()
