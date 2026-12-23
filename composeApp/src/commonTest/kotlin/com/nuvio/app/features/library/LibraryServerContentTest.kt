@@ -5,6 +5,7 @@ import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.servers.installFakeServer
 import com.nuvio.app.features.servers.removeFakeServer
+import com.nuvio.app.testing.AppStringsTest
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class LibraryServerContentTest {
+class LibraryServerContentTest : AppStringsTest() {
     @AfterTest
     fun tearDown() = removeFakeServer()
 

@@ -3,6 +3,10 @@ package com.nuvio.app.features.player
 import android.app.Application
 import android.content.Context
 import androidx.compose.ui.Modifier
+import com.nuvio.app.features.addons.AddonManifest
+import com.nuvio.app.features.addons.AddonResource
+import com.nuvio.app.features.addons.AddonsUiState
+import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -151,6 +155,23 @@ class PlayerSubtitleRestoreTest {
     }
 
     @Test
+    fun torrentEpisodeKeepsTheSavedLanguageOnceItsOwnFetchRan() {
+        val runtime = runtime()
+        runtime.persistAddonSubtitlePreference(episodeOneSubtitle)
+        val controller = advanceToEpisodeTwo(runtime)
+        runtime.addonsUiState = AddonsUiState(addons = listOf(subtitleAddon()))
+        val fetchKey = checkNotNull(runtime.addonSubtitleFetchKey)
+
+        runtime.refreshTracks()
+        assertTrue(controller.subtitleUrls.isEmpty())
+
+        runtime.autoFetchedAddonSubtitlesForKey = p2pAddonSubtitleFetchKey(fetchKey)
+        runtime.refreshTracks()
+
+        assertEquals(listOf(episodeTwoSubtitle.url), controller.subtitleUrls)
+    }
+
+    @Test
     fun missingCurrentEpisodeSubtitlesNeverReopensTheSavedUrl() {
         val runtime = runtime()
         runtime.persistAddonSubtitlePreference(episodeOneSubtitle)
@@ -246,6 +267,20 @@ class PlayerSubtitleRestoreTest {
         language = "en",
         display = "English",
         addonName = "Test",
+    )
+
+    private fun subtitleAddon() = ManagedAddon(
+        manifestUrl = "https://example.com/manifest.json",
+        manifest = AddonManifest(
+            id = "subtitles",
+            name = "Subtitles",
+            description = "",
+            version = "1",
+            resources = listOf(AddonResource(name = "subtitles", types = listOf("series"), idPrefixes = listOf("tt"))),
+            types = listOf("series"),
+            catalogs = emptyList(),
+            transportUrl = "https://example.com",
+        ),
     )
 
     private class RecordingController : PlayerEngineController {

@@ -1206,6 +1206,9 @@ deletes and re-creates a profile with fixture values.
 A test that stores a fixture sign-in or key calls `BlockedNetwork.install()` (desktopTest `testing/`)
 in `@BeforeTest`: a build with real Trakt keys sends the fixture token, and Trakt's late rejection
 cleared the sign-in of the next test. It passed on machines without keys.
+A `commonTest` class whose code reads app strings extends `AppStringsTest` (commonTest `testing/`):
+plain JUnit on Android has no resources and fails with "Method getSystem ... not mocked", while the
+same test passes on desktop (NUVIO-BUG-195). `:composeApp:testAndroidHostTest` shows it.
 
 For multi-step settings, use a single state for mutually exclusive panels such as
 discovery versus Add/Edit. Clear incompatible results and transient errors when
