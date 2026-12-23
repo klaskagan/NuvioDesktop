@@ -3,12 +3,15 @@ package com.nuvio.app.features.profiles
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.storage.holdStoreWriter
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.plugins.PluginStorage
 import com.nuvio.app.features.reels.TrailerReelsRepository
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.trakt.TraktAuthRepository
+import com.nuvio.app.features.trakt.TraktAuthStorage
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
+import com.nuvio.app.testing.BlockedNetwork
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -25,7 +28,7 @@ import kotlin.test.assertTrue
  * NUVIO-BUG-155 and NUVIO-BUG-177: deleting a profile removes what it stored on this computer
  * (tracker sign-ins, provider keys, library, watched history, progress, addons, settings, caches,
  * its downloads list), and a new profile that reuses the index starts clean. Runs the local (not signed-in) account path with fixture values
- * in the isolated test home; no request is made.
+ * in the isolated test home; no request leaves this computer.
  */
 class ProfileDeleteLocalDataTest {
 
@@ -39,6 +42,7 @@ class ProfileDeleteLocalDataTest {
         assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
         val homeRoot = System.getProperty("nuvio.test.homeRoot")
         assumeTrue(!homeRoot.isNullOrBlank() && DesktopStorage.rootDir.toString().startsWith(homeRoot))
+        BlockedNetwork.install()
         savedProfileList = profileStore.getString("profiles")
         auth.value = AuthState.Authenticated(userId = "fixture-local-user", email = null, isAnonymous = true)
     }
@@ -134,6 +138,37 @@ class ProfileDeleteLocalDataTest {
         assertFalse(TrailerReelsRepository.muted(), "the new profile has the deleted profile's trailer settings")
     }
 
+    /** NUVIO-BUG-180: deleting the profile in use loads the next one like a manual switch does. */
+    @Test
+    fun deleting_the_active_profile_shows_the_next_profiles_own_data() {
+        val owner = NuvioProfile(profileIndex = 1, name = "Owner")
+        val deleted = NuvioProfile(profileIndex = 2, name = "Deleted")
+        profiles.value = ProfileState(profiles = listOf(owner, deleted), activeProfile = owner, isLoaded = true)
+        val token = { profileId: Int -> """{"accessToken":"fixture-token-$profileId","refreshToken":"fixture-refresh-$profileId"}""" }
+
+        runBlocking {
+            withTimeout(60_000) {
+                ProfileRepository.switchToProfile(1)
+                TmdbSettingsRepository.setApiKey("fixture-tmdb-1")
+                TraktAuthStorage.savePayload(1, token(1))
+                TraktAuthStorage.savePayload(2, token(2))
+                ProfileRepository.switchToProfile(2)
+                TmdbSettingsRepository.setApiKey("fixture-tmdb-2")
+                assertTrue(TraktAuthRepository.isAuthenticated.value, "setup: profile 2 is not signed in")
+                ProfileRepository.deleteProfile(2)
+            }
+        }
+
+        assertEquals(1, ProfileRepository.activeProfileId)
+        assertEquals("fixture-tmdb-1", TmdbSettingsRepository.snapshot().apiKey, "the deleted profile's key is still in use")
+        // What a Trakt request of the deleted profile does when it ends only now.
+        TraktAuthRepository::class.java.getDeclaredMethod("persist", Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+            .invoke(TraktAuthRepository, 2)
+        assertNull(TraktAuthStorage.loadPayload(2), "a sign-in was saved for the deleted profile")
+        assertEquals(token(1), TraktAuthStorage.loadPayload(1), "the remaining profile's sign-in changed")
+    }
+
     @Test
     fun scraper_code_saved_just_before_the_delete_is_removed_too() {
         val plugins = DesktopStorage.store("nuvio_plugins")
@@ -148,22 +183,6 @@ class ProfileDeleteLocalDataTest {
             release()
         }
         assertNull(plugins.getString(key), "scraper code saved just before the delete is still stored")
-    }
-
-    /** Keeps the stores' background writer busy until the returned function is called. */
-    private fun holdStoreWriter(): () -> Unit {
-        val saver = DesktopStorage::class.java.getDeclaredField("saver\$delegate")
-            .apply { isAccessible = true }
-            .get(DesktopStorage)
-            .let { (it as Lazy<*>).value as ExecutorService }
-        val busy = CountDownLatch(1)
-        val done = CountDownLatch(1)
-        saver.execute {
-            busy.countDown()
-            done.await()
-        }
-        busy.await()
-        return { done.countDown() }
     }
 
     private fun seed(profileId: Int) {

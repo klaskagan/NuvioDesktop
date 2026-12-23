@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.builtins.ListSerializer
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assume.assumeTrue
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -121,6 +123,33 @@ class DownloadsProfileLifetimeTest {
         // The next account selects its first profile.
         repo.onProfileChanged()
         assertTrue(repo.uiState.value.items.isEmpty(), "the next account sees the previous account's downloads")
+    }
+
+    /** NUVIO-BUG-184: a Details page can ask for a playable download while the account is being signed out. */
+    @Test
+    fun a_list_loaded_between_the_sign_out_clear_and_the_wipe_does_not_stay() {
+        val server = SlowServer(chunks = 1).also { server = it }
+        switchTo(ProfileA)
+        seed(item("lifetime-f", server))
+        repo.clearLocalState()
+        repo.ensureLoaded()
+        assertEquals(listOf("lifetime-f"), repo.uiState.value.items.map { it.id }, "setup: the list was not loaded again")
+        val asked = CountDownLatch(1)
+        var reader: Thread? = null
+
+        repo.runAccountStorageWipe {
+            assertTrue(repo.uiState.value.items.isEmpty(), "the list loaded again is still shown during the wipe")
+            reader = thread(name = "details-page") {
+                asked.countDown()
+                repo.findPlayableDownloadByVideoId("tt0142lifetime-f")
+            }
+            asked.await()
+            assertTrue(waitFor(10_000) { reader?.state == Thread.State.BLOCKED || reader?.state == Thread.State.WAITING }, "a load did not wait for the wipe")
+            DownloadsStorage.savePayload(ProfileA, "")
+        }
+        reader?.join()
+
+        assertTrue(repo.uiState.value.items.isEmpty(), "the signed-out account's downloads are shown again")
     }
 
     /** NUVIO-BUG-155: deleting a profile stops its downloads and leaves no list for the next profile at its index. */

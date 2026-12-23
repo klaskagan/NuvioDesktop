@@ -72,21 +72,36 @@ object DownloadsRepository {
      * Sign-out: stops the downloads of every profile and empties the list. Their late callbacks
      * and saves write nothing, so a storage wipe that follows stays empty.
      */
-    fun clearLocalState() {
-        val handles = synchronized(profileLock) {
-            generation += 1
-            val taken = synchronized(handlesLock) {
-                activeHandles.values.toList().also { activeHandles.clear() }
+    fun clearLocalState() = clearLocalStateAnd { }
+
+    /**
+     * Sign-out: empties the list again and runs [wipeStorage] with the profile lock held. A list loaded
+     * between [clearLocalState] and the wipe (a Details page asks for a playable download) would
+     * otherwise keep the signed-out account's downloads on screen and save them again afterwards. A
+     * load that comes during the wipe waits and finds the emptied storage.
+     */
+    internal fun runAccountStorageWipe(wipeStorage: () -> Unit) = clearLocalStateAnd(wipeStorage)
+
+    /** Empties the list, runs [block] before any load or save can start, then stops the downloads. */
+    private fun clearLocalStateAnd(block: () -> Unit) {
+        var handles = emptyList<DownloadsTaskHandle>()
+        try {
+            synchronized(profileLock) {
+                generation += 1
+                handles = synchronized(handlesLock) {
+                    activeHandles.values.toList().also { activeHandles.clear() }
+                }
+                synchronized(persistLock) {
+                    loadedProfileId = null
+                    hasLoaded = false
+                    _hasUnseenCompleted.value = false
+                    if (!updateItems(announceCompleted = false) { emptyList() }) notifyLiveStatusPlatform()
+                }
+                block()
             }
-            synchronized(persistLock) {
-                loadedProfileId = null
-                hasLoaded = false
-                _hasUnseenCompleted.value = false
-                if (!updateItems(announceCompleted = false) { emptyList() }) notifyLiveStatusPlatform()
-            }
-            taken
+        } finally {
+            handles.forEach(DownloadsTaskHandle::cancel)
         }
-        handles.forEach(DownloadsTaskHandle::cancel)
     }
 
     /**

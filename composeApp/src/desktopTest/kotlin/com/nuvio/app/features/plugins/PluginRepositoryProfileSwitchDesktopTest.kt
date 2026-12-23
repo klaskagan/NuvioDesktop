@@ -9,7 +9,10 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -101,6 +104,44 @@ class PluginRepositoryProfileSwitchDesktopTest {
             releaseResponse.countDown()
             server.stop(0)
             repo.clearLocalState()
+        }
+    }
+
+    /** NUVIO-BUG-185: the switch comes after the refresh was started and before its fetch runs. */
+    @Test
+    fun `a fetch stores plugin code under the profile that started it`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { exchange ->
+                val body = if (exchange.requestURI.path.endsWith("manifest.json")) {
+                    """{"name":"Repo","version":"1","scrapers":[{"id":"one","name":"One","version":"1","filename":"one.js","supportedTypes":["movie"]}]}"""
+                } else {
+                    "fixture code"
+                }.toByteArray()
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            start()
+        }
+        val url = "http://127.0.0.1:${server.address.port}/manifest.json"
+        val scraperId = "$url:one"
+        try {
+            repo.onProfileChanged(1)
+            repo.onProfileChanged(2)
+            val fetch = cls.declaredMethods.single { it.name == "fetchRepositoryData" }.apply { isAccessible = true }
+            runBlocking {
+                withTimeout(15.seconds) {
+                    suspendCoroutineUninterceptedOrReturn<Any?> { continuation ->
+                        fetch.invoke(repo, url, emptyMap<String, PluginScraper>(), 1, continuation)
+                    }
+                }
+            }
+
+            assertEquals("fixture code", PluginStorage.loadScraperCode(1, scraperId))
+            assertFalse(PluginStorage.hasScraperCode(2, scraperId), "plugin code was stored under the profile active now")
+        } finally {
+            server.stop(0)
+            repo.clearLocalState()
+            PluginStorage.removeProfile(1)
         }
     }
 }

@@ -5,10 +5,12 @@ import com.nuvio.app.core.storage.PendingProfileWrites
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -46,7 +48,10 @@ class WatchedHistoryStorageTest {
         return (System.nanoTime() - start) / 1_000_000
     }
 
-    private fun unreadableCopy(profileId: Int): String? =
+    private fun unreadableCopies(profileId: Int): List<String> =
+        WatchedStorage.unreadableCopies(profileId).map { it.readText() }
+
+    private fun copyInStore(profileId: Int): String? =
         DesktopStorage.store("nuvio_watched").getString("watched_${profileId}_unreadable")
 
     private fun saveNow() {
@@ -148,14 +153,14 @@ class WatchedHistoryStorageTest {
 
         assertEquals(good.toSet(), WatchedRepository.uiState.value.items.toSet())
         assertEquals(stored, WatchedStorage.loadPayload(profileId), "loading must not change the stored history")
-        assertEquals(stored, unreadableCopy(profileId))
+        assertEquals(listOf(stored), unreadableCopies(profileId))
 
         saveNow()
 
         val saved = decodeStoredWatchedPayload(json, WatchedStorage.loadPayload(profileId).orEmpty()).payload
         assertFalse(saved.deltaInitialized, "items may be missing, so the next refresh pulls in full")
         assertEquals(0L, saved.deltaCursorEventId)
-        assertEquals(stored, unreadableCopy(profileId), "a save keeps the copy of the unreadable value")
+        assertEquals(listOf(stored), unreadableCopies(profileId), "a save keeps the copy of the unreadable value")
     }
 
     @Test
@@ -167,10 +172,43 @@ class WatchedHistoryStorageTest {
 
         loadProfile(profileId)
         assertTrue(WatchedRepository.uiState.value.items.isEmpty())
-        assertEquals(truncated, unreadableCopy(profileId))
+        assertEquals(listOf(truncated), unreadableCopies(profileId))
 
         saveNow()
 
-        assertEquals(truncated, unreadableCopy(profileId))
+        assertEquals(listOf(truncated), unreadableCopies(profileId))
+    }
+
+    /** NUVIO-BUG-181: the copy is no part of the store that every start reads and every save writes. */
+    @Test
+    fun unreadableCopy_staysOutOfTheStoreAndIsWrittenOncePerValue() {
+        val profileId = 46
+        WatchedStorage.savePayload(profileId, "{broken")
+        loadProfile(profileId)
+        loadProfile(profileId)
+
+        assertEquals(listOf("{broken"), unreadableCopies(profileId), "the same value was kept again at the next start")
+        assertNull(copyInStore(profileId))
+
+        WatchedStorage.savePayload(profileId, "{broken again")
+        loadProfile(profileId)
+        assertEquals(listOf("{broken", "{broken again"), unreadableCopies(profileId), "a second failure replaced the first copy")
+
+        WatchedStorage.removeProfile(profileId)
+        assertTrue(unreadableCopies(profileId).isEmpty(), "a deleted profile's copies stay on disk")
+    }
+
+    @Test
+    fun aCopyAnOlderBuildKeptInTheStore_movesToItsOwnFile() {
+        val profileId = 4
+        DesktopStorage.store("nuvio_watched").putString("watched_${profileId}_unreadable", "{older")
+        // A profile whose id starts with the same digits is left alone.
+        WatchedStorage.keepUnreadablePayload(47, "{other")
+
+        loadProfile(profileId)
+
+        assertEquals(listOf("{older"), unreadableCopies(profileId))
+        assertNull(copyInStore(profileId))
+        assertEquals(listOf("{other"), unreadableCopies(47))
     }
 }

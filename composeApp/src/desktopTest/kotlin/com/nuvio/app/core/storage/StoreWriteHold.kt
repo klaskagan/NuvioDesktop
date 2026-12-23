@@ -1,6 +1,7 @@
 package com.nuvio.app.core.storage
 
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
 import kotlin.concurrent.thread
 
 /**
@@ -27,4 +28,23 @@ internal fun holdStoreWrites(storeName: String): () -> Unit {
         release.countDown()
         holder.join()
     }
+}
+
+/**
+ * Test helper: keeps the one background thread that saves every store busy until the returned function
+ * is called, so a queued save stays queued. Saves queued before are done when this returns.
+ */
+internal fun holdStoreWriter(): () -> Unit {
+    val saver = DesktopStorage::class.java.getDeclaredField("saver\$delegate")
+        .apply { isAccessible = true }
+        .get(DesktopStorage)
+        .let { (it as Lazy<*>).value as ExecutorService }
+    val busy = CountDownLatch(1)
+    val done = CountDownLatch(1)
+    saver.execute {
+        busy.countDown()
+        done.await()
+    }
+    busy.await()
+    return { done.countDown() }
 }

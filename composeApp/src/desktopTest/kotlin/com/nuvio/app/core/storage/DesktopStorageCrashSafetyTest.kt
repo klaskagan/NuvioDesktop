@@ -147,8 +147,15 @@ class DesktopStorageCrashSafetyTest {
         DesktopStorage.flush()
         Files.delete(file)
 
-        store.putString("token", "second")
-        store.clearInMemory()
+        // The save must still be queued when the store is cleared: a background writer that was faster
+        // wrote the file before the wipe, which is correct (NUVIO-BUG-193).
+        val release = holdStoreWriter()
+        try {
+            store.putString("token", "second")
+            store.clearInMemory()
+        } finally {
+            release()
+        }
         store.awaitSaveInProgress()
         DesktopStorage.flush()
 

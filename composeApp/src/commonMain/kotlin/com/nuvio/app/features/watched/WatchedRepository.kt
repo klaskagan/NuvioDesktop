@@ -112,6 +112,33 @@ internal suspend fun <T> watchedProviderRefreshOrNull(
     null
 }
 
+/**
+ * [published] (newest first) with the items of [changedKeys] replaced by [current], what is stored for
+ * those keys now. One pass that builds a key only for the titles in [changedIds] (trimmed, as in a
+ * key), without sorting the list again.
+ */
+internal fun replacePublishedWatchedItems(
+    published: List<WatchedItem>,
+    changedIds: Set<String>,
+    changedKeys: Set<String>,
+    current: Collection<WatchedItem>,
+): List<WatchedItem> {
+    val added = current.map(WatchedItem::normalizedMarkedAt).sortedByDescending { it.markedAtEpochMs }
+    val result = ArrayList<WatchedItem>(published.size + added.size)
+    var nextAdded = 0
+    published.forEach { item ->
+        val replaced = item.id.trim() in changedIds &&
+            watchedItemKey(item.type, item.id, item.season, item.episode) in changedKeys
+        if (replaced) return@forEach
+        while (nextAdded < added.size && added[nextAdded].markedAtEpochMs > item.markedAtEpochMs) {
+            result += added[nextAdded++]
+        }
+        result += item
+    }
+    while (nextAdded < added.size) result += added[nextAdded++]
+    return result
+}
+
 internal fun extraWatchedKeysChanged(
     previous: Set<String>?,
     current: Set<String>,
@@ -270,6 +297,11 @@ object WatchedRepository {
     private var activeSource: WatchProgressSource = WatchProgressSource.NUVIO_SYNC
     private var sourceGeneration: Long = 0L
     private val itemsStore = WatchedItemsStore()
+
+    // Guards what is published and the source generation it was built for: a change is applied to the
+    // published list only while that list still belongs to the same source and profile.
+    private val publishLock = SynchronizedObject()
+    private var publishedSourceGeneration: Long? = null
     private var nuvioFullyWatchedSeriesKeys: Set<String> = emptySet()
     private var providerFullyWatchedSeriesKeys: MutableMap<TrackingProviderId, Set<String>> = mutableMapOf()
     private var expandedSiblingKeys: Set<String> = emptySet()
@@ -344,8 +376,11 @@ object WatchedRepository {
         lastSuccessfulPushEpochMs = 0L
         deltaCursorEventId = 0L
         deltaInitialized = false
-        _fullyWatchedSeriesKeys.value = emptySet()
-        _uiState.value = WatchedUiState()
+        synchronized(publishLock) {
+            publishedSourceGeneration = null
+            _fullyWatchedSeriesKeys.value = emptySet()
+            _uiState.value = WatchedUiState()
+        }
     }
 
     private fun loadFromDisk(profileId: Int) {
@@ -774,6 +809,9 @@ object WatchedRepository {
                     events = events,
                 )
             }
+            // Published only after the last page: until then, or when a later page fails, the published
+            // list lacks these items, so a mark has to publish everything.
+            synchronized(publishLock) { publishedSourceGeneration = null }
             cursor = maxOf(cursor, events.maxOf { it.eventId })
             deltaCursorEventId = cursor
             deltaInitialized = true
@@ -897,10 +935,11 @@ object WatchedRepository {
 
     private fun itemsForSourceSnapshot(source: WatchProgressSource): List<WatchedItem> =
         itemsStore.read { nuvioItems, providerItems, _, _ ->
-            val items = source.providerId
-                ?.let { providerId -> providerItems[providerId]?.values.orEmpty() }
-                ?: nuvioItems.values
-            items.toList()
+            watchedItemsForSource(
+                source = source,
+                nuvioItems = nuvioItems.values,
+                providerItems = providerItems.mapValues { (_, itemsByKey) -> itemsByKey.values },
+            ).toList()
         }
 
     private fun fullyWatchedSeriesKeysForSource(source: WatchProgressSource): Set<String> =
@@ -1003,7 +1042,7 @@ object WatchedRepository {
                 dirtyKeys += key
             }
         }
-        publish()
+        publishChanges(timestampedItems)
         persist()
         if (syncRemote) {
             pushMarksToServer(
@@ -1111,12 +1150,12 @@ object WatchedRepository {
             removed to extraKeysChanged
         }
         if (removedItems.isNotEmpty()) {
-            publish()
+            publishChanges(items)
             persist()
             if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
         } else if (source.providerId != null) {
             if (removedExtraKeys) {
-                publish()
+                publishChanges(items)
                 persist()
             }
             if (syncRemote) pushDeleteToServer(items = items.toList(), source = source)
@@ -1255,14 +1294,14 @@ object WatchedRepository {
         }
         if (updated == current) return
         setFullyWatchedSeriesKeysForSource(source = source, keys = updated)
-        publish()
+        publishChanges(emptyList())
         persist()
     }
 
     fun setExpandedFullyWatchedSeriesKeys(keys: Set<String>) {
         if (expandedSiblingKeys == keys) return
         expandedSiblingKeys = keys
-        publish()
+        publishChanges(emptyList())
         persist()
     }
 
@@ -1324,31 +1363,77 @@ object WatchedRepository {
         }
     }
 
-    private fun publish() {
-        val (nuvioItems, providerItems) = itemsStore.read { storedNuvioItems, storedProviderItems, _, _ ->
-            storedNuvioItems.values.toList() to storedProviderItems.mapValues { (_, itemsByKey) ->
-                itemsByKey.values.toList()
-            }
-        }
-        val items = watchedItemsForSource(
-            source = activeSource,
-            nuvioItems = nuvioItems,
-            providerItems = providerItems,
-        )
+    /** Publishes everything from the store: sorts all items and builds every key. For loads and pulls. */
+    private fun publish() = synchronized(publishLock) { publishAll() }
+
+    private fun publishAll() {
+        val source = activeSource
+        val generation = sourceGeneration
+        val storedItems = itemsForSourceSnapshot(source)
+        val items = storedItems
             .map(WatchedItem::normalizedMarkedAt)
             .sortedByDescending { it.markedAtEpochMs }
-        val fullyWatchedSeriesKeys = fullyWatchedSeriesKeysForSource(activeSource)
         val watchedKeys = items.mapTo(linkedSetOf()) {
             watchedItemKey(it.type, it.id, it.season, it.episode)
         }
         // Merge extra watched keys from providers (e.g. Simkl anime alternate IDs)
-        activeSource.providerId?.let { providerId ->
-            providerExtraWatchedKeys[providerId]?.let { extraKeys -> watchedKeys += extraKeys }
+        watchedKeys += extraWatchedKeysForSource(source)
+        publishState(source, generation, items, watchedKeys)
+    }
+
+    /**
+     * Publishes after a mark or unmark of [changed] only (NUVIO-BUG-186): a click runs this on the UI
+     * thread, so it does not sort the history or build its keys again. It reads the changed items as
+     * they are stored now, so running it twice or after a full [publish] gives the same result.
+     */
+    private fun publishChanges(changed: Collection<WatchedItem>) = synchronized(publishLock) {
+        val source = activeSource
+        val generation = sourceGeneration
+        if (publishedSourceGeneration != generation) {
+            publishAll()
+            return@synchronized
         }
-        val isLoaded = hasLoadedSource(activeSource)
-        val hasLoadedRemoteItems = activeSource.providerId
+        val previous = _uiState.value
+        if (changed.isEmpty()) {
+            publishState(source, generation, previous.items, previous.watchedKeys)
+            return@synchronized
+        }
+        val changedKeys = changed.flatMapTo(mutableSetOf()) { watchedItemKeys(it.type, it.id, it.season, it.episode) }
+        val storedItems = itemsStore.read { nuvioItems, providerItems, _, _ ->
+            val itemsByKey = source.providerId?.let { providerId -> providerItems[providerId].orEmpty() } ?: nuvioItems
+            changedKeys.mapNotNull { key -> itemsByKey[key]?.let { key to it } }.toMap()
+        }
+        val extraKeys = extraWatchedKeysForSource(source)
+        publishState(
+            source = source,
+            generation = generation,
+            items = replacePublishedWatchedItems(
+                published = previous.items,
+                changedIds = changed.mapTo(mutableSetOf()) { it.id.trim() },
+                changedKeys = changedKeys,
+                current = storedItems.values,
+            ),
+            watchedKeys = previous.watchedKeys.toMutableSet().apply {
+                changedKeys.forEach { key -> if (key in storedItems || key in extraKeys) add(key) else remove(key) }
+            },
+        )
+    }
+
+    private fun extraWatchedKeysForSource(source: WatchProgressSource): Set<String> =
+        source.providerId?.let { providerId -> providerExtraWatchedKeys[providerId] }.orEmpty()
+
+    private fun publishState(
+        source: WatchProgressSource,
+        generation: Long,
+        items: List<WatchedItem>,
+        watchedKeys: Set<String>,
+    ) {
+        val fullyWatchedSeriesKeys = fullyWatchedSeriesKeysForSource(source)
+        val isLoaded = hasLoadedSource(source)
+        val hasLoadedRemoteItems = source.providerId
             ?.let(providersLoadedFromRemote::contains)
             ?: nuvioHasLoadedRemote
+        publishedSourceGeneration = generation
         _fullyWatchedSeriesKeys.value = fullyWatchedSeriesKeys + expandedSiblingKeys
         _uiState.value = WatchedUiState(
             items = items,
@@ -1357,7 +1442,7 @@ object WatchedRepository {
             hasLoadedRemoteItems = hasLoadedRemoteItems,
         )
         log.i {
-            "Watched publish source=$activeSource provider=${activeSource.providerId?.storageId ?: "nuvio"} " +
+            "Watched publish source=$source provider=${source.providerId?.storageId ?: "nuvio"} " +
                 "items=${items.size} keys=${watchedKeys.size} fullyWatchedSeries=${fullyWatchedSeriesKeys.size} " +
                 "isLoaded=$isLoaded hasLoadedRemote=$hasLoadedRemoteItems " +
                 "itemKeys=[${diagnosticItemKeySample(items)}] " +

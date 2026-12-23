@@ -197,11 +197,6 @@ class ProfileScopedStoresGuardTest {
     }
 
     private companion object {
-        const val SwitchGap = "Not reloaded on a profile switch (found by this guard, NUVIO-BUG-155 result): " +
-            "shows the previous profile's value until a profile settings pull."
-        const val SignOutGap = "Not cleared on sign-out (found by this guard, NUVIO-BUG-155 result): " +
-            "keeps the signed-out account's values in memory until the next profile load."
-
         /** A key made by ProfileScopedKey, or by hand from a profile id or index. */
         val ScopedKey = Regex("""ProfileScopedKey\.of\(|[_.]\$\{?profile(Id|Index)\b""")
 
@@ -209,16 +204,9 @@ class ProfileScopedStoresGuardTest {
             "MemberAccessRepository" to "Account-wide membership, not per profile: cleared on sign-out only.",
             "WatchProgressSourceCoordinator" to "Account-wide progress source lifecycle: cleared on sign-out only; " +
                 "WatchProgressRepository reloads the profile's progress on a switch.",
-            "TraktCommentsSettings" to SwitchGap,
         )
 
-        val NotClearedOnSignOut = mapOf(
-            "CustomPosterUrlRepository" to SignOutGap,
-            "MdbListSettingsRepository" to SignOutGap,
-            "SearchHistoryRepository" to SignOutGap,
-            "TmdbSettingsRepository" to SignOutGap,
-            "TraktCommentsSettings" to SignOutGap,
-        )
+        val NotClearedOnSignOut = emptyMap<String, String>()
 
         val NotRemovedOnProfileDelete = mapOf(
             "PlatformMdbListAuthPersistence" to "Removed through MdbListAuthStore.removeProfile (persistence.write(profileId, null)), " +
