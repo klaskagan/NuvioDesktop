@@ -29,9 +29,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,9 +44,12 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -190,6 +195,16 @@ internal val DetailBoardTabsHeight = 56.dp
 
 private val BoardSideColumnWidth = 352.dp
 private val BoardGap = 14.dp
+
+/** A board at least this wide keeps its side column. Narrower, those tiles sit in a row under the featured tile. */
+internal val DetailBoardSideColumnMinWidth = 860.dp
+
+/** Board width under which a tab's grids drop columns instead of shrinking their cards further. */
+private val BoardGridFullWidth = 840.dp
+
+/** How many of a grid's [full] columns fit a board [width] wide, so cards keep about their usual size. */
+internal fun boardGridColumns(width: Dp, full: Int): Int =
+    if (width >= BoardGridFullWidth) full else (full * (width / BoardGridFullWidth)).toInt().coerceIn(minOf(2, full), full)
 private val tileScrim = Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color(0xEB08090B))
 private const val BoardMotionMillis = 360
 
@@ -241,7 +256,8 @@ internal val LocalBoardHeroHovered = compositionLocalOf<State<Boolean>?> { null 
 /**
  * Desktop Details' opening board, on Home's board geometry: the title as a featured tile beside a
  * column of personal tiles. Without side tiles, or while [expanded] (the trailer), the featured
- * tile takes the whole width.
+ * tile takes the whole width. A board narrower than [DetailBoardSideColumnMinWidth] puts
+ * [stackedSide] under the featured tile instead of [side] beside it.
  */
 @Composable
 internal fun DetailBoard(
@@ -251,6 +267,7 @@ internal fun DetailBoard(
     /** The page's viewport height, which an expanded board grows into. */
     viewportHeight: Dp = Dp.Unspecified,
     side: @Composable ColumnScope.() -> Unit,
+    stackedSide: @Composable ColumnScope.() -> Unit = side,
     featured: @Composable BoxScope.() -> Unit,
 ) {
     // Grows with the side column's fold, on Home's timing, so the trailer opens in one movement.
@@ -259,7 +276,10 @@ internal fun DetailBoard(
         tween(BoardMotionMillis, easing = FastOutSlowInEasing),
         label = "detail_board_height",
     )
-    Row(modifier.fillMaxWidth().height(height).testTag("detail_board")) {
+    BoxWithConstraints(modifier.fillMaxWidth().testTag("detail_board")) {
+    val stacked = maxWidth < DetailBoardSideColumnMinWidth
+    Column {
+    Row(Modifier.fillMaxWidth().height(height)) {
         val heroInteraction = remember { MutableInteractionSource() }
         val heroHovered = heroInteraction.collectIsHoveredAsState()
         Box(Modifier.weight(1f).fillMaxHeight().boardTile().hoverable(heroInteraction).testTag("detail_board_featured")) {
@@ -267,7 +287,7 @@ internal fun DetailBoard(
             CompositionLocalProvider(LocalBoardHeroHovered provides heroHovered) { box.featured() }
         }
         AnimatedVisibility(
-            visible = hasSide && !expanded,
+            visible = hasSide && !expanded && !stacked,
             enter = fadeIn(tween(240, delayMillis = 120)) + expandHorizontally(tween(BoardMotionMillis, easing = FastOutSlowInEasing), expandFrom = Alignment.Start),
             exit = fadeOut(tween(160)) + shrinkHorizontally(tween(BoardMotionMillis, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start),
         ) {
@@ -277,6 +297,42 @@ internal fun DetailBoard(
                 content = side,
             )
         }
+    }
+    AnimatedVisibility(
+        visible = hasSide && !expanded && stacked,
+        enter = fadeIn(tween(240, delayMillis = 120)) + expandVertically(tween(BoardMotionMillis, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+        exit = fadeOut(tween(160)) + shrinkVertically(tween(BoardMotionMillis, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top),
+    ) {
+        Column(
+            Modifier.padding(top = BoardGap).fillMaxWidth().testTag("detail_board_stacked_side"),
+            verticalArrangement = Arrangement.spacedBy(BoardGap),
+            content = stackedSide,
+        )
+    }
+    }
+    }
+}
+
+/** A tab's controls: [start] on the left, [end] on the right, or under it where both don't fit one row. */
+@Composable
+internal fun BoardTabHeader(start: @Composable () -> Unit, end: @Composable RowScope.() -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Boxed, so [end] stays on the right when there is nothing on the left.
+        Box { start() }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = end)
+    }
+}
+
+/** Tiles side by side under a narrow board's featured tile, sharing the width equally. */
+@Composable
+internal fun DetailStackedTileRow(tiles: List<@Composable (Modifier) -> Unit>) {
+    Row(Modifier.fillMaxWidth().height(DetailBoardTileHeights.Stacked), horizontalArrangement = Arrangement.spacedBy(BoardGap)) {
+        tiles.forEach { tile -> tile(Modifier.weight(1f).fillMaxHeight()) }
     }
 }
 
@@ -539,7 +595,13 @@ internal fun trailerClockTime(ms: Long): String {
 private fun BoxScope.ExpandedTrailerOverlay(meta: MetaDetails, trailer: DetailExpandedTrailer) {
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xD9060708))))
     Row(
-        Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 56.dp).testTag("detail_board_trailer_info"),
+        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 24.dp, end = 20.dp, bottom = 50.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+    // One row with the buttons, so a long clip title ends before them in a narrow window.
+    Row(
+        Modifier.weight(1f).padding(bottom = 6.dp).testTag("detail_board_trailer_info"),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -562,7 +624,6 @@ private fun BoxScope.ExpandedTrailerOverlay(meta: MetaDetails, trailer: DetailEx
         }
     }
     Row(
-        Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 50.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -581,6 +642,7 @@ private fun BoxScope.ExpandedTrailerOverlay(meta: MetaDetails, trailer: DetailEx
             compact = true,
             modifier = Modifier.testTag("detail_board_trailer_play"),
         )
+    }
     }
     val clock = trailer.clock
     if (clock != null && clock.durationMs > 0L) {
@@ -863,23 +925,29 @@ internal object DetailBoardTileHeights {
     val YourWay = 144.dp
     val Collection = 138.dp
     val Tonight = 130.dp
+
+    /** Any tile in the row under a narrow board: the tallest of the above. */
+    val Stacked = 144.dp
 }
 
 /** Least space between a side tile's content and its bottom edge. */
 internal val DetailBoardTileBottomPadding = 10.dp
 
 private const val YourWayColumns = 3
-private const val YourWayMaxActions = 6
+internal const val YourWayMaxActions = 6
 private val YourWayCellHeight = 46.dp
 private val YourWayCellGap = 6.dp
+
+/** Watch it your way with its actions in one row. */
+private val YourWayOneRowHeight = 94.dp
 
 /**
  * Watch it your way: other ways into the title (On TV, Watch party, Download, Shuffle, Choose
  * source, Lists) as a three-column grid of up to six. Unavailable actions are left out by the caller
- * and the grid reflows; an action with a [DetailSecondaryAction.popup] opens it under its cell.
+ * and the grid reflows; across a narrow board they share one row ([columns]); an action with a [DetailSecondaryAction.popup] opens it under its cell.
  */
 @Composable
-internal fun DetailYourWayTile(actions: List<DetailSecondaryAction>, modifier: Modifier = Modifier) {
+internal fun DetailYourWayTile(actions: List<DetailSecondaryAction>, modifier: Modifier = Modifier, columns: Int = YourWayColumns) {
     var tileBounds by remember { mutableStateOf(Rect.Zero) }
     Column(
         modifier.boardTile().animateContentSize(tween(BoardMotionMillis, easing = FastOutSlowInEasing))
@@ -889,10 +957,10 @@ internal fun DetailYourWayTile(actions: List<DetailSecondaryAction>, modifier: M
         BoardKicker(stringResource(Res.string.detail_board_your_way), modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(YourWayCellGap)) {
-            actions.take(YourWayMaxActions).chunked(YourWayColumns).forEach { row ->
+            actions.take(YourWayMaxActions).chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(YourWayCellGap)) {
                     row.forEach { action -> YourWayCell(action, { tileBounds }, Modifier.weight(1f)) }
-                    repeat(YourWayColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -1084,7 +1152,8 @@ internal fun DetailBoardTabsBar(
     onPlayAnchor: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val pinnedNow by rememberUpdatedState(pinned)
-    Box(modifier.fillMaxWidth().height(DetailBoardTabsHeight).keepListStillWhilePinned { pinnedNow }.testTag("detail_board_tabs")) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(DetailBoardTabsHeight).keepListStillWhilePinned { pinnedNow }.testTag("detail_board_tabs")) {
+        val narrow = maxWidth - horizontalPadding * 2 < DetailBoardSideColumnMinWidth
         PinnedBarBackground(scrolled = pinned, hazeState = null, tint = tint)
         val hairline by animateColorAsState(if (pinned) Color.Transparent else RedesignColors.hairline, tween(220), label = "board_tabs_hairline")
         Box(Modifier.align(Alignment.BottomStart).padding(horizontal = horizontalPadding).fillMaxWidth().height(1.dp).background(hairline))
@@ -1103,8 +1172,12 @@ internal fun DetailBoardTabsBar(
                         modifier = Modifier.testTag("detail_board_pinned_back"),
                     )
                     Spacer(Modifier.width(16.dp))
-                    BoardTitleLogo(meta, height = 32.dp, maxWidth = 150.dp)
-                    Spacer(Modifier.width(24.dp))
+                    // A narrow row keeps its width for the tabs.
+                    AnimatedVisibility(
+                        visible = !narrow,
+                        enter = fadeIn(tween(220)) + expandHorizontally(tween(BoardMotionMillis, easing = FastOutSlowInEasing), expandFrom = Alignment.Start),
+                        exit = fadeOut(tween(140)) + shrinkHorizontally(tween(BoardMotionMillis, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start),
+                    ) { BoardTitleLogo(meta, height = 32.dp, maxWidth = 150.dp, modifier = Modifier.padding(end = 24.dp)) }
                 }
             }
             RedesignTabs(
@@ -1113,9 +1186,10 @@ internal fun DetailBoardTabsBar(
                 label = label,
                 onSelect = onSelect,
                 count = count,
-                modifier = Modifier.align(Alignment.Bottom),
+                scrolls = true,
+                modifier = Modifier.weight(1f).align(Alignment.Bottom),
             )
-            Spacer(Modifier.weight(1f))
+            AnimatedVisibility(visible = pinned, enter = expandHorizontally(tween(BoardMotionMillis)), exit = shrinkHorizontally(tween(BoardMotionMillis))) { Spacer(Modifier.width(16.dp)) }
             AnimatedVisibility(visible = pinned, enter = fadeIn(tween(220)), exit = fadeOut(tween(140))) {
                 BoardPlayButton(playLabel, playEnabled, onPlay, onPlayLongClick, compact = true, modifier = Modifier.testTag("detail_board_pinned_play").onGloballyPositioned { onPlayAnchor(it.boundsInRoot()) })
             }
@@ -1147,6 +1221,10 @@ internal fun DetailBoardSkeleton(horizontalPadding: Dp, onBack: () -> Unit, isSe
                 Box(Modifier.height(if (isSeries) DetailBoardTileHeights.Progress else DetailBoardTileHeights.Tonight).fillMaxWidth().boardTile().testTag("detail_board_skeleton_tile"))
                 Box(Modifier.height(DetailBoardTileHeights.YourWay).fillMaxWidth().boardTile().testTag("detail_board_skeleton_tile"))
             },
+            stackedSide = {
+                DetailStackedTileRow(List(2) { { tile -> Box(tile.boardTile().testTag("detail_board_skeleton_tile")) } })
+                Box(Modifier.height(YourWayOneRowHeight).fillMaxWidth().boardTile().testTag("detail_board_skeleton_tile"))
+            },
         ) {
             NuvioBackButton(
                 onClick = onBack,
@@ -1157,7 +1235,7 @@ internal fun DetailBoardSkeleton(horizontalPadding: Dp, onBack: () -> Unit, isSe
                 buttonSize = 48.dp,
                 iconSize = 24.dp,
             )
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 28.dp, bottom = 24.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 28.dp, end = 28.dp, bottom = 24.dp)) {
                 Box(Modifier.width(300.dp).height(72.dp).clip(RoundedCornerShape(14.dp)).background(RedesignColors.fill))
                 Spacer(Modifier.height(22.dp))
                 SkeletonBar(420.dp, 14.dp)

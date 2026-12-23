@@ -62,7 +62,9 @@ orientation setting, and navigation choices are feature-specific.
 Applies to any change or bug on the desktop Details page: the board, its tabs, Rate,
 Watch it your way and the windows it opens (TV picker, party lobby), Quick pick, the
 Sources sheet and the person (actor) page, whose board is the doc's "Person page" section
-(`PersonBoard.kt`; mobile and narrow windows keep the older layout). It applies even when the request only says "match the design" or "doesn't
+(`PersonBoard.kt`; mobile and windows under 1000 dp keep the older person layout). The title's own
+board stays down to 640 dp beside the sidebar: see "Narrow windows keep the board" in
+`.agents/ui-consistency.md`. It applies even when the request only says "match the design" or "doesn't
 match the design".
 
 - **Source of truth:** the Details design artifact,
@@ -1578,6 +1580,9 @@ Pitfalls that broke the suite (fixed 2026-12-04, `claude/fix-failing-ui-tests`):
   `ResourceAwaiter.await` under `LaunchedEffectImpl.onRemembered` or a `withFrameNanos` resume
   is this. Move the class to v2 rather than reordering app code. Reference:
   `DetailBoardPinnedTabsUiTest`.
+- `performMouseInput { scroll(n) }` moves 10 dp per unit on macOS and 32 dp on Linux. A fixed number of
+  wheel steps reached the row on Linux and stopped short on a Mac (2026-12-23). Scroll until the row is
+  where you need it, then assert that it got there. Reference: `HomeBackPositionUiTest`.
 - A `Flow.debounce` inside a `LaunchedEffect` waits in real time, not on `mainClock`: stepping
   the clock past it passed on a slow Mac and failed every time on a fast one (NUVIO-BUG-49,
   2026-12-04). Loop with a real-time deadline: `Thread.sleep(100)`, a 250 ms clock step and

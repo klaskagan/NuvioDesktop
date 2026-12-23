@@ -1,8 +1,12 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.navigation.excludeFromHistoryGestures
+import com.nuvio.app.core.ui.fadeCutEdges
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import com.nuvio.app.features.details.components.boardCastPeople
 import com.nuvio.app.features.settings.titleRes
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.rounded.MoreHoriz
 import com.nuvio.app.features.details.components.BoardMenuAction
@@ -88,6 +92,8 @@ import com.nuvio.app.features.details.components.BoardPlayButton
 import com.nuvio.app.features.details.components.BoardTitleLogo
 import com.nuvio.app.features.details.components.DetailBoard
 import com.nuvio.app.features.details.components.DetailBoardTabsBar
+import com.nuvio.app.features.details.components.DetailStackedTileRow
+import com.nuvio.app.features.details.components.YourWayMaxActions
 import com.nuvio.app.features.details.components.DetailBoardTabsHeight
 import com.nuvio.app.features.details.components.DetailCollectionTile
 import com.nuvio.app.features.details.components.DetailFeatureTile
@@ -415,16 +421,10 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
     val showProgress = isSeries && board.showProgress
     val hasSide = upNext != null || showProgress || collection != null || remainingMs != null || yourWay.isNotEmpty()
 
-    DetailBoard(
-        expanded = board.expanded,
-        hasSide = hasSide,
-        viewportHeight = board.viewportHeight,
-        modifier = Modifier.padding(top = board.topGap).padding(horizontal = board.horizontalPadding).onSizeChanged { board.onHeightChanged(it.height) },
-        side = {
-            // The first tile present takes the spare height, so the column always ends flush with the board.
-            var filled = false
-            fun fill(height: Dp): Modifier = if (filled) Modifier.fillMaxWidth().height(height) else Modifier.fillMaxWidth().weight(1f).also { filled = true }
-            if (upNext != null) {
+    // The personal tiles in order, each with its height in the side column.
+    val tiles = buildList<Pair<Dp, @Composable (Modifier) -> Unit>> {
+        if (upNext != null) {
+            add(DetailBoardTileHeights.UpNext to { modifier ->
                 DetailUpNextTile(
                     kicker = upNext.kicker,
                     title = upNext.title,
@@ -433,17 +433,19 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                     actionLabel = upNext.actionLabel,
                     onClick = args.onPrimaryPlayClick.takeIf { args.isPrimaryPlayEnabled },
                     onLongClick = args.onPrimaryPlayLongClick.takeIf { args.showManualPlayOption },
-                    modifier = fill(DetailBoardTileHeights.UpNext),
+                    modifier = modifier,
                 )
-            }
-            if (collection != null) {
+            })
+        }
+        if (collection != null) {
+            add(DetailBoardTileHeights.Collection to { modifier ->
                 DetailCollectionTile(
                     name = meta.collectionName.orEmpty(),
                     items = collection,
                     isWatched = board.isCollectionItemWatched,
                     onOpen = args.onOpenMeta,
                     onShowAll = { board.onSelectTab(DetailBoardTab.More) },
-                    modifier = fill(DetailBoardTileHeights.Collection),
+                    modifier = modifier,
                     // Collection items often carry TMDB ids while the page has the IMDb one.
                     isCurrent = { item ->
                         val ids = item.alternateIds + item.id
@@ -451,18 +453,22 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                             (item.name.equals(meta.name, ignoreCase = true) && item.releaseInfo?.take(4) == meta.releaseInfo?.take(4))
                     },
                 )
-            }
-            if (showProgress) {
+            })
+        }
+        if (showProgress) {
+            add(DetailBoardTileHeights.Progress to { modifier ->
                 DetailProgressTile(
                     progress = board.progress,
                     onOpenSeason = {
                         args.onEpisodeListSeasonSelect(it)
                         board.onSelectTab(DetailBoardTab.Episodes)
                     },
-                    modifier = fill(DetailBoardTileHeights.Progress),
+                    modifier = modifier,
                 )
-            }
-            if (remainingMs != null) {
+            })
+        }
+        if (remainingMs != null) {
+            add(DetailBoardTileHeights.Tonight to { modifier ->
                 val resumed = (board.movieResumePositionMs ?: 0L) > 0L
                 val runtime = formatRuntimeFromMinutes((remainingMs / 60_000L).toInt().coerceAtLeast(1))
                 val endsAt = remember(remainingMs) { formatLocalTime(WatchProgressClock.nowEpochMs() + remainingMs) }
@@ -472,7 +478,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                     headline = if (resumed) stringResource(Res.string.detail_board_left, runtime) else runtime,
                     line = stringResource(Res.string.detail_board_ends_at, endsAt),
                     progressFraction = if (resumed && totalMs > 0) (board.movieResumePositionMs ?: 0L).toFloat() / totalMs else null,
-                    modifier = fill(DetailBoardTileHeights.Tonight),
+                    modifier = modifier,
                     status = listOfNotNull(
                         when {
                             resumed && totalMs > 0 -> stringResource(
@@ -486,9 +492,30 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                         board.movieSourcesReadyAddons?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.detail_board_sources_ready, it, it) },
                     ).joinToString(" · ").takeIf { it.isNotEmpty() },
                 )
+            })
+        }
+    }
+
+    DetailBoard(
+        expanded = board.expanded,
+        hasSide = hasSide,
+        viewportHeight = board.viewportHeight,
+        modifier = Modifier.padding(top = board.topGap).padding(horizontal = board.horizontalPadding).onSizeChanged { board.onHeightChanged(it.height) },
+        side = {
+            // The first tile present takes the spare height, so the column always ends flush with the board.
+            tiles.forEachIndexed { index, (height, tile) ->
+                tile(if (index == 0) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().height(height))
             }
             // Your way sizes to its rows, so two actions don't leave an empty second row.
-            if (yourWay.isNotEmpty()) DetailYourWayTile(yourWay, if (filled) Modifier.fillMaxWidth() else fill(DetailBoardTileHeights.YourWay))
+            if (yourWay.isNotEmpty()) DetailYourWayTile(yourWay, if (tiles.isEmpty()) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth())
+        },
+        stackedSide = {
+            if (tiles.isNotEmpty()) DetailStackedTileRow(tiles.map { it.second })
+            if (yourWay.isNotEmpty()) {
+                // Across the board there is no room beside an action, so its popover opens under or over it.
+                val actions = yourWay.map { it.copy(popupPlacement = BoardPopoverPlacement.Under) }
+                DetailYourWayTile(actions, Modifier.fillMaxWidth(), columns = yourWay.size.coerceIn(3, YourWayMaxActions))
+            }
         },
     ) {
         val moreState = remember(meta.id) { MutableTransitionState(false) }
@@ -539,7 +566,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
                     style = redesignText(14.5.sp, color = Color(0xFFDFE3E7), lineHeight = 21.sp),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(580.dp),
+                    modifier = Modifier.widthIn(max = 580.dp),
                 )
             }
             Spacer(Modifier.height(18.dp))
@@ -559,16 +586,27 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
             var labelledRowWidth by remember { mutableStateOf(0) }
             var rowTight by remember { mutableStateOf(false) }
             val compactPills = rateOpen || rowTight
+            // A narrow board can be too small even for that (Rate open, a long Play label). The row then
+            // scrolls sideways, and opening Rate brings its ✕ and ✓ into view.
+            val rowScroll = rememberScrollState()
+            val rowSpace = remember { intArrayOf(0) }
+            LaunchedEffect(rateOpen, rowScroll.maxValue) {
+                rowScroll.animateScrollTo(if (rateOpen) rowScroll.maxValue else 0, tween(260))
+            }
             Box {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+                        rowSpace[0] = constraints.maxWidth
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    }.fadeCutEdges(rowScroll).excludeFromHistoryGestures(rowScroll).horizontalScroll(rowScroll).layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
                         if (!compactPills) labelledRowWidth = placeable.width
-                        val fits = labelledRowWidth <= constraints.maxWidth
+                        val fits = labelledRowWidth <= rowSpace[0]
                         if (rowTight == fits && (!rowTight || labelledRowWidth > 0)) rowTight = !fits
-                        layout(placeable.width.coerceAtMost(constraints.maxWidth), placeable.height) { placeable.place(0, 0) }
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                     },
                 ) {
                     BoardPlayButton(

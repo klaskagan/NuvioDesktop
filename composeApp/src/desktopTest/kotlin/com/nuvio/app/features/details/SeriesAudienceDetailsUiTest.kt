@@ -30,7 +30,7 @@ class SeriesAudienceDetailsUiTest {
     fun boardShowsProgressTileAndStatsTab() = checkBoard(grouped = false)
 
     @Test
-    fun insertsProgressAfterEpisodesOnNarrowList() = checkDetails(MetaEpisodeCardStyle.List, 850)
+    fun insertsProgressAfterEpisodesOnNarrowList() = checkDetails(MetaEpisodeCardStyle.List, 620)
 
     /** The board has its own tabs, so the older tab grouping of sections does not change it. */
     @Test

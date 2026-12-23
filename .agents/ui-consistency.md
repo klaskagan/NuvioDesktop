@@ -233,7 +233,7 @@ Person Details opening with no transition). Apply these to every redesigned scre
   passes `frostedSidebar` to `DetailNavigationFrame` and insets its content, not its backdrop, by
   `LocalBackdropContentStartInset`. While two such entries cross, the one leaving hides its sidebar
   (`sidebarHandedOff`); two overlapping dims would darken the strip for the length of the transition.
-- **Desktop Details is a board** (`DetailBoard.kt`, `DetailBoardLayout.kt`; windows ≥ `DetailBoardMinWidth`):
+- **Desktop Details is a board** (`DetailBoard.kt`, `DetailBoardLayout.kt`; pages ≥ `DetailBoardMinWidth` beside the sidebar):
   the title tile with the shared Back control and actions, a column of personal tiles (Up next, Your
   progress; Collection and Tonight for films; Watch it your way), then section tabs that pin with
   Back, the logo and the primary button. It draws its own `ShellBackdrop` from the title's artwork
@@ -243,6 +243,12 @@ Person Details opening with no transition). Apply these to every redesigned scre
   The page's top gap (`DesktopTopBarContentGap`) lives in the board item (`DetailBoardArgs.topGap`),
   not in the list padding: as padding it left a strip of backdrop between the bar and the pinned
   row, which must read as one band with the bar.
+  - Narrow windows keep the board, not the older layout (NUVIO-BUG-70: at 960 wide it hid Library,
+    Watched and Trailer). Under `DetailBoardSideColumnMinWidth` of board width the side tiles sit in a
+    row under the featured tile (`stackedSide`), tab grids drop columns (`boardGridColumns`), and the
+    tabs row scrolls sideways to the selected tab. Give a new side tile a place in `tiles`, which feeds
+    both arrangements, and a new tab grid `boardGridColumns`. A tab's control row uses `BoardTabHeader`,
+    which wraps; the action row scrolls to ✕ and ✓ when an open Rate strip doesn't fit. Regression: `DetailBoardNarrowWindowUiTest`.
   - Sections are not laid out by the board. Every layout renders them through
     `configuredMetaSectionItems` from one `DetailSectionArgs`; a tab is an entry in
     `DetailBoardTab` listing the section keys it owns, and Settings → Detail Page still decides order
@@ -614,7 +620,12 @@ documented in `CALENDAR.md`, not a requirement for every grid in the app.
 - A rebuilt list restores by index, so an item above that appears a frame late (Continue watching,
   the hero slot, Seasonal) lands it one row too far. Lists with conditional items above use
   `KeepScrollAnchorOnRebuild` (core/ui), which also restores by the top item's key
-  (`lateItemAboveDoesNotShiftTheRestoredRow`).
+  (`lateItemAboveDoesNotShiftTheRestoredRow`). The top item is the one `firstVisibleItemIndex` names,
+  not `visibleItemsInfo.first()`: a pinned sticky header (Home's tabs, Details' tabs) leads that list
+  at any scroll position, so saving its key undid the restore (NUVIO-BUG-194,
+  `lateItemAboveDoesNotShiftTheRestoredRowUnderAPinnedHeader`, `HomeBackPositionUiTest`).
+  It also looks for the row by key when one was added or removed above while the page was covered
+  (`aRowAddedAboveWhileCoveredKeepsTheRestoredRow`, `aRowRemovedAboveWhileCoveredKeepsTheRestoredRow`).
 - Desktop keeps a page's saved state while Back or Forward can still reach it
   (`rememberHistorySavedStateDecorator`), so a Details page left through the top bar comes back where
   it was. A fresh open (poster click) still starts at the top (`HistorySavedStateTest`). Home's

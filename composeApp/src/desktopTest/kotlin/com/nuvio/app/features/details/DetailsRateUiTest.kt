@@ -85,6 +85,23 @@ class DetailsRateUiTest {
         assertTrue(server.ratingWrites().isEmpty())
     }
 
+    /** NUVIO-BUG-70: the open strip is wider than a narrow board's action row, which then scrolls to ✕, ✓ and ⋯. */
+    @Test
+    fun aNarrowWindowStillReachesSaveAndCancel() = withMdbListDetails(unrated, expectedRating = null, width = 640) {
+        onNodeWithTag("detail_board_more_actions").assertWhole()
+        onNodeWithTag("detail_board_rate_idle").performClick()
+        mainClock.advanceTimeBy(1_200); waitForIdle()
+        listOf("detail_board_rate_cancel", "detail_board_rate_save", "detail_board_more_actions").forEach { onNodeWithTag(it).assertWhole() }
+        onNodeWithTag("detail_board_rate_cancel").performClick()
+        mainClock.advanceTimeBy(1_200); waitForIdle()
+        onNodeWithTag("detail_board_play").assertWhole()
+    }
+
+    private fun SemanticsNodeInteraction.assertWhole() {
+        assertIsDisplayed()
+        assertEquals(getUnclippedBoundsInRoot(), getBoundsInRoot(), "cut off")
+    }
+
     /** A rated title opens on its score; ✕ closes and keeps it; Clear is what removes it. */
     @Test
     fun cancelKeepsTheSavedRatingAndClearRemovesIt() = withMdbListDetails(inception, expectedRating = 8.0) { server ->
@@ -112,8 +129,9 @@ class DetailsRateUiTest {
     private fun withMdbListDetails(
         meta: MetaDetails,
         expectedRating: Double?,
+        width: Int = 1360,
         block: ComposeUiTest.(InMemoryMdbList) -> Unit,
-    ) = runDesktopComposeUiTest(width = 1360, height = 850) {
+    ) = runDesktopComposeUiTest(width = width, height = 850) {
         assumeTrue("Full app tests require isolated profile storage; use scripts/desktop-ui-tests.init.gradle",
             System.getProperty("nuvio.test.isolatedHome") == "true")
         val server = InMemoryMdbList()

@@ -1,11 +1,14 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -17,16 +20,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -37,7 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.animateContentSize
+import com.nuvio.app.navigation.excludeFromHistoryGestures
 
 /**
  * The redesign's text tabs: one underline slides between the labels and colours ease on hover
@@ -54,6 +66,8 @@ internal fun <T : Any> RedesignTabs(
     selectedColor: Color = RedesignColors.textPrimary,
     hoverColor: Color = RedesignColors.textSecondary,
     mutedColor: Color = RedesignColors.textMuted,
+    /** Tabs wider than their space scroll sideways, fade at a cut edge and bring the selected one into view. */
+    scrolls: Boolean = false,
 ) {
     val density = LocalDensity.current
     // Each tab reports where it sits so one underline can slide between them.
@@ -61,7 +75,16 @@ internal fun <T : Any> RedesignTabs(
     val target = bounds[selected]
     val indicatorX by animateDpAsState(target?.first ?: 0.dp, tween(260, easing = FastOutSlowInEasing), label = "tab_x")
     val indicatorW by animateDpAsState(target?.second ?: 0.dp, tween(260, easing = FastOutSlowInEasing), label = "tab_w")
-    Box(modifier) {
+    val scroll = rememberScrollState()
+    if (scrolls) {
+        LaunchedEffect(selected, target, scroll.maxValue, scroll.viewportSize) {
+            val (x, width) = target ?: return@LaunchedEffect
+            val centred = with(density) { (x + width / 2).roundToPx() } - scroll.viewportSize / 2
+            scroll.animateScrollTo(centred.coerceIn(0, scroll.maxValue), tween(260, easing = FastOutSlowInEasing))
+        }
+    }
+    val scrolling = if (scrolls) Modifier.fadeCutEdges(scroll).excludeFromHistoryGestures(scroll).horizontalScroll(scroll) else Modifier
+    Box(modifier.then(scrolling)) {
         // A tab that arrives late (Reviews once comments load) widens the row smoothly instead of popping in.
         Row(Modifier.animateContentSize(tween(260, easing = FastOutSlowInEasing)), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             items.forEach { item ->
@@ -106,3 +129,24 @@ internal fun <T : Any> RedesignTabs(
         }
     }
 }
+
+/** Fades the side of a sideways scroller that has more behind it, so a cut label reads as "more this way". */
+internal fun Modifier.fadeCutEdges(scroll: ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val fade = 36.dp.toPx()
+        val left = scroll.value.toFloat().coerceAtMost(fade)
+        val right = (scroll.maxValue - scroll.value).toFloat().coerceIn(0f, fade)
+        if (left > 0f) {
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = left),
+                size = Size(left, size.height), blendMode = BlendMode.DstIn,
+            )
+        }
+        if (right > 0f) {
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - right, endX = size.width),
+                topLeft = Offset(size.width - right, 0f), size = Size(right, size.height), blendMode = BlendMode.DstIn,
+            )
+        }
+    }

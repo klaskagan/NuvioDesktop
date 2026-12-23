@@ -105,7 +105,7 @@ internal fun BoardMoreLikeThis(
 ) {
     Column(modifier.fillMaxWidth().testTag("detail_board_more_like_this"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // The tab already names it: sources on the left, the switch and layout on the right.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BoardTabHeader(start = {
             val selected = state.source
             if (state.sources.size > 1 && selected != null) {
                 RedesignPillGroup(
@@ -116,7 +116,7 @@ internal fun BoardMoreLikeThis(
                     optionTag = { "detail_board_more_source_${it.name}" },
                 )
             }
-            Spacer(Modifier.weight(1f))
+        }, end = {
             RedesignSwitchPill(
                 label = stringResource(Res.string.detail_board_unwatched_only),
                 checked = state.unwatchedOnly,
@@ -129,7 +129,7 @@ internal fun BoardMoreLikeThis(
                 leading = if (state.posters) Icons.Rounded.GridView else Icons.Rounded.ViewAgenda,
                 modifier = Modifier.testTag("detail_board_more_layout"),
             )
-        }
+        })
         val items = if (state.unwatchedOnly) state.unwatched else state.all
         val shown = when {
             state.loading && items.isEmpty() -> MoreLikeThisView.Loading
@@ -198,9 +198,10 @@ private fun PosterGrid(items: List<MetaPreview?>, state: BoardMoreLikeThisState,
 @Composable
 private fun WideGrid(items: List<MetaPreview>, state: BoardMoreLikeThisState, onClick: ((MetaPreview) -> Unit)?) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val tile = (maxWidth - WideGap * (WideColumns - 1)) / WideColumns
+        val columns = boardGridColumns(maxWidth, WideColumns)
+        val tile = (maxWidth - WideGap * (columns - 1)) / columns
         Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            items.chunked(WideColumns).forEach { row ->
+            items.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(WideGap)) {
                     row.forEach { item -> RecommendationCard(item, wide = true, state, Modifier.width(tile), onClick) }
                 }
