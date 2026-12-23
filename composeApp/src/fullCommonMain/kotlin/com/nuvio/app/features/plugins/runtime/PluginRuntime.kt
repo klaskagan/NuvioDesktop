@@ -8,6 +8,7 @@ import com.nuvio.app.features.plugins.runtime.host.HostApiRegistry
 import com.nuvio.app.features.plugins.runtime.host.HostFunctions
 import com.nuvio.app.features.plugins.runtime.js.JsBindings
 import com.nuvio.app.features.plugins.runtime.js.JsRuntime
+import com.nuvio.app.features.plugins.runtime.js.hostCallGuardCode
 import com.nuvio.app.features.plugins.runtime.network.FetchBridge
 import com.nuvio.app.features.plugins.runtime.network.UrlBridge
 import com.nuvio.app.features.plugins.runtime.wasm.WasmBridge
@@ -106,6 +107,7 @@ internal object PluginRuntime {
                         UrlBridge().register(this)
                         CryptoBridge().register(this)
 
+                        evaluate<Any?>(hostCallGuardCode)
                         evaluateCached({ JsRuntime.polyfillBytecode(this) }, JsBindings.staticPolyfillCode)
                         evaluate<Any?>(wrapPluginModule(code))
                         evaluateCached({ JsRuntime.settingsCallBytecode(this) }, JsBindings.staticSettingsCallCode)
@@ -161,6 +163,7 @@ internal object PluginRuntime {
         try {
             jsRuntime.use {
                 hostRegistry.registerAll(this)
+                evaluate<Any?>(hostCallGuardCode)
                 evaluateCached({ JsRuntime.polyfillBytecode(this) }, JsBindings.staticPolyfillCode)
                 evaluate<Any?>(wrapPluginModule(code))
                 evaluateCached({ JsRuntime.callBytecode(this) }, JsBindings.staticCallCode)

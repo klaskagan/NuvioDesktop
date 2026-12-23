@@ -442,4 +442,94 @@ class PluginRuntimeLimitsDesktopTest {
             Thread.interrupted()
         }
     }
+
+    /** NUVIO-BUG-188: text a plugin hands to the app is copied onto the app's heap, outside the plugin's own limit. */
+    @Test
+    fun `host calls refuse oversized arguments`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    var big = 'a'.repeat(8 * 1024 * 1024 + 2);
+                    function attempt(call) {
+                        try { call(); return "allowed"; } catch (e) { return e instanceof RangeError ? "refused" : String(e); }
+                    }
+                    var out = [
+                        attempt(function() { __crypto_digest_hex("SHA256", big); }),
+                        attempt(function() { __crypto_digest_hex_raw("SHA256", big); }),
+                        attempt(function() { __crypto_hmac_hex_raw("SHA256", "00", big); }),
+                        attempt(function() { __crypto_aes_encrypt_hex("AES-CBC", "00".repeat(16), "00".repeat(16), big); }),
+                        attempt(function() { __crypto_base64_decode(big); }),
+                        attempt(function() { __parse_url(big); }),
+                        attempt(function() { __cheerio_load(big); })
+                    ];
+                    try { await fetch("https://example.test/", { method: "POST", body: big }); out.push("allowed"); } catch (e) { out.push("refused"); }
+                    return [{ title: out.join("|"), url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf(List(8) { "refused" }.joinToString("|")), titles)
+    }
+
+    @Test
+    fun `a small array cannot smuggle large text into a host call`() {
+        // Each entry is the same string inside the plugin, but the bridge would copy every one of them.
+        val titles = runPlugin(
+            """
+                var realApply = Reflect.apply, leaked = 0;
+                module.exports.getStreams = async function() {
+                    var text = 'a'.repeat(1024 * 1024), list = [];
+                    for (var i = 0; i < 1000; i++) list.push(text);
+                    Reflect.apply = function() { leaked++; return realApply.apply(null, arguments); };
+                    var outcome;
+                    try { __crypto_digest_hex("SHA256", list); outcome = "allowed"; } catch (e) { outcome = "refused"; }
+                    console.log(list, { nested: "value" }, new Error("logged"), null, undefined);
+                    return [{ title: outcome + "|" + leaked, url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("refused|0"), titles)
+    }
+
+    @Test
+    fun `page parser limits what a plugin can keep in memory`() {
+        val titles = runPlugin(
+            """
+                var cheerio = require('cheerio');
+                module.exports.getStreams = async function() {
+                    function attempt(call) {
+                        try { return call(); } catch (e) { return "refused"; }
+                    }
+                    // Tiny tags take about 48 bytes of heap for each character once parsed.
+                    var parse = attempt(function() { cheerio.load('<b>'.repeat(1000000)); return "allowed"; });
+                    // The largest page fetch returns is 1 MB.
+                    var page = cheerio.load('<p class="x">' + 'a'.repeat(1024 * 1024) + '</p>');
+                    var normal = page('p.x').text().length;
+                    var id = page('p.x')._elementIds[0];
+                    var repeated = attempt(function() { return __cheerio_text(page._docId, (id + ',').repeat(1000)).length; });
+                    var elements = attempt(function() { return cheerio.load('<p>'.repeat(600000))('p').length; });
+                    return [{ title: [parse, normal, repeated, elements].join("|"), url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("refused|1048576|refused|refused"), titles)
+    }
+
+    @Test
+    fun `oldest parsed pages are dropped once they add up to too much text`() {
+        val titles = runPlugin(
+            """
+                module.exports.getStreams = async function() {
+                    var ids = [];
+                    for (var i = 0; i < 6; i++) ids.push(__cheerio_load('<p>' + 'a'.repeat(1900000) + '</p>'));
+                    var kept = ids.map(function(id) { return __cheerio_select(id, 'p') === '[]' ? 0 : 1; });
+                    return [{ title: kept.join(""), url: "https://example.test/a.mp4" }];
+                };
+            """.trimIndent(),
+            limitMs = 60_000,
+        )
+        assertEquals(listOf("001111"), titles)
+    }
 }
