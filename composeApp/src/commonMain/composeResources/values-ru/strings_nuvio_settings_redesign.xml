@@ -186,6 +186,8 @@
     <string name="settings_overview_synced">Синхронизировано %1$s</string>
     <string name="settings_overview_enrichment_on">Обогащение включено</string>
     <string name="settings_overview_off">Выкл.</string>
+    <string name="settings_overview_hover_actions">Быстрый просмотр</string>
+    <string name="settings_overview_hover_inline">Раскрытие</string>
     <string name="settings_overview_skip_ask">Спрашивать</string>
     <string name="settings_overview_skip_auto">Авто</string>
     <string name="settings_appearance_theme_section">Тема</string>

@@ -4,7 +4,9 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
@@ -221,6 +223,39 @@ class DesktopSettingsOverviewTest {
             onNodeWithTag("settings_overview_add_search").performTextInput("subtit")
             settle()
             shot("add-subtit", popover = true)
+        }
+    }
+
+    /** NUVIO-BUG-89: the On hover options read in full on a card in every language we translate. */
+    @Test fun posterHoverOptionsFitTheCardInEnglish() = checkPosterHoverOptions("en")
+
+    @Test fun posterHoverOptionsFitTheCardInRussian() = checkPosterHoverOptions("ru")
+
+    @Test fun posterHoverOptionsFitTheCardInLithuanian() = checkPosterHoverOptions("lt")
+
+    private fun checkPosterHoverOptions(language: String) = runDesktopComposeUiTest(width = 1360, height = 1600) {
+        requireIsolatedStorage()
+        val previous = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag(language))
+        try {
+            showSettings()
+            val card = "settings_overview_card_${OverviewCardKeys.PosterHover}"
+            onNodeWithTag("${card}_frame").assertExists()
+            for (style in com.nuvio.app.core.ui.PosterHoverStyle.entries) {
+                val option = hasAnyAncestor(hasTestTag("${card}_control_${style.name}")) or hasTestTag("${card}_control_${style.name}")
+                val texts = onAllNodes(option and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+                assertTrue(texts.isNotEmpty(), "$language ${style.name} is on the card")
+                texts.forEach { node ->
+                    val results = mutableListOf<TextLayoutResult>()
+                    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                    val result = results.single()
+                    assertFalse(result.isLineEllipsized(0), "$language '${result.layoutInput.text.text}' is cut off")
+                }
+            }
+            val dir = java.io.File("build/reports/settings-overview").apply { mkdirs() }
+            javax.imageio.ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", java.io.File(dir, "poster-hover-$language.png"))
+        } finally {
+            java.util.Locale.setDefault(previous)
         }
     }
 }

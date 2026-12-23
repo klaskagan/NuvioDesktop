@@ -186,6 +186,8 @@
     <string name="settings_overview_synced">Sinchronizuota %1$s</string>
     <string name="settings_overview_enrichment_on">Papildymas įjungtas</string>
     <string name="settings_overview_off">Išj.</string>
+    <string name="settings_overview_hover_actions">Greitoji peržiūra</string>
+    <string name="settings_overview_hover_inline">Išskleidimas</string>
     <string name="settings_overview_skip_ask">Klausti</string>
     <string name="settings_overview_skip_auto">Automatiškai</string>
     <string name="settings_appearance_theme_section">Tema</string>

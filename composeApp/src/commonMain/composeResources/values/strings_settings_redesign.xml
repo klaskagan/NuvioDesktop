@@ -210,6 +210,8 @@
     <string name="settings_overview_synced">Synced %1$s</string>
     <string name="settings_overview_enrichment_on">Enrichment on</string>
     <string name="settings_overview_off">Off</string>
+    <string name="settings_overview_hover_actions">Quick look</string>
+    <string name="settings_overview_hover_inline">Expand</string>
     <string name="settings_overview_skip_ask">Ask</string>
     <string name="settings_overview_skip_auto">Auto</string>
     <!-- Appearance page -->
