@@ -10,6 +10,7 @@
 #include <WebView2.h>
 #include <jni.h>
 
+#include "../shared/bounded_join.h"
 #include "../shared/player_registry.h"
 
 #include <algorithm>
@@ -73,7 +74,7 @@ constexpr UINT_PTR NUVIO_TIMER_ID = 0x4E50;
 // Caps on waiting for the player's own UI thread during teardown. Exceeding these means that
 // thread is wedged; shutdown gives up rather than blocking the caller forever.
 constexpr UINT kUiTaskTimeoutMs = 2000;
-constexpr UINT kShutdownJoinTimeoutMs = 3000;
+constexpr auto kShutdownJoinTimeout = std::chrono::milliseconds(3000);
 constexpr double kMaxVolumePercent = 200.0;
 
 const wchar_t *kMessageWindowClass = L"NuvioPlayerBridgeMessageWindow";
@@ -918,26 +919,6 @@ public:
         }
     }
 
-    // Waits a bounded time for a thread to finish, then gives up and detaches it. Shutdown must
-    // always complete: a thread that never returns must not strand the player's windows alive.
-    static void joinOrDetach(std::thread &thread) {
-        if (!thread.joinable()) return;
-        auto finished = std::make_shared<std::atomic_bool>(false);
-        std::thread waiter([&thread, finished]() {
-            thread.join();
-            finished->store(true);
-        });
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kShutdownJoinTimeoutMs);
-        while (!finished->load() && std::chrono::steady_clock::now() < deadline) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        if (finished->load()) {
-            waiter.join();
-        } else {
-            waiter.detach();
-        }
-    }
-
     void shutdown() {
         if (shuttingDown.exchange(true)) {
             return;
@@ -967,19 +948,26 @@ public:
                 mpvApi().wakeup(mpv);
             }
         }
-        // Bounded: if a thread will not finish we detach rather than block dispose forever.
-        joinOrDetach(eventThread);
-        {
-            std::lock_guard<std::mutex> lock(mpvMutex);
-            if (mpv) {
-                mpvApi().terminateDestroy(mpv);
-                mpv = nullptr;
-            }
+        // Bounded: a thread that will not finish is left to end on its own rather than block dispose
+        // forever. What it may still use is then released when it does end (NUVIO-BUG-164).
+        if (nuvioJoinWithin(eventThread, kShutdownJoinTimeout, [self = shared_from_this()]() { self->destroyMpv(); })) {
+            destroyMpv();
         }
-        if (GetCurrentThreadId() != uiThreadId) {
-            joinOrDetach(uiThread);
+        if (GetCurrentThreadId() == uiThreadId ||
+            nuvioJoinWithin(uiThread, kShutdownJoinTimeout, [self = shared_from_this()]() { self->releaseEventSink(); })) {
+            releaseEventSink();
         }
+    }
 
+    void destroyMpv() {
+        std::lock_guard<std::mutex> lock(mpvMutex);
+        if (mpv) {
+            mpvApi().terminateDestroy(mpv);
+            mpv = nullptr;
+        }
+    }
+
+    void releaseEventSink() {
         if (eventSink) {
             bool didAttach = false;
             JNIEnv *env = jniEnvDidAttach(&didAttach);
