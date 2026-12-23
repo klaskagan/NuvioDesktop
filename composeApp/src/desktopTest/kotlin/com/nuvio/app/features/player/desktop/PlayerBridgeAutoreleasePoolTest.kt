@@ -25,9 +25,9 @@ class PlayerBridgeAutoreleasePoolTest {
 
     @Test
     fun theSecondSubtitlePassDoesNotUseTheBridgeTrackListing() {
-        val controller = File("src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt").readText()
-        val pass = controller.substringAfter("private fun reconcileSecondarySubtitle(").substringBefore("private fun publishSecondarySubtitle(")
-        assertTrue(pass.length > 200 && "readQualityTracks(::qualityGet)" in pass, pass)
+        val secondary = File("src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/DesktopSecondarySubtitle.kt").readText()
+        val pass = secondary.substringAfter("private fun reconcile(").substringBefore("private fun requestCopy(")
+        assertTrue(pass.length > 200 && "readQualityTracks(player::get)" in pass, pass)
         // Twice a second for as long as the player is open: mpv's own list, not the JSON listing.
         assertTrue("TracksJson" !in pass && "decodeTracks" !in pass, pass)
     }

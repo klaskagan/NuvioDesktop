@@ -64,6 +64,24 @@ class PlayerDebridStatusClipFallbackTest {
         }
     }
 
+    /** NUVIO-BUG-156: the search for a replacement ends when the user picks a source meanwhile. */
+    @Test
+    fun aSourcePickedDuringTheSearchIsNotReplacedByIt() = runTest {
+        assumeTrue(System.getProperty("nuvio.test.isolatedHome") == "true")
+        val runtime = runtime().apply { scope = this@runTest }
+        val direct = StreamItem(name = "Direct", url = "https://direct.example/file.mkv", addonName = "Direct", addonId = "addon:direct")
+        withSources(download4k, picked, instant4k) {
+            runtime.showStatusClip()
+            assertTrue(runtime.tryFallbackFromDebridStatusClip())
+
+            runtime.switchToSource(direct)
+            runtime.sourceFallbackJob?.join()
+
+            assertEquals(direct.url, runtime.activeSourceUrl)
+            assertEquals("", runtime.sourceFallbackStatus)
+        }
+    }
+
     @Test
     fun aSourceTheUserPickedIsNeverReplaced() {
         val runtime = runtime(autoSelected = false)

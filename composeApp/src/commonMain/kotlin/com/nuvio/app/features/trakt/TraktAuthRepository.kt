@@ -129,8 +129,12 @@ object TraktAuthRepository : TrackingAuthProvider {
         return _uiState.value
     }
 
-    fun hasRequiredCredentials(): Boolean =
+    /** Tests replace it: a build without local.properties has no Trakt client id. */
+    internal var credentialsConfigured: () -> Boolean = {
         traktCredentialsConfigured(TraktConfig.CLIENT_ID, TraktConfig.CLIENT_SECRET, isDesktop)
+    }
+
+    fun hasRequiredCredentials(): Boolean = credentialsConfigured()
 
     fun onConnectRequested(profileId: Int = ProfileRepository.activeProfileId): String? {
         ensureLoaded(profileId)

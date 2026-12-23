@@ -520,6 +520,7 @@
     <string name="compose_player_picture">Vaizdas</string>
     <string name="compose_player_second_subtitle">Antrieji subtitrai</string>
     <string name="compose_player_second_subtitle_main">Pagrindiniai subtitrai</string>
+    <string name="compose_player_second_subtitle_unavailable">Nepavyko įkelti antrųjų subtitrų</string>
     <string name="compose_player_resize_fill">Užpildyti</string>
     <string name="compose_player_resize_fit">Pritaikyti</string>
     <string name="compose_player_resize_stretch">Ištempti</string>

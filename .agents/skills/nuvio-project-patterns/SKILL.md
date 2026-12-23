@@ -148,6 +148,16 @@ match the design".
   Home prefetch and Details could otherwise fetch the same endpoint concurrently. Keep language
   and credential variants separate, and leave completed results to each caller's metadata cache.
   `TmdbApiRequestsTest` checks overlap, cancellation and retry.
+- **One lookup per list item needs a limit.** Search and service pages started a TMDB request for
+  every result at once, and hid titles whose lookup timed out (NUVIO-BUG-169). Send them through a
+  shared limit (`PlayabilityLookups`, 8 at a time) and treat "no answer in time" as unknown, not as
+  "no". Regressions: `SearchPlayabilityLookupBurstTest`, `PlayabilityLookupsTest`.
+- **Automatic Trakt refreshes ask before they download** (NUVIO-BUG-167). A return to the window or a
+  Details open first reads `last_activities` through `traktActivities` (callers within a few seconds
+  share the answer) and downloads only when the times for that data moved, or after 30 minutes. Read
+  the times before the download and store them after it worked. A new Trakt download adds its times
+  to `TraktLastActivities`. Only a user's own refresh, a sign-in or our own write skips the check.
+  Regressions: `TraktRepeatedDownloadTest`, `TraktChangeDetectionTest`.
 - **Shared in-flight lookups** (one request per key, a `CompletableDeferred` in a map): the caller
   that starts the request completes it and removes it on every exit: success, early return,
   failure and cancellation (that cleanup under `NonCancellable`). A waiter whose starter was

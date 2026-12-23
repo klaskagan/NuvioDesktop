@@ -56,9 +56,6 @@ import java.awt.Component
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 import kotlin.concurrent.Volatile
@@ -109,18 +106,7 @@ internal class NativePlayerController(
 
         @Volatile
         var rememberedResizeMode: PlayerResizeMode = PlayerResizeMode.Fit
-
-        const val SECONDARY_SUBTITLE_POLL_MS = 40L
-        const val SECONDARY_SUBTITLE_RECONCILE_MS = 500L
-        const val SECONDARY_SUBTITLE_ADD_RETRY_MS = 5_000L
-
-        /** One thread reads the second subtitle's text for every player while one is on. */
-        val secondarySubtitlePoller: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
-            Thread(task, "nuvio-second-subtitle").apply { isDaemon = true }
-        }
     }
-
-    private val secondaryLock = Any()
 
     private data class ReleaseCallback(
         val onReleased: () -> Unit,
@@ -943,10 +929,12 @@ internal class NativePlayerController(
             // Not in the tick that restored Night Mode: its isLoading predates the settling seek.
             if (!isLoading && !nightModeRestored) markStartConfiguredIfReady(current)
             publishBufferingProgress(current, isLoading)
+            val isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded
+            secondarySubtitle.onPlayback(isPlaying, isLoading)
             val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
             PlayerPlaybackSnapshot(
                 isLoading = isLoading,
-                isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
+                isPlaying = isPlaying,
                 isEnded = isEnded,
                 durationMs = NativePlayerBridge.durationMs(current),
                 positionMs = NativePlayerBridge.positionMs(current),
@@ -1132,11 +1120,7 @@ internal class NativePlayerController(
 
     private fun invalidateForRelease() {
         disposeSeekPreviewThumbnailer()
-        synchronized(secondaryLock) {
-            secondarySource = null
-            secondaryPoll?.cancel(false)
-            secondaryPoll = null
-        }
+        secondarySubtitle.stop()
         com.nuvio.app.features.handoff.stopObservingTvHandoffPlayback(this)
         cancelPendingAttachment()
         host.onCursorActivity = null
@@ -1653,10 +1637,10 @@ internal class NativePlayerController(
     override fun getSubtitleTracks(): List<SubtitleTrack> {
         // The second subtitle's own addon file is not a track to pick, also in the moment between
         // its sub-add and the reconcile pass that records its id.
-        val secondaryUrl = (secondarySource as? SecondarySubtitleSource.External)?.url
+        val secondaryUrl = (secondarySubtitle.source as? SecondarySubtitleSource.External)?.url
             ?.let { url -> subtitleFiles.readyPath(url) ?: url }
         val hiddenIds = buildSet {
-            secondaryExternalTrackId.takeIf { it >= 0 }?.let(::add)
+            secondarySubtitle.externalTrackId.takeIf { it >= 0 }?.let(::add)
             if (secondaryUrl != null) {
                 readQualityTracks(::qualityGet).forEach { if (it.type == "sub" && it.externalUrl == secondaryUrl) add(it.id) }
             }
@@ -1670,7 +1654,7 @@ internal class NativePlayerController(
                 id = track.id,
                 label = track.label,
                 language = track.language.takeUnless(String::isBlank),
-                isSelected = track.selected && (trackId == null || trackId != secondaryTrackId),
+                isSelected = track.selected && (trackId == null || trackId != secondarySubtitle.trackId),
                 isExternal = track.external,
                 isForced = track.forced || inferForcedSubtitleTrack(
                     label = track.label,
@@ -1808,141 +1792,38 @@ internal class NativePlayerController(
         applyPendingSubtitleSettings()
     }
 
-    // Two subtitles: mpv decodes the second track (secondary-sid) with its own drawing hidden, and
-    // the controls draw its text above the main subtitle, smaller and in a quieter colour.
-    @Volatile
-    private var secondarySource: SecondarySubtitleSource? = null
+    private val secondarySubtitle = DesktopSecondarySubtitle(object : DesktopSecondarySubtitle.Player {
+        private var lastScript: String? = null
 
-    /** mpv id of the track shown as the second subtitle, or -1. */
-    @Volatile
-    private var secondaryTrackId = -1
+        override val handle: Long
+            get() = this@NativePlayerController.handle.takeUnless { releaseRequested } ?: 0L
+        override val isOnScreen: Boolean
+            get() = DesktopPlayerPictureInPicture.isEnabled ||
+                (SwingUtilities.getWindowAncestor(host) as? java.awt.Frame)
+                    ?.let { it.extendedState and java.awt.Frame.ICONIFIED != 0 } != true
 
-    /** mpv id of the addon file loaded only for the second subtitle, or -1. */
-    @Volatile
-    private var secondaryExternalTrackId = -1
-    private var secondaryPoll: ScheduledFuture<*>? = null
-    private var secondaryReconciledAt = 0L
-    private var secondaryAddRequestedAt = 0L
-    private var secondaryCopyRequestedAt = 0L
-    private var secondaryHiddenOnHandle = 0L
+        override fun get(property: String) = qualityGet(property)
+        override fun set(property: String, value: String) = qualitySet(property, value)
+        override fun command(vararg args: String) = qualityCommand(*args)
+        override fun isAllowedLocalFile(location: String) = isAllowedSubtitleLocation(location)
+        override fun readyCopy(url: String) = subtitleFiles.readyPath(url)
+        override fun requestCopy(url: String) = subtitleCopy(url)
 
-    @Volatile
-    private var lastSecondaryScript: String? = null
+        @Synchronized
+        override fun show(handle: Long, text: String, mainLines: Int) {
+            if (handle == 0L) return
+            val script = desktopSecondarySubtitleScript(text, mainLines)
+            if (script == lastScript) return
+            lastScript = script
+            SwingUtilities.invokeLater {
+                if (handle == this.handle) NativePlayerBridge.evaluateControlsScript(handle, script)
+            }
+        }
+    })
 
-    override fun setSecondarySubtitle(source: SecondarySubtitleSource?) {
+    override fun setSecondarySubtitle(source: SecondarySubtitleSource?, onUnavailable: () -> Unit) {
         log.d { "setSecondarySubtitle ${source?.let { it::class.simpleName }} handle=$handle" }
-        synchronized(secondaryLock) {
-            secondarySource = source
-            secondaryReconciledAt = 0L
-            secondaryAddRequestedAt = 0L
-            secondaryCopyRequestedAt = 0L
-            if (source == null) {
-                secondaryPoll?.cancel(false)
-                secondaryPoll = null
-            } else if (secondaryPoll == null) {
-                secondaryPoll = secondarySubtitlePoller.scheduleWithFixedDelay(
-                    { runCatching { pollSecondarySubtitle() }.onFailure { log.w { "second subtitle poll failed: ${it.message}" } } },
-                    0L,
-                    SECONDARY_SUBTITLE_POLL_MS,
-                    TimeUnit.MILLISECONDS,
-                )
-            }
-        }
-        if (source == null) {
-            if (secondaryTrackId >= 0) qualitySet("secondary-sid", "no")
-            removeSecondaryExternalTrack()
-            secondaryTrackId = -1
-            publishSecondarySubtitle(handle, "", "")
-        }
-    }
-
-    private fun removeSecondaryExternalTrack() {
-        val id = secondaryExternalTrackId.takeIf { it >= 0 } ?: return
-        secondaryExternalTrackId = -1
-        qualityCommand("sub-remove", id.toString())
-    }
-
-    private fun pollSecondarySubtitle() {
-        val current = handle
-        if (current == 0L || releaseRequested) return
-        val now = System.currentTimeMillis()
-        synchronized(secondaryLock) {
-            val source = secondarySource ?: return
-            if (now - secondaryReconciledAt >= SECONDARY_SUBTITLE_RECONCILE_MS) {
-                secondaryReconciledAt = now
-                reconcileSecondarySubtitle(current, source, now)
-            }
-        }
-        val text = if (secondaryTrackId >= 0) qualityGet("secondary-sub-text") else ""
-        publishSecondarySubtitle(current, text, qualityGet("sub-text"))
-    }
-
-    /**
-     * Keeps mpv's secondary-sid on the wanted track. Runs every half second because a main
-     * subtitle change (sub-remove of every addon file), a quality switch or a new file can drop it.
-     */
-    private fun reconcileSecondarySubtitle(current: Long, source: SecondarySubtitleSource, now: Long) {
-        if (secondaryHiddenOnHandle != current && qualitySet("secondary-sub-visibility", "no")) {
-            secondaryHiddenOnHandle = current
-        }
-        // mpv's own track list, in the order getSubtitleTracks numbers it. This pass runs twice a
-        // second for as long as the player is open, so it must not go through the bridge's
-        // Objective-C track listing (NUVIO-BUG-124).
-        fun subtitleTracks() = readQualityTracks(::qualityGet).filter { it.type == "sub" }
-        val wantedId = when (source) {
-            is SecondarySubtitleSource.BuiltIn -> {
-                if (secondaryExternalTrackId >= 0) removeSecondaryExternalTrack()
-                subtitleTracks().getOrNull(source.trackIndex)?.id
-            }
-            is SecondarySubtitleSource.External -> {
-                val location = secondarySubtitleLocation(source.url, now)
-                val loaded = location?.let { path -> subtitleTracks().lastOrNull { it.externalUrl == path } }
-                if (loaded == null) {
-                    secondaryExternalTrackId = -1
-                    // sub-add without "select" leaves the main subtitle alone; the next pass finds it.
-                    if (location != null && now - secondaryAddRequestedAt >= SECONDARY_SUBTITLE_ADD_RETRY_MS) {
-                        secondaryAddRequestedAt = now
-                        qualityCommand("sub-add", location, "auto")
-                    }
-                    null
-                } else {
-                    secondaryExternalTrackId = loaded.id
-                    loaded.id
-                }
-            }
-        }
-        // mpv refuses the main track as the second one; show nothing until they differ.
-        val mainId = qualityGet("sid").toIntOrNull()
-        val target = wantedId?.takeIf { it != mainId }
-        if (target == null) {
-            if (secondaryTrackId >= 0 || qualityGet("secondary-sid").toIntOrNull() != null) qualitySet("secondary-sid", "no")
-            secondaryTrackId = -1
-            return
-        }
-        if (qualityGet("secondary-sid").toIntOrNull() != target) qualitySet("secondary-sid", target.toString())
-        secondaryTrackId = target
-    }
-
-    /** The second subtitle's file for mpv: an http(s) one only once its local copy is ready. */
-    private fun secondarySubtitleLocation(url: String, now: Long): String? {
-        if (!isHttpUrl(url)) return url.takeIf { isAllowedSubtitleLocation(it) }
-        subtitleFiles.readyPath(url)?.let { return it }
-        if (now - secondaryCopyRequestedAt >= SECONDARY_SUBTITLE_ADD_RETRY_MS) {
-            secondaryCopyRequestedAt = now
-            subtitleCopy(url)
-        }
-        return null
-    }
-
-    private fun publishSecondarySubtitle(current: Long, text: String, mainText: String) {
-        if (current == 0L) return
-        val mainLines = if (mainText.isBlank()) 0 else mainText.trim().lines().size
-        val script = desktopSecondarySubtitleScript(text, mainLines)
-        if (script == lastSecondaryScript) return
-        lastSecondaryScript = script
-        SwingUtilities.invokeLater {
-            if (handle == current && !releaseRequested) NativePlayerBridge.evaluateControlsScript(current, script)
-        }
+        secondarySubtitle.select(source) { SwingUtilities.invokeLater(onUnavailable) }
     }
 
     override fun setSubtitleVisible(visible: Boolean) {
