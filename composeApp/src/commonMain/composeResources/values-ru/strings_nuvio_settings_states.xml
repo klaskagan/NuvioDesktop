@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings loading, error, saving and offline states (design doc Settings, States). -->
+<resources>
+    <string name="settings_state_offline_message">Статус аккаунтов обновится, когда связь вернётся. Изменения сохраняются и синхронизируются позже.</string>
+    <string name="settings_state_offline_status">%1$s · нет подключения</string>
+    <string name="settings_state_catalogs_failed_some">Не удалось загрузить часть каталогов</string>
+    <string name="settings_state_catalogs_failed_message">Нет ответа от: %1$s. Остальное на этой странице работает.</string>
+    <string name="settings_state_key_checking">Проверка…</string>
+    <string name="settings_state_key_rejected">Этот ключ не подошёл. Проверьте его на %1$s и вставьте снова.</string>
+    <string name="settings_state_key_unreachable">%1$s не отвечает, ключ пока не сохранён. Попробуйте ещё раз.</string>
+    <plurals name="settings_state_catalogs_failed">
+        <item quantity="one">Не удалось загрузить %1$d каталог</item>
+        <item quantity="few">Не удалось загрузить %1$d каталога</item>
+        <item quantity="many">Не удалось загрузить %1$d каталогов</item>
+        <item quantity="other">Не удалось загрузить %1$d каталога</item>
+    </plurals>
+</resources>

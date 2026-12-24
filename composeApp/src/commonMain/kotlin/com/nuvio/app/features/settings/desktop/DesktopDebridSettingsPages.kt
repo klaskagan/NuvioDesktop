@@ -76,6 +76,7 @@ internal fun DesktopDebridSettingsPage(
     scrollToTopRequests: Flow<Unit>,
     onOpenFilters: () -> Unit,
 ) {
+    val offline = rememberServicesOffline()
     val settings by remember { DebridSettingsRepository.ensureLoaded(); DebridSettingsRepository.uiState }.collectAsStateWithLifecycle()
     // Labels below use composable helpers inside the lazy list: load the strings here first.
     PreloadSettingsStrings("settings_debrid_", "debrid_")
@@ -179,7 +180,8 @@ internal fun DesktopDebridSettingsPage(
                         provider.authMethod == DebridProviderAuthMethod.DeviceCode -> sConnect
                         else -> sAddKey
                     }
-                    SettingsButton(label, {
+                    // Connecting needs the network. Manage stays: it also removes the account from here.
+                    if (!offline || connected) SettingsButton(label, {
                         when (provider.authMethod) {
                             DebridProviderAuthMethod.DeviceCode -> deviceProviderId = provider.id
                             DebridProviderAuthMethod.ApiKey -> apiKeyProviderId = provider.id
@@ -276,6 +278,7 @@ internal fun DesktopDebridSettingsPage(
         sections = sections,
         topInset = topInset,
         scrollToTopRequests = scrollToTopRequests,
+        belowDescription = { ServicesOfflineBanner(offline) },
     )
 
     deviceProviderId?.let(DebridProviders::byId)?.let { provider ->

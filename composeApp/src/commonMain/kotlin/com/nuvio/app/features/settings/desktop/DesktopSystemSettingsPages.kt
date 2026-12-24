@@ -87,7 +87,7 @@ internal fun DesktopNotificationsSettingsPage(eyebrow: String, topInset: Dp, scr
                 SettingsValueText(sScheduledValue)
             }
             SettingsRow(sTest, description = testMessage ?: sTestDescription, enabled = canTest || uiState.isSendingTest, tag = "notifications_test") {
-                SettingsButton(sTestButton, { if (canTest) EpisodeReleaseNotificationsRepository.sendTestNotification() }, tag = "notifications_test_button")
+                SettingsButton(sTestButton, { if (canTest) EpisodeReleaseNotificationsRepository.sendTestNotification() }, tag = "notifications_test_button", busy = uiState.isSendingTest)
             }
         },
     )

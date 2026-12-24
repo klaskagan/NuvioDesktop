@@ -118,6 +118,21 @@ internal fun List<ManagedAddon>.isWaitingForFirstEnabledManifest(): Boolean {
         enabledAddons.any { addon -> addon.isRefreshing }
 }
 
+/**
+ * Enabled addons that didn't answer the last time they were asked. Their catalogs may still be
+ * known from an earlier answer, so this includes addons that kept their manifest.
+ */
+internal fun List<ManagedAddon>.enabledAddonsWithErrors(): List<ManagedAddon> =
+    filter { addon -> addon.enabled && !addon.errorMessage.isNullOrBlank() }
+
+/** The addon's name, or its host while its manifest never loaded ("manifest.json" names nothing). */
+internal val ManagedAddon.nameOrHost: String
+    get() = if (manifest == null && userSetName.isNullOrBlank()) {
+        manifestUrl.substringAfter("://").substringBefore('/').substringBefore('?').substringAfterLast('@').ifBlank { displayTitle }
+    } else {
+        displayTitle
+    }
+
 internal fun List<ManagedAddon>.firstEnabledManifestError(): String? =
     asSequence()
         .filter { addon -> addon.enabled && addon.manifest == null }

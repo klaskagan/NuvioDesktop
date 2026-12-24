@@ -72,6 +72,9 @@ object TraktLibraryRepository {
     private val refreshMutex = Mutex()
     private var refreshJob: Job? = null
     private var lastRefreshAtMs: Long = 0L
+    /** When the lists were last downloaded in this session, or null before that. */
+    internal val lastRefreshedAtEpochMs: Long?
+        get() = lastRefreshAtMs.takeIf { it > 0L }
     private var lastListTabsRefreshAtMs: Long = 0L
     /** When Trakt last said the lists are unchanged, or they were downloaded. */
     private var lastCheckedAtMs: Long = 0L

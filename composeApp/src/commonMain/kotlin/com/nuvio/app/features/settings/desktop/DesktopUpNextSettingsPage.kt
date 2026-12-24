@@ -19,7 +19,9 @@ import com.nuvio.app.features.player.PlayerPlatformFeatures
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.STILL_WATCHING_EPISODE_OPTIONS
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
+import com.nuvio.app.features.player.skip.KeyCheckResult
 import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
+import com.nuvio.app.features.player.skip.SkipIntroApi
 import com.nuvio.app.features.settings.labelRes
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import kotlinx.coroutines.flow.Flow
@@ -35,11 +37,23 @@ import org.jetbrains.compose.resources.stringResource
  * The two keys open an inline field with Save under their row instead of a dialog.
  */
 @Composable
-internal fun DesktopUpNextSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
+internal fun DesktopUpNextSettingsPage(
+    eyebrow: String,
+    topInset: Dp,
+    scrollToTopRequests: Flow<Unit>,
+    /** Tests answer for the services. */
+    checkIntroDbKey: suspend (String) -> KeyCheckResult = SkipIntroApi::checkIntroDbApiKey,
+    checkAnimeSkipClientId: suspend (String) -> KeyCheckResult = SkipIntroApi::checkAnimeSkipClientId,
+) {
     val settings by remember { PlayerSettingsRepository.ensureLoaded(); PlayerSettingsRepository.uiState }.collectAsStateWithLifecycle()
     val skipEnabled = !settings.externalPlayerEnabled
     var clientIdDraft by rememberSaveable(settings.animeSkipClientId) { mutableStateOf(settings.animeSkipClientId) }
     var apiKeyDraft by rememberSaveable(settings.introDbApiKey) { mutableStateOf(settings.introDbApiKey) }
+
+    val clientIdSave = rememberKeySaveState()
+    val apiKeySave = rememberKeySaveState()
+    val clientIdError = clientIdSave.failureText("anime-skip.com")
+    val apiKeyError = apiKeySave.failureText("introdb.app")
 
     val modeLabels = NextEpisodeThresholdMode.entries.associateWith { stringResource(it.labelRes) }
     val percentPattern = stringResource(Res.string.settings_playback_threshold_percentage_value, "\u0000")
@@ -184,9 +198,12 @@ internal fun DesktopUpNextSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
                 description = sAnimeSkipDescription, tag = "upnext_anime_skip",
             )
             SettingsDependentRows(settings.animeSkipEnabled) {
-                SettingsRow(sClientId, description = sClientIdDescription)
-                InlineKeyField(clientIdDraft, { clientIdDraft = it }, settings.animeSkipClientId, sNotSet, sSave, "upnext_anime_skip_client_id") {
-                    PlayerSettingsRepository.setAnimeSkipClientId(clientIdDraft.trim())
+                SettingsKeyRow(sClientId, sClientIdDescription, clientIdError)
+                InlineKeyField(
+                    clientIdDraft, { clientIdDraft = it; clientIdSave.reset() }, settings.animeSkipClientId, sNotSet, sSave,
+                    "upnext_anime_skip_client_id", saving = clientIdSave,
+                ) {
+                    clientIdSave.submit(clientIdDraft.trim(), checkAnimeSkipClientId, PlayerSettingsRepository::setAnimeSkipClientId)
                 }
             }
             SettingsToggleRow(
@@ -194,9 +211,12 @@ internal fun DesktopUpNextSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
                 description = sSubmitDescription, tag = "upnext_submit",
             )
             SettingsDependentRows(settings.introSubmitEnabled) {
-                SettingsRow(sApiKey, description = sApiKeyDescription)
-                InlineKeyField(apiKeyDraft, { apiKeyDraft = it }, settings.introDbApiKey, sNotSet, sSave, "upnext_introdb_key") {
-                    PlayerSettingsRepository.setIntroDbApiKey(apiKeyDraft.trim())
+                SettingsKeyRow(sApiKey, sApiKeyDescription, apiKeyError)
+                InlineKeyField(
+                    apiKeyDraft, { apiKeyDraft = it; apiKeySave.reset() }, settings.introDbApiKey, sNotSet, sSave,
+                    "upnext_introdb_key", saving = apiKeySave,
+                ) {
+                    apiKeySave.submit(apiKeyDraft.trim(), checkIntroDbKey, PlayerSettingsRepository::setIntroDbApiKey)
                 }
             }
         },
@@ -212,7 +232,11 @@ internal fun DesktopUpNextSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
     )
 }
 
-/** A key's text field under its row, with Save while the text differs from what's stored. */
+/**
+ * A key's text field under its row, with Save while the text differs from what's stored. With
+ * [saving] the key is checked first: Save turns into a white Checking… and a refused key outlines
+ * the field.
+ */
 @Composable
 internal fun InlineKeyField(
     value: String,
@@ -223,14 +247,18 @@ internal fun InlineKeyField(
     tag: String,
     /** Keys and tokens show as dots (today's fields did). The TMDB language is plain text. */
     secret: Boolean = true,
+    saving: KeySaveState? = null,
+    canSave: Boolean = true,
     onSave: () -> Unit,
 ) {
+    val checking = saving?.checking == true
+    val checkingLabel = stringResource(Res.string.settings_state_key_checking)
     Row(
         Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsTextField(value, onValueChange, placeholder, monospace = true, modifier = Modifier.weight(1f), tag = tag, secret = secret)
-        if (value.trim() != stored) SettingsButton(saveLabel, onSave, tag = "${tag}_save")
+        SettingsTextField(value, onValueChange, placeholder, monospace = true, modifier = Modifier.weight(1f), tag = tag, secret = secret, isError = saving?.failure != null)
+        if (value.trim() != stored && (canSave || checking)) SettingsButton(if (checking) checkingLabel else saveLabel, onSave, tag = "${tag}_save", busy = checking)
     }
 }

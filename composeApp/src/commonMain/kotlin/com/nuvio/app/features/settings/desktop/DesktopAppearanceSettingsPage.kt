@@ -1,5 +1,11 @@
 package com.nuvio.app.features.settings.desktop
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.widthIn
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import androidx.compose.animation.AnimatedVisibility
@@ -31,6 +37,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -345,6 +352,9 @@ internal fun HomeLivePreview(
     cw: ContinueWatchingPreviewStyle? = null,
     /** The next shelf's title under the first row (Home page), so Show catalog type shows here too. */
     nextRowTitle: String? = null,
+    /** The row's catalog didn't load: error tiles instead of posters (Home page). */
+    rowFailed: Boolean = false,
+    nextRowFailed: Boolean = false,
 ) {
     val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
     var art by remember { mutableStateOf<PreviewArt?>(null) }
@@ -376,7 +386,7 @@ internal fun HomeLivePreview(
             .testTag("appearance_live_preview")
             .semantics {
                 stateDescription = "accent=${palette.secondary.value} pureBlack=$pureBlack hero=$showHero row=$rowTitle " +
-                    "cw=${cw?.style} thumbnails=${cw?.thumbnails} blur=${cw?.blur} next=$nextRowTitle"
+                    "cw=${cw?.style} thumbnails=${cw?.thumbnails} blur=${cw?.blur} next=$nextRowTitle failed=$rowFailed,$nextRowFailed"
             },
     ) {
         Crossfade(pureBlack, animationSpec = tween(160), label = "preview_backdrop") { black ->
@@ -414,8 +424,10 @@ internal fun HomeLivePreview(
             Crossfade(rowTitle, animationSpec = tween(160), label = "preview_row_title") { title ->
                 Text(title, style = redesignText(11.5.sp, FontWeight.Bold), modifier = Modifier.padding(bottom = 8.dp))
             }
-            Crossfade(cw, animationSpec = tween(200), label = "preview_cw_style") { look ->
-                if (look == null || look.style == ContinueWatchingSectionStyle.Poster) {
+            Crossfade(cw to rowFailed, animationSpec = tween(200), label = "preview_cw_style") { (look, failed) ->
+                if (failed) {
+                    FailedPosterRow()
+                } else if (look == null || look.style == ContinueWatchingSectionStyle.Poster) {
                     PosterRow(shown, palette, progress = look != null)
                 } else {
                     CardRow(shown.cards, look, palette)
@@ -425,9 +437,43 @@ internal fun HomeLivePreview(
                 Crossfade(nextRowTitle, animationSpec = tween(160), label = "preview_next_row") { title ->
                     Text(title, maxLines = 1, style = redesignText(11.5.sp, FontWeight.Bold), modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    repeat(5) { Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))) }
+                // The row runs past the preview's edge: keep it hanging from its title, not centred on what fits.
+                Crossfade(
+                    nextRowFailed, animationSpec = tween(200), label = "preview_next_row_state",
+                    modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true),
+                ) { failed ->
+                    if (failed) {
+                        FailedPosterRow()
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            repeat(5) { Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))) }
+                        }
+                    }
                 }
+            }
+        }
+    }
+}
+
+/** A row whose catalog didn't load: dashed tiles in the notice color (design "Error: Home catalogs"). */
+@Composable
+private fun FailedPosterRow() {
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        repeat(5) {
+            Box(
+                Modifier.weight(1f).aspectRatio(2f / 3f).drawBehind {
+                    val stroke = 1.5.dp.toPx()
+                    drawRoundRect(
+                        color = SettingsNoticeColor.copy(alpha = 0.5f),
+                        topLeft = Offset(stroke / 2, stroke / 2),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius(8.dp.toPx()),
+                        style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+                    )
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("!", style = redesignText(15.sp, FontWeight.Medium, SettingsNoticeColor))
             }
         }
     }

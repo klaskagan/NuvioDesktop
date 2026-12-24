@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings loading, error, saving and offline states (design doc Settings, States). -->
+<resources>
+    <string name="settings_state_offline_message">Account status will update when you’re back. Changes here are saved and sync later.</string>
+    <string name="settings_state_offline_status">%1$s · offline</string>
+    <string name="settings_state_catalogs_failed_some">Couldn’t load some catalogs</string>
+    <string name="settings_state_catalogs_failed_message">No answer from %1$s. The rest of this page still works.</string>
+    <string name="settings_state_key_checking">Checking…</string>
+    <string name="settings_state_key_rejected">That key didn’t work. Check it on %1$s and paste it again.</string>
+    <string name="settings_state_key_unreachable">%1$s didn’t answer, so the key isn’t saved yet. Try again.</string>
+    <plurals name="settings_state_catalogs_failed">
+        <item quantity="one">Couldn’t load %1$d catalog</item>
+        <item quantity="other">Couldn’t load %1$d catalogs</item>
+    </plurals>
+</resources>
