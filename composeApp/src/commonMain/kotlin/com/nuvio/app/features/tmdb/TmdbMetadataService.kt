@@ -62,8 +62,6 @@ object TmdbMetadataService {
     private val entityHeaderCache = BoundedCacheMap<String, TmdbEntityHeader>(100)
     private val entityRailCache = BoundedCacheMap<String, List<MetaPreview>>(100)
     private val entityTitleCountCache = BoundedCacheMap<String, Int>(200)
-    private val backdropCache = linkedMapOf<String, String?>()
-    private val backdropCacheMutex = Mutex()
     private val backdropRequests = Semaphore(4)
     private const val SEASON_ENRICHMENT_CHUNK = 6
 
@@ -113,33 +111,6 @@ object TmdbMetadataService {
                         cleanBackdrop = buildImageUrl(images.selectCleanLandscapeBackdropPath(), "w780"),
                     )
                 }
-            }
-        }
-
-    suspend fun fetchLocalizedBackdrop(id: String, type: String, language: String): String? =
-        withContext(Dispatchers.Default) {
-            val mediaType = TmdbService.normalizeMediaType(type)
-            if (mediaType != "movie" && mediaType != "tv") return@withContext null
-            val normalizedLanguage = normalizeTmdbLanguage(language)
-            backdropRequests.withPermit {
-                val tmdbId = TmdbService.ensureTmdbId(id, mediaType) ?: return@withPermit null
-                val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage"
-                backdropCacheMutex.withLock {
-                    if (backdropCache.containsKey(cacheKey)) return@withPermit backdropCache[cacheKey]
-                }
-                val images = fetch<TmdbImagesResponse>(
-                    endpoint = "$mediaType/$tmdbId/images",
-                    query = mapOf("include_image_language" to tmdbImageLanguages(normalizedLanguage)),
-                ) ?: return@withPermit null
-                val backdrop = buildImageUrl(
-                    images.backdrops.selectBestLocalizedImagePath(normalizedLanguage),
-                    "w1280",
-                )
-                backdropCacheMutex.withLock {
-                    backdropCache[cacheKey] = backdrop
-                    if (backdropCache.size > 256) backdropCache.remove(backdropCache.keys.first())
-                }
-                backdrop
             }
         }
 
@@ -1388,9 +1359,6 @@ object TmdbMetadataService {
         moreLikeThisCache[cacheKey] = items
         return items
     }
-
-    internal suspend fun movieRecommendationPage(tmdbId: String, page: Int): Pair<List<MetaPreview>, Int?>? =
-        recommendationPage(tmdbId, "movie", page)
 
     /**
      * A film's trailers, as Details gets them ([fetchTrailers] and its cache): the preferred audio

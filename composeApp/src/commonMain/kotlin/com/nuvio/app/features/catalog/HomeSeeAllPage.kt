@@ -59,7 +59,6 @@ import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.collection.FolderGridGap
 import com.nuvio.app.features.collection.FolderHero
 import com.nuvio.app.features.collection.FolderLandscapeMinCell
-import com.nuvio.app.features.collection.FolderPageTop
 import com.nuvio.app.features.collection.FolderPosterMinCell
 import com.nuvio.app.features.collection.PageGridFilterMenus
 import com.nuvio.app.features.collection.PageGridFilters
@@ -80,7 +79,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.onSizeChanged
 import com.nuvio.app.core.ui.redesignText
-import com.nuvio.app.features.home.components.HomePagePinnedBarHeight
 import com.nuvio.app.features.home.components.HomePageTopBarHeight
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.LoadMoreOnScrollEffect
