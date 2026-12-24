@@ -32,4 +32,6 @@
     <string name="autosync_toast_no_fit">Sinchronizuoti nepavyko: šie subtitrai netinka šiai vaizdo įrašo versijai.</string>
     <string name="autosync_label_synced">Sinchronizuota</string>
     <string name="player_picture_in_picture">Nuvio rodomas vaizdo lange.</string>
+    <string name="home_tile_open">Atidaryti „%1$s“</string>
+    <string name="home_tile_hide_row">Slėpti šią eilutę</string>
 </resources>

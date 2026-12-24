@@ -159,6 +159,8 @@ import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.home.opensDetails
 import com.nuvio.app.features.home.components.shouldBlurContinueWatchingArtwork
 import com.nuvio.app.features.home.components.HomeCardContextMenu
+import com.nuvio.app.features.home.components.homeCardMenuRowStyleAction
+import com.nuvio.app.features.home.supportsHomeRowStyle
 import com.nuvio.app.features.home.components.HomeUndoToast
 import com.nuvio.app.features.details.components.BoardMenuAction
 import com.nuvio.app.features.library.LibraryItem
@@ -2531,172 +2533,218 @@ internal fun MainAppContent(
                     )
                     val removesFromLibrary = isSaved &&
                         (posterActionTarget.libraryItem != null || !isRemoteLibrarySource)
-                    // Kept for Row style: the overlay clears its anchor before running the action.
-                    val posterBounds = remember { selectedPosterAnchor?.boundsInRoot }
-                    NuvioPosterZoomActionOverlay(
-                        imageUrl = selectedPosterAnchor?.imageUrl ?: preview.poster,
-                        title = preview.name,
-                        subtitle = preview.releaseInfo
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { formatReleaseDateForDisplay(it) }
-                            ?: preview.type.replaceFirstChar { char ->
-                                if (char.isLowerCase()) char.titlecase() else char.toString()
-                            },
-                        isWatched = isWatched,
-                        anchor = selectedPosterAnchor,
-                        actions = listOf(
-                            PosterZoomOverlayAction(
-                                icon = if (isSaved) Icons.Default.DeleteOutline else Icons.Default.Add,
-                                label = if (isSaved) {
-                                    stringResource(Res.string.hero_remove_from_library)
-                                } else {
-                                    stringResource(Res.string.hero_add_to_library)
-                                },
-                                isDestructive = removesFromLibrary,
-                                exitAnimation = if (removesFromLibrary && !isRemoteLibrarySource) {
-                                    PosterZoomOverlayExitAnimation.DISINTEGRATE
-                                } else {
-                                    PosterZoomOverlayExitAnimation.COLLAPSE
-                                },
-                                onSelected = {
-                                    val libraryItem = posterActionTarget.libraryItem
-                                        ?: preview.toLibraryItem(savedAtEpochMs = 0L)
-                                    if (posterActionTarget.libraryItem != null) {
-                                        val animationKey = posterActionTarget.libraryListKey
-                                            ?.let { listKey -> librarySectionItemKey(listKey, libraryItem) }
-                                        if (isRemoteLibrarySource) {
-                                            coroutineScope.launch {
-                                                val listKey = posterActionTarget.libraryListKey
-                                                val removeMembership: suspend (Set<TrackingProviderId>) ->
-                                                    TrackingMembershipApplyResult = { confirmedProviders ->
-                                                    if (listKey.isNullOrBlank()) {
-                                                        val currentMembership = LibraryRepository.getMembershipSnapshot(libraryItem)
-                                                        LibraryRepository.applyMembershipChanges(
-                                                            item = libraryItem,
-                                                            desiredMembership = currentMembership.mapValues { false },
-                                                            confirmedRemovalProviders = confirmedProviders,
-                                                        )
-                                                    } else {
-                                                        LibraryRepository.removeFromList(
-                                                            item = libraryItem,
-                                                            listKey = listKey,
-                                                            confirmedRemovalProviders = confirmedProviders,
-                                                        )
-                                                    }
-                                                }
-                                                val removeMembershipWithAnimation:
-                                                    suspend (Set<TrackingProviderId>) -> TrackingMembershipApplyResult =
-                                                    { confirmedProviders ->
-                                                        val request = if (removesFromLibrary) {
-                                                            animationKey?.let(libraryDisintegrationRequests::arm)
-                                                        } else {
-                                                            null
-                                                        }
-                                                        try {
-                                                            removeMembership(confirmedProviders).also { result ->
-                                                                if (result.requiresRemovalConfirmation && request != null) {
-                                                                    libraryDisintegrationRequests.cancel(request)
-                                                                }
-                                                            }
-                                                        } catch (error: Throwable) {
-                                                            request?.let(libraryDisintegrationRequests::cancel)
-                                                            throw error
-                                                        }
-                                                    }
-                                                executeTrackingMembershipOperation(
-                                                    operation = { removeMembershipWithAnimation(emptySet()) },
-                                                    onSuccess = { result ->
-                                                        if (result.requiresRemovalConfirmation) {
-                                                            pendingTrackingRemoval = PendingTrackingMembershipRemoval(
-                                                                itemTitle = libraryItem.name,
-                                                                confirmations = result.requiredRemovalConfirmations,
-                                                                retry = removeMembershipWithAnimation,
-                                                                onApplied = {},
-                                                                onFailure = { error ->
-                                                                    NuvioToastController.show(
-                                                                        error.message
-                                                                            ?: trackingListsUpdateFailedMessage,
-                                                                    )
-                                                                },
-                                                            )
-                                                        }
-                                                    },
-                                                    onFailure = { error ->
-                                                        NuvioToastController.show(
-                                                            error.userMessage() ?: trackingListsUpdateFailedMessage,
-                                                        )
-                                                    },
+                    val toggleLibrary: () -> Unit = {
+                            val libraryItem = posterActionTarget.libraryItem
+                                ?: preview.toLibraryItem(savedAtEpochMs = 0L)
+                            if (posterActionTarget.libraryItem != null) {
+                                val animationKey = posterActionTarget.libraryListKey
+                                    ?.let { listKey -> librarySectionItemKey(listKey, libraryItem) }
+                                if (isRemoteLibrarySource) {
+                                    coroutineScope.launch {
+                                        val listKey = posterActionTarget.libraryListKey
+                                        val removeMembership: suspend (Set<TrackingProviderId>) ->
+                                            TrackingMembershipApplyResult = { confirmedProviders ->
+                                            if (listKey.isNullOrBlank()) {
+                                                val currentMembership = LibraryRepository.getMembershipSnapshot(libraryItem)
+                                                LibraryRepository.applyMembershipChanges(
+                                                    item = libraryItem,
+                                                    desiredMembership = currentMembership.mapValues { false },
+                                                    confirmedRemovalProviders = confirmedProviders,
+                                                )
+                                            } else {
+                                                LibraryRepository.removeFromList(
+                                                    item = libraryItem,
+                                                    listKey = listKey,
+                                                    confirmedRemovalProviders = confirmedProviders,
                                                 )
                                             }
-                                        } else {
-                                            if (removesFromLibrary) {
-                                                animationKey?.let(libraryDisintegrationRequests::arm)
-                                            }
-                                            LibraryRepository.remove(libraryItem.id)
                                         }
-                                    } else {
-                                        if (!isRemoteLibrarySource) {
-                                            LibraryRepository.toggleLocalSaved(libraryItem)
-                                        } else {
-                                            pickerItem = libraryItem
-                                            pickerTitle = preview.name
-                                            pickerTabs = LibraryRepository.libraryListTabs(libraryItem)
-                                            pickerMembership = pickerTabs.associate { it.key to false }
-                                            pickerPending = true
-                                            pickerError = null
-                                            showLibraryListPicker = true
-                                            coroutineScope.launch {
-                                                runCatching {
-                                                    val snapshot = LibraryRepository.getMembershipSnapshot(libraryItem)
-                                                    val tabs = LibraryRepository.libraryListTabs(libraryItem)
-                                                    pickerTabs = tabs
-                                                    pickerMembership = tabs.associate { tab ->
-                                                        tab.key to (snapshot[tab.key] == true)
-                                                    }
-                                                }.onFailure { error ->
-                                                    pickerError = error.userMessage() ?: getString(Res.string.trakt_lists_load_failed)
+                                        val removeMembershipWithAnimation:
+                                            suspend (Set<TrackingProviderId>) -> TrackingMembershipApplyResult =
+                                            { confirmedProviders ->
+                                                val request = if (removesFromLibrary) {
+                                                    animationKey?.let(libraryDisintegrationRequests::arm)
+                                                } else {
+                                                    null
                                                 }
-                                                pickerPending = false
+                                                try {
+                                                    removeMembership(confirmedProviders).also { result ->
+                                                        if (result.requiresRemovalConfirmation && request != null) {
+                                                            libraryDisintegrationRequests.cancel(request)
+                                                        }
+                                                    }
+                                                } catch (error: Throwable) {
+                                                    request?.let(libraryDisintegrationRequests::cancel)
+                                                    throw error
+                                                }
                                             }
-                                        }
+                                        executeTrackingMembershipOperation(
+                                            operation = { removeMembershipWithAnimation(emptySet()) },
+                                            onSuccess = { result ->
+                                                if (result.requiresRemovalConfirmation) {
+                                                    pendingTrackingRemoval = PendingTrackingMembershipRemoval(
+                                                        itemTitle = libraryItem.name,
+                                                        confirmations = result.requiredRemovalConfirmations,
+                                                        retry = removeMembershipWithAnimation,
+                                                        onApplied = {},
+                                                        onFailure = { error ->
+                                                            NuvioToastController.show(
+                                                                error.message
+                                                                    ?: trackingListsUpdateFailedMessage,
+                                                            )
+                                                        },
+                                                    )
+                                                }
+                                            },
+                                            onFailure = { error ->
+                                                NuvioToastController.show(
+                                                    error.userMessage() ?: trackingListsUpdateFailedMessage,
+                                                )
+                                            },
+                                        )
                                     }
-                                },
-                            ),
-                            PosterZoomOverlayAction(
-                                icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
-                                label = if (isWatched) {
-                                    stringResource(Res.string.hero_mark_unwatched)
                                 } else {
-                                    stringResource(Res.string.hero_mark_watched)
-                                },
-                                onSelected = {
-                                    coroutineScope.launch {
-                                        WatchingActions.togglePosterWatched(preview)
+                                    if (removesFromLibrary) {
+                                        animationKey?.let(libraryDisintegrationRequests::arm)
                                     }
+                                    LibraryRepository.remove(libraryItem.id)
+                                }
+                            } else {
+                                if (!isRemoteLibrarySource) {
+                                    LibraryRepository.toggleLocalSaved(libraryItem)
+                                } else {
+                                    pickerItem = libraryItem
+                                    pickerTitle = preview.name
+                                    pickerTabs = LibraryRepository.libraryListTabs(libraryItem)
+                                    pickerMembership = pickerTabs.associate { it.key to false }
+                                    pickerPending = true
+                                    pickerError = null
+                                    showLibraryListPicker = true
+                                    coroutineScope.launch {
+                                        runCatching {
+                                            val snapshot = LibraryRepository.getMembershipSnapshot(libraryItem)
+                                            val tabs = LibraryRepository.libraryListTabs(libraryItem)
+                                            pickerTabs = tabs
+                                            pickerMembership = tabs.associate { tab ->
+                                                tab.key to (snapshot[tab.key] == true)
+                                            }
+                                        }.onFailure { error ->
+                                            pickerError = error.userMessage() ?: getString(Res.string.trakt_lists_load_failed)
+                                        }
+                                        pickerPending = false
+                                    }
+                                }
+                            }
+                    }
+                    if (isDesktop) {
+                        // Home design "Poster · menu": the frosted menu under the lifted poster, not the zoom overlay.
+                        val rowStyleKey = posterActionTarget.homeShelfKey?.takeIf(::supportsHomeRowStyle)
+                        CompositionLocalProvider(LocalRedesignMenuSurface provides shellMenuSurface.color) {
+                            HomeCardContextMenu(
+                                title = listOfNotNull(preview.name, preview.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                                anchor = selectedPosterAnchor,
+                                actions = listOfNotNull(
+                                    BoardMenuAction(
+                                        stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+                                        if (isSaved) Icons.Default.DeleteOutline else Icons.Default.Add,
+                                        "poster_menu_library",
+                                        destructive = removesFromLibrary,
+                                        onClick = toggleLibrary,
+                                    ),
+                                    BoardMenuAction(
+                                        stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
+                                        if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
+                                        "poster_menu_watched",
+                                    ) { coroutineScope.launch { WatchingActions.togglePosterWatched(preview) } },
+                                    BoardMenuAction(stringResource(Res.string.cw_action_go_to_details), Icons.Default.Info, "poster_menu_details") {
+                                        navController.openPreview(preview)
+                                    },
+                                    markDropped?.let {
+                                        BoardMenuAction(stringResource(Res.string.we_trakr_drop_action), Icons.Default.VisibilityOff, "poster_menu_dropped") {
+                                            requestMarkDropped(it)
+                                        }
+                                    },
+                                    rowStyleKey?.let { homeCardMenuRowStyleAction() },
+                                ),
+                                rowStyleKey = rowStyleKey,
+                                // A Library card burns in its own grid (libraryDisintegrationRequests); a poster that
+                                // stays on the page burns in the menu's layer and fades back in.
+                                disintegrateTag = "poster_menu_library".takeIf {
+                                    removesFromLibrary && !isRemoteLibrarySource && posterActionTarget.libraryItem == null
                                 },
-                            ),
-                        ) + listOfNotNull(markDropped?.let {
-                            PosterZoomOverlayAction(
-                                icon = Icons.Default.VisibilityOff,
-                                label = stringResource(Res.string.we_trakr_drop_action),
-                                onSelected = { requestMarkDropped(it) },
-                            )
-                        }, posterActionTarget.homeShelfKey?.let { shelfKey ->
-                            PosterZoomOverlayAction(
-                                icon = Icons.Rounded.Menu,
-                                label = stringResource(Res.string.home_row_style),
-                                onSelected = {
-                                    rowStyleAnchor = posterBounds
-                                    rowStyleShelfKey = shelfKey
+                                onDismiss = {
+                                    selectedPosterActionTarget = null
+                                    selectedPosterAnchor = null
+                                    PosterZoomOverlayCoordinator.hide()
                                 },
                             )
-                        }),
-                        hazeState = posterOverlayHazeState,
-                        onDismissed = {
-                            selectedPosterActionTarget = null
-                            selectedPosterAnchor = null
-                        },
-                    )
+                        }
+                    } else {
+                        // Kept for Row style: the overlay clears its anchor before running the action.
+                        val posterBounds = remember { selectedPosterAnchor?.boundsInRoot }
+                        NuvioPosterZoomActionOverlay(
+                            imageUrl = selectedPosterAnchor?.imageUrl ?: preview.poster,
+                            title = preview.name,
+                            subtitle = preview.releaseInfo
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { formatReleaseDateForDisplay(it) }
+                                ?: preview.type.replaceFirstChar { char ->
+                                    if (char.isLowerCase()) char.titlecase() else char.toString()
+                                },
+                            isWatched = isWatched,
+                            anchor = selectedPosterAnchor,
+                            actions = listOf(
+                                PosterZoomOverlayAction(
+                                    icon = if (isSaved) Icons.Default.DeleteOutline else Icons.Default.Add,
+                                    label = if (isSaved) {
+                                        stringResource(Res.string.hero_remove_from_library)
+                                    } else {
+                                        stringResource(Res.string.hero_add_to_library)
+                                    },
+                                    isDestructive = removesFromLibrary,
+                                    exitAnimation = if (removesFromLibrary && !isRemoteLibrarySource) {
+                                        PosterZoomOverlayExitAnimation.DISINTEGRATE
+                                    } else {
+                                        PosterZoomOverlayExitAnimation.COLLAPSE
+                                    },
+                                    onSelected = toggleLibrary,
+                                ),
+                                PosterZoomOverlayAction(
+                                    icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
+                                    label = if (isWatched) {
+                                        stringResource(Res.string.hero_mark_unwatched)
+                                    } else {
+                                        stringResource(Res.string.hero_mark_watched)
+                                    },
+                                    onSelected = {
+                                        coroutineScope.launch {
+                                            WatchingActions.togglePosterWatched(preview)
+                                        }
+                                    },
+                                ),
+                            ) + listOfNotNull(markDropped?.let {
+                                PosterZoomOverlayAction(
+                                    icon = Icons.Default.VisibilityOff,
+                                    label = stringResource(Res.string.we_trakr_drop_action),
+                                    onSelected = { requestMarkDropped(it) },
+                                )
+                            }, posterActionTarget.homeShelfKey?.let { shelfKey ->
+                                PosterZoomOverlayAction(
+                                    icon = Icons.Rounded.Menu,
+                                    label = stringResource(Res.string.home_row_style),
+                                    onSelected = {
+                                        rowStyleAnchor = posterBounds
+                                        rowStyleShelfKey = shelfKey
+                                    },
+                                )
+                            }),
+                            hazeState = posterOverlayHazeState,
+                            onDismissed = {
+                                selectedPosterActionTarget = null
+                                selectedPosterAnchor = null
+                            },
+                        )
+                    }
                 }
             }
 
