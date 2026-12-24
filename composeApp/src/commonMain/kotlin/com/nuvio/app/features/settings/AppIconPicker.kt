@@ -49,10 +49,12 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.ui.RedesignDialogPanel
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.core.ui.SurfaceEdge
+import com.nuvio.app.isDesktop
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
@@ -152,6 +154,16 @@ private fun AppIconPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    if (isDesktop) {
+        RedesignDialogPanel(onDismiss) {
+        AppIconPickerContent(
+            state = state,
+                columns = 3,
+            onSelected = onSelected,
+        )
+        }
+        return
+    }
     BasicAlertDialog(onDismissRequest = onDismiss, modifier = Modifier.platformTouchScroll()) {
         Surface(
             modifier = Modifier

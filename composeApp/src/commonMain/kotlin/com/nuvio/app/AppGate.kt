@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.ClassicLook
 import com.nuvio.app.features.settings.PreloadAppBrandWordmark
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.MutableTransitionState
@@ -547,12 +548,14 @@ internal fun AppGate(
                     }
                 }
                 AppGateScreen.Auth.name -> {
-                    AuthScreen(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.nuvio.colors.background)
-                            .padding(LocalVerticalBarPadding.current),
-                    )
+                    ClassicLook {
+                        AuthScreen(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.nuvio.colors.background)
+                                .padding(LocalVerticalBarPadding.current),
+                        )
+                    }
                 }
                 AppGateScreen.ProfileSelection.name -> {
                     Box(
@@ -681,44 +684,46 @@ internal fun AppGate(
                 ) {
                     onBack?.invoke()
                 }
-                ProfileSelectionScreen(
-                    onProfileSelected = { profile ->
-                        if (
-                            !profileSelectionLoading &&
-                            (profileMustBeChosen || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
-                        ) {
-                            profileSelectionLoading = true
-                            profileSelectionTransitionActive = true
-                            skipProfileSelectionEnterAnimation = false
-                            gateScope.launch {
-                                selectProfile(
-                                    profile = profile,
-                                    sync = authState is AuthState.Authenticated,
-                                )
-                                gateScreen = AppGateScreen.Main.name
-                                if (!renderMainContent) {
-                                    onActivate?.invoke(AppScreenTab.Home)
+                ClassicLook {
+                    ProfileSelectionScreen(
+                        onProfileSelected = { profile ->
+                            if (
+                                !profileSelectionLoading &&
+                                (profileMustBeChosen || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
+                            ) {
+                                profileSelectionLoading = true
+                                profileSelectionTransitionActive = true
+                                skipProfileSelectionEnterAnimation = false
+                                gateScope.launch {
+                                    selectProfile(
+                                        profile = profile,
+                                        sync = authState is AuthState.Authenticated,
+                                    )
+                                    gateScreen = AppGateScreen.Main.name
+                                    if (!renderMainContent) {
+                                        onActivate?.invoke(AppScreenTab.Home)
+                                    }
                                 }
                             }
-                        }
-                    },
-                    onEditProfile = { profile ->
-                        editingProfile = profile
-                        skipProfileSelectionEnterAnimation = false
-                        gateScreen = AppGateScreen.ProfileEdit.name
-                    },
-                    onAddProfile = {
-                        editingProfile = null
-                        addProfileOpenedFromMain = false
-                        skipProfileSelectionEnterAnimation = false
-                        gateScreen = AppGateScreen.ProfileEdit.name
-                    },
-                    interactionEnabled = !profileSelectionLoading,
-                    onBack = onBack,
-                    activeProfileIndex = if (profileMustBeChosen) null else profileState.activeProfile?.profileIndex,
-                    contentVisible = !profileSelectionTransitionActive,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                        },
+                        onEditProfile = { profile ->
+                            editingProfile = profile
+                            skipProfileSelectionEnterAnimation = false
+                            gateScreen = AppGateScreen.ProfileEdit.name
+                        },
+                        onAddProfile = {
+                            editingProfile = null
+                            addProfileOpenedFromMain = false
+                            skipProfileSelectionEnterAnimation = false
+                            gateScreen = AppGateScreen.ProfileEdit.name
+                        },
+                        interactionEnabled = !profileSelectionLoading,
+                        onBack = onBack,
+                        activeProfileIndex = if (profileMustBeChosen) null else profileState.activeProfile?.profileIndex,
+                        contentVisible = !profileSelectionTransitionActive,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = profileSelectionTransitionActive,
                     enter = fadeIn(tween(180)),

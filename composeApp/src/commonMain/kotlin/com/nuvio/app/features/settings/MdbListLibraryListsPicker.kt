@@ -33,12 +33,14 @@ import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.RedesignDialogPanel
 import com.nuvio.app.core.ui.SurfaceEdge
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.features.mdblist.MdbListLibraryListOption
 import com.nuvio.app.features.mdblist.localizedMdbListMessage
+import com.nuvio.app.isDesktop
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
@@ -122,6 +124,20 @@ private fun MdbListLibraryListsDialog(
     onDismiss: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    if (isDesktop) {
+        RedesignDialogPanel(onDismiss) {
+        MdbListLibraryListsContent(
+            options = options,
+            isLoading = isLoading,
+            pendingKey = pendingKey,
+            errorMessage = errorMessage,
+            isTablet = true,
+            onToggle = onToggle,
+            onDismiss = onDismiss,
+        )
+        }
+        return
+    }
     BasicAlertDialog(onDismissRequest = onDismiss, modifier = Modifier.platformTouchScroll()) {
         Surface(
             modifier = Modifier

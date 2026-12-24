@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
+import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.features.go3.Go3Catalog
 import com.nuvio.app.core.i18n.resolve
 import nuvio.composeapp.generated.resources.Res
@@ -27,9 +28,18 @@ internal fun LazyListScope.go3SettingsContent(isTablet: Boolean) {
                 SettingsNavigationRow(title=stringResource(Res.string.settings_integrations_go3_reset),description=stringResource(Res.string.go3_settings_reset_description_legacy),isTablet=isTablet,onClick={confirmReset=true})
             }
         }
-        if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text(stringResource(Res.string.settings_integrations_go3_reset_title))},
-            text={Text(stringResource(Res.string.settings_integrations_go3_reset_message))},
-            confirmButton={TextButton(onClick={confirmReset=false;Go3Catalog.action("signout")}){Text(stringResource(Res.string.settings_integrations_go3_reset_button))}},
-            dismissButton={TextButton(onClick={confirmReset=false}){Text(stringResource(Res.string.action_cancel))}})
+        NuvioStatusModal(
+            title = stringResource(Res.string.settings_integrations_go3_reset_title),
+            message = stringResource(Res.string.settings_integrations_go3_reset_message),
+            isVisible = confirmReset,
+            destructive = true,
+            confirmText = stringResource(Res.string.settings_integrations_go3_reset_button),
+            dismissText = stringResource(Res.string.action_cancel),
+            onConfirm = {
+                confirmReset = false
+                Go3Catalog.action("signout")
+            },
+            onDismiss = { confirmReset = false },
+        )
     }
 }
