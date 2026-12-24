@@ -451,7 +451,6 @@
     <string name="settings_integrations_go3_reset_title">Atkurti Go3 seansą?</string>
     <string name="settings_integrations_go3_reset_message">Bus išvalytas šio grotuvo išsaugotas Go3 prisijungimas. Reikės prisijungti iš naujo.</string>
     <string name="settings_integrations_lineups_key">PitchAPI raktas</string>
-    <string name="settings_integrations_lineups_validating">Tikrinamas raktas…</string>
     <string name="settings_integrations_lineups_saved">Patikrintas ir išsaugotas, laikomas tik šiame kompiuteryje</string>
     <string name="settings_integrations_lineups_none">Nemokamas raktas iš pitchapi.dev, laikomas tik šiame kompiuteryje</string>
     <string name="settings_integrations_lineups_remove">Pašalinti raktą</string>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings loading, error, saving and offline states (design doc Settings, States). -->
+<resources>
+    <string name="settings_state_offline_message">Paskyrų būsena atsinaujins, kai ryšys grįš. Pakeitimai čia išsaugomi ir sinchronizuojami vėliau.</string>
+    <string name="settings_state_offline_status">%1$s · nėra ryšio</string>
+    <string name="settings_state_catalogs_failed_some">Nepavyko įkelti kai kurių katalogų</string>
+    <string name="settings_state_catalogs_failed_message">Neatsako: %1$s. Kita šio puslapio dalis veikia.</string>
+    <string name="settings_state_key_checking">Tikrinama…</string>
+    <string name="settings_state_key_rejected">Šis raktas netiko. Patikrinkite jį svetainėje %1$s ir įklijuokite iš naujo.</string>
+    <string name="settings_state_key_unreachable">%1$s neatsako, todėl raktas dar neišsaugotas. Bandykite dar kartą.</string>
+    <plurals name="settings_state_catalogs_failed">
+        <item quantity="one">Nepavyko įkelti %1$d katalogo</item>
+        <item quantity="few">Nepavyko įkelti %1$d katalogų</item>
+        <item quantity="many">Nepavyko įkelti %1$d katalogo</item>
+        <item quantity="other">Nepavyko įkelti %1$d katalogų</item>
+    </plurals>
+</resources>

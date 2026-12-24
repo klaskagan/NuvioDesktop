@@ -1,5 +1,14 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.tracking.providerId
+import com.nuvio.app.features.settings.desktop.LocalTrackingPageStatus
+import com.nuvio.app.core.ui.SkeletonBlock
+import androidx.compose.ui.platform.testTag
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -281,6 +290,7 @@ internal fun TrackingDataSources(
             title = stringResource(Res.string.trakt_library_source_title),
             description = stringResource(Res.string.trakt_library_source_subtitle),
             value = librarySourceModeLabel(effectiveLibrarySource),
+            source = effectiveLibrarySource.providerId,
             supportingMessage = libraryFallback,
             isTablet = isTablet,
             onClick = { activePickerName = TrackingDataPicker.LIBRARY.name },
@@ -290,6 +300,7 @@ internal fun TrackingDataSources(
             title = stringResource(Res.string.trakt_watch_progress_title),
             description = stringResource(Res.string.trakt_watch_progress_subtitle),
             value = watchProgressSourceLabel(effectiveProgressSource),
+            source = effectiveProgressSource.providerId,
             supportingMessage = progressFallback,
             isLoading = transitionState.isRefreshing,
             isTablet = isTablet,
@@ -304,7 +315,8 @@ internal fun TrackingDataSources(
                     scope.launch {
                         WatchProgressSourceCoordinator.refreshActiveSource(ProfileRepository.activeProfileId)
                     }
-                },
+                    Unit
+                }.takeUnless { LocalTrackingPageStatus.current.offline },
             )
         }
         if (traktConnected || simklConnected) {
@@ -326,6 +338,11 @@ internal fun TrackingDataSources(
                 title = stringResource(Res.string.trakt_more_like_this_source_title),
                 description = stringResource(Res.string.trakt_more_like_this_source_subtitle),
                 value = moreLikeThisSourceLabel(effectiveRecommendationsSource),
+                source = when (effectiveRecommendationsSource) {
+                    MoreLikeThisSourcePreference.TRAKT -> TrackingProviderId.TRAKT
+                    MoreLikeThisSourcePreference.SIMKL -> TrackingProviderId.SIMKL
+                    MoreLikeThisSourcePreference.TMDB -> null
+                },
                 supportingMessage = recommendationsFallback,
                 isTablet = isTablet,
                 onClick = { activePickerName = TrackingDataPicker.MORE_LIKE_THIS.name },
@@ -345,6 +362,7 @@ internal fun TrackingDataSources(
                 title = stringResource(Res.string.settings_tracking_ratings),
                 description = stringResource(Res.string.settings_tracking_ratings_description),
                 value = ratingSourceLabel(effectiveRatingSource),
+                source = effectiveRatingSource,
                 supportingMessage = ratingsFallback,
                 isTablet = isTablet,
                 onClick = { activePickerName = TrackingDataPicker.RATINGS.name },
@@ -360,6 +378,7 @@ internal fun TrackingDataSources(
                 title = stringResource(Res.string.settings_tracking_reviews),
                 description = stringResource(Res.string.settings_tracking_reviews_description),
                 value = effectiveReviews?.displayName ?: ratingSourceLabel(null),
+                source = effectiveReviews,
                 supportingMessage = null,
                 isTablet = isTablet,
                 onClick = { activePickerName = TrackingDataPicker.REVIEWS.name },
@@ -369,24 +388,26 @@ internal fun TrackingDataSources(
         val favoriteRegistry = com.nuvio.app.features.tracking.TrackingFavorites.registered.collectAsState().value.values
         val offLabel = stringResource(Res.string.settings_tracking_favorites_off)
         if (favoriteRegistry.any { it.supportsTitles && it.providerId in connectedProviders }) {
-            val effective = com.nuvio.app.features.tracking.TrackingFavorites.titlesProvider()?.providerId?.displayName ?: offLabel
+            val titlesSource = com.nuvio.app.features.tracking.TrackingFavorites.titlesProvider()?.providerId
             SettingsGroupDivider(isTablet = isTablet)
             TrackingPreferenceActionRow(
                 title = stringResource(Res.string.settings_tracking_favorites_titles),
                 description = stringResource(Res.string.settings_tracking_favorites_titles_description),
-                value = effective,
+                value = titlesSource?.displayName ?: offLabel,
+                source = titlesSource,
                 supportingMessage = null,
                 isTablet = isTablet,
                 onClick = { activePickerName = TrackingDataPicker.FAVORITE_TITLES.name },
             )
         }
         if (favoriteRegistry.any { it.supportsPeople && it.providerId in connectedProviders }) {
-            val effective = com.nuvio.app.features.tracking.TrackingFavorites.peopleProvider()?.providerId?.displayName ?: offLabel
+            val peopleSource = com.nuvio.app.features.tracking.TrackingFavorites.peopleProvider()?.providerId
             SettingsGroupDivider(isTablet = isTablet)
             TrackingPreferenceActionRow(
                 title = stringResource(Res.string.settings_tracking_favorites_people),
                 description = stringResource(Res.string.settings_tracking_favorites_people_description),
-                value = effective,
+                value = peopleSource?.displayName ?: offLabel,
+                source = peopleSource,
                 supportingMessage = null,
                 isTablet = isTablet,
                 onClick = { activePickerName = TrackingDataPicker.FAVORITE_PEOPLE.name },
@@ -579,8 +600,11 @@ private fun TrackingPreferenceActionRow(
     supportingMessage: String? = null,
     isLoading: Boolean = false,
     enabled: Boolean = true,
+    /** The account behind [value]: the value is a skeleton while that account's details load (desktop). */
+    source: TrackingProviderId? = null,
 ) {
     if (LocalSettingsRedesignRows.current) {
+        val sourceLoading = source != null && source in LocalTrackingPageStatus.current.loading
         // Desktop redesign: the chosen value is a pill that opens today's picker.
         com.nuvio.app.features.settings.desktop.SettingsRow(
             title = title,
@@ -589,10 +613,19 @@ private fun TrackingPreferenceActionRow(
             enabled = enabled,
         ) {
             if (isLoading) NuvioLoadingIndicator(modifier = Modifier.size(16.dp))
-            if (value.isNotBlank()) {
-                com.nuvio.app.features.settings.desktop.SettingsValueButton(value, { if (enabled) onClick() })
-            } else {
-                com.nuvio.app.features.settings.desktop.SettingsButton("…", { if (enabled) onClick() })
+            AnimatedContent(
+                targetState = sourceLoading,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                contentAlignment = Alignment.CenterEnd,
+                label = "tracking_value",
+            ) { loading ->
+                if (loading) {
+                    SkeletonBlock(Modifier.testTag("tracking_value_skeleton"), width = 120.dp, height = 34.dp, cornerRadius = 17.dp)
+                } else if (value.isNotBlank()) {
+                    com.nuvio.app.features.settings.desktop.SettingsValueButton(value, { if (enabled) onClick() })
+                } else {
+                    com.nuvio.app.features.settings.desktop.SettingsButton("…", { if (enabled) onClick() })
+                }
             }
         }
         return
@@ -634,7 +667,8 @@ private fun TrackingPreferenceActionRow(
 private fun TrackingInlineErrorRow(
     isTablet: Boolean,
     message: String,
-    onRetry: () -> Unit,
+    /** Null offline: a retry needs the network. */
+    onRetry: (() -> Unit)?,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
@@ -653,8 +687,10 @@ private fun TrackingInlineErrorRow(
             style = MaterialTheme.typography.bodySmall,
             color = tokens.colors.danger,
         )
-        TextButton(onClick = onRetry) {
-            Text(stringResource(Res.string.action_retry))
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(Res.string.action_retry))
+            }
         }
     }
 }

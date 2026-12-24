@@ -202,6 +202,10 @@ internal fun SettingsRow(
     focusRequester: FocusRequester? = null,
     /** A logo before the label (media server providers). */
     leading: (@Composable () -> Unit)? = null,
+    /** Replaces [description] (a key's row, whose line turns into what went wrong). */
+    descriptionContent: (@Composable () -> Unit)? = null,
+    /** Dims a row that still works: its section partly failed to load. */
+    dimmed: Boolean = false,
     control: @Composable RowScope.() -> Unit = {},
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -211,7 +215,7 @@ internal fun SettingsRow(
         if (hovered && onClick != null && enabled) Color.White.copy(alpha = 0.05f) else Color.Transparent,
         tween(160), label = "settings_row_hover",
     )
-    val contentAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, tween(200), label = "settings_row_alpha")
+    val contentAlpha by animateFloatAsState(if (enabled && !dimmed) 1f else 0.45f, tween(200), label = "settings_row_alpha")
     val landing = settingsRowLanding(title)
     Column(modifier.fillMaxWidth()) {
         if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(SettingsGroupLine))
@@ -220,7 +224,9 @@ internal fun SettingsRow(
                 Box { leading?.invoke() }
                 Column {
                     Text(settingsSearchMarked(title, highlight), style = redesignText(14.5.sp, FontWeight.Medium))
-                    if (description != null) {
+                    if (descriptionContent != null) {
+                        descriptionContent()
+                    } else if (description != null) {
                         Text(
                             settingsSearchMarked(description, highlight),
                             style = redesignText(12.5.sp, color = RedesignColors.textMuted, lineHeight = 17.sp),
@@ -365,12 +371,14 @@ internal fun SettingsToggleRow(
     tag: String? = null,
     highlight: List<String> = emptyList(),
     focusRequester: FocusRequester? = null,
+    dimmed: Boolean = false,
 ) {
     SettingsRow(
         title = title,
         description = description,
         first = first,
         enabled = enabled,
+        dimmed = dimmed,
         highlight = highlight,
         focusRequester = focusRequester,
         role = Role.Switch,
@@ -465,8 +473,14 @@ internal fun SettingsValueButton(label: String, onClick: () -> Unit, tag: String
 }
 
 @Composable
-internal fun SettingsButton(label: String, onClick: () -> Unit, tag: String? = null) {
-    RedesignPillButton(label = label, onClick = onClick, modifier = tag?.let { Modifier.testTag(it) } ?: Modifier)
+internal fun SettingsButton(
+    label: String,
+    onClick: () -> Unit,
+    tag: String? = null,
+    /** Waiting on the network: white with a spinner, and [label] is the verb (Checking…, Sending…). */
+    busy: Boolean = false,
+) {
+    RedesignPillButton(label = label, onClick = onClick, modifier = tag?.let { Modifier.testTag(it) } ?: Modifier, primary = busy, loading = busy)
 }
 
 /**
@@ -686,7 +700,12 @@ internal fun SettingsTextField(
     onSubmit: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     keyboardType: androidx.compose.ui.text.input.KeyboardType? = null,
+    /** Outlines the field in the error color: its value was refused. */
+    isError: Boolean = false,
 ) {
+    val outline by animateColorAsState(
+        if (isError) SettingsErrorColor.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.10f), tween(200), label = "settings_field_outline",
+    )
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     var revealed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -703,7 +722,7 @@ internal fun SettingsTextField(
             .settingsFocusRing(focused, 12.dp)
             .clip(shape)
             .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+            .border(1.dp, outline, shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.foundation.text.BasicTextField(

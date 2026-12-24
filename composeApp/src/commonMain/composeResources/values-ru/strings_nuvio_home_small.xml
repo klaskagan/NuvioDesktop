@@ -31,4 +31,6 @@
     <string name="settings_playback_auto_sync_tolerance_value">%1$d мс</string>
     <string name="autosync_toast_no_fit">Синхронизация не удалась: эти субтитры не подходят к этой версии видео.</string>
     <string name="autosync_label_synced">Синхронизировано</string>
+    <string name="home_tile_open">Открыть «%1$s»</string>
+    <string name="home_tile_hide_row">Скрыть эту строку</string>
 </resources>

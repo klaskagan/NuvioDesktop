@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToInt
 import com.nuvio.app.features.home.HomeRowStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -42,6 +45,9 @@ import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
+import com.nuvio.app.core.ui.PosterZoomAnchor
+import com.nuvio.app.core.ui.PosterZoomAnchorHolder
+import com.nuvio.app.core.ui.PosterZoomOverlayCoordinator
 import com.nuvio.app.core.ui.desktopCatalogShelfPosterBaseWidthDp
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.nuvioCardDepth
@@ -51,11 +57,17 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionFolder
 import com.nuvio.app.features.collection.usesConfiguredArtwork
+import com.nuvio.app.features.details.components.BoardMenuAction
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.collectionRowStyleSupplies
+import com.nuvio.app.features.home.supportsHomeRowStyle
 import com.nuvio.app.isDesktop
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.home_tile_hide_row
+import nuvio.composeapp.generated.resources.home_tile_open
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HomeCollectionRowSection(
@@ -69,6 +81,90 @@ fun HomeCollectionRowSection(
 ) {
     if (collection.folders.isEmpty()) return
 
+    // Held above the layouts: picking a style swaps the layout under the open menu or picker.
+    var menuTile by remember(rowStyleKey) { mutableStateOf<CollectionTileTarget?>(null) }
+    HomeCollectionRow(
+        collection, modifier, sectionPadding, animateGifs, onFolderClick, rowStyleKey, rowStyle,
+        onTileLongClick = if (rowStyleKey != null) ({ menuTile = it }) else null,
+    )
+    val tile = menuTile ?: return
+    if (isDesktop) {
+        CollectionTileMenu(
+            tile = tile,
+            collection = collection,
+            rowStyleKey = rowStyleKey?.takeIf(::supportsHomeRowStyle),
+            onOpen = onFolderClick?.let { open -> { open(collection.id, tile.folder.id) } },
+            onHide = LocalHomeRowHeader.current?.onHide,
+            onDismiss = {
+                menuTile = null
+                PosterZoomOverlayCoordinator.hide()
+            },
+        )
+    } else if (rowStyleKey != null) {
+        HomeRowStylePicker(rowStyleKey, onDismiss = { menuTile = null }, anchor = tile.cover?.bounds, title = collection.title)
+    }
+}
+
+/** The tile whose menu is open: its lifted card, and its cover when a title sits under it. */
+private class CollectionTileTarget(
+    val folder: CollectionFolder,
+    val anchor: PosterZoomAnchor?,
+    val cover: HomeCardMenuRing? = null,
+)
+
+/** Home design "Collection tile · menu": Open, Row style with the current style, Hide this row. */
+@Composable
+private fun CollectionTileMenu(
+    tile: CollectionTileTarget,
+    collection: Collection,
+    rowStyleKey: String?,
+    onOpen: (() -> Unit)?,
+    onHide: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    // Community collections can have a Hangul filler for a title, which draws as nothing.
+    val rowTitle = collection.title.replace("\u3164", "").trim().takeIf { it.isNotEmpty() }
+    HomeCardContextMenu(
+        title = listOfNotNull(tile.folder.title, rowTitle).joinToString(" · "),
+        anchor = tile.anchor,
+        actions = listOfNotNull(
+            onOpen?.let {
+                BoardMenuAction(
+                    stringResource(Res.string.home_tile_open, tile.folder.title),
+                    Icons.AutoMirrored.Rounded.OpenInNew,
+                    "tile_menu_open",
+                    onClick = it,
+                )
+            },
+            rowStyleKey?.let { homeCardMenuRowStyleAction() },
+            onHide?.let {
+                BoardMenuAction(
+                    stringResource(Res.string.home_tile_hide_row),
+                    Icons.Rounded.VisibilityOff,
+                    "tile_menu_hide",
+                    separatorBefore = rowStyleKey == null && onOpen != null,
+                    onClick = it,
+                )
+            },
+        ),
+        onDismiss = onDismiss,
+        ring = tile.cover,
+        rowStyleKey = rowStyleKey,
+        rowStyleTitle = rowTitle,
+    )
+}
+
+@Composable
+private fun HomeCollectionRow(
+    collection: Collection,
+    modifier: Modifier,
+    sectionPadding: Dp?,
+    animateGifs: Boolean,
+    onFolderClick: ((collectionId: String, folderId: String) -> Unit)?,
+    rowStyleKey: String?,
+    rowStyle: HomeRowStyle,
+    onTileLongClick: ((CollectionTileTarget) -> Unit)?,
+) {
     if (rowStyleKey != null) {
         val supplies = remember(collection.folders) { collectionRowStyleSupplies(collection.folders) }
         PublishRowSupplies(rowStyleKey, supplies)
@@ -76,13 +172,12 @@ fun HomeCollectionRowSection(
     // Compact list, Mosaic, Logo wall and Editorial band have their own layouts (desktop only).
     val styled = rowStyleKey != null && rowStyle.hasOwnLayout
     if (styled && !isDesktop) {
-        HomeCollectionRowSection(collection, modifier, sectionPadding, animateGifs, onFolderClick, rowStyleKey, rowStyle.plainFallback)
+        HomeCollectionRow(collection, modifier, sectionPadding, animateGifs, onFolderClick, rowStyleKey, rowStyle.plainFallback, onTileLongClick)
         return
     }
     if (styled) {
         val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
         val description = rowDescription(rowStyleKey, settings.rowDescriptions[rowStyleKey])
-        var pickerOpen by remember(rowStyleKey) { mutableStateOf(false) }
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
             HomeStyledCollectionRow(
                 title = collection.title,
@@ -92,11 +187,8 @@ fun HomeCollectionRowSection(
                 sectionPadding = sectionPadding ?: homeSectionHorizontalPaddingForWidth(maxWidth.value),
                 keyOf = { folder -> "collection_${collection.id}_folder_${folder.id}" },
                 onFolderClick = onFolderClick?.let { open -> { folder -> open(collection.id, folder.id) } },
-                onFolderLongClick = { pickerOpen = true },
+                onFolderLongClick = onTileLongClick?.let { open -> { folder -> open(CollectionTileTarget(folder, PosterZoomAnchorHolder.consume())) } },
             )
-        }
-        if (pickerOpen) {
-            HomeRowStylePicker(rowStyleKey, onDismiss = { pickerOpen = false }, title = collection.title)
         }
         return
     }
@@ -108,7 +200,7 @@ fun HomeCollectionRowSection(
             sectionPadding = sectionPadding,
             animateGifs = animateGifs,
             onFolderClick = onFolderClick,
-            rowStyleKey = rowStyleKey,
+            onTileLongClick = onTileLongClick,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -118,7 +210,7 @@ fun HomeCollectionRowSection(
                 sectionPadding = sectionPadding ?: homeSectionHorizontalPaddingForWidth(maxWidth.value),
                 animateGifs = animateGifs,
                 onFolderClick = onFolderClick,
-                rowStyleKey = rowStyleKey,
+                onTileLongClick = onTileLongClick,
                 rowStyle = rowStyle,
                 rankingLayout = if (rowStyle.isRankingSize) NumberedRankingLayout(maxWidth, rowStyle.rankingScale) else null,
             )
@@ -133,12 +225,10 @@ private fun HomeCollectionRowSectionContent(
     sectionPadding: Dp,
     animateGifs: Boolean,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)?,
-    rowStyleKey: String?,
+    onTileLongClick: ((CollectionTileTarget) -> Unit)?,
     rowStyle: HomeRowStyle = HomeRowStyle.Automatic,
     rankingLayout: NumberedRankingLayout? = null,
 ) {
-    var pickerOpen by remember(rowStyleKey) { mutableStateOf(false) }
-    var pickerAnchor by remember(rowStyleKey) { mutableStateOf<Rect?>(null) }
     val shelfInset = rankingLayout?.inset ?: sectionPadding
     val rowHeader = LocalHomeRowHeader.current
     NuvioShelfSection(
@@ -155,26 +245,17 @@ private fun HomeCollectionRowSectionContent(
         headerActions = rowHeader?.actions,
         showViewAll = rowHeader?.showViewAll ?: true,
     ) { folder ->
-        // Read on press-and-hold so the Row style panel opens under the pressed tile.
-        val cardCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
         CollectionFolderCard(
             folder = folder,
-            modifier = Modifier.onGloballyPositioned { cardCoordinates[0] = it },
             shape = rowStyle.posterShape ?: if (collection.usesConfiguredArtwork()) PosterShape.Landscape else folder.posterShape,
             rowStyle = rowStyle,
             rankingLayout = rankingLayout,
-            onLongClick = rowStyleKey?.let {
-                {
-                    pickerAnchor = cardCoordinates[0]?.takeIf { it.isAttached }?.boundsInRoot()
-                    pickerOpen = true
-                }
+            onLongClick = onTileLongClick?.let { open ->
+                { cover -> open(CollectionTileTarget(folder, PosterZoomAnchorHolder.consume(), cover)) }
             },
             animateGifs = animateGifs,
             onClick = onFolderClick?.let { { it(collection.id, folder.id) } },
         )
-    }
-    if (pickerOpen && rowStyleKey != null) {
-        HomeRowStylePicker(rowStyleKey, onDismiss = { pickerOpen = false }, anchor = pickerAnchor, title = collection.title)
     }
 }
 
@@ -186,7 +267,8 @@ private fun CollectionFolderCard(
     modifier: Modifier = Modifier,
     animateGifs: Boolean = true,
     onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
+    /** Gets the cover alone, so the menu's ring leaves out the title under it. */
+    onLongClick: ((cover: HomeCardMenuRing?) -> Unit)? = null,
     rankingLayout: NumberedRankingLayout? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
@@ -209,11 +291,27 @@ private fun CollectionFolderCard(
         }
     }
 
+    // Read on right-click or press-and-hold, so the ring sits on the cover where it is then.
+    val coverCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val coverCorner = rankingLayout?.posterCorner ?: posterCardStyle.cornerRadiusDp.dp
+    val density = LocalDensity.current
+    val openMenu = onLongClick?.let { open ->
+        {
+            val bounds = coverCoordinates[0]?.takeIf { it.isAttached }?.boundsInRoot()
+            open(
+                bounds?.let {
+                    val corner = if (rowStyle == HomeRowStyle.Round) with(density) { (it.minDimension / 2f).toDp() } else coverCorner
+                    HomeCardMenuRing(it, corner)
+                },
+            )
+        }
+    }
+
     val shapeCorner = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
     Column(
         modifier = Modifier
             .nuvioFocusBorder(shapeCorner)
-            .posterCardClickable(onClick = onClick, onLongClick = onLongClick)
+            .posterCardClickable(onClick = onClick, onLongClick = openMenu)
             .then(modifier)
             .width(rankingLayout?.posterWidth ?: cardWidth),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -221,11 +319,12 @@ private fun CollectionFolderCard(
         val coverShape = if (rowStyle == HomeRowStyle.Round) {
             CircleShape
         } else {
-            RoundedCornerShape(rankingLayout?.posterCorner ?: posterCardStyle.cornerRadiusDp.dp)
+            RoundedCornerShape(coverCorner)
         }
         val imageUrl = collectionFolderCardImageUrl(folder)
         Card(
             modifier = Modifier
+                .onGloballyPositioned { coverCoordinates[0] = it }
                 .fillMaxWidth()
                 .aspectRatio(if (rankingLayout == null) aspectRatio else 212f / 322f)
                 .nuvioCardDepth(

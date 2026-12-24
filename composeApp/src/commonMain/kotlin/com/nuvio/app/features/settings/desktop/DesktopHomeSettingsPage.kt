@@ -1,9 +1,13 @@
 package com.nuvio.app.features.settings.desktop
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,9 +41,12 @@ import com.nuvio.app.core.ui.RedesignMenuOption
 import com.nuvio.app.core.ui.ThemeColors
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.addons.nameOrHost
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.HomeHeroSourceCandidate
 import com.nuvio.app.features.home.HomeTab
 import com.nuvio.app.features.home.heroSourceId
@@ -54,6 +62,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import kotlinx.coroutines.flow.Flow
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -72,6 +81,7 @@ internal fun DesktopHomeSettingsPage(
     catalogsError: String?,
     onCollectionsClick: () -> Unit,
 ) {
+    val addons by AddonRepository.uiState.collectAsStateWithLifecycle()
     val home by remember { HomeCatalogSettingsRepository.snapshot(); HomeCatalogSettingsRepository.uiState }.collectAsStateWithLifecycle()
     val cw by remember { ContinueWatchingPreferencesRepository.ensureLoaded(); ContinueWatchingPreferencesRepository.uiState }.collectAsStateWithLifecycle()
     val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
@@ -87,8 +97,24 @@ internal fun DesktopHomeSettingsPage(
     fun HomeCatalogSettingsItem.homeTitle(): String = customTitle.ifBlank {
         if (home.showCatalogType || mediaType.isBlank() || " - " !in defaultTitle) defaultTitle else defaultTitle.substringBeforeLast(" - ")
     }
+    // An asked again addon keeps its place in the error row until it answers.
+    val rows by HomeRepository.uiState.collectAsStateWithLifecycle()
+    val asked = addons.addons
+    var silentUrls by remember { mutableStateOf(emptySet<String>()) }
+    val silentNow = remember(asked, silentUrls) {
+        asked.filter { it.enabled && it.manifest == null && (!it.errorMessage.isNullOrBlank() || it.isRefreshing && it.manifestUrl in silentUrls) }
+            .mapTo(mutableSetOf()) { it.manifestUrl }
+    }
+    SideEffect { if (silentUrls != silentNow) silentUrls = silentNow }
+    val silent = asked.filter { it.manifestUrl in silentNow }
+    val failure = homeCatalogsFailure(silent, rows.failedCatalogKeys, items, rowsLoading = rows.isLoading)
+
     val catalogRows = items.filter { it.enabled }
-    val firstRow = catalogRows.firstOrNull()?.homeTitle().orEmpty()
+    // The preview's rows: Home's order, with a row that failed always in view.
+    val previewRows = catalogRows.map { PreviewRow(it.homeTitle(), it.key in failure?.failedKeys.orEmpty()) } +
+        silent.map { PreviewRow(it.nameOrHost, failed = true) }
+    val shownRows = previewRowsShown(previewRows, count = if (cw.isVisible) 1 else 2)
+    val firstRow = shownRows.firstOrNull()?.title.orEmpty()
     val preview: @Composable (Dp) -> Unit = { height ->
         HomeLivePreview(
             palette = ThemeColors.getColorPalette(theme, customColors),
@@ -98,7 +124,9 @@ internal fun DesktopHomeSettingsPage(
             buttonLabel = stringResource(Res.string.settings_appearance_preview_button),
             showHero = home.heroEnabled,
             cw = if (cw.isVisible) ContinueWatchingPreviewStyle(cw.style, cw.useEpisodeThumbnails, cw.blurNextUp) else null,
-            nextRowTitle = (if (cw.isVisible) catalogRows.firstOrNull() else catalogRows.getOrNull(1))?.homeTitle(),
+            nextRowTitle = (if (cw.isVisible) shownRows.firstOrNull() else shownRows.getOrNull(1))?.title,
+            rowFailed = !cw.isVisible && shownRows.firstOrNull()?.failed == true,
+            nextRowFailed = (if (cw.isVisible) shownRows.firstOrNull() else shownRows.getOrNull(1))?.failed == true,
         )
     }
 
@@ -129,6 +157,7 @@ internal fun DesktopHomeSettingsPage(
                 collectionCount = collections.size,
                 catalogsLoading = catalogsLoading,
                 catalogsError = catalogsError,
+                failure = failure,
                 cwVisible = cw.isVisible,
                 cwStyle = cw.style,
                 cwClickAction = cw.clickAction,
@@ -160,6 +189,7 @@ private fun HomeSettingsBody(
     collectionCount: Int,
     catalogsLoading: Boolean,
     catalogsError: String?,
+    failure: HomeCatalogsFailure?,
     cwVisible: Boolean,
     cwStyle: ContinueWatchingSectionStyle,
     cwClickAction: ContinueWatchingClickAction,
@@ -231,6 +261,12 @@ private fun HomeSettingsBody(
     val sLoadFailed = stringResource(Res.string.settings_homescreen_load_failed_title)
     val sRetry = stringResource(Res.string.action_retry)
     val sEmpty = stringResource(Res.string.settings_homescreen_empty_message)
+    // The row keeps its words while it closes after a retry that worked.
+    var lastFailure by remember { mutableStateOf(failure) }
+    if (failure != null) lastFailure = failure
+    val sFailedTitle = lastFailure?.count?.let { pluralStringResource(Res.plurals.settings_state_catalogs_failed, it, it) }
+        ?: stringResource(Res.string.settings_state_catalogs_failed_some)
+    val sFailedMessage = stringResource(Res.string.settings_state_catalogs_failed_message, lastFailure?.names?.joinToString(", ").orEmpty())
     val sCatalogType = stringResource(Res.string.settings_home_show_catalog_type)
     val sCatalogTypeDescription = stringResource(Res.string.layout_catalog_type_sub)
     val sHideUnreleased = stringResource(Res.string.settings_home_hide_unreleased)
@@ -324,20 +360,38 @@ private fun HomeSettingsBody(
             }
         },
         DesktopSettingsSection("rows", sRows) {
+            // The error is the section's first row. The rows under it dim but keep working: one
+            // addon that never answers must not lock the list of all the others.
+            AnimatedVisibility(
+                visible = failure != null,
+                enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(260)),
+                exit = shrinkVertically(tween(260, easing = FastOutSlowInEasing)) + fadeOut(tween(160)),
+            ) {
+                SettingsNoticeRow(
+                    title = sFailedTitle, message = sFailedMessage, tag = "home_catalogs_failed",
+                    actionLabel = sRetry, actionLoading = failure?.retrying == true,
+                    onAction = {
+                        failure?.silentUrls?.forEach { AddonRepository.refreshAddon(it, forceRefresh = true) }
+                        if (failure?.failedKeys?.isNotEmpty() == true) HomeRepository.retryFailedRows()
+                    },
+                )
+            }
+            val dimmed = failure != null
             when {
                 catalogsLoading && items.isEmpty() -> SettingsRow(sCatalogs, first = true) {
                     NuvioLoadingIndicator(Modifier.size(20.dp))
                 }
+                failure != null && items.isEmpty() -> SettingsRow(sCatalogs, first = true, description = sCatalogsDescription, enabled = false, tag = "home_catalogs")
                 catalogsError != null && items.isEmpty() -> SettingsRow(sCatalogs, first = true, description = "$sLoadFailed. $catalogsError") {
                     SettingsButton(sRetry, AddonRepository::refreshAll, tag = "home_catalogs_retry")
                 }
                 items.isEmpty() -> SettingsRow(sCatalogs, first = true, description = sEmpty)
-                else -> SettingsRow(sCatalogs, first = true, description = sCatalogsDescription, onClick = onEditCatalogs, tag = "home_catalogs") {
+                else -> SettingsRow(sCatalogs, first = true, description = sCatalogsDescription, onClick = onEditCatalogs, tag = "home_catalogs", dimmed = dimmed) {
                     Text(sEdit, style = redesignText(13.5.sp, color = RedesignColors.textSecondary))
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = RedesignColors.textMuted, modifier = Modifier.size(18.dp))
                 }
             }
-            SettingsToggleRow(sCatalogType, showCatalogType, HomeCatalogSettingsRepository::setShowCatalogType, description = sCatalogTypeDescription)
+            SettingsToggleRow(sCatalogType, showCatalogType, HomeCatalogSettingsRepository::setShowCatalogType, description = sCatalogTypeDescription, tag = "home_catalog_type", dimmed = dimmed)
             SettingsToggleRow(sHideUnreleased, hideUnreleased, HomeCatalogSettingsRepository::setHideUnreleasedContent, description = sHideUnreleasedDescription)
             SettingsRow(sCollections, description = sCollectionsDescription, onClick = onCollectionsClick, tag = "home_collections") {
                 Text(collectionCount.toString(), style = redesignText(13.5.sp, color = RedesignColors.textSecondary))
@@ -358,6 +412,45 @@ private fun HomeSettingsBody(
         scrollToTopRequests = scrollToTopRequests,
         preview = preview,
     )
+}
+
+/** The Home catalogs that didn't load, for the Rows section's error row and the live preview. */
+internal class HomeCatalogsFailure(
+    val names: List<String>,
+    /** Addons that never answered: asked again for their manifest, the others for their rows. */
+    val silentUrls: List<String>,
+    /** How many catalogs, or null when an addon never answered and nobody knows what it has. */
+    val count: Int?,
+    val failedKeys: Set<String>,
+    val retrying: Boolean,
+)
+
+/** What is missing from Home, or null: [silent] addons, and the catalogs Home shows whose request failed. */
+internal fun homeCatalogsFailure(
+    silent: List<ManagedAddon>,
+    failedCatalogKeys: Set<String>,
+    items: List<HomeCatalogSettingsItem>,
+    rowsLoading: Boolean,
+): HomeCatalogsFailure? {
+    val failed = items.filter { it.enabled && !it.isCollection && it.key in failedCatalogKeys }
+    if (silent.isEmpty() && failed.isEmpty()) return null
+    return HomeCatalogsFailure(
+        names = (failed.map { it.addonName } + silent.map { it.nameOrHost }).distinct(),
+        silentUrls = silent.map { it.manifestUrl }.distinct(),
+        count = failed.size.takeIf { silent.isEmpty() },
+        failedKeys = failed.mapTo(mutableSetOf()) { it.key },
+        retrying = silent.any { it.isRefreshing } || (failed.isNotEmpty() && rowsLoading),
+    )
+}
+
+internal data class PreviewRow(val title: String, val failed: Boolean)
+
+/** The first [count] rows in Home's order, the last one giving way to the first failed row further down. */
+internal fun previewRowsShown(rows: List<PreviewRow>, count: Int): List<PreviewRow> {
+    val first = rows.take(count)
+    if (first.any { it.failed }) return first
+    val failed = rows.firstOrNull { it.failed } ?: return first
+    return first.dropLast(1) + failed
 }
 
 /**

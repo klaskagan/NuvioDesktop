@@ -1,5 +1,17 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.settings_state_offline_status
+import nuvio.composeapp.generated.resources.home_state_offline_title
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.settings.desktop.LocalTrackingPageStatus
+import com.nuvio.app.core.ui.SkeletonBlock
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -104,6 +116,13 @@ internal fun TrackingBrandCard(
     onInfoRequested: (() -> Unit)?,
     onDisconnect: () -> Unit,
 ) {
+    val pageStatus = LocalTrackingPageStatus.current
+    // Offline the card keeps what it knew and offers nothing that needs the network. While a
+    // connected account's details load, only its values are skeletons, so nothing moves.
+    val offline = pageStatus.offline
+    val detailsLoading = !offline && mode == TrackingConnectionCardMode.CONNECTED && brand.providerId in pageStatus.loading
+    val offlineStatus = statusMessage?.takeIf(String::isNotBlank)?.let { stringResource(Res.string.settings_state_offline_status, it) }
+        ?: stringResource(Res.string.home_state_offline_title).takeIf { mode == TrackingConnectionCardMode.CONNECTED }
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     val actionScope = rememberCoroutineScope()
@@ -143,7 +162,7 @@ internal fun TrackingBrandCard(
     val error = errorMessage?.takeIf(String::isNotBlank)
         ?: failedOpenBrowserMessage.takeIf { browserError }
         ?: missingCredentialsMessage.takeIf { mode == TrackingConnectionCardMode.DISCONNECTED && !credentialsConfigured }
-    val status = error ?: (copiedMessage ?: statusMessage)?.takeIf(String::isNotBlank)
+    val status = if (offline) offlineStatus else error ?: (copiedMessage ?: statusMessage)?.takeIf(String::isNotBlank)
 
     Box(
         modifier
@@ -172,13 +191,15 @@ internal fun TrackingBrandCard(
                 TrackingBrandWordmark(brand = brand, contentDescription = brand.displayName)
             }
             Spacer(Modifier.height(12.dp))
-            Text(
-                title,
-                style = redesignText(16.sp, FontWeight.Bold, Color.White),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("${tagPrefix}_title"),
-            )
+            SkeletonOver(detailsLoading, 200.dp, 16.dp, "${tagPrefix}_title_skeleton") { shown ->
+                Text(
+                    title,
+                    style = redesignText(16.sp, FontWeight.Bold, Color.White),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = shown.testTag("${tagPrefix}_title"),
+                )
+            }
             Text(
                 purpose,
                 style = redesignText(13.sp, color = Color.White.copy(alpha = 0.78f)),
@@ -205,49 +226,70 @@ internal fun TrackingBrandCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-                Text(
-                    status.orEmpty(),
-                    style = redesignText(12.5.sp, color = if (error != null) TrackingBrandErrorColor else Color.White.copy(alpha = 0.7f)),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).testTag("${tagPrefix}_status"),
-                )
+                SkeletonOver(detailsLoading, 140.dp, 10.dp, "${tagPrefix}_status_skeleton", Modifier.weight(1f)) { shown ->
+                    Text(
+                        status.orEmpty(),
+                        style = redesignText(12.5.sp, color = if (error != null && !offline) TrackingBrandErrorColor else Color.White.copy(alpha = 0.7f)),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = shown.testTag("${tagPrefix}_status"),
+                    )
+                }
                 val hasWebsite = !websiteLabel.isNullOrBlank() && !websiteUrl.isNullOrBlank()
-                when (mode) {
-                    TrackingConnectionCardMode.CONNECTED -> {
-                        if (hasWebsite) BrandPill(websiteLabel.orEmpty(), BrandPillKind.Plain, "${tagPrefix}_visit") { openUrl(websiteUrl) }
-                        if (infoLabel != null && onInfoRequested != null) {
-                            BrandPill(infoLabel, BrandPillKind.Plain, "${tagPrefix}_info", onClick = onInfoRequested)
-                        }
-                        BrandPill(disconnectLabel, BrandPillKind.Ghost, "${tagPrefix}_disconnect", enabled = !isLoading && !isSyncing) {
-                            showDisconnectDialog = true
-                        }
-                        if (syncLabel != null && onSyncRequested != null) {
-                            BrandPill(
-                                syncLabel, BrandPillKind.Primary, "${tagPrefix}_sync",
-                                enabled = !isLoading && !isSyncing, busy = isSyncing, sync = true, onClick = onSyncRequested,
-                            )
-                        }
-                    }
-                    TrackingConnectionCardMode.AWAITING_APPROVAL -> {
-                        BrandPill(cancel, BrandPillKind.Plain, "${tagPrefix}_cancel", enabled = !isLoading, onClick = onCancelAuthorization)
-                        if (code != null) {
-                            BrandPill(copyCode, BrandPillKind.Ghost, "${tagPrefix}_copy") {
-                                clipboardManager.setText(AnnotatedString(code))
-                                copiedMessage = approvalCodeCopiedMessage
+                AnimatedContent(
+                    targetState = when {
+                        detailsLoading -> BrandActions.Loading
+                        // Cancelling and copying a code still work without a connection.
+                        offline && mode != TrackingConnectionCardMode.AWAITING_APPROVAL -> BrandActions.Offline
+                        else -> BrandActions.Live
+                    },
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                    contentAlignment = Alignment.CenterEnd,
+                    label = "tracking_card_actions",
+                ) { actions ->
+                    when (actions) {
+                        BrandActions.Loading -> SkeletonBlock(Modifier.testTag("${tagPrefix}_action_skeleton"), width = 96.dp, height = 34.dp, cornerRadius = 17.dp)
+                        // The line keeps its height, so the status doesn't drop when the pills leave.
+                        BrandActions.Offline -> Spacer(Modifier.height(34.dp))
+                        BrandActions.Live -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when (mode) {
+                            TrackingConnectionCardMode.CONNECTED -> {
+                                if (hasWebsite) BrandPill(websiteLabel.orEmpty(), BrandPillKind.Plain, "${tagPrefix}_visit") { openUrl(websiteUrl) }
+                                if (infoLabel != null && onInfoRequested != null) {
+                                    BrandPill(infoLabel, BrandPillKind.Plain, "${tagPrefix}_info", onClick = onInfoRequested)
+                                }
+                                BrandPill(disconnectLabel, BrandPillKind.Ghost, "${tagPrefix}_disconnect", enabled = !isLoading && !isSyncing) {
+                                    showDisconnectDialog = true
+                                }
+                                if (syncLabel != null && onSyncRequested != null) {
+                                    BrandPill(
+                                        syncLabel, BrandPillKind.Primary, "${tagPrefix}_sync",
+                                        enabled = !isLoading && !isSyncing, busy = isSyncing, sync = true, onClick = onSyncRequested,
+                                    )
+                                }
+                            }
+                            TrackingConnectionCardMode.AWAITING_APPROVAL -> {
+                                BrandPill(cancel, BrandPillKind.Plain, "${tagPrefix}_cancel", enabled = !isLoading, onClick = onCancelAuthorization)
+                                if (code != null) {
+                                    BrandPill(copyCode, BrandPillKind.Ghost, "${tagPrefix}_copy") {
+                                        clipboardManager.setText(AnnotatedString(code))
+                                        copiedMessage = approvalCodeCopiedMessage
+                                    }
+                                }
+                                if (!offline) BrandPill(openLoginLabel, BrandPillKind.Primary, "${tagPrefix}_open", enabled = !isLoading, busy = isLoading) {
+                                    actionScope.launch { openUrl(onResumeAuthorization()) }
+                                }
+                            }
+                            TrackingConnectionCardMode.DISCONNECTED -> {
+                                if (hasWebsite) BrandPill(websiteLabel.orEmpty(), BrandPillKind.Plain, "${tagPrefix}_visit") { openUrl(websiteUrl) }
+                                BrandPill(
+                                    connectLabel, BrandPillKind.Primary, "${tagPrefix}_connect",
+                                    enabled = credentialsConfigured && !isLoading, busy = isLoading,
+                                ) {
+                                    actionScope.launch { openUrl(onConnectRequested()) }
+                                }
                             }
                         }
-                        BrandPill(openLoginLabel, BrandPillKind.Primary, "${tagPrefix}_open", enabled = !isLoading, busy = isLoading) {
-                            actionScope.launch { openUrl(onResumeAuthorization()) }
-                        }
-                    }
-                    TrackingConnectionCardMode.DISCONNECTED -> {
-                        if (hasWebsite) BrandPill(websiteLabel.orEmpty(), BrandPillKind.Plain, "${tagPrefix}_visit") { openUrl(websiteUrl) }
-                        BrandPill(
-                            connectLabel, BrandPillKind.Primary, "${tagPrefix}_connect",
-                            enabled = credentialsConfigured && !isLoading, busy = isLoading,
-                        ) {
-                            actionScope.launch { openUrl(onConnectRequested()) }
                         }
                     }
                 }
@@ -263,6 +305,37 @@ internal fun TrackingBrandCard(
             },
             onDismiss = { showDisconnectDialog = false },
         )
+    }
+}
+
+/** What the card's action line holds. */
+private enum class BrandActions { Loading, Offline, Live }
+
+private val TrackingBrand.providerId: TrackingProviderId?
+    get() = when (this) {
+        TrackingBrand.TRAKT -> TrackingProviderId.TRAKT
+        TrackingBrand.SIMKL -> TrackingProviderId.SIMKL
+        TrackingBrand.MDBLIST -> TrackingProviderId.MDBLIST
+        TrackingBrand.WETRAKR -> TrackingProviderId.WETRAKR
+        TrackingBrand.NUVIO, TrackingBrand.TMDB -> null
+    }
+
+/** [content] keeps its room and fades under a skeleton while [loading]; screen readers skip it then. */
+@Composable
+private fun SkeletonOver(
+    loading: Boolean,
+    width: Dp,
+    height: Dp,
+    tag: String,
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val skeleton by animateFloatAsState(if (loading) 1f else 0f, tween(220), label = "tracking_card_skeleton")
+    Box(modifier, contentAlignment = Alignment.CenterStart) {
+        content(Modifier.graphicsLayer { alpha = 1f - skeleton }.then(if (loading) Modifier.clearAndSetSemantics { } else Modifier))
+        if (skeleton > 0f) {
+            SkeletonBlock(Modifier.graphicsLayer { alpha = skeleton }.testTag(tag), width = width, height = height, cornerRadius = height / 2)
+        }
     }
 }
 

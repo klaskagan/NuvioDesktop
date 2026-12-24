@@ -122,6 +122,8 @@ internal class HomeRowHeader(
     val showViewAll: Boolean = true,
     /** Over the row's posters while it is being moved: a drag surface, so nothing under it opens. */
     val rowOverlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
+    /** Hides the row with its Undo toast, for the row's own tile menu; null when it can't be hidden. */
+    val onHide: (() -> Unit)? = null,
 )
 
 internal val LocalHomeRowHeader = compositionLocalOf<HomeRowHeader?> { null }
@@ -397,6 +399,7 @@ internal fun homeRowHeader(
         )
     }
     return HomeRowHeader(
+        onHide = if (canHide) ({ hide.hide(key, title) }) else null,
         actions = {
             val actions = buildList {
                 if (canReorder) add(RedesignAction(reorderLabel, Icons.Rounded.SwapVert, tag = "home_row_reorder", onClick = onReorder))

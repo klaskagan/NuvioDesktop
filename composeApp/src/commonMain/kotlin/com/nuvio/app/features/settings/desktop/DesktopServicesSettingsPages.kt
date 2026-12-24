@@ -1,5 +1,11 @@
 package com.nuvio.app.features.settings.desktop
 
+import com.nuvio.app.features.wetrakr.WeTrakrTracker
+import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.trakt.TraktAuthUiState
+import com.nuvio.app.features.simkl.SimklAuthUiState
+import com.nuvio.app.features.player.skip.KeyCheckResult
+import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.app.core.i18n.resolve
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -13,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
@@ -41,7 +46,6 @@ import com.nuvio.app.features.trakt.TraktConnectionMode
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.normalizeLanguage
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,6 +56,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun DesktopTmdbSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
+    val offline = rememberServicesOffline()
     val settings by remember { TmdbSettingsRepository.ensureLoaded(); TmdbSettingsRepository.uiState }.collectAsStateWithLifecycle()
     var languageDraft by rememberSaveable(settings.language) { mutableStateOf(settings.language) }
     var keyDraft by rememberSaveable(settings.apiKey) { mutableStateOf(settings.apiKey) }
@@ -121,6 +126,7 @@ internal fun DesktopTmdbSettingsPage(eyebrow: String, topInset: Dp, scrollToTopR
         sections = sections,
         topInset = topInset,
         scrollToTopRequests = scrollToTopRequests,
+        belowDescription = { ServicesOfflineBanner(offline) },
     )
 }
 
@@ -135,6 +141,7 @@ private class TmdbModule(val key: String, val title: String, val description: St
  */
 @Composable
 internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>, onOpenTracking: () -> Unit) {
+    val offline = rememberServicesOffline()
     val settings by remember { MdbListSettingsRepository.ensureLoaded(); MdbListSettingsRepository.uiState }.collectAsStateWithLifecycle()
     var keyDraft by rememberSaveable(settings.apiKey) { mutableStateOf(settings.apiKey) }
 
@@ -209,6 +216,7 @@ internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToT
         sections = sections,
         topInset = topInset,
         scrollToTopRequests = scrollToTopRequests,
+        belowDescription = { ServicesOfflineBanner(offline) },
     )
 }
 
@@ -221,6 +229,7 @@ internal fun DesktopRatingsSettingsPage(eyebrow: String, topInset: Dp, scrollToT
  */
 @Composable
 internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
+    val offline = rememberServicesOffline()
     val discordSupported = DiscordRichPresenceRepository.isSupported
     val discord by remember { DiscordRichPresenceRepository.ensureLoaded(); DiscordRichPresenceRepository.enabled }.collectAsStateWithLifecycle()
     val kinopoisk by remember { KinopoiskSettingsRepository.ensureLoaded(); KinopoiskSettingsRepository.apiKey }.collectAsStateWithLifecycle()
@@ -232,8 +241,7 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
     var lineupsStored by remember { mutableStateOf(if (lineupsSupported) FootballLineupsKey.read() else "") }
     var lineupsDraft by remember { mutableStateOf(lineupsStored) }
     var lineupsMessage by remember { mutableStateOf<String?>(null) }
-    var lineupsBusy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val lineupsSave = rememberKeySaveState()
 
     val sOther = stringResource(Res.string.settings_integrations_section_other)
     val sDiscord = stringResource(Res.string.settings_advanced_discord_rich_presence)
@@ -250,7 +258,6 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
     val sLineupsKey = stringResource(Res.string.settings_integrations_lineups_key)
     val sLineupsNone = stringResource(Res.string.settings_integrations_lineups_none)
     val sLineupsSaved = stringResource(Res.string.settings_integrations_lineups_saved)
-    val sLineupsChecking = stringResource(Res.string.settings_integrations_lineups_validating)
     val sLineupsFailed = stringResource(Res.string.football_lineups_unable_to_validate_check_your_key)
     val sLineupsRemoved = stringResource(Res.string.football_lineups_key_removed)
     val sLineupsValidate = stringResource(Res.string.settings_integrations_lineups_validate)
@@ -271,47 +278,41 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
         })
         if (go3Available) add(DesktopSettingsSection("go3", "Go3") {
             SettingsRow("Go3", description = go3Status.resolve(), first = true) {
-                SettingsButton(sGo3Open, { Go3Catalog.action("signin") }, tag = "integrations_go3_open")
+                if (!offline) SettingsButton(sGo3Open, { Go3Catalog.action("signin") }, tag = "integrations_go3_open")
             }
             SettingsRow(sGo3Reset, description = sGo3ResetDescription) {
                 SettingsButton(sGo3ResetButton, { confirmGo3Reset = true }, tag = "integrations_go3_reset")
             }
         })
         if (lineupsSupported) add(DesktopSettingsSection("lineups", sLineups) {
-            SettingsRow(
+            SettingsKeyRow(
                 sLineupsKey,
-                description = when {
-                    lineupsBusy -> sLineupsChecking
-                    lineupsMessage != null -> lineupsMessage
-                    lineupsStored.isNotBlank() -> sLineupsSaved
-                    else -> sLineupsNone
-                },
+                description = lineupsMessage ?: if (lineupsStored.isNotBlank()) sLineupsSaved else sLineupsNone,
+                error = sLineupsFailed.takeIf { lineupsSave.failure != null },
                 first = true,
                 tag = "integrations_lineups_row",
             )
+            // The key can't be checked offline, so its button waits for the connection.
             InlineKeyField(
-                value = lineupsDraft, onValueChange = { lineupsDraft = it; lineupsMessage = null }, stored = lineupsStored,
-                placeholder = sKeyPlaceholder, saveLabel = sLineupsValidate, tag = "integrations_lineups",
+                value = lineupsDraft, onValueChange = { lineupsDraft = it; lineupsMessage = null; lineupsSave.reset() }, stored = lineupsStored,
+                placeholder = sKeyPlaceholder, saveLabel = sLineupsValidate, tag = "integrations_lineups", saving = lineupsSave,
+                canSave = !offline && lineupsDraft.isNotBlank(),
                 onSave = {
-                    if (lineupsBusy || lineupsDraft.isBlank()) return@InlineKeyField
-                    lineupsBusy = true
-                    scope.launch {
-                        val key = lineupsDraft.trim()
-                        if (FootballLineupsKey.validate(key)) {
-                            FootballLineupsKey.save(key)
-                            lineupsStored = key
-                            lineupsDraft = key
-                            lineupsMessage = null
-                        } else {
-                            lineupsMessage = sLineupsFailed
-                        }
-                        lineupsBusy = false
+                    lineupsSave.submit(
+                        lineupsDraft.trim(),
+                        check = { if (FootballLineupsKey.validate(it)) KeyCheckResult.Valid else KeyCheckResult.Rejected },
+                    ) { key ->
+                        FootballLineupsKey.save(key)
+                        lineupsStored = key
+                        lineupsDraft = key
+                        lineupsMessage = null
                     }
                 },
             )
             if (lineupsStored.isNotBlank()) {
                 SettingsRow(sLineupsRemove) {
                     SettingsButton(sRemove, {
+                        lineupsSave.reset()
                         FootballLineupsKey.save("")
                         lineupsStored = ""
                         lineupsDraft = ""
@@ -329,6 +330,7 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
         sections = sections,
         topInset = topInset,
         scrollToTopRequests = scrollToTopRequests,
+        belowDescription = { ServicesOfflineBanner(offline) },
     )
 
     NuvioStatusModal(
@@ -356,6 +358,7 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
  */
 @Composable
 internal fun DesktopTrackingSettingsPage(eyebrow: String, topInset: Dp, scrollToTopRequests: Flow<Unit>) {
+    val offline = rememberServicesOffline()
     val trakt by remember { TraktAuthRepository.ensureLoaded(); TraktAuthRepository.uiState }.collectAsStateWithLifecycle()
     val simkl by remember { SimklAuthRepository.ensureLoaded(); SimklAuthRepository.uiState }.collectAsStateWithLifecycle()
     val comments by remember { TraktCommentsSettings.ensureLoaded(); TraktCommentsSettings.enabled }.collectAsStateWithLifecycle()
@@ -363,6 +366,8 @@ internal fun DesktopTrackingSettingsPage(eyebrow: String, topInset: Dp, scrollTo
     val settings by remember { TrackingSettingsRepository.ensureLoaded(); TrackingSettingsRepository.uiState }.collectAsStateWithLifecycle()
     val traktConnected = trakt.mode == TraktConnectionMode.CONNECTED
     val simklConnected = simkl.mode == SimklConnectionMode.CONNECTED
+
+    val pageStatus = TrackingPageStatus(offline, if (offline) emptySet() else rememberTrackersLoadingDetails(trakt, simkl))
 
     // Today's rows below resolve their own strings inside the page's lazy list, where a first load
     // blocks (DesktopServicesPagesTest's wheel scroll hung on it). Load them here first.
@@ -374,7 +379,7 @@ internal fun DesktopTrackingSettingsPage(eyebrow: String, topInset: Dp, scrollTo
     val sMdbList = stringResource(Res.string.settings_tracking_mdblist_section)
 
     val bridged: (@Composable ColumnScope.() -> Unit) -> (@Composable ColumnScope.() -> Unit) = { body ->
-        { CompositionLocalProvider(LocalSettingsRedesignRows provides true) { Column { body() } } }
+        { CompositionLocalProvider(LocalSettingsRedesignRows provides true, LocalTrackingPageStatus provides pageStatus) { Column { body() } } }
     }
     val sections = buildList {
         add(DesktopSettingsSection("accounts", sAccounts, grouped = false, content = bridged {
@@ -404,7 +409,46 @@ internal fun DesktopTrackingSettingsPage(eyebrow: String, topInset: Dp, scrollTo
         sections = sections,
         topInset = topInset,
         scrollToTopRequests = scrollToTopRequests,
+        belowDescription = { ServicesOfflineBanner(offline) },
     )
+}
+
+/**
+ * Connected trackers whose account isn't known yet: right after a sign-in, and an account saved
+ * without its name, which is asked for once here (it read "Connected as Trakt user" until the next
+ * sign-in).
+ */
+@Composable
+private fun rememberTrackersLoadingDetails(trakt: TraktAuthUiState, simkl: SimklAuthUiState): Set<TrackingProviderId> {
+    val wetrakr by WeTrakrTracker.authState.collectAsStateWithLifecycle()
+    val mdblist by MdbListTracker.auth.state.collectAsStateWithLifecycle()
+    val traktUnnamed = trakt.mode == TraktConnectionMode.CONNECTED && trakt.username.isNullOrBlank()
+    val simklUnnamed = simkl.mode == SimklConnectionMode.CONNECTED && simkl.username.isNullOrBlank()
+    return buildSet {
+        if (rememberDetailsRequest(traktUnnamed) { TraktAuthRepository.refreshUserSettings() }) add(TrackingProviderId.TRAKT)
+        if (rememberDetailsRequest(simklUnnamed) { SimklAuthRepository.refreshUserSettings() }) add(TrackingProviderId.SIMKL)
+        if (rememberDetailsRequest(mdblist.isAuthenticated && mdblist.user == null) { MdbListTracker.api.refreshUser() }) add(TrackingProviderId.MDBLIST)
+        if (wetrakr.isAuthenticated && wetrakr.user == null && wetrakr.isBusy) add(TrackingProviderId.WETRAKR)
+    }
+}
+
+/** Runs [request] once while [needed]. True until it answers, whatever the answer. */
+@Composable
+private fun rememberDetailsRequest(needed: Boolean, request: suspend () -> Unit): Boolean {
+    var answered by remember(needed) { mutableStateOf(false) }
+    LaunchedEffect(needed) {
+        if (!needed) return@LaunchedEffect
+        try {
+            request()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The card keeps the account's generic name.
+        } finally {
+            answered = true
+        }
+    }
+    return needed && !answered
 }
 
 /**

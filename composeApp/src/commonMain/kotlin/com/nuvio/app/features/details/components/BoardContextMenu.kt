@@ -18,12 +18,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +72,8 @@ internal class BoardMenuAction(
     /** A hairline above this row. */
     val separatorBefore: Boolean = false,
     val subtitle: String? = null,
+    /** Muted value at the row's end with a › (the row's current style beside "Row style"). */
+    val trailing: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -125,10 +132,16 @@ internal fun BoardMenuPanel(
     modifier: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
     tag: String = "detail_board_context_menu",
+    /** The tag of a row that stays lit: the one whose side panel is open. */
+    activeTag: String? = null,
+    /** A row's value at its end: the action's own, or a live one from the caller. */
+    trailing: (BoardMenuAction) -> String? = { it.trailing },
 ) {
     val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier.widthIn(min = 260.dp, max = 520.dp).clip(shape).background(LocalRedesignMenuSurface.current)
+        // As wide as its longest row, which the rows then fill. The Rate footer lays out in rows of
+        // its own that have no such width.
+        modifier.widthIn(min = 260.dp, max = 520.dp).then(if (footer == null) Modifier.width(IntrinsicSize.Max) else Modifier).clip(shape).background(LocalRedesignMenuSurface.current)
             .border(1.dp, RedesignColors.hairline, shape).padding(6.dp).testTag(tag),
     ) {
         if (title != null) Text(
@@ -143,10 +156,11 @@ internal fun BoardMenuPanel(
             }
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
-            val fill by animateColorAsState(if (hovered) Color.White.copy(alpha = 0.08f) else Color.Transparent, tween(140), label = "context_row")
+            val lit = hovered || action.tag == activeTag
+            val fill by animateColorAsState(if (lit) Color.White.copy(alpha = 0.08f) else Color.Transparent, tween(140), label = "context_row")
             val ink = when {
                 action.destructive -> RedesignDanger
-                hovered -> RedesignColors.textPrimary
+                lit -> RedesignColors.textPrimary
                 else -> RedesignColors.textSecondary
             }
             Row(
@@ -162,6 +176,11 @@ internal fun BoardMenuPanel(
                 Column {
                     Text(action.label, style = redesignText(13.sp, FontWeight.Medium, ink))
                     action.subtitle?.let { Text(it, style = redesignText(12.sp, color = RedesignColors.textMuted)) }
+                }
+                trailing(action)?.let { value ->
+                    Spacer(Modifier.weight(1f).widthIn(min = 16.dp))
+                    Text(value, style = redesignText(12.sp, color = RedesignColors.textMuted), maxLines = 1)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = RedesignColors.textMuted, modifier = Modifier.size(14.dp))
                 }
             }
         }

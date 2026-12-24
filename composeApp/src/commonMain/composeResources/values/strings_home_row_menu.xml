@@ -10,4 +10,6 @@
     <string name="home_row_hint_move">move or drag</string>
     <string name="home_row_hint_done">done</string>
     <string name="home_row_hint_cancel">cancel</string>
+    <string name="home_tile_open">Open %1$s</string>
+    <string name="home_tile_hide_row">Hide this row</string>
 </resources>

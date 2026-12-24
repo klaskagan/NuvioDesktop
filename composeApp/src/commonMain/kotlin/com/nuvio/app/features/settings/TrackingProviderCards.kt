@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.settings_wetrakr_last_synced
+import com.nuvio.app.features.trakt.TraktLibraryRepository
+import com.nuvio.app.features.settings.desktop.LocalTrackingPageStatus
+import com.nuvio.app.core.format.formatLocalDateTime
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -204,6 +208,7 @@ internal fun TrackingProviderCards(
             uiState = simklUiState,
             isSyncing = syncState.isLoading,
             syncErrorMessage = syncState.errorMessage,
+            lastSyncedAtEpochMs = syncState.snapshot.lastSyncedAtEpochMs,
             onSyncRequested = onSimklSyncRequested,
             onInfoRequested = { showSyncInfo = true },
             modifier = Modifier.fillMaxWidth(),
@@ -217,11 +222,18 @@ internal fun TrackingProviderCards(
 }
 
 @Composable
+private fun lastSyncedText(atEpochMs: Long?): String? =
+    atEpochMs?.let { stringResource(Res.string.settings_wetrakr_last_synced, formatLocalDateTime(it)) }
+
+@Composable
 private fun TraktProviderCard(
     uiState: TraktAuthUiState,
     modifier: Modifier,
 ) {
     val usesDeviceCodeFlow = uiState.usesDeviceCodeFlow
+    val offline = LocalTrackingPageStatus.current.offline
+    val library by TraktLibraryRepository.uiState.collectAsStateWithLifecycle()
+    val librarySyncedAt = remember(library, offline) { TraktLibraryRepository.lastRefreshedAtEpochMs }
     TrackingProviderCard(
         brand = TrackingBrand.TRAKT,
         mode = uiState.mode.toTrackingConnectionCardMode(),
@@ -260,8 +272,11 @@ private fun TraktProviderCard(
         approvalCode = uiState.pendingDeviceUserCode,
         approvalUrl = uiState.pendingDeviceVerificationUrl,
         approvalCodeCopiedMessage = stringResource(Res.string.settings_trakt_device_code_copied),
-        statusMessage = uiState.statusMessage.takeUnless {
-            uiState.mode == TraktConnectionMode.CONNECTED
+        statusMessage = if (uiState.mode == TraktConnectionMode.CONNECTED) {
+            // Only the offline card names the time: online the card stays as quiet as it was.
+            lastSyncedText(librarySyncedAt).takeIf { offline }
+        } else {
+            uiState.statusMessage
         },
         errorMessage = uiState.errorMessage,
         onConnectRequested = TraktAuthRepository::onConnectRequested,
@@ -280,6 +295,7 @@ private fun SimklProviderCard(
     uiState: SimklAuthUiState,
     isSyncing: Boolean,
     syncErrorMessage: String?,
+    lastSyncedAtEpochMs: Long?,
     onSyncRequested: () -> Unit,
     onInfoRequested: () -> Unit,
     modifier: Modifier,
@@ -326,6 +342,9 @@ private fun SimklProviderCard(
         approvalCode = uiState.pendingPinUserCode,
         approvalUrl = uiState.pendingPinVerificationUrl,
         approvalCodeCopiedMessage = stringResource(Res.string.settings_simkl_pin_code_copied),
+        statusMessage = lastSyncedText(lastSyncedAtEpochMs).takeIf {
+            LocalTrackingPageStatus.current.offline && uiState.mode == SimklConnectionMode.CONNECTED
+        },
         errorMessage = simklErrorMessage(uiState.error) ?: syncErrorMessage,
         websiteLabel = stringResource(Res.string.settings_simkl_visit),
         websiteUrl = SIMKL_WEBSITE_URL,

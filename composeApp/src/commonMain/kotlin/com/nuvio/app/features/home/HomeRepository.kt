@@ -61,6 +61,9 @@ object HomeRepository {
     private var collectionHeroRequestKey: String? = null
     private var lastPublishedCatalogHeroEmpty: Boolean = true
     private var lastErrorMessage: String? = null
+    /** Cache keys of the rows whose last request failed. A retried row stays until it answers. */
+    @Volatile
+    private var failedCacheKeys: Set<String> = emptySet()
 
     fun refresh(addons: List<ManagedAddon>, force: Boolean = false) {
         val activeAddons = addons.enabledAddons()
@@ -72,6 +75,7 @@ object HomeRepository {
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)
+        failedCacheKeys = failedCacheKeys.intersect(requestCacheKeys)
         val requestKey = requests.joinToString(separator = "|", transform = HomeCatalogDefinition::cacheKey)
         currentRequestKey = requestKey
 
@@ -163,6 +167,7 @@ object HomeRepository {
                     landed.forEach { (request, result) ->
                         result.getOrNull()?.let { section -> loadedSections[request.cacheKey] = section }
                         if (firstErrorMessage == null) firstErrorMessage = result.exceptionOrNull()?.message
+                        failedCacheKeys = if (result.isFailure) failedCacheKeys + request.cacheKey else failedCacheKeys - request.cacheKey
                         settledKeys += request.cacheKey
                     }
                     load.fetched = load.fetched + landed.map { (request, _) -> request.cacheKey }
@@ -196,6 +201,9 @@ object HomeRepository {
             loadNewlyWantedRows()
         }
     }
+
+    /** Asks again for the rows that didn't load. The loaded ones are not fetched again. */
+    fun retryFailedRows() = refresh(lastAddons)
 
     fun applyCurrentSettings() {
         currentDefinitions = currentDefinitions.filterNot { it.key == com.nuvio.app.features.trakt.TRAKT_CALENDAR_KEY } + traktCalendarDefinitions()
@@ -240,6 +248,7 @@ object HomeRepository {
         collectionHeroRequestKey = null
         lastPublishedCatalogHeroEmpty = true
         lastErrorMessage = null
+        failedCacheKeys = emptySet()
         _uiState.value = HomeUiState()
     }
 
@@ -281,6 +290,10 @@ object HomeRepository {
                 )
             }
 
+        val failedCatalogKeys = currentDefinitions
+            .filter { it.cacheKey in failedCacheKeys && it.cacheKey !in cachedSections }
+            .mapTo(mutableSetOf(), HomeCatalogDefinition::key)
+
         if (snapshot.heroEnabled && !heroSourcesResolved) {
             _uiState.value = HomeUiState(
                 isLoading = isLoading,
@@ -289,6 +302,7 @@ object HomeRepository {
                 showHeroItems = _uiState.value.showHeroItems,
                 sections = sections,
                 errorMessage = if (sections.isEmpty()) lastErrorMessage else null,
+                failedCatalogKeys = failedCatalogKeys,
             )
             return
         }
@@ -349,6 +363,7 @@ object HomeRepository {
             showHeroItems = tabHeroItems(HomeTab.Shows),
             sections = sections,
             errorMessage = if (sections.isEmpty()) lastErrorMessage else null,
+            failedCatalogKeys = failedCatalogKeys,
         )
         if (_uiState.value != nextState) _uiState.value = nextState
     }

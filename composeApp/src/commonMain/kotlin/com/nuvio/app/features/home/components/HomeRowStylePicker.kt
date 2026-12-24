@@ -16,6 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -172,6 +174,10 @@ private const val SCRIM_ALPHA = 0.38f
  *
  * Home rows read and save their style in [HomeCatalogSettingsRepository]; a page with its own rows
  * (a streaming service page) passes [currentStyle] and [onStyle] instead.
+ *
+ * Opened from a card's menu it sits next to that menu, [beside] (root bounds): to its right, or left of it
+ * near the window's edge. Esc then only goes back to the menu ([onDismiss]), as does a click on the menu;
+ * a pick that closes the panel, or a click anywhere else, also calls [onFinished] to close the menu.
  */
 @Composable
 internal fun HomeRowStylePicker(
@@ -186,6 +192,8 @@ internal fun HomeRowStylePicker(
     excluded: Set<HomeRowStyleChoice> = emptySet(),
     backdropKey: String? = null,
     backdropChoices: List<MetaPreview>? = null,
+    beside: Rect? = null,
+    onFinished: () -> Unit = {},
 ) {
     val settings by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     // Rows publish what they can fill as they draw; a row not on screen falls back to its kind.
@@ -219,6 +227,10 @@ internal fun HomeRowStylePicker(
     LaunchedEffect(visible.currentState, visible.targetState) {
         if (!visible.currentState && !visible.targetState && visible.isIdle) onDismiss()
     }
+    val finish = {
+        dismiss()
+        onFinished()
+    }
     OverlayEscapeHandler { dismiss() }
 
     val scrim by animateFloatAsState(
@@ -227,16 +239,21 @@ internal fun HomeRowStylePicker(
         label = "row_style_scrim",
     )
     Popup(popupPositionProvider = WindowOriginProvider, onDismissRequest = dismiss, properties = PopupProperties(focusable = true)) {
+        // Beside a menu the panel grows out of the menu's edge, otherwise out of its own top.
+        val origin = if (beside != null) TransformOrigin(0f, 0f) else TransformOrigin(0.5f, 0f)
         AnchoredPanelLayout(
             anchor = anchor,
-            modifier = Modifier.fillMaxSize()
+            beside = beside,
+            modifier = Modifier.fillMaxSize().testTag("home_row_style_backdrop")
                 .background(Color.Black.copy(alpha = scrim))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss),
+                .pointerInput(beside) {
+                    detectTapGestures { position -> if (beside?.contains(position) == true) dismiss() else finish() }
+                },
         ) {
             AnimatedVisibility(
                 visibleState = visible,
-                enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.96f, transformOrigin = TransformOrigin(0.5f, 0f)),
-                exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f)),
+                enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.96f, transformOrigin = origin),
+                exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.97f, transformOrigin = origin),
             ) {
                 RowStylePanel(
                     title = rowTitle,
@@ -254,7 +271,7 @@ internal fun HomeRowStylePicker(
                             save(choice.applied)
                         } else {
                             save(choice.applied)
-                            dismiss()
+                            finish()
                         }
                     },
                     onSize = save,
@@ -263,7 +280,7 @@ internal fun HomeRowStylePicker(
                         description = it
                         RowDescriptionDrafts.update(shelfKey, it)
                     },
-                    onDescriptionDone = dismiss,
+                    onDescriptionDone = finish,
                     backdropChoices = backdropTitles,
                     backdropKey = pickedBackdrop,
                     onBackdrop = { item -> HomeCatalogSettingsRepository.setRowBackdrop(backdropSaveKey, item?.stableKey()) },
@@ -281,10 +298,11 @@ private object WindowOriginProvider : PopupPositionProvider {
 
 /**
  * Places the panel under [anchor]'s left edge; end-aligned to it when that would cross the
- * window's right edge, and above it when there's no room below.
+ * window's right edge, and above it when there's no room below. With [beside] it goes next to that
+ * menu instead, tops aligned ([homeRowStylePanelBeside]).
  */
 @Composable
-private fun AnchoredPanelLayout(anchor: Rect?, modifier: Modifier, content: @Composable () -> Unit) {
+private fun AnchoredPanelLayout(anchor: Rect?, beside: Rect?, modifier: Modifier, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier) { measurables, constraints ->
         val margin = ScreenMargin.roundToPx()
         val gap = 8.dp.roundToPx()
@@ -299,7 +317,9 @@ private fun AnchoredPanelLayout(anchor: Rect?, modifier: Modifier, content: @Com
             val h = placeable.height
             val maxX = (constraints.maxWidth - w - margin).coerceAtLeast(margin)
             val maxY = (constraints.maxHeight - h - margin).coerceAtLeast(margin)
-            val (x, y) = if (anchor == null) {
+            val (x, y) = if (beside != null) {
+                homeRowStylePanelBeside(beside, constraints.maxWidth, w, margin, gap)
+            } else if (anchor == null) {
                 (constraints.maxWidth - w) / 2 to constraints.maxHeight / 4
             } else {
                 val left = anchor.left.roundToInt()
@@ -311,6 +331,19 @@ private fun AnchoredPanelLayout(anchor: Rect?, modifier: Modifier, content: @Com
             placeable.place(x.coerceIn(margin, maxX), y.coerceIn(margin, maxY))
         }
     }
+}
+
+/** Right of the [menu] when the panel fits there, left of it when it fits there, else the roomier side. */
+internal fun homeRowStylePanelBeside(menu: Rect, windowWidth: Int, panelWidth: Int, margin: Int, gap: Int): Pair<Int, Int> {
+    val right = menu.right.roundToInt() + gap
+    val left = menu.left.roundToInt() - gap - panelWidth
+    val x = when {
+        right + panelWidth <= windowWidth - margin -> right
+        left >= margin -> left
+        windowWidth - menu.right >= menu.left -> right
+        else -> left
+    }
+    return x to menu.top.roundToInt()
 }
 
 @Composable

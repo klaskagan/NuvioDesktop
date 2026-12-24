@@ -35,7 +35,10 @@ class ConfiguredCollectionNavigationTest {
                 TmdbLandscapeArtwork("$base/art/backdrop.jpg", null, "$base/art/backdrop.jpg")
             }) { AppEnvironment { MainAppContent(ownsAppRuntime = false, showLaunchOverlay = false) } } }
             waitUntil(timeoutMillis = 15_000) { onAllNodesWithText("2020s Movies").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithText("2020s Movies").performScrollTo().performClick()
+            // The tile's menu opens the folder too (Home design "Collection tile · menu").
+            onNodeWithText("2020s Movies").performScrollTo().performMouseInput { click(center, button = MouseButton.Secondary) }
+            onNodeWithText("Hide this row").assertIsDisplayed()
+            onNodeWithText("Open 2020s Movies").performClick()
             waitUntil(timeoutMillis = 15_000) { FolderDetailRepository.uiState.value.selectedTab?.items?.isNotEmpty() == true }
             // Hero off (prepare): the folder opens on its grid with the filter row shown.
             onNodeWithTag("home_page_filter_row").assertIsDisplayed()
@@ -85,6 +88,16 @@ class ConfiguredCollectionNavigationTest {
             // Hero off: the folder's single row is the grid's first item (no intro above it any more).
             onNodeWithTag("collection_grid").performScrollToIndex(0)
             val shelfKey = FolderDetailRepository.getCatalogSectionsForRows().single().key
+            // Home design "Poster · menu": right-click, then Go to details; back on the page, Row style.
+            onAllNodesWithContentDescription("Dune", useUnmergedTree = true).onFirst()
+                .performMouseInput { click(center, button = MouseButton.Secondary) }
+            onNodeWithTag("poster_menu_library").assertIsDisplayed()
+            onNodeWithTag("poster_menu_watched").assertIsDisplayed()
+            onNodeWithTag("poster_menu_details").performClick()
+            waitUntil(timeoutMillis = 15_000) { onAllNodesWithText("Collection navigation movie details").fetchSemanticsNodes().isNotEmpty() }
+            onAllNodesWithContentDescription("Back").onLast().performClick()
+            waitUntil(timeoutMillis = 15_000) { onAllNodesWithContentDescription("Dune", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
             onAllNodesWithContentDescription("Dune", useUnmergedTree = true).onFirst()
                 .performMouseInput { click(center, button = MouseButton.Secondary) }
             onNodeWithText("Row style").performClick()

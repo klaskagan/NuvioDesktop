@@ -39,6 +39,8 @@ class HomeRowLoadingTest {
     private val hits = ConcurrentHashMap<String, AtomicInteger>()
     /** Requests whose path is a key here wait for their latch before they answer. */
     private val gates = ConcurrentHashMap<String, CountDownLatch>()
+    /** Requests under these prefixes are answered 503. */
+    private val failing = ConcurrentHashMap.newKeySet<String>()
     /** When set, every request waits for it. */
     @Volatile private var gateForAll: CountDownLatch? = null
     /** Counted down once for each request that reached the server. */
@@ -66,7 +68,7 @@ class HomeRowLoadingTest {
                 val body = """{"metas":[$metas]}""".toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.responseHeaders.add("Cache-Control", "no-store")
-                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.sendResponseHeaders(if (failing.any(path::startsWith)) 503 else 200, body.size.toLong())
                 exchange.responseBody.use { it.write(body) }
             } finally {
                 inFlight.decrementAndGet()
@@ -128,6 +130,30 @@ class HomeRowLoadingTest {
         assertEquals(4, requests("/a/"), "addon A's rows were requested again")
         assertEquals(2, requests("/b/"))
         assertEquals(6, shownRows().size)
+    }
+
+    @Test
+    fun rowsThatFailedAreNamedUntilARetryBringsThem() = runBlocking {
+        val a = addon("a", catalogs = 2)
+        val b = addon("b", catalogs = 2)
+        failing += "/b/"
+        loadHome(listOf(a, b))
+        assertEquals((1..2).map { key("b", it) }.toSet(), HomeRepository.uiState.value.failedCatalogKeys)
+        assertEquals(null, HomeRepository.uiState.value.errorMessage, "addon A's rows are shown")
+
+        failing.clear()
+        HomeRepository.retryFailedRows()
+        awaitLoaded()
+        assertEquals(emptySet(), HomeRepository.uiState.value.failedCatalogKeys)
+        assertEquals(4, shownRows().size)
+        assertEquals(2, requests("/a/"), "the loaded rows were fetched again")
+
+        // A reload that fails keeps the rows it had, so nothing is missing.
+        failing += "/b/"
+        HomeRepository.refresh(listOf(a, b), force = true)
+        awaitLoaded()
+        assertEquals(emptySet(), HomeRepository.uiState.value.failedCatalogKeys)
+        assertEquals(4, shownRows().size)
     }
 
     @Test

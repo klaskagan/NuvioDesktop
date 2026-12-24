@@ -304,7 +304,7 @@ class HomeRowStylePickerTest {
                 }
             }
             onNodeWithTag("home_row_style_picker").assertIsDisplayed()
-            onAllNodes(hasClickAction()).onFirst().performMouseInput { click(Offset(1300f, 800f)) }
+            onNodeWithTag("home_row_style_backdrop").performMouseInput { click(Offset(1300f, 800f)) }
             waitUntil(timeoutMillis = 5_000) { !open }
         }
     }

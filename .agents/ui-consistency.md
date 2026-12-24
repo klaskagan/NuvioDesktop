@@ -1331,11 +1331,11 @@ and checks its selected filter and results.
   falls back to the plain bottom sheet. Trigger: board Continue Watching cards ignored right click,
   then opened the bottom sheet instead of their menu. Check: `HomeBoardResumeTileTest`.
 - The menu itself is the redesign's frosted one, anchored to the card: `HomeCardContextMenu` for
-  Continue Watching and Up next, `BoardContextMenu` or `RedesignContextMenu` elsewhere (project
-  skill, "Home redesign", Menus). The zoomed menu (`NuvioPosterZoomActionOverlay`) is the old one.
-  Posters on Home, Library, Search and the pages they open, History cards and the older Details
-  layout still open it until they are redrawn (Home's "Poster · menu" frame for posters). Keep it
-  working there, build no new menu on it, and never move a card that has the frosted menu back to it.
+  posters, collection tiles, Continue Watching and Up next, `BoardContextMenu` or
+  `RedesignContextMenu` elsewhere (project skill, "Home redesign", Menus). The zoomed menu
+  (`NuvioPosterZoomActionOverlay`) is the old one: phones, tablets, History cards and the older
+  Details layout still open it. Keep it working there, build no new menu on it, and never move a
+  card that has the frosted menu back to it.
 - A full-window `Popup` that draws or places things at an anchor's root/window coordinates (the
   lifted card and ring of `HomeCardContextMenu`) passes `PopupProperties(usePlatformInsets = false)`.
   By default desktop popups lay their content out under the 28 dp macOS title-bar inset, so
