@@ -177,7 +177,6 @@ const subtitleSampleText = document.getElementById("subtitleSampleText");
 const backgroundToggle = document.getElementById("backgroundToggle");
 const backgroundSection = document.getElementById("backgroundSection");
 const shadowSection = document.getElementById("shadowSection");
-const subtitleStylePanel = document.getElementById("subtitleStylePanel");
 const subtitleDelayLabel = document.getElementById("subtitleDelayLabel");
 const subtitleDelayMinus = document.getElementById("subtitleDelayMinus");
 const subtitleDelayValue = document.getElementById("subtitleDelayValue");
@@ -4226,19 +4225,6 @@ const setFocusedActionButton = (button, { focus = true } = {}) => {
   return true;
 };
 
-const ensureActionFocus = ({ focus = true } = {}) => {
-  const controls = visibleActionButtons();
-  if (!controls.length) {
-    focusedActionCommand = "";
-    return false;
-  }
-  const current = controls.find(button => button.classList.contains("focused"));
-  const preferred = current ||
-    controls.find(button => button.dataset.command === focusedActionCommand) ||
-    controls[0];
-  return setFocusedActionButton(preferred, { focus });
-};
-
 const syncActionFocusState = () => {
   const controls = visibleActionButtons();
   const visibleSet = new Set(controls);
@@ -4251,44 +4237,6 @@ const syncActionFocusState = () => {
   if (preferred) {
     setFocusedActionButton(preferred, { focus: false });
   }
-};
-
-const moveActionFocus = delta => {
-  const controls = visibleActionButtons();
-  if (!controls.length) return false;
-  const current = controls.find(button => button.classList.contains("focused"));
-  const currentIndex = Math.max(0, current ? controls.indexOf(current) : 0);
-  const nextIndex = Math.max(0, Math.min(controls.length - 1, currentIndex + delta));
-  return setFocusedActionButton(controls[nextIndex], { focus: true });
-};
-
-const performActionCommand = command => {
-  if (!command) return false;
-  const button = visibleActionButtons().find(control => control.dataset.command === command);
-  if (!button) return false;
-  setFocusedActionButton(button, { focus: true });
-  button.click();
-  return true;
-};
-
-const actionShortcutCommandForEvent = event => {
-  if (event.metaKey || event.ctrlKey || event.altKey) return "";
-  switch (event.code) {
-    case "KeyS":
-      return "subtitles";
-    case "KeyT":
-      return "audio";
-    case "KeyC":
-      return "sources";
-    case "KeyE":
-      return "episodes";
-    default:
-      return "";
-  }
-};
-
-const keepChromeVisibleFromKeyboard = () => {
-  noteChromeActivity(true);
 };
 
 let fineSeekTimer = 0;
@@ -4431,26 +4379,6 @@ const sendKeyboardVolume = delta => {
   syncVolumeControl();
   showPlayerToast(volumeToastLabel(delta));
   send("volumeChange", nextLevel);
-};
-
-const setChromeVisibleFromKeyboard = (visible, { focusAction = false } = {}) => {
-  if (playbackErrorText()) return false;
-  const nextVisible = Boolean(visible);
-  if (state.controlsVisible !== nextVisible) {
-    state = { ...state, controlsVisible: nextVisible };
-    renderChrome();
-    send(nextVisible ? "toggleChrome" : "hideChrome", 0);
-  }
-  if (nextVisible) {
-    keepChromeVisibleFromKeyboard();
-    if (focusAction) {
-      ensureActionFocus({ focus: true });
-    }
-  } else {
-    clearChromeAutoHideTimer();
-    focusShortcutRoot();
-  }
-  return true;
 };
 
 const toggleChrome = () => {
@@ -6283,7 +6211,6 @@ document.querySelectorAll(".header-button, .action-row .action, .volume-button, 
 // ---- Settings pages: Quality, Speed and Picture open their options in place. The menu keeps its
 // anchor; its height animates between pages and the new page slides in (Player design · Settings).
 let settingsPage = "root";
-let settingsOpenedFrom = null;
 let settingsHeightTimer = 0;
 let settingsCloseTimer = 0;
 
@@ -6302,7 +6229,6 @@ const animateSettingsHeight = change => {
 const showSettingsPage = (page, { focus = true } = {}) => {
   const next = page === "quality" || page === "speed" || page === "picture" || page === "sleep" ? page : "root";
   const previous = settingsPage;
-  if (next !== "root" && previous === "root") settingsOpenedFrom = document.activeElement;
   animateSettingsHeight(() => {
     settingsPage = next;
     settingsRoot.hidden = next !== "root";
