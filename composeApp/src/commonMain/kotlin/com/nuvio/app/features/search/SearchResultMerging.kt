@@ -427,15 +427,18 @@ private val searchImdbIdPattern = Regex("^tt\\d+$")
  * from a `tmdb:` id the way Details does). `tmdb:` titles without an IMDb id and unresolved `tvdb:`
  * and `mal:` titles would open on "Playback unavailable", so they are dropped. A title whose lookup
  * timed out is kept: on a slow connection it may well be playable. Order is preserved.
+ *
+ * [creditKeys] are the featured person's titles ([creditsPlayableByImdbId]), kept without a lookup.
  */
 internal suspend fun filterPlayableSearchResults(
     results: List<MetaPreview>,
     canPlay: (type: String, id: String) -> Boolean,
+    creditKeys: Set<String> = emptySet(),
     resolveTmdbImdbId: suspend (tmdbId: Int, type: String) -> ImdbLookup,
 ): List<MetaPreview> = coroutineScope {
     results.map { item ->
         async {
-            val playable = canPlay(item.type, item.id) || run {
+            val playable = canPlay(item.type, item.id) || item.stableKey() in creditKeys || run {
                 val knownImdb = item.knownImdbId()
                 val lookup = when {
                     knownImdb != null -> ImdbLookup.Found(knownImdb)
@@ -450,6 +453,22 @@ internal suspend fun filterPlayableSearchResults(
             item.takeIf { playable }
         }
     }.awaitAll().filterNotNull()
+}
+
+/** Any id of this shape stands for "a title with an IMDb id" when asking what the sources accept. */
+private const val AnyImdbId = "tt0000000"
+
+/**
+ * The [stableKey]s of the credits that count as playable without asking TMDB for their IMDb ids: up
+ * to 50 requests, which held every person search back. The filmography keeps a person's most voted
+ * titles, and those have an IMDb id, so what matters is whether a source plays IMDb ids of that type.
+ */
+internal fun creditsPlayableByImdbId(
+    credits: List<MetaPreview>,
+    canPlay: (type: String, id: String) -> Boolean,
+): Set<String> {
+    val playableTypes = credits.map { it.type }.distinct().filter { canPlay(it, AnyImdbId) }
+    return credits.filter { it.type in playableTypes }.mapTo(mutableSetOf()) { it.stableKey() }
 }
 
 /** Replaces the results after filtering; an emptied search without people becomes "No results". */

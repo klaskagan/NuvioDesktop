@@ -30,6 +30,7 @@ import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.filterReleasedItems
+import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.streams.PlaybackAvailability
 import com.nuvio.app.features.tmdb.TmdbMetadataService
@@ -382,6 +383,7 @@ object SearchRepository {
         val results = arrayOfNulls<IndexedSearchResult>(loaders.size)
         var people = emptyList<SearchPerson>()
         var filmography = emptyList<MetaPreview>()
+        var playableCredits = emptySet<String>()
         var featuredPerson: com.nuvio.app.features.details.PersonDetail? = null
         var franchise = emptyList<MetaPreview>()
 
@@ -442,13 +444,14 @@ object SearchRepository {
                 } else if (result.index == FILMOGRAPHY_RESULT_INDEX) {
                     filmography = result.filmography.orEmpty()
                     featuredPerson = result.person
-                    warmPlayability(filmography)
+                    if (hideUnplayable) playableCredits = creditsPlayableByImdbId(filmography, canPlay)
+                    warmPlayability(filmography.filter { it.stableKey() !in playableCredits })
                 } else if (result.index == FRANCHISE_RESULT_INDEX) {
                     franchise = result.filmography.orEmpty()
                     warmPlayability(franchise)
                 } else if (result.index == FIRST_PUBLISH_RESULT_INDEX) {
                     val partial = resolve(isFinished = false)
-                        .let { if (hideUnplayable) it.withPlayableResultsOnly(canPlay) else it }
+                        .let { if (hideUnplayable) it.withPlayableResultsOnly(canPlay, playableCredits) else it }
                     if (partial.hasContent) {
                         publish(partial)
                         shownResults = partial.results
@@ -470,7 +473,7 @@ object SearchRepository {
         // keep their order and only new titles are appended, so nothing moves under the user.
         val finished = resolve(isFinished = true)
         timings.mark("merged")
-        val filtered = if (hideUnplayable) finished.withPlayableResultsOnly(canPlay) else finished
+        val filtered = if (hideUnplayable) finished.withPlayableResultsOnly(canPlay, playableCredits) else finished
         val published = shownResults?.let { shown ->
             filtered.copy(results = if (franchise.isEmpty()) publishLateSearchResults(normalizedQuery, shown, filtered.results)
                 else appendNewSearchResults(shown, filtered.results), emptyStateReason = null)
@@ -501,16 +504,20 @@ object SearchRepository {
         val visible = com.nuvio.app.features.catalog.CatalogPage(items, items.size, null).withUnreleasedFilter().items
         if (!_hideUnplayable.value) return visible
         val availability = PlaybackAvailability.current()
-        return SearchUiState(results = visible).withPlayableResultsOnly { type, id ->
+        return SearchUiState(results = visible).withPlayableResultsOnly({ type, id ->
             availability.canPlay(type = type, videoId = id, parentMetaId = id)
-        }.results
+        }).results
     }
 
-    private suspend fun SearchUiState.withPlayableResultsOnly(canPlay: (String, String) -> Boolean): SearchUiState {
+    private suspend fun SearchUiState.withPlayableResultsOnly(
+        canPlay: (String, String) -> Boolean,
+        creditKeys: Set<String> = emptySet(),
+    ): SearchUiState {
         if (results.isEmpty()) return this
         val playable = filterPlayableSearchResults(
             results = results,
             canPlay = canPlay,
+            creditKeys = creditKeys,
             resolveTmdbImdbId = playabilityLookups::lookup,
         )
         return withFilteredResults(playable)

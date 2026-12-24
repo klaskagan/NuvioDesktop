@@ -74,6 +74,8 @@ object AppKeyboardShortcuts {
     // may claim them (Space over a hovered poster opened Quick look from Library's search field).
     private var typingFields = 0
 
+    internal val isTyping: Boolean get() = typingFields > 0
+
     internal fun typingFieldFocused(focused: Boolean) {
         typingFields = (typingFields + if (focused) 1 else -1).coerceAtLeast(0)
     }

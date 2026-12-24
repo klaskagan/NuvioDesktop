@@ -157,6 +157,11 @@ Person Details opening with no transition). Apply these to every redesigned scre
 - **Window key claims never take typing:** `MediaKeysHandler` claims (Space for Quick look, a
   trailer's keys) are skipped while a text field marked `Modifier.typingField()` has focus. Mark
   any field on a screen with hoverable posters or an in-page player (`TypingFieldMediaKeysTest`).
+  The mark also keeps ← → on the caret until ↓ has moved the selection into the page.
+- **Arrow keys under a pinned header:** a list with a sticky header passes its height to
+  `NuvioScreen(pinnedHeaderHeight)`, or the selected row can stop behind it, and the header's own
+  controls are `controllerFocusable` only while the list is at the top; pinned, they count as the
+  row above every poster and ↑ skips the rows between. Reference: Search (`SearchArrowKeysUiTest`).
 - **The top-bar layout has one bar** (`DesktopMergedTopBar`): Home's tabs (For you, Movies, Shows,
   My lists) lead it in place of a Home item, the other destinations follow on the right, and one
   underline slides between all of them. It is the same bar on main tabs and detail pages, so a Home

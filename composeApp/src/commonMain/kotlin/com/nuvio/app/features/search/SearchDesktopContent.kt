@@ -1,6 +1,10 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.controller.ControllerFocusEngine
+import com.nuvio.app.controller.controllerFocusable
+import com.nuvio.app.controller.controllerLabels
 import com.nuvio.app.features.home.components.HeroResizeState
+import com.nuvio.app.typingField
 import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.animation.core.MutableTransitionState
@@ -64,6 +68,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.border
@@ -109,7 +114,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -204,6 +216,31 @@ internal fun SearchUiState.gridItemsFor(scope: SearchScope, sort: SearchSort): L
 internal fun SearchUiState.spotlightFor(scope: SearchScope): MetaPreview? =
     if (scope == SearchScope.All) results.firstOrNull() else null
 
+// ---------- Arrow keys ----------
+
+// The top result and the people beside it are one group laid out in columns, as Home's board is.
+private const val SpotlightFocusGroup = "search_spotlight"
+private const val ScopeTabsFocusGroup = "search_scopes"
+
+/** A tab is only as wide as its label: the ring goes around it, not through its first and last letters. */
+private object ScopeTabRingShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        val side = 9.dp.toPx()
+        Outline.Rounded(RoundRect(-side, -3.dp.toPx(), size.width + side, size.height - 5.dp.toPx(), CornerRadius(8.dp.toPx())))
+    }
+}
+
+@Composable
+private fun Modifier.searchPersonFocusable(person: SearchPerson, cornerRadius: Dp, groupKey: String?, onClick: (() -> Unit)?): Modifier =
+    controllerFocusable(
+        id = "search_person_${person.tmdbId}",
+        groupKey = groupKey,
+        enabled = onClick != null,
+        cornerRadius = cornerRadius,
+        selectLabel = "Open",
+        onSelect = { onClick?.invoke() },
+    )
+
 // ---------- Hero, field, tabs ----------
 
 @Composable
@@ -230,12 +267,24 @@ internal fun SearchHeroField(
     onClear: () -> Unit,
     fieldModifier: Modifier,
     modifier: Modifier = Modifier,
+    /** With results below, ↑ from them comes back here. */
+    arrowKeysReturnHere: Boolean = false,
+    onArrowSelect: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(28.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
+            .controllerFocusable(
+                id = "search_input_field",
+                groupKey = "search_input",
+                enabled = arrowKeysReturnHere,
+                isTextInput = true,
+                shape = shape,
+                onFocused = onArrowSelect,
+                onSelect = onArrowSelect,
+            )
             .clip(shape)
             .background(if (focused) RedesignColors.fillStrong else RedesignColors.fill)
             .border(1.dp, if (focused) RedesignColors.hairlineFocused else RedesignColors.hairline, shape)
@@ -254,7 +303,7 @@ internal fun SearchHeroField(
                 singleLine = true,
                 textStyle = redesignText(17.sp, FontWeight.Medium).copy(textDirection = TextDirection.Content),
                 cursorBrush = SolidColor(RedesignColors.textPrimary),
-                modifier = Modifier.fillMaxWidth().then(fieldModifier),
+                modifier = Modifier.fillMaxWidth().typingField().then(fieldModifier),
             )
         }
         if (query.isNotEmpty()) {
@@ -273,6 +322,7 @@ internal fun SearchScopeTabs(
     counts: Map<SearchScope, Int>?,
     onSelect: (SearchScope) -> Unit,
     modifier: Modifier = Modifier,
+    arrowKeys: Boolean = false,
 ) {
     // Null counts = a tag page: always All / Movies / Shows, without numbers (discover has no exact totals).
     val scopes = if (counts == null) listOf(SearchScope.All, SearchScope.Movies, SearchScope.Shows) else SearchScope.entries
@@ -283,6 +333,17 @@ internal fun SearchScopeTabs(
         onSelect = onSelect,
         modifier = modifier.padding(start = 4.dp, top = 16.dp),
         count = { scope -> counts?.let { it[scope] ?: 0 } },
+        tabModifier = { scope ->
+            Modifier.controllerFocusable(
+                id = "search_scope_${scope.name}",
+                groupKey = ScopeTabsFocusGroup,
+                enabled = arrowKeys,
+                // Only All has a top result to start on.
+                isDefaultFocus = scope == selected && selected != SearchScope.All,
+                shape = ScopeTabRingShape,
+                onSelect = { onSelect(scope) },
+            )
+        },
     )
 }
 
@@ -512,7 +573,22 @@ private fun SearchSpotlight(
 @Composable
 private fun SpotlightHero(item: MetaPreview, badge: String, onDetails: () -> Unit, onMore: (() -> Unit)?, modifier: Modifier) {
     val shape = RoundedCornerShape(18.dp)
-    Box(modifier.clip(shape).background(Color(0xFF16171B)).clickable(onClick = onDetails)) {
+    Box(
+        modifier
+            .controllerFocusable(
+                id = "search_top_result",
+                groupKey = SpotlightFocusGroup,
+                isDefaultFocus = true,
+                shape = shape,
+                selectLabel = "Open",
+                secondaryActionLabel = if (onMore != null) controllerLabels().options else null,
+                onSecondaryAction = onMore,
+                // The open tab, not the one nearest the middle of this wide card.
+                onMoveUp = { ControllerFocusEngine.requestFocus("search_scope_${SearchScope.All.name}") },
+                onSelect = onDetails,
+            )
+            .clip(shape).background(Color(0xFF16171B)).clickable(onClick = onDetails),
+    ) {
         NuvioAsyncImage(
             model = item.banner ?: item.landscapePoster ?: item.poster,
             contentDescription = null,
@@ -633,7 +709,9 @@ private fun SearchPeoplePanel(
         Spacer(Modifier.height(6.dp))
         people.forEach { person ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth()
+                    .searchPersonFocusable(person, 12.dp, SpotlightFocusGroup, onPersonClick?.let { { it(person) } })
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(enabled = onPersonClick != null) { onPersonClick?.invoke(person) }
                     .padding(horizontal = 6.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -655,7 +733,8 @@ private fun SearchPeoplePanel(
 @Composable
 private fun SearchPersonCard(person: SearchPerson, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = onClick != null) { onClick?.invoke() }.padding(vertical = 10.dp),
+        modifier.searchPersonFocusable(person, 14.dp, null, onClick)
+            .clip(RoundedCornerShape(14.dp)).clickable(enabled = onClick != null) { onClick?.invoke() }.padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PersonAvatar(person, Modifier.fillMaxWidth(0.78f).aspectRatio(1f))
@@ -749,6 +828,9 @@ internal fun LazyListScope.searchDesktopList(
     onRecentRemove: (String) -> Unit,
     onClearHistory: () -> Unit,
     fieldModifier: Modifier,
+    /** The arrow keys came back to the field: it takes typing again. */
+    onFieldSelect: () -> Unit,
+    onHeaderHeight: (Int) -> Unit,
     hazeState: HazeState,
     contentAlpha: Float,
     discovery: SearchDiscovery?,
@@ -811,7 +893,7 @@ internal fun LazyListScope.searchDesktopList(
         item(key = "search-hero") { SearchIdleHero(itemModifier().padding(top = topPadding ?: 0.dp).padding(horizontal = gutter)) }
     }
     stickyHeader(key = "search-bar") {
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().onSizeChanged { onHeaderHeight(it.height) }) {
             Box(Modifier.matchParentSize().nuvioConsumePointerEvents())
             // The band's surface starts exactly where the top bar ends (the bar draws the same
             // surface above it). [topPadding] adds DesktopTopBarContentGap below the bar; starting
@@ -833,6 +915,10 @@ internal fun LazyListScope.searchDesktopList(
                     focused = isSearchFocused,
                     onClear = { onQueryChange("") },
                     fieldModifier = fieldModifier,
+                    // Pinned over scrolled results, the field and tabs would count as the row above
+                    // every poster; ↑ scrolls back to the top first.
+                    arrowKeysReturnHere = showResults && !headerPinned,
+                    onArrowSelect = onFieldSelect,
                 )
                 val suggestions = searchDiscoverySuggestions(query)
                 if (suggestions.isNotEmpty()) {
@@ -863,6 +949,7 @@ internal fun LazyListScope.searchDesktopList(
                             SearchScope.People to uiState.people.size,
                         ),
                         onSelect = onScopeChange,
+                        arrowKeys = !headerPinned,
                     )
                 }
             }
@@ -1285,7 +1372,8 @@ private fun SearchPersonProfileCard(
     val hovered by interaction.collectIsHoveredAsState()
     val fill by animateColorAsState(Color.White.copy(alpha = if (hovered) 0.08f else 0.05f), tween(160), label = "person_card")
     Column(
-        modifier.clip(shape).background(fill).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+        modifier.searchPersonFocusable(person, 18.dp, SpotlightFocusGroup, onClick)
+            .clip(shape).background(fill).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .hoverable(interaction)
             .clickable(enabled = onClick != null, interactionSource = interaction, indication = null) { onClick?.invoke() }
             .padding(18.dp),

@@ -53,6 +53,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.rememberUpdatedState
 import com.nuvio.app.AppKeyboardShortcuts
+import com.nuvio.app.controller.ControllerFocusEngine
+import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.DialogButtons
@@ -197,7 +199,14 @@ fun SearchScreen(
     val discoverySession = LocalSearchDiscoverySession.current ?: remember { SearchDiscoverySession() }
     val discovery = discoverySession.selection
     fun updateQuery(value: String) {
-        if (query != value) discoverySession.select(null)
+        if (query != value) {
+            discoverySession.select(null)
+            if (isDesktop) {
+                // Typing takes the keys back from the results; ↓ then starts at the new top result.
+                ControllerManager.forceDeactivateController()
+                ControllerFocusEngine.restartSelection()
+            }
+        }
         query = value
     }
     LaunchedEffect(handedOffQuery) {
@@ -561,12 +570,14 @@ fun SearchScreen(
             onLoadMore = if (discovery != null) discoveryUi.load else SearchRepository::loadMoreDiscover,
         )
         val heroResize = com.nuvio.app.features.home.components.rememberHeroResizeState()
+        val searchHeaderHeight = remember { intArrayOf(0) }
         NuvioScreen(
             horizontalPadding = 0.dp,
             topPadding = if (topChromePadding != null || isDesktop) 0.dp else null,
             listState = listState,
             modifier = Modifier.fillMaxSize(),
             drawBackground = backdropController == null,
+            pinnedHeaderHeight = { searchHeaderHeight[0] },
         ) {
         if (isDesktop) {
             searchDesktopList(
@@ -589,6 +600,8 @@ fun SearchScreen(
                 fieldModifier = Modifier
                     .focusRequester(focusRequester)
                     .onFocusChanged { isSearchFocused = it.isFocused },
+                onHeaderHeight = { searchHeaderHeight[0] = it },
+                onFieldSelect = { focusRequester.requestFocus() },
                 hazeState = headerHazeState,
                 contentAlpha = resultsAlpha,
                 discovery = discovery,

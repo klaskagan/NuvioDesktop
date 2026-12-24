@@ -4,6 +4,7 @@
  */
 package com.nuvio.app.controller
 
+import com.nuvio.app.AppKeyboardShortcuts
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
@@ -242,6 +243,13 @@ object ControllerManager {
         return handled
     }
 
+    /**
+     * Whether ← and → belong to the text field being typed in: they move its caret until the arrow
+     * keys have moved the selection on to something else.
+     */
+    fun horizontalKeysMoveCaret(): Boolean = AppKeyboardShortcuts.isTyping &&
+        (!_isNavigationActive.value || ControllerFocusEngine.focusedNodeSnapshot.value?.isTextInput == true)
+
     /** Routes Enter to the engine's primary (A) action. */
     fun dispatchKeyboardSelect(): Boolean {
         // Only activate when the user has already entered spatial navigation. Otherwise Enter on a
@@ -252,6 +260,8 @@ object ControllerManager {
         // activate the focused button instead of the engine swallowing the key.
         if (ControllerFocusEngine.deferNavigationToCompose) return false
         if (ControllerFocusEngine.focusedNodeId.value == null) return false
+        // Enter in a text field belongs to the field; the A button would open the on-screen keyboard.
+        if (ControllerFocusEngine.focusedNodeSnapshot.value?.isTextInput == true) return false
         notifyNavigationInput()
         return ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.A))
     }

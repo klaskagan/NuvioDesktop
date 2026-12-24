@@ -346,6 +346,9 @@ private fun InstallNavigationKeyDispatcher(
 
             if (!isEnabled()) return@KeyEventDispatcher false
 
+            val horizontal = direction == ControllerDirection.Left || direction == ControllerDirection.Right
+            if (horizontal && ControllerManager.horizontalKeysMoveCaret()) return@KeyEventDispatcher false
+
             // The spatial engine drives instrumented screens (home shelves, catalog grids, sidebar).
             if (ControllerManager.dispatchKeyboardNavigation(direction)) {
                 return@KeyEventDispatcher true

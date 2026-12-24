@@ -68,6 +68,8 @@ internal fun <T : Any> RedesignTabs(
     mutedColor: Color = RedesignColors.textMuted,
     /** Tabs wider than their space scroll sideways, fade at a cut edge and bring the selected one into view. */
     scrolls: Boolean = false,
+    /** Extra modifier per tab, e.g. to let the arrow keys reach it. */
+    tabModifier: @Composable (T) -> Modifier = { Modifier },
 ) {
     val density = LocalDensity.current
     // Each tab reports where it sits so one underline can slide between them.
@@ -107,6 +109,7 @@ internal fun <T : Any> RedesignTabs(
                                 bounds[item] = coords.positionInParent().x.toDp() to coords.size.width.toDp()
                             }
                         }
+                        .then(tabModifier(item))
                         .hoverable(interaction)
                         .semantics { this.selected = isSelected }
                         .clickable(interactionSource = interaction, indication = null, role = Role.Tab) { onSelect(item) }

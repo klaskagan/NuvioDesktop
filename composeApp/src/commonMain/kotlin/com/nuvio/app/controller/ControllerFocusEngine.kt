@@ -241,6 +241,8 @@ object ControllerFocusEngine {
         /** Viewport bounds in root coordinates, tracked by [RegisterControllerVerticalScroll]. */
         var viewportTopInRoot: Float = Float.NaN,
         var viewportHeight: Float = 0f,
+        /** Height of a header pinned over the top of the viewport, which hides what scrolls under it. */
+        val pinnedHeaderHeight: () -> Int = { 0 },
     )
 
     private val registeredScrollables = mutableListOf<ControllerScrollableEntry>()
@@ -285,6 +287,7 @@ object ControllerFocusEngine {
         scrollState: ScrollState? = null,
         lazyGridState: LazyGridState? = null,
         scope: CoroutineScope? = null,
+        pinnedHeaderHeight: () -> Int = { 0 },
     ) {
         if (scope != null) activeCoroutineScope = scope
         if (scope == null) return
@@ -293,7 +296,7 @@ object ControllerFocusEngine {
             (scrollState != null && it.scrollState === scrollState) ||
             (lazyGridState != null && it.lazyGridState === lazyGridState)
         }
-        registeredScrollables.add(ControllerScrollableEntry(lazyListState, scrollState, lazyGridState, scope))
+        registeredScrollables.add(ControllerScrollableEntry(lazyListState, scrollState, lazyGridState, scope, pinnedHeaderHeight = pinnedHeaderHeight))
     }
 
     fun unregisterVerticalScrollable(
@@ -590,6 +593,23 @@ object ControllerFocusEngine {
         if (current.zone != ControllerFocusZone.Content) return false
         hasUserNavigatedOnCurrentRoute = true
         return true
+    }
+
+    /**
+     * Forgets where the selection was, as on a freshly opened screen: the next arrow press starts
+     * from the default node again. For new content on the same screen (another Search query).
+     */
+    fun restartSelection() {
+        pendingRestoreFallbackJob?.cancel()
+        pendingRestoredNodeId = null
+        pendingSuccessorKey = null
+        _focusedNodeId.value = null
+        _focusedNodeSnapshot.value = null
+        lastFocusedByZone.remove(ControllerFocusZone.Content)
+        lastFocusedByGroup.clear()
+        activeRouteKey?.let(routeFocusHistory::remove)
+        hasUserNavigatedOnCurrentRoute = false
+        ensureValidFocus()
     }
 
     fun requestFocus(id: String, triggerScroll: Boolean = true): Boolean {
@@ -1232,8 +1252,9 @@ object ControllerFocusEngine {
 
             // Viewport vertical center in root coordinates. The scroll container may start below a
             // header/tab bar, so use its tracked bounds instead of assuming it starts at y = 0.
-            val viewportTop = activeScroll?.viewportTopInRoot?.takeIf { it.isFinite() } ?: 0f
-            val viewportHeight = activeScroll?.viewportHeight?.takeIf { it > 0f } ?: vh
+            val pinnedHeader = activeScroll?.pinnedHeaderHeight?.invoke()?.toFloat() ?: 0f
+            val viewportTop = (activeScroll?.viewportTopInRoot?.takeIf { it.isFinite() } ?: 0f) + pinnedHeader
+            val viewportHeight = (activeScroll?.viewportHeight?.takeIf { it > 0f } ?: vh) - pinnedHeader
             val viewportCenterY = viewportTop + viewportHeight * 0.52f
 
             var delta = visualRowCenterY - viewportCenterY
@@ -1249,7 +1270,8 @@ object ControllerFocusEngine {
             }
 
             // If non-shelf vertical content is already fully visible inside viewport safe margins, do not scroll
-            val topChromeSafeMargin = viewportTop + 85f * scaleFactor
+            // The margin keeps clear of a floating top bar; a pinned header already covers that part.
+            val topChromeSafeMargin = viewportTop + (if (pinnedHeader > 0f) 16f else 85f) * scaleFactor
             val bottomSafeMargin = viewportTop + viewportHeight - (40f * scaleFactor)
             if (!isShelfRow && visualTop >= topChromeSafeMargin && visualBottom <= bottomSafeMargin) {
                 delta = 0f
@@ -2331,7 +2353,9 @@ fun RegisterControllerVerticalScroll(
     lazyListState: LazyListState? = null,
     scrollState: ScrollState? = null,
     lazyGridState: LazyGridState? = null,
+    pinnedHeaderHeight: () -> Int = { 0 },
 ): Modifier {
+    val latestPinnedHeaderHeight by rememberUpdatedState(pinnedHeaderHeight)
     val isScreenActive = LocalScreenActive.current
     val scope = rememberCoroutineScope()
     DisposableEffect(lazyListState, scrollState, lazyGridState, isScreenActive) {
@@ -2341,6 +2365,7 @@ fun RegisterControllerVerticalScroll(
                 scrollState = scrollState,
                 lazyGridState = lazyGridState,
                 scope = scope,
+                pinnedHeaderHeight = { latestPinnedHeaderHeight() },
             )
         }
         onDispose {
