@@ -29,11 +29,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 import kotlin.math.absoluteValue
@@ -49,6 +51,15 @@ object HomeRepository {
     private var currentRequestKey: String? = null
     private var currentDefinitions: List<HomeCatalogDefinition> = emptyList()
     private var cachedSections: Map<String, HomeCatalogSection> = emptyMap()
+    /**
+     * Desktop rows shown with their first page whose other pages are still to come, by cache key. Kept
+     * across loads: a load that is replaced (an addon manifest arrives) leaves its rows to the next one.
+     */
+    @Volatile
+    private var rowContinuations: Map<String, DesktopRowContinuation> = emptyMap()
+    /** Titles in the first page of a row that got more pages. The heroes pick from these, so a growing row never changes them. */
+    @Volatile
+    private var firstPageSizes: Map<String, Int> = emptyMap()
     /** The enabled addons of the last [refresh]. */
     private var lastAddons: List<ManagedAddon> = emptyList()
     /** Cache keys of the rows the last load did not fetch: switched off and feeding no hero. */
@@ -72,6 +83,8 @@ object HomeRepository {
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)
+        rowContinuations = rowContinuations.filterKeys(requestCacheKeys::contains)
+        firstPageSizes = firstPageSizes.filterKeys(requestCacheKeys::contains)
         val requestKey = requests.joinToString(separator = "|", transform = HomeCatalogDefinition::cacheKey)
         currentRequestKey = requestKey
 
@@ -136,11 +149,11 @@ object HomeRepository {
                 val queue = Channel<HomeCatalogDefinition>(Channel.UNLIMITED)
                 pending.forEach { queue.trySend(it) }
                 queue.close()
-                val results = Channel<Pair<HomeCatalogDefinition, Result<HomeCatalogSection>>>(Channel.UNLIMITED)
+                val results = Channel<Pair<HomeCatalogDefinition, Result<LoadedRow>>>(Channel.UNLIMITED)
                 repeat(minOf(HOME_CATALOG_FETCH_LIMIT, pending.size)) {
                     launch {
                         for (request in queue) {
-                            val result = runCatching { request.toSection(forceRefresh = force) }
+                            val result = runCatching { request.toRow(forceRefresh = force) }
                             ensureActive()
                             results.send(request to result)
                         }
@@ -161,7 +174,14 @@ object HomeRepository {
                     }
 
                     landed.forEach { (request, result) ->
-                        result.getOrNull()?.let { section -> loadedSections[request.cacheKey] = section }
+                        result.getOrNull()?.let { row ->
+                            loadedSections[request.cacheKey] = row.shownOver(loadedSections[request.cacheKey])
+                            rowContinuations = rowContinuations.with(request.cacheKey, row.continuation)
+                            firstPageSizes = firstPageSizes.with(
+                                request.cacheKey,
+                                row.section.items.size.takeIf { row.continuation != null },
+                            )
+                        }
                         if (firstErrorMessage == null) firstErrorMessage = result.exceptionOrNull()?.message
                         settledKeys += request.cacheKey
                     }
@@ -194,8 +214,57 @@ object HomeRepository {
                 requestKey = requestKey,
             )
             loadNewlyWantedRows()
+            completeRows(requests, requestKey, load)
         }
     }
+
+    /**
+     * Adds the later pages of the rows that show their first one, in Home's order. A row whose next
+     * page fails keeps what it has. Stops when a newer load starts, which takes over the rest.
+     */
+    private suspend fun completeRows(
+        definitions: List<HomeCatalogDefinition>,
+        requestKey: String,
+        load: RowReload,
+    ) = coroutineScope {
+        val waiting = rowContinuations
+        val queue = Channel<HomeCatalogDefinition>(Channel.UNLIMITED)
+        wantedDefinitions(definitions, HomeCatalogSettingsRepository.snapshot())
+            .filter { it.cacheKey in waiting }
+            .forEach { queue.trySend(it) }
+        queue.close()
+        val results = Channel<Pair<String, CatalogPage?>>(Channel.UNLIMITED)
+        val workers = List(HOME_CATALOG_FETCH_LIMIT) {
+            launch {
+                for (definition in queue) {
+                    val key = definition.cacheKey
+                    val shown = firstPageSizes[key] ?: continue
+                    val page = runCatching { definition.fetchLaterPages(waiting.getValue(key), shown) }.getOrNull()
+                    ensureActive()
+                    results.send(key to page)
+                }
+            }
+        }
+        launch {
+            workers.joinAll()
+            results.close()
+        }
+        for ((key, page) in results) {
+            if (currentRequestKey != requestKey || reload !== load) {
+                coroutineContext.cancelChildren()
+                return@coroutineScope
+            }
+            rowContinuations = rowContinuations - key
+            val section = cachedSections[key] ?: continue
+            if (page == null) continue
+            cachedSections = cachedSections + (key to section.firstPage(key).extendedWith(page))
+            publishCurrentState(isLoading = false, requestKey = requestKey)
+        }
+    }
+
+    /** This row without the pages added after its first. */
+    private fun HomeCatalogSection.firstPage(cacheKey: String): HomeCatalogSection =
+        firstPageSizes[cacheKey]?.let { copy(items = items.take(it)) } ?: this
 
     fun applyCurrentSettings() {
         currentDefinitions = currentDefinitions.filterNot { it.key == com.nuvio.app.features.trakt.TRAKT_CALENDAR_KEY } + traktCalendarDefinitions()
@@ -234,6 +303,8 @@ object HomeRepository {
         leftOutKeys = emptySet()
         reload = RowReload(emptySet())
         cachedSections = emptyMap()
+        rowContinuations = emptyMap()
+        firstPageSizes = emptyMap()
         cachedCollectionHeroItems = emptyList()
         collectionHeroJob?.cancel()
         collectionHeroJob = null
@@ -257,6 +328,9 @@ object HomeRepository {
             if (todayIsoDate == null) this else filterReleasedItems(todayIsoDate)
         fun HomeCatalogSection.withPosterOverlay(): HomeCatalogSection =
             copy(items = items.reapplyCustomPosterUrls(posterPattern))
+
+        fun heroPool(definition: HomeCatalogDefinition): HomeCatalogSection? =
+            cachedSections[definition.cacheKey]?.firstPage(definition.cacheKey)
 
         val calendarState = com.nuvio.app.features.trakt.TraktCalendarRepository.uiState.value
         val sections = currentDefinitions
@@ -298,7 +372,7 @@ object HomeRepository {
             currentDefinitions
                 .filter { it.supportsHero }
                 .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
-                .mapNotNull { definition -> cachedSections[definition.cacheKey] }
+                .mapNotNull(::heroPool)
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
                 .distinctBy { item -> "${item.type}:${item.id}" }
@@ -327,7 +401,7 @@ object HomeRepository {
             val tabRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 2 + tab.ordinal)
             return ordered
                 .filter { it.key in sourceKeys }
-                .mapNotNull { definition -> cachedSections[definition.cacheKey] }
+                .mapNotNull(::heroPool)
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
                 .filter { item -> item.type.homeMediaTab() == tab }
@@ -353,46 +427,25 @@ object HomeRepository {
         if (_uiState.value != nextState) _uiState.value = nextState
     }
 
-    private suspend fun HomeCatalogDefinition.toSection(forceRefresh: Boolean): HomeCatalogSection {
+    private suspend fun HomeCatalogDefinition.toRow(forceRefresh: Boolean): LoadedRow {
         if (key == com.nuvio.app.features.trakt.TRAKT_CALENDAR_KEY) {
             if (forceRefresh && HomeCatalogSettingsRepository.snapshot().preferences[key]?.enabled != false)
                 com.nuvio.app.features.trakt.TraktCalendarRepository.load(force = true)
-            return calendarSection(com.nuvio.app.features.trakt.TraktCalendarRepository.uiState.value)
+            return LoadedRow(calendarSection(com.nuvio.app.features.trakt.TraktCalendarRepository.uiState.value))
         }
-        serverConnectionId?.let { connectionId -> return toServerSection(connectionId) }
+        serverConnectionId?.let { connectionId -> return LoadedRow(toServerSection(connectionId)) }
         CustomPosterUrlRepository.ensureLoaded()
         val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
-        val page = if (isDesktop) {
-            fetchDesktopHomePreview(forceRefresh)
-        } else {
-            fetchCatalogPage(
-                manifestUrl = manifestUrl,
-                type = type,
-                catalogId = catalogId,
-                maxItems = HOME_CATALOG_PREVIEW_FETCH_LIMIT,
-                forceRefresh = forceRefresh,
-            )
-        }
+        val page = fetchCatalogPage(
+            manifestUrl = manifestUrl,
+            type = type,
+            catalogId = catalogId,
+            maxItems = if (isDesktop) DESKTOP_HOME_ROW_ITEM_LIMIT else HOME_CATALOG_PREVIEW_FETCH_LIMIT,
+            forceRefresh = forceRefresh,
+        )
+        val continuation = if (isDesktop) desktopRowContinuation(supportsPagination, page, forceRefresh) else null
         val items = if (pattern.isNotBlank()) page.items.withCustomPosterUrls(pattern) else page.items
-        if (items.isEmpty()) {
-            return HomeCatalogSection(
-                key = key,
-                title = defaultTitle,
-                subtitle = addonName,
-                addonName = addonName,
-                target = CatalogTarget.Addon(
-                    manifestUrl = manifestUrl,
-                    contentType = type,
-                    catalogId = catalogId,
-                    supportsPagination = supportsPagination,
-                ),
-                items = emptyList(),
-                availableItemCount = 0,
-                hasMore = false,
-            )
-        }
-
-        return HomeCatalogSection(
+        val section = HomeCatalogSection(
             key = key,
             title = defaultTitle,
             subtitle = addonName,
@@ -407,32 +460,42 @@ object HomeRepository {
             availableItemCount = page.rawItemCount,
             hasMore = supportsPagination && page.nextSkip != null,
         )
+        // Without titles and with nothing more to ask for, the row has nothing to open either.
+        if (items.isEmpty() && continuation == null) {
+            return LoadedRow(section.copy(availableItemCount = 0, hasMore = false))
+        }
+        return LoadedRow(section, continuation)
     }
 
-    private suspend fun HomeCatalogDefinition.fetchDesktopHomePreview(forceRefresh: Boolean): CatalogPage {
+    /** The pages of a desktop row after its first, up to the row's limit. */
+    private suspend fun HomeCatalogDefinition.fetchLaterPages(
+        continuation: DesktopRowContinuation,
+        shownItemCount: Int,
+    ): CatalogPage {
         var items = emptyList<MetaPreview>()
         var rawItemCount = 0
-        var nextSkip: Int? = null
-        var pagesFetched = 0
-        do {
+        var nextSkip: Int? = continuation.nextSkip
+        var pagesFetched = 1
+        while (
+            nextSkip != null && shownItemCount + items.size < DESKTOP_HOME_ROW_ITEM_LIMIT &&
+            pagesFetched < DESKTOP_HOME_ROW_MAX_PAGES
+        ) {
             val page = fetchCatalogPage(
                 manifestUrl = manifestUrl,
                 type = type,
                 catalogId = catalogId,
                 skip = nextSkip,
-                maxItems = DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT - items.size,
-                forceRefresh = forceRefresh,
+                maxItems = DESKTOP_HOME_ROW_ITEM_LIMIT - shownItemCount - items.size,
+                forceRefresh = continuation.forceRefresh,
             )
             items = mergeCatalogItems(items, page.items)
             rawItemCount += page.rawItemCount
             nextSkip = page.nextSkip
             pagesFetched++
-        } while (
-            supportsPagination && nextSkip != null && items.size < DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT &&
-            pagesFetched < DESKTOP_HOME_CATALOG_PREVIEW_MAX_PAGES
-        )
+        }
+        val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
         return CatalogPage(
-            items = items.take(DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT),
+            items = if (pattern.isNotBlank()) items.withCustomPosterUrls(pattern) else items,
             rawItemCount = rawItemCount,
             nextSkip = nextSkip,
         )
@@ -631,8 +694,26 @@ private class RowReload(val stale: Set<String>) {
 /** Rows fetched at the same time. Not batches: when one lands, the next one starts. */
 private const val HOME_CATALOG_FETCH_LIMIT = 6
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
-private const val DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT = 64
-private const val DESKTOP_HOME_CATALOG_PREVIEW_MAX_PAGES = 4
+
+private class LoadedRow(
+    val section: HomeCatalogSection,
+    /** Set for a desktop row that has more pages to add. */
+    val continuation: DesktopRowContinuation? = null,
+) {
+    /**
+     * The row to show in place of [earlier]. A reload that brings the same first page keeps the later
+     * titles on screen until their pages have loaded again, so the row doesn't shrink and grow back.
+     */
+    fun shownOver(earlier: HomeCatalogSection?): HomeCatalogSection {
+        if (continuation == null || earlier == null || section.items.isEmpty()) return section
+        val shown = earlier.items.take(section.items.size).map(MetaPreview::stableKey)
+        if (shown != section.items.map(MetaPreview::stableKey)) return section
+        return section.copy(items = section.items + earlier.items.drop(section.items.size))
+    }
+}
+
+private fun <V : Any> Map<String, V>.with(key: String, value: V?): Map<String, V> =
+    if (value == null) this - key else this + (key to value)
 
 /**
  * The rows a Home load fetches, in Home's order: the rows that are switched on and the rows that feed

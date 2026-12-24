@@ -96,7 +96,13 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
                     add(SvgDecoder.Factory())
                     add(
                         com.nuvio.app.core.ui.imageNetworkFetcherFactory(
-                            cacheStrategy = { com.nuvio.app.core.ui.TraktImageCacheStrategy() },
+                            cacheStrategy = {
+                                if (isDesktop) {
+                                    com.nuvio.app.core.ui.ShowCachedImageFirstStrategy { coil3.SingletonImageLoader.get(it.context) }
+                                } else {
+                                    com.nuvio.app.core.ui.TraktImageCacheStrategy()
+                                }
+                            },
                         ),
                     )
                 }

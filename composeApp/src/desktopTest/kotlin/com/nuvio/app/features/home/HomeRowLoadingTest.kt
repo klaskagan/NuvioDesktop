@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home
 
 import com.nuvio.app.features.addons.AddonCatalog
+import com.nuvio.app.features.addons.AddonExtraProperty
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.ManagedAddon
@@ -39,6 +40,8 @@ class HomeRowLoadingTest {
     private val hits = ConcurrentHashMap<String, AtomicInteger>()
     /** Requests whose path is a key here wait for their latch before they answer. */
     private val gates = ConcurrentHashMap<String, CountDownLatch>()
+    /** Requests answered with an error. */
+    private val broken: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** When set, every request waits for it. */
     @Volatile private var gateForAll: CountDownLatch? = null
     /** Counted down once for each request that reached the server. */
@@ -60,13 +63,17 @@ class HomeRowLoadingTest {
                 arrivals?.countDown()
                 gateForAll?.await(GATE_SECONDS, TimeUnit.SECONDS)
                 gates[path]?.await(GATE_SECONDS, TimeUnit.SECONDS)
-                val metas = (1..10).joinToString(",") { i ->
-                    """{"id":"tt${path.hashCode().toUInt()}$i","type":"movie","name":"Title $i, answer $answer","poster":"$base/p$i.jpg"}"""
+                // A paged row's later pages are asked for as <row>/skip=<n>.json and end at PAGED_ROW_SIZE.
+                val row = path.substringBefore("/skip=").removeSuffix(".json")
+                val skip = path.substringAfter("/skip=", "0").removeSuffix(".json").toInt()
+                val last = if (row.startsWith("/p/")) minOf(skip + 10, PAGED_ROW_SIZE) else skip + 10
+                val metas = (skip + 1..last).joinToString(",") { i ->
+                    """{"id":"tt${row.hashCode().toUInt()}-$i","type":"movie","name":"Title $i, answer $answer","poster":"$base/p$i.jpg"}"""
                 }
                 val body = """{"metas":[$metas]}""".toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.responseHeaders.add("Cache-Control", "no-store")
-                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.sendResponseHeaders(if (path in broken) 500 else 200, body.size.toLong())
                 exchange.responseBody.use { it.write(body) }
             } finally {
                 inFlight.decrementAndGet()
@@ -260,6 +267,75 @@ class HomeRowLoadingTest {
         assertEquals(10, shownRows().size)
     }
 
+    @Test
+    fun aRowShowsWithItsFirstPageAndGetsTheOthersAfterwards() = runBlocking {
+        val p = addon("p", catalogs = 2, paged = true)
+        val laterPages = CountDownLatch(1)
+        (1..2).forEach { gates["/p/catalog/movie/p$it/skip=10.json"] = laterPages }
+        loadHome(listOf(p))
+
+        assertEquals(listOf(10, 10), rowSizes(), "the rows waited for their later pages")
+        val heroes = HomeRepository.uiState.value.heroItems.map { it.id }
+        assertTrue(heroes.isNotEmpty())
+
+        laterPages.countDown()
+        awaitRowSizes(PAGED_ROW_SIZE, PAGED_ROW_SIZE)
+        HomeRepository.uiState.value.sections.forEach { section ->
+            assertEquals((1..PAGED_ROW_SIZE).map { "Title $it" }, section.items.map { it.name.substringBefore(",") })
+        }
+        assertEquals(heroes, HomeRepository.uiState.value.heroItems.map { it.id }, "the growing rows changed the hero")
+    }
+
+    @Test
+    fun aLateManifestDoesNotLeaveARowAtItsFirstPage() = runBlocking {
+        val p = addon("p", catalogs = 1, paged = true)
+        val b = addon("b", catalogs = 1)
+        val laterPages = CountDownLatch(1).also { gates["/p/catalog/movie/p1/skip=10.json"] = it }
+        loadHome(listOf(p))
+        loadHome(listOf(p, b))
+        laterPages.countDown()
+
+        awaitRowSizes(PAGED_ROW_SIZE, 10)
+        assertEquals(1, requests("/p/catalog/movie/p1.json"), "the first page was requested again")
+    }
+
+    @Test
+    fun aFailedLaterPageKeepsTheRow() = runBlocking {
+        val p = addon("p", catalogs = 1, paged = true)
+        broken += "/p/catalog/movie/p1/skip=10.json"
+        loadHome(listOf(p))
+        withTimeout(WAIT_SECONDS * 1000) {
+            while (requests("/p/catalog/movie/p1/skip=10.json") == 0) kotlinx.coroutines.delay(20)
+        }
+        kotlinx.coroutines.delay(300)
+        assertEquals(listOf(10), rowSizes())
+    }
+
+    @Test
+    fun aReloadedRowDoesNotShrinkWhileItsLaterPagesLoad() = runBlocking {
+        val p = addon("p", catalogs = 1, paged = true)
+        loadHome(listOf(p))
+        awaitRowSizes(PAGED_ROW_SIZE)
+
+        val laterPages = CountDownLatch(1).also { gates["/p/catalog/movie/p1/skip=10.json"] = it }
+        HomeRepository.refresh(listOf(p), force = true)
+        awaitLoaded()
+        assertEquals(listOf(PAGED_ROW_SIZE), rowSizes(), "the row shrank to its first page")
+        laterPages.countDown()
+        withTimeout(WAIT_SECONDS * 1000) {
+            HomeRepository.uiState.first { state -> state.sections.single().items.all { it.name.endsWith("answer 2") } }
+        }
+        assertEquals(listOf(PAGED_ROW_SIZE), rowSizes())
+    }
+
+    private fun rowSizes() = HomeRepository.uiState.value.sections.map { it.items.size }
+
+    private suspend fun awaitRowSizes(vararg sizes: Int) {
+        withTimeout(WAIT_SECONDS * 1000) {
+            HomeRepository.uiState.first { state -> state.sections.map { it.items.size } == sizes.toList() }
+        }
+    }
+
     private suspend fun loadHome(addons: List<ManagedAddon>) {
         HomeCatalogSettingsRepository.syncCatalogs(addons)
         HomeRepository.refresh(addons)
@@ -279,7 +355,7 @@ class HomeRowLoadingTest {
     private fun path(addon: String, catalog: Int) = "/$addon/catalog/movie/$addon$catalog.json"
 
     // Built directly: AddonRepository.addAddon would send a real backend call.
-    private fun addon(name: String, catalogs: Int) = ManagedAddon(
+    private fun addon(name: String, catalogs: Int, paged: Boolean = false) = ManagedAddon(
         manifestUrl = "$base/$name/manifest.json",
         manifest = AddonManifest(
             id = "home.$name",
@@ -288,7 +364,14 @@ class HomeRowLoadingTest {
             version = "1.0.0",
             resources = listOf(AddonResource("catalog", listOf("movie"))),
             types = listOf("movie"),
-            catalogs = (1..catalogs).map { AddonCatalog(type = "movie", id = "$name$it", name = "$name $it") },
+            catalogs = (1..catalogs).map {
+                AddonCatalog(
+                    type = "movie",
+                    id = "$name$it",
+                    name = "$name $it",
+                    extra = if (paged) listOf(AddonExtraProperty("skip")) else emptyList(),
+                )
+            },
             transportUrl = "$base/$name/manifest.json",
         ),
     )
@@ -297,5 +380,6 @@ class HomeRowLoadingTest {
         const val PROFILE = 45
         const val WAIT_SECONDS = 30L
         const val GATE_SECONDS = 60L
+        const val PAGED_ROW_SIZE = 25
     }
 }

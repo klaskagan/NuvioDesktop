@@ -9,8 +9,6 @@ import coil3.network.NetworkFetcher
 import coil3.network.NetworkRequest
 import coil3.network.NetworkResponse
 import coil3.network.NetworkResponseBody
-import coil3.network.ktor3.asNetworkClient
-import io.ktor.client.HttpClient
 import okio.Buffer
 import okio.BufferedSink
 import okio.FileSystem
@@ -27,13 +25,13 @@ import okio.use
  */
 internal const val MaxImageResponseBytes = 32L * 1024 * 1024
 
-/** The network fetcher of the app's image loaders: Ktor, with each response body capped at [maxBytes]. */
+/** The network fetcher of the app's image loaders: the platform's HTTP client, with each response body capped at [maxBytes]. */
 @OptIn(ExperimentalCoilApi::class)
 internal fun imageNetworkFetcherFactory(
     cacheStrategy: () -> CacheStrategy = { CacheStrategy.DEFAULT },
     maxBytes: Long = MaxImageResponseBytes,
 ): NetworkFetcher.Factory = NetworkFetcher.Factory(
-    networkClient = { BoundedNetworkClient(HttpClient().asNetworkClient(), maxBytes) },
+    networkClient = { BoundedNetworkClient(platformImageNetworkClient(), maxBytes) },
     cacheStrategy = cacheStrategy,
     connectivityChecker = { ConnectivityChecker(it) },
     concurrentRequestStrategy = { ConcurrentRequestStrategy.UNCOORDINATED },

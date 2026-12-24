@@ -985,6 +985,17 @@ Follow adjacent feature code for resource strings, persistence, and navigation.
   `HomeRepository.refresh` skips rows it has loaded, leaves out rows that are switched off and feed
   no hero, and keeps 6 rows in flight, publishing each as it lands. A reload of everything stays
   for pull to refresh and a removed addon. `HomeRowLoadingTest`.
+  A desktop row shows with its first catalog page; the later pages (up to 64 titles) are added once
+  every row has its first (`completeRows`). Waiting for up to four pages, one after the other, held
+  every poster back. The heroes pick from first pages only, so a growing row never changes them.
+
+- An image on disk is drawn at once, and an expired one is checked in the background afterwards
+  (`ShowCachedImageFirstStrategy`). Going by `Cache-Control` before drawing made every expired
+  poster wait for its server on each launch. Never checking would freeze posters that change behind
+  one address ("#2 Today"). Desktop images download through `desktopImageHttpClient` (OkHttp,
+  HTTP/2), not Ktor CIO, which is HTTP/1.1 only and opened a TLS connection per poster.
+  `ShowCachedImageFirstTest`, and `ImageLoaderLimitsTest` for the byte limit: closing an OkHttp body
+  early keeps reading, so going past a limit has to cancel the call.
 
 - Desktop requests go through `desktopHttpClient` (`AddonPlatform.desktop.kt`): one connection
   pool (32 idle), and a 50 MB HTTP cache like Android's `AddonHttpClientProvider`, so addon

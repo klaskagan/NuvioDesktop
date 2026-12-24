@@ -1339,6 +1339,9 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.ktor.client.cio)
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                implementation("io.coil-kt.coil3:coil-network-okhttp:${libs.versions.coil.get()}") {
+                    exclude(group = "org.jetbrains.skiko", module = "skiko")
+                }
                 implementation("org.bouncycastle:bcpkix-jdk18on:1.81")
                 implementation(libs.quickjs.kt)
                 implementation(libs.ksoup)
