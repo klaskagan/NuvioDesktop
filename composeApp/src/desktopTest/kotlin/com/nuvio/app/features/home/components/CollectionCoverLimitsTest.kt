@@ -82,6 +82,21 @@ class CollectionCoverLimitsTest {
         assertEquals(whole.size, assertNotNull(load("/cut.gif"), "the partial file was kept on disk").encodedBytes)
     }
 
+    /** NUVIO-BUG-203: a server's error page was kept on disk as the cover, which then never moved again. */
+    @Test
+    fun coverThatFailedForAMomentIsLoadedAgain() {
+        val cover = gif(320, 180)
+        val busy = "Too many requests".encodeToByteArray()
+        var requests = 0
+        server.createContext("/busy.gif") { ex ->
+            val (status, body) = if (requests++ == 0) 429 to busy else 200 to cover
+            ex.sendResponseHeaders(status, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        assertNull(load("/busy.gif"))
+        assertNotNull(load("/busy.gif"), "the error page was kept as the cover")
+    }
+
     @Test
     fun coversKeptInMemoryStayWithinByteBudget() {
         // Bytes after the GIF's end marker are kept with the file but never decoded.

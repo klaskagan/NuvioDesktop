@@ -29,6 +29,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
 import io.ktor.utils.io.readRemaining
 import java.io.IOException
 import java.nio.file.Files
@@ -165,7 +166,7 @@ private val gifLoaderScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 // Tracks in-flight loads so two composables hovering/prefetching the same url concurrently
 // share one download+decode instead of racing two network requests.
-private val inFlightGifLoads = mutableMapOf<String, Deferred<GifCodecHolder?>>()
+private val inFlightGifLoads = mutableMapOf<String, Deferred<Result<GifCodecHolder?>>>()
 
 internal suspend fun loadDesktopGifCodec(url: String): GifCodecHolder? {
     synchronized(gifCodecCache) {
@@ -180,7 +181,7 @@ internal suspend fun loadDesktopGifCodec(url: String): GifCodecHolder? {
         }
     }
 
-    val holder = try {
+    val load = try {
         deferred.await()
     } finally {
         synchronized(inFlightGifLoads) {
@@ -188,11 +189,13 @@ internal suspend fun loadDesktopGifCodec(url: String): GifCodecHolder? {
         }
     }
 
-    synchronized(gifCodecCache) {
-        gifCodecCache[url] = holder
-        trimGifCodecCache()
-    }
-    return holder
+    // A cover that doesn't animate is remembered. One that couldn't be loaded is asked for again.
+    return load.onSuccess { holder ->
+        synchronized(gifCodecCache) {
+            gifCodecCache[url] = holder
+            trimGifCodecCache()
+        }
+    }.getOrNull()
 }
 
 /** Downloads a cover, or fails once the body goes past the image loader's limit ([MaxImageResponseBytes]). */
@@ -204,6 +207,8 @@ private suspend fun downloadGif(url: String): ByteArray =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         )
     }.execute { response ->
+        // An error page would be kept on disk as this cover for good (NUVIO-BUG-203).
+        if (!response.status.isSuccess()) throw IOException("Cover download answered ${response.status.value}")
         val bytes = response.bodyAsChannel().readRemaining(MaxImageResponseBytes + 1).readByteArray()
         if (bytes.size > MaxImageResponseBytes) {
             // Drops the connection now; otherwise the client reads on until the request times out.
@@ -215,7 +220,8 @@ private suspend fun downloadGif(url: String): ByteArray =
         bytes
     }
 
-private suspend fun decodeGifCodec(url: String): GifCodecHolder? {
+/** The cover's codec, null when the cover doesn't animate, or a failure when it couldn't be loaded. */
+private suspend fun decodeGifCodec(url: String): Result<GifCodecHolder?> {
     return try {
         // Disk cache first - avoids a network round-trip on every fresh app launch.
         val bytes = readGifDiskCache(url) ?: run {
@@ -224,13 +230,19 @@ private suspend fun decodeGifCodec(url: String): GifCodecHolder? {
             downloaded
         }
 
-        val codec = Codec.makeFromData(Data.makeFromBytes(bytes))
+        val codec = try {
+            Codec.makeFromData(Data.makeFromBytes(bytes))
+        } catch (error: Exception) {
+            // Not an image, such as an error page an older version kept (NUVIO-BUG-203).
+            runCatching { Files.deleteIfExists(gifDiskCacheFile(url)) }
+            throw error
+        }
         val w = codec.width
         val h = codec.height
         // Every frame is decoded at the size the header declares, so a cover above the budget stays still.
-        if (w <= 0 || h <= 0 || w.toLong() * h > MaxDecodedImagePixels) return null
+        if (w <= 0 || h <= 0 || w.toLong() * h > MaxDecodedImagePixels) return Result.success(null)
         val count = codec.frameCount
-        if (count <= 1) return null
+        if (count <= 1) return Result.success(null)
 
         val scale = if (w > MAX_FRAME_DIMENSION || h > MAX_FRAME_DIMENSION) {
             minOf(MAX_FRAME_DIMENSION.toFloat() / w, MAX_FRAME_DIMENSION.toFloat() / h)
@@ -244,9 +256,9 @@ private suspend fun decodeGifCodec(url: String): GifCodecHolder? {
             val duration = codec.getFrameInfo(i).duration
             if (duration > 0) duration.toLong() else 100L
         }
-        GifCodecHolder(codec, delays, w, h, tw, th, needsScale, bytes.size)
-    } catch (_: Exception) {
-        null
+        Result.success(GifCodecHolder(codec, delays, w, h, tw, th, needsScale, bytes.size))
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 }
 
