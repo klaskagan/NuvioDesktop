@@ -193,12 +193,6 @@ class AppUpdaterController internal constructor(
         }
     }
 
-    fun ignoreThisVersion() {
-        val tag = _uiState.value.update?.tag ?: return
-        AppUpdaterPlatform.setIgnoredTag(tag)
-        dismissDialog()
-    }
-
     fun downloadUpdate() {
         if (_uiState.value.isDownloading) return
         val update = _uiState.value.update ?: return

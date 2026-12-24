@@ -294,16 +294,3 @@ internal fun ContentStats(stats: List<Pair<String, String>>, tag: String? = null
         }
     }
 }
-
-/** An empty list inside a group: a title and one line (no addons, no repositories). */
-@Composable
-internal fun ContentEmptyLine(title: String, message: String?, tag: String? = null) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp).then(tag?.let { Modifier.testTag(it) } ?: Modifier),
-    ) {
-        Text(title, style = redesignText(14.5.sp, FontWeight.SemiBold))
-        if (!message.isNullOrBlank()) {
-            Text(message, style = redesignText(12.5.sp, color = RedesignColors.textMuted, lineHeight = 17.sp), modifier = Modifier.padding(top = 3.dp))
-        }
-    }
-}
