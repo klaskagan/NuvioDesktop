@@ -5,6 +5,7 @@ import com.nuvio.app.core.i18n.localizedString
 import com.nuvio.app.core.i18n.userMessage
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.catalog.CATALOG_PAGE_SIZE
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.catalog.CatalogTarget
@@ -107,6 +108,8 @@ object FolderDetailRepository {
     val uiState: StateFlow<FolderDetailUiState> = _uiState.asStateFlow()
 
     private val loadJobs = mutableMapOf<Int, Job>()
+    /** Addon tabs whose addon was found, so their titles were asked for. */
+    private val requestedAddonTabs = mutableSetOf<Int>()
     private var activeCollectionId: String? = null
     private var activeFolderId: String? = null
     private var loadGeneration = 0
@@ -211,33 +214,7 @@ object FolderDetailRepository {
                     )
                 } else {
                     val catalogSource = source.addonCatalogSource() ?: return@forEachIndexed
-                    val resolvedCatalog = addons.findCollectionCatalog(catalogSource)
-                    val addon = resolvedCatalog?.addon
-                    val catalog = resolvedCatalog?.catalog
-                    val label = source.title?.takeIf { it.isNotBlank() } ?: catalog?.name ?: catalogSource.catalogId
-                    val typeLabel = localizedMediaTypeLabel(catalogSource.type)
-                    add(
-                        FolderTab(
-                            label = folderCatalogTabLabel(
-                                catalogName = label,
-                                typeLabel = typeLabel,
-                                genre = catalogSource.genre,
-                                showCatalogType = showCatalogType,
-                                withType = { name, type ->
-                                    runBlocking { getString(Res.string.home_catalog_default_title, name, type) }
-                                },
-                            ),
-                            typeLabel = typeLabel,
-                            source = source,
-                            sourceKey = source.catalogRouteKey(),
-                            manifestUrl = addon?.manifestUrl,
-                            type = catalogSource.type,
-                            catalogId = catalogSource.catalogId,
-                            genre = catalogSource.genre,
-                            supportsPagination = catalog?.supportsPagination() == true,
-                            isLoading = true,
-                        ),
-                    )
+                    add(addonTab(source, catalogSource, addons.findCollectionCatalog(catalogSource), showCatalogType))
                 }
             }
         }
@@ -265,26 +242,70 @@ object FolderDetailRepository {
         // Load catalog data for each source
         sources.forEachIndexed { sourceIndex, source ->
             val tabIndex = if (showAll) sourceIndex + 1 else sourceIndex
-            val catalogSource = source.addonCatalogSource()
-            val resolvedCatalog = catalogSource?.let { addons.findCollectionCatalog(it) }
-            if (!source.isTmdb && !source.isTrakt && resolvedCatalog == null) {
-                updateTab(tabIndex) {
-                    it.copy(
-                        isLoading = false,
-                        error = runBlocking {
-                            getString(Res.string.collections_folder_addon_not_found, catalogSource?.addonId.orEmpty())
-                        },
-                    )
-                }
-                return@forEachIndexed
-            }
-
-            loadTabPage(tabIndex, reset = true)
+            if (source.isTmdb || source.isTrakt) loadTabPage(tabIndex, reset = true)
         }
+        resolveAddonTabs(addons)
 
         // If no sources, mark as done
         if (sources.isEmpty()) {
             _uiState.update { it.copy(isLoading = false) }
+        }
+    }
+
+    private fun addonTab(
+        source: CollectionSource,
+        catalogSource: CollectionCatalogSource,
+        resolved: ResolvedCollectionCatalog?,
+        showCatalogType: Boolean,
+    ): FolderTab {
+        val typeLabel = localizedMediaTypeLabel(catalogSource.type)
+        return FolderTab(
+            label = folderCatalogTabLabel(
+                catalogName = source.title?.takeIf { it.isNotBlank() } ?: resolved?.catalog?.name ?: catalogSource.catalogId,
+                typeLabel = typeLabel,
+                genre = catalogSource.genre,
+                showCatalogType = showCatalogType,
+                withType = { name, type ->
+                    runBlocking { getString(Res.string.home_catalog_default_title, name, type) }
+                },
+            ),
+            typeLabel = typeLabel,
+            source = source,
+            sourceKey = source.catalogRouteKey(),
+            manifestUrl = resolved?.addon?.manifestUrl,
+            type = catalogSource.type,
+            catalogId = catalogSource.catalogId,
+            genre = catalogSource.genre,
+            supportsPagination = resolved?.catalog?.supportsPagination() == true,
+            isLoading = true,
+        )
+    }
+
+    /**
+     * Loads the addon tabs whose addon is known now. The open page calls this for every addon change:
+     * a page opened before the addons arrived kept its "addon not found" tabs for good (NUVIO-BUG-205).
+     * A tab keeps loading while an addon is still on its way.
+     */
+    fun resolveAddonTabs(addons: List<ManagedAddon>) {
+        val showCatalogType = activeShowCatalogType ?: return
+        val addonOnItsWay = addons.any { it.enabled && it.manifest == null && it.isRefreshing }
+        _uiState.value.tabs.forEachIndexed { index, tab ->
+            val source = tab.source ?: return@forEachIndexed
+            if (source.isTmdb || source.isTrakt || index in requestedAddonTabs) return@forEachIndexed
+            val catalogSource = source.addonCatalogSource() ?: return@forEachIndexed
+            val resolved = addons.findCollectionCatalog(catalogSource)
+            when {
+                resolved != null -> {
+                    requestedAddonTabs += index
+                    updateTab(index) { addonTab(source, catalogSource, resolved, showCatalogType) }
+                    loadTabPage(index, reset = true)
+                }
+                addonOnItsWay -> updateTab(index) { it.copy(isLoading = true, error = null) }
+                else -> {
+                    val error = localizedString(Res.string.collections_folder_addon_not_found, catalogSource.addonId)
+                    updateTab(index) { it.copy(isLoading = false, error = error) }
+                }
+            }
         }
     }
 
@@ -355,6 +376,7 @@ object FolderDetailRepository {
         loadGeneration++
         loadJobs.values.forEach { it.cancel() }
         loadJobs.clear()
+        requestedAddonTabs.clear()
         activeCollectionId = null
         activeFolderId = null
         activeShowCatalogType = null

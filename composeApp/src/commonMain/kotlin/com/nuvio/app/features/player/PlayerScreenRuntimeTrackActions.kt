@@ -170,7 +170,9 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                             preference.addonSubtitleAddonName.isNullOrBlank() ||
                             subtitle.addonName.equals(preference.addonSubtitleAddonName, ignoreCase = true)
                         )
-                    if (isLoadingAddonSubtitles && !canRestoreWhileLoading) return false
+                    // The repository too: a fetch that just started reaches the runtime a frame later (NUVIO-BUG-204).
+                    val isLoading = isLoadingAddonSubtitles || SubtitleRepository.isLoading.value
+                    if (isLoading && !canRestoreWhileLoading) return false
                     if (subtitle != null) {
                         selectedAddonSubtitleId = subtitle.selectionKey
                         selectedSubtitleIndex = -1

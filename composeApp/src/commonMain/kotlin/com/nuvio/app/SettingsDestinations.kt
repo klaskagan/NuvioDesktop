@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.collection.CollectionEditorPage
 import com.nuvio.app.features.collection.CollectionEditorScreen
 import com.nuvio.app.features.collection.CollectionManagementScreen
@@ -175,6 +176,7 @@ internal fun FolderDestination(
     val onBack = rememberGuardedPopBackStack(navController, route)
     LaunchedEffect(route.collectionId, route.folderId) {
         FolderDetailRepository.initialize(route.collectionId, route.folderId)
+        AddonRepository.uiState.collect { FolderDetailRepository.resolveAddonTabs(it.addons) }
     }
     FolderDetailScreen(
         onBack = onBack,
