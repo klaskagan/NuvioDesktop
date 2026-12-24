@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
@@ -151,6 +152,7 @@ import com.nuvio.app.features.details.components.TabletDetailBackdrop
 import com.nuvio.app.features.details.components.TabletDetailHero
 import com.nuvio.app.features.details.components.TrailerPlayerPopup
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.components.HeroResizeState
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
@@ -337,7 +339,8 @@ internal data class DetailSectionArgs(
 /**
  * Adds the sections enabled in [settings], in their configured order. [showHeaders] is off where a
  * tab already names the section; [showAudience] is off where the audience cards have their own
- * place; [animateItems] fades sections in and out when the set changes (a tab switch).
+ * place; [animateItems] fades sections in and out when the set changes (a tab switch) and slides them
+ * into place, except while the board above resizes: then they move exactly with it.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 internal fun LazyListScope.configuredMetaSectionItems(
@@ -348,8 +351,11 @@ internal fun LazyListScope.configuredMetaSectionItems(
     contentMaxWidth: Dp,
     showHeaders: Boolean = true,
     showAudience: Boolean = true,
-    animateItems: Boolean = false,
+    animateItems: HeroResizeState? = null,
 ) {
+    val itemModifier: @Composable LazyItemScope.() -> Modifier = {
+        if (animateItems != null) Modifier.animateItem(placementSpec = animateItems.placementSpec()) else Modifier
+    }
     with(args) {
         val enabledItems = settings.items.filter { it.enabled }
         fun sectionHasContent(key: MetaScreenSectionKey): Boolean =
@@ -391,7 +397,7 @@ internal fun LazyListScope.configuredMetaSectionItems(
         ) {
             item(key = key) {
                 DetailSectionContainer(
-                    modifier = if (animateItems) Modifier.animateItem() else Modifier,
+                    modifier = itemModifier(),
                     horizontalPadding = contentHorizontalPadding,
                     contentMaxWidth = contentMaxWidth,
                 ) {
@@ -428,7 +434,7 @@ internal fun LazyListScope.configuredMetaSectionItems(
                 contentType = "detail-episode-header",
             ) {
                 DetailSectionContainer(
-                    modifier = if (animateItems) Modifier.animateItem() else Modifier,
+                    modifier = itemModifier(),
                     horizontalPadding = contentHorizontalPadding,
                     contentMaxWidth = contentMaxWidth,
                     bottomPadding = if (isDesktop) 8.dp else 12.dp,
@@ -457,7 +463,7 @@ internal fun LazyListScope.configuredMetaSectionItems(
                 contentType = { _, _ -> "detail-episode" },
             ) { index, episode ->
                 DetailSectionContainer(
-                    modifier = if (animateItems) Modifier.animateItem() else Modifier,
+                    modifier = itemModifier(),
                     horizontalPadding = contentHorizontalPadding,
                     contentMaxWidth = contentMaxWidth,
                     bottomPadding = when {
@@ -489,7 +495,7 @@ internal fun LazyListScope.configuredMetaSectionItems(
                 val audienceKey = "$key-audience"
                 item(key = audienceKey, contentType = "detail-series-audience") {
                     DetailSectionContainer(
-                        modifier = if (animateItems) Modifier.animateItem() else Modifier,
+                        modifier = itemModifier(),
                         horizontalPadding = contentHorizontalPadding,
                         contentMaxWidth = contentMaxWidth,
                     ) {

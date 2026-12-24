@@ -73,8 +73,9 @@ Person Details opening with no transition). Apply these to every redesigned scre
   animation while it resizes: a 260 ms placement chased each frame of the 360 ms resize and drew
   the row over the hero (NUVIO-BUG-63). The hero animates with `animateHeroHeight` and rows take
   `HeroResizeState.placementSpec()` (`features/home/components/HeroResize.kt`, one state per
-  screen: Home, the service page, Search's tag page). Regressions: `HomeHeroResizeUiTest`,
-  `TagHeroExpandUiTest`.
+  screen: Home, the service page, Search's tag page, and Details' board, whose tab content chased the
+  expanding trailer until 24 Dec 2026). Regressions: `HomeHeroResizeUiTest`, `TagHeroExpandUiTest`,
+  `DetailBoardTrailerResizeUiTest`.
 - **Refetches never flash placeholders:** keep the previous results on screen, dimmed, until new
   ones arrive (Search `heldSearch`). Skeletons are for the first load only.
   Discover does the same on a type/catalog/genre change (`discoverContent(heldItems)`): the
