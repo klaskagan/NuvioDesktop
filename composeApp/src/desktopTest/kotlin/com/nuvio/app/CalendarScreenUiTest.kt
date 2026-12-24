@@ -1,6 +1,7 @@
 package com.nuvio.app
 
 import androidx.compose.runtime.CompositionLocalProvider
+import com.nuvio.app.core.ui.LocalConnectionCheck
 import com.nuvio.app.navigation.LocalHistoryGesturePhaseEvents
 import com.nuvio.app.navigation.HistoryGesturePhase
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -435,7 +436,12 @@ class CalendarScreenUiTest {
         ThemeSettingsRepository.ensureLoaded()
         ThemeSettingsRepository.setDesktopNavigationLayout(DesktopNavigationLayout.TopBar)
         fun field(owner: Any, name: String): Any = owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)
-        setContent { AppEnvironment { MainAppContent(initialTab = AppScreenTab.Calendar, ownsAppRuntime = false, showLaunchOverlay = false) } }
+        setContent {
+            // Without internet on the test machine the card's own check would turn it into the offline one.
+            CompositionLocalProvider(LocalConnectionCheck provides {}) {
+                AppEnvironment { MainAppContent(initialTab = AppScreenTab.Calendar, ownsAppRuntime = false, showLaunchOverlay = false) }
+            }
+        }
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("calendar-screen").fetchSemanticsNodes().isNotEmpty() }
         @Suppress("UNCHECKED_CAST")
         runOnIdle {
