@@ -11,8 +11,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.nuvio.app.core.ui.PosterCardStyleRepository
+import com.nuvio.app.features.addons.AddonCatalog
+import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.AddonsUiState
+import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.catalog.CatalogRepository
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionFolder
@@ -22,9 +26,11 @@ import com.nuvio.app.features.collection.FolderDetailRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
+import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -60,6 +66,48 @@ class FolderWithoutItsAddonTest {
             assertEquals(emptyList(), state.tabs.filter { it.isLoading || it.error == null }, "Every tab reports its missing addon")
         } finally {
             FolderDetailRepository.clear()
+        }
+    }
+
+    /** NUVIO-BUG-205: at the app's start a folder can be opened before the addons have answered. */
+    @Test fun aFolderOpenedBeforeItsAddonLoadsOnceTheAddonIsThere() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/catalog/") { exchange ->
+                val body = """{"metas":[{"id":"tt0205","type":"movie","name":"Fixture film"}]}""".encodeToByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            start()
+        }
+        val url = "http://127.0.0.1:${server.address.port}/manifest.json"
+        val addon = ManagedAddon(
+            manifestUrl = url,
+            manifest = AddonManifest(
+                id = "missing-addon",
+                name = "Late addon",
+                description = "",
+                version = "1.0.0",
+                resources = listOf(AddonResource("catalog", listOf("movie"))),
+                types = listOf("movie"),
+                catalogs = listOf(AddonCatalog(type = "movie", id = "one", name = "One")),
+                transportUrl = url,
+            ),
+        )
+        try {
+            opensOnStateCard(listOf(missing("one", "movie"))) {
+                addonState().value = AddonsUiState(listOf(ManagedAddon(manifestUrl = url, isRefreshing = true)))
+                waitUntil("the error left while the addon is on its way: ${FolderDetailRepository.uiState.value}", 15_000) {
+                    onAllNodesWithTag("page_state_card").fetchSemanticsNodes().isEmpty()
+                }
+                addonState().value = AddonsUiState(listOf(addon))
+                waitUntil("the folder shows the addon's titles: ${FolderDetailRepository.uiState.value}", 15_000) {
+                    onAllNodesWithText("Fixture film").fetchSemanticsNodes().isNotEmpty()
+                }
+                assertEquals("One", FolderDetailRepository.uiState.value.tabs.single().label.substringBefore(" -"))
+            }
+        } finally {
+            server.stop(0)
         }
     }
 
