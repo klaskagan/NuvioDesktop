@@ -194,6 +194,7 @@ import com.nuvio.app.features.details.components.TabletArtworkBackdropAlignment
 import com.nuvio.app.features.details.components.TabletDetailBackdrop
 import com.nuvio.app.features.details.components.TabletDetailHero
 import com.nuvio.app.features.details.components.TrailerPlayerPopup
+import com.nuvio.app.features.home.components.rememberHeroResizeState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
@@ -1864,6 +1865,7 @@ fun MetaDetailsScreen(
                         ?: boardTabs.firstOrNull()
                         ?: DetailBoardTab.Details
                     var boardExpanded by remember(meta.id) { mutableStateOf(false) }
+                    val boardResize = rememberHeroResizeState()
                     val boardTrailerShown = heroTrailerSourceUrl != null
                     // A picked trailer plays in the expanded tile: the page glides to the top, and closing
                     // (collapse, Esc, or the clip ending) glides back to where it was picked.
@@ -2178,6 +2180,7 @@ fun MetaDetailsScreen(
                         topGap = boardTopGap,
                         viewportHeight = screenMaxHeight,
                         expanded = boardExpanded,
+                        heroResize = boardResize,
                         // Only a picked clip gets the expanded tile's title, controls and times; the
                         // hero trailer expanded from the corner keeps just Back, mute and collapse.
                         expandedTrailer = boardPickedTrailer?.takeIf { boardExpanded },

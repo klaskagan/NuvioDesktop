@@ -165,6 +165,10 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.animateDpAsState
+import com.nuvio.app.features.home.components.HERO_RESIZE_MILLIS
+import com.nuvio.app.features.home.components.HeroResizeState
+import com.nuvio.app.features.home.components.animateHeroHeight
+import com.nuvio.app.features.home.components.rememberHeroResizeState
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import com.nuvio.app.features.details.MetaPerson
@@ -206,7 +210,7 @@ private val BoardGridFullWidth = 840.dp
 internal fun boardGridColumns(width: Dp, full: Int): Int =
     if (width >= BoardGridFullWidth) full else (full * (width / BoardGridFullWidth)).toInt().coerceIn(minOf(2, full), full)
 private val tileScrim = Brush.verticalGradient(0.30f to Color.Transparent, 1f to Color(0xEB08090B))
-private const val BoardMotionMillis = 360
+private const val BoardMotionMillis = HERO_RESIZE_MILLIS
 
 /** The featured tile's title column: wide enough for the actions with Rate open. Text inside stays at [BoardTitleTextMaxWidth]. */
 internal val BoardTitleColumnMaxWidth = 920.dp
@@ -266,16 +270,14 @@ internal fun DetailBoard(
     modifier: Modifier = Modifier,
     /** The page's viewport height, which an expanded board grows into. */
     viewportHeight: Dp = Dp.Unspecified,
+    /** Set while the board grows or shrinks, so the tab's content under it follows without its own animation. */
+    heroResize: HeroResizeState = rememberHeroResizeState(),
     side: @Composable ColumnScope.() -> Unit,
     stackedSide: @Composable ColumnScope.() -> Unit = side,
     featured: @Composable BoxScope.() -> Unit,
 ) {
     // Grows with the side column's fold, on Home's timing, so the trailer opens in one movement.
-    val height by animateDpAsState(
-        detailBoardHeight(viewportHeight, expanded),
-        tween(BoardMotionMillis, easing = FastOutSlowInEasing),
-        label = "detail_board_height",
-    )
+    val height by animateHeroHeight(detailBoardHeight(viewportHeight, expanded), heroResize, "detail_board_height")
     BoxWithConstraints(modifier.fillMaxWidth().testTag("detail_board")) {
     val stacked = maxWidth < DetailBoardSideColumnMinWidth
     Column {

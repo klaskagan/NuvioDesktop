@@ -109,6 +109,7 @@ import com.nuvio.app.features.details.components.RatingsRow
 import com.nuvio.app.features.details.components.ratingReference
 import com.nuvio.app.features.details.components.rememberRatingState
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.components.HeroResizeState
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.detail_board_not_started
@@ -193,6 +194,8 @@ internal class DetailBoardArgs(
     /** The page's viewport height; the expanded board grows to Home's expanded height within it. */
     val viewportHeight: Dp,
     val expanded: Boolean,
+    /** Set while the board resizes for the trailer; the tab's content then moves with it instead of chasing it. */
+    val heroResize: HeroResizeState,
     /** The trailer picked from the Trailers tab or the Trailer button: its title, controls and times show in the expanded tile. */
     val expandedTrailer: MetaTrailer? = null,
     val trailerClock: DesktopHeroTrailerClock? = null,
@@ -288,7 +291,7 @@ internal fun LazyListScope.detailBoardItems(
     if (board.selectedTab == DetailBoardTab.Stats) {
         if (season != null) {
             item(key = "detail-board-stats", contentType = "detail-series-audience") {
-                Box(Modifier.animateItem().fillMaxWidth().padding(horizontal = board.horizontalPadding).padding(bottom = 20.dp)) {
+                Box(Modifier.animateItem(placementSpec = board.heroResize.placementSpec()).fillMaxWidth().padding(horizontal = board.horizontalPadding).padding(bottom = 20.dp)) {
                     SeriesAudienceSection(
                         meta = args.meta,
                         season = season,
@@ -319,7 +322,7 @@ internal fun LazyListScope.detailBoardItems(
         contentMaxWidth = Dp.Unspecified,
         showHeaders = sections.size > 1,
         showAudience = false,
-        animateItems = true,
+        animateItems = board.heroResize,
     )
     detailBoardFillItem(args, board.settling)
 }
@@ -500,6 +503,7 @@ private fun DetailBoardItem(args: DetailSectionArgs, board: DetailBoardArgs) {
         expanded = board.expanded,
         hasSide = hasSide,
         viewportHeight = board.viewportHeight,
+        heroResize = board.heroResize,
         modifier = Modifier.padding(top = board.topGap).padding(horizontal = board.horizontalPadding).onSizeChanged { board.onHeightChanged(it.height) },
         side = {
             // The first tile present takes the spare height, so the column always ends flush with the board.
