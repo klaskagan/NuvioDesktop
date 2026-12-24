@@ -86,7 +86,10 @@ class ShowCachedImageFirstTest {
         withLoader {
             assertEquals(4, load().image.width)
             awaitRequests(2)
-            withTimeout(5_000) { while (load().image.width != 8) delay(20) }
+            // Not polled with load(): the file can't be replaced while something reads it, and then the
+            // check's result is dropped until the next run.
+            delay(500)
+            assertEquals(8, load().image.width)
             // Expired again at once (max-age=0), but checked only once in a run of the app.
             delay(200)
             assertEquals(2, requests.size)

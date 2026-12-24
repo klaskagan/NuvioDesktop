@@ -23,7 +23,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Wait before an expired image is checked, so the check stays out of the way of the images on screen. */
+/**
+ * Wait before an expired image is checked, so the check stays out of the way of the images on screen.
+ * The file being shown has to be closed by then too: one that is still read can't be replaced.
+ */
 private const val RefreshDelayMillis = 3_000L
 
 /** Images remembered as checked in this run of the app. */
