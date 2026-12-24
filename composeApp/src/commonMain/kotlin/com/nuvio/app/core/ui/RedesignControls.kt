@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -169,7 +170,8 @@ internal fun <T> RedesignPillGroup(
                     label = "pill_label",
                 )
                 Box(
-                    Modifier.fillMaxHeight().clip(CircleShape)
+                    // Inside the track's 3 dp padding: a wider gap would be cut by the track.
+                    Modifier.fillMaxHeight().redesignFocusRing(interaction, corner = PillHeight / 2, gap = 1.dp).clip(CircleShape)
                         .onGloballyPositioned { coordinates ->
                             bounds[index] = with(density) {
                                 coordinates.positionInParent().x.toDp() to coordinates.size.width.toDp()
@@ -284,6 +286,7 @@ internal fun RedesignIconButton(
     )
     Box(
         modifier.size(size).graphicsLayer { alpha = if (enabled) 1f else 0f }
+            .redesignFocusRing(interaction, corner = size / 2)
             .then(surface ?: Modifier.clip(CircleShape).background(fill).border(1.dp, RedesignColors.hairline, CircleShape))
             .hoverable(interaction)
             .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick) else Modifier)
@@ -308,6 +311,8 @@ internal fun RedesignPillButton(
     prefix: String? = null,
     active: Boolean = false,
     primary: Boolean = false,
+    /** The main button of an action that deletes something: [primary]'s place, in the danger colour. */
+    danger: Boolean = false,
     leading: ImageVector? = null,
     /** Dims the pill and ignores clicks (a sign-in form that isn't filled in yet). */
     enabled: Boolean = true,
@@ -321,6 +326,7 @@ internal fun RedesignPillButton(
     )
     val fill by animateColorAsState(
         when {
+            danger -> if (hovered) lerp(RedesignDanger, Color.White, 0.25f) else RedesignDanger
             primary -> if (hovered) Color.White else RedesignColors.textPrimary
             active -> if (hovered) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.14f)
             hovered -> RedesignColors.fillStrong
@@ -331,17 +337,17 @@ internal fun RedesignPillButton(
     )
     val edge by animateColorAsState(
         when {
-            primary -> Color.Transparent
+            primary || danger -> Color.Transparent
             active -> Color.White.copy(alpha = 0.30f)
             else -> RedesignColors.hairline
         },
         tween(PillMotionMillis),
         label = "pill_button_edge",
     )
-    val ink = if (primary) RedesignOnLight else RedesignColors.textPrimary
-    val iconInk = if (primary) RedesignOnLight else RedesignColors.textSecondary
+    val ink = if (primary || danger) RedesignOnLight else RedesignColors.textPrimary
+    val iconInk = if (primary || danger) RedesignOnLight else RedesignColors.textSecondary
     Row(
-        modifier.height(PillHeight).graphicsLayer { this.alpha = alpha }.clip(CircleShape).background(fill)
+        modifier.height(PillHeight).graphicsLayer { this.alpha = alpha }.redesignFocusRing(interaction, corner = PillHeight / 2).clip(CircleShape).background(fill)
             .border(1.dp, edge, CircleShape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled && !loading, role = Role.Button, onClick = onClick)
@@ -384,7 +390,7 @@ internal fun RedesignSwitchPill(
     val track by animateColorAsState(if (checked) RedesignSwitchOn else Color.White.copy(alpha = 0.18f), tween(PillMotionMillis), label = "switch_pill_track")
     val knob by animateDpAsState(if (checked) 15.dp else 3.dp, tween(PillMotionMillis, easing = FastOutSlowInEasing), label = "switch_pill_knob")
     Row(
-        modifier.height(PillHeight).clip(CircleShape).background(fill)
+        modifier.height(PillHeight).redesignFocusRing(interaction, corner = PillHeight / 2).clip(CircleShape).background(fill)
             .border(1.dp, RedesignColors.hairline, CircleShape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Switch) { onCheckedChange(!checked) }
@@ -559,6 +565,8 @@ private fun <T> RedesignMenuPanel(
             )
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(fill)
+                    // Rows touch and the panel clips: the ring stays inside the row.
+                    .redesignFocusRing(interaction, corner = 10.dp, gap = (-2).dp)
                     .hoverable(interaction)
                     .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onSelect(option.value) }
                     .semantics { this.selected = isSelected }
@@ -686,6 +694,8 @@ private fun RedesignActionMenuPopup(
                     }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(fill)
+                    // Rows touch and the panel clips: the ring stays inside the row.
+                    .redesignFocusRing(interaction, corner = 10.dp, gap = (-2).dp)
                             .hoverable(interaction)
                             .clickable(interactionSource = interaction, indication = null, role = Role.Button) { dismiss(); action.onClick() }
                             .then(action.tag?.let { Modifier.testTag(it) } ?: Modifier)

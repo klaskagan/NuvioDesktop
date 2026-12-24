@@ -110,7 +110,8 @@ internal fun <T : Any> RedesignTabs(
                         .hoverable(interaction)
                         .semantics { this.selected = isSelected }
                         .clickable(interactionSource = interaction, indication = null, role = Role.Tab) { onSelect(item) }
-                        .padding(top = 4.dp, bottom = 13.dp),
+                        .padding(top = 4.dp, bottom = 13.dp)
+                        .redesignFocusRing(interaction, corner = 6.dp, gap = 2.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(label(item), style = redesignText(14.sp, FontWeight.SemiBold, labelColor))
