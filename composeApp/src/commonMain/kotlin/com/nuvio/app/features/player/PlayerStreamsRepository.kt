@@ -487,7 +487,3 @@ private fun StreamsUiState.streamDiagnostics(): String {
         "loadingGroups=$loadingCount errorGroups=$errorCount empty=${emptyStateReason ?: "none"} " +
         "sample=$sampleGroups$suffix"
 }
-
-private fun com.nuvio.app.features.addons.ManagedAddon.streamAddonInstanceId(manifestId: String): String =
-    "addon:$manifestId:$manifestUrl"
-

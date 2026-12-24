@@ -114,19 +114,4 @@ internal object AutoSyncDelayPreflight {
         )
     }
 
-    internal fun bestMatch(
-        referenceTracks: List<ReferenceTrack>,
-        target: List<SubtitleSyncCue>,
-        referenceActivityCache: MutableMap<String, AutoSyncTimelineRetimer.PreparedActivity?>,
-        preparedTargetActivity: AutoSyncTimelineRetimer.PreparedActivity? = null,
-        cancellationCheck: (() -> Unit)? = null,
-    ): Match? =
-        evaluate(
-            referenceTracks = referenceTracks,
-            target = target,
-            referenceActivityCache = referenceActivityCache,
-            preparedTargetActivity = preparedTargetActivity,
-            cancellationCheck = cancellationCheck,
-        ).best
-
 }

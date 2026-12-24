@@ -57,9 +57,6 @@ data class DownloadItem(
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null
 
-    val isPlayable: Boolean
-        get() = status == DownloadStatus.Completed && !localFileUri.isNullOrBlank()
-
     val displaySubtitle: String
         get() = episodeTitle.orEmpty()
 

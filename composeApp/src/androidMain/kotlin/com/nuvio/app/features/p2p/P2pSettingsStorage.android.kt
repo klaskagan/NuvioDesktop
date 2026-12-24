@@ -28,10 +28,6 @@ internal actual object P2pSettingsStorage {
     actual fun loadEnableUpload(): Boolean? =
         loadBoolean(enableUploadKey)
 
-    actual fun saveEnableUpload(enabled: Boolean) {
-        saveBoolean(enableUploadKey, enabled)
-    }
-
     actual fun loadHideTorrentStats(): Boolean? =
         loadBoolean(hideTorrentStatsKey)
 

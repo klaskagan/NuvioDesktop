@@ -109,7 +109,6 @@ internal class LocalHandoffServer(
         session.cancel()
         session.phase == TvHandoffPhase.PLAYING
     }
-    val playbackConfirmed: Boolean get() = synchronized(lock) { session.phase == TvHandoffPhase.PLAYING }
     override fun close() {
         cancel()
         server.stop(0)
