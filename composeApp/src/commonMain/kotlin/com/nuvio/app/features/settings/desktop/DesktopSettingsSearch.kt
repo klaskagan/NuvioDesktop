@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -202,7 +201,7 @@ internal fun DesktopSettingsSearchResults(
 private fun SearchCrumb(text: String, onClick: () -> Unit, tag: String) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val ink by animateColorAsState(if (hovered || focused) RedesignColors.textPrimary else RedesignColors.textSecondary, tween(160), label = "search_crumb")
     Text(
         text,
@@ -233,7 +232,7 @@ private fun KeyChip(text: String) {
 private fun SearchHandOffRow(text: String, again: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val fill by animateColorAsState(Color.White.copy(alpha = if (hovered) 0.07f else 0.04f), tween(160), label = "search_hand_off")
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -288,7 +287,7 @@ private fun SearchNoMatch(
             }
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
-            val focused by interaction.collectIsFocusedAsState()
+            val focused by interaction.collectIsKeyboardFocusedAsState()
             val ink by animateColorAsState(if (hovered) Color.White else RedesignColors.textPrimary, tween(160), label = "search_empty_hand_off")
             Row(
                 Modifier.padding(top = 22.dp).height(28.dp)

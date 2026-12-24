@@ -21,7 +21,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -397,7 +396,7 @@ private fun OverviewEditable(
 ) {
     val corner = if (shape == OverviewTileShape) 22.dp else 18.dp
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val contentAlpha by animateFloatAsState(if (editing) 0.6f else 1f, tween(200), label = "overview_inert")
     val lift by animateFloatAsState(if (dragging) 1f else 0f, tween(220, easing = FastOutSlowInEasing), label = "overview_lift")
     val solidLine by animateColorAsState(if (editing) Color.Transparent else OverviewLine, tween(200), label = "overview_line")

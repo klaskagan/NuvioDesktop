@@ -18,7 +18,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +68,7 @@ import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.DesktopNavigationPreference
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.RedesignColors
+import com.nuvio.app.core.ui.RedesignFocusRingColor
 import com.nuvio.app.core.ui.RedesignMenuOption
 import com.nuvio.app.core.ui.ThemeColorPalette
 import com.nuvio.app.core.ui.ThemeColors
@@ -271,7 +271,7 @@ private fun ThemeSwatchRow(
             val isSelected = choice.theme == selected
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
-            val focused by interaction.collectIsFocusedAsState()
+            val focused by interaction.collectIsKeyboardFocusedAsState()
             val ring by animateColorAsState(
                 when {
                     isSelected -> RedesignColors.textPrimary
@@ -416,9 +416,9 @@ internal fun HomeLivePreview(
             }
             Crossfade(cw, animationSpec = tween(200), label = "preview_cw_style") { look ->
                 if (look == null || look.style == ContinueWatchingSectionStyle.Poster) {
-                    PosterRow(shown, palette, progress = look != null)
+                    PosterRow(shown, progress = look != null)
                 } else {
-                    CardRow(shown.cards, look, palette)
+                    CardRow(shown.cards, look)
                 }
             }
             if (nextRowTitle != null) {
@@ -441,12 +441,12 @@ internal data class ContinueWatchingPreviewStyle(
 )
 
 @Composable
-private fun PosterRow(shown: PreviewArt, palette: ThemeColorPalette, progress: Boolean) {
+private fun PosterRow(shown: PreviewArt, progress: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         repeat(5) { index ->
             val poster = shown.posters.getOrNull(index)
             val focused = index == 1
-            val ring by animateColorAsState(if (focused) palette.focusRing else Color.Transparent, tween(160), label = "preview_ring")
+            val ring by animateColorAsState(if (focused) RedesignFocusRingColor else Color.Transparent, tween(160), label = "preview_ring")
             Box(
                 Modifier.weight(1f).aspectRatio(2f / 3f).border(2.dp, ring, RoundedCornerShape(10.dp)).padding(3.dp)
                     .clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)),
@@ -468,7 +468,7 @@ private fun PosterRow(shown: PreviewArt, palette: ThemeColorPalette, progress: B
  * thumbnails are on (else the backdrop), and the second card's is blurred when Blur unwatched is on.
  */
 @Composable
-private fun CardRow(cards: List<PreviewCard>, look: ContinueWatchingPreviewStyle, palette: ThemeColorPalette) {
+private fun CardRow(cards: List<PreviewCard>, look: ContinueWatchingPreviewStyle) {
     val wide = look.style == ContinueWatchingSectionStyle.Wide
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         repeat(if (wide) 2 else 3) { index ->
@@ -476,7 +476,7 @@ private fun CardRow(cards: List<PreviewCard>, look: ContinueWatchingPreviewStyle
             val image = if (look.thumbnails) card?.still ?: card?.backdrop else card?.backdrop
             val blurred = look.blur && look.thumbnails && index == 1
             val focused = index == 0
-            val ring by animateColorAsState(if (focused) palette.focusRing else Color.Transparent, tween(160), label = "preview_card_ring")
+            val ring by animateColorAsState(if (focused) RedesignFocusRingColor else Color.Transparent, tween(160), label = "preview_card_ring")
             val shape = RoundedCornerShape(8.dp)
             Box(
                 Modifier.weight(1f).border(2.dp, ring, RoundedCornerShape(10.dp)).padding(3.dp)

@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,7 +100,7 @@ internal fun ContentRowTool(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val fill by animateColorAsState(
         if (hovered && enabled) Color.White.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.07f),
         tween(160), label = "content_tool_fill",
@@ -127,7 +126,7 @@ internal fun ContentRowTool(
 @Composable
 internal fun ContentRowSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: String, enabled: Boolean = true, tag: String? = null) {
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     Box(
         Modifier.settingsFocusRing(focused, 11.dp)
             .clip(CircleShape)
@@ -184,7 +183,7 @@ internal fun ContentListRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val lift by animateFloatAsState(if (lifted) 1f else 0f, tween(220, easing = FastOutSlowInEasing), label = "content_row_lift")
     val hoverFill by animateColorAsState(
         if (hovered && !lifted) Color.White.copy(alpha = 0.04f) else Color.Transparent,

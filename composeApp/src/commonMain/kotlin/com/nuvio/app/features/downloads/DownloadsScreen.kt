@@ -428,12 +428,13 @@ private fun DownloadsEmptyState(
 
 @Composable
 internal fun DeleteDownloadDialog(
-    item: DownloadItem,
+    /** The download to ask about, or null while the dialog is closed. */
+    item: DownloadItem?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val name = listOfNotNull(item.title, item.episodeCode()).joinToString(" ")
-    val sizeBytes = item.sizeOnDiskBytes
+    val name = listOfNotNull(item?.title, item?.episodeCode()).joinToString(" ")
+    val sizeBytes = item?.sizeOnDiskBytes ?: 0L
     NuvioStatusModal(
         title = stringResource(Res.string.downloads_delete_title, name),
         message = if (sizeBytes > 0L) {
@@ -441,7 +442,7 @@ internal fun DeleteDownloadDialog(
         } else {
             stringResource(Res.string.action_delete_confirm_message)
         },
-        isVisible = true,
+        isVisible = item != null,
         destructive = true,
         confirmText = stringResource(Res.string.action_delete),
         dismissText = stringResource(Res.string.action_cancel),

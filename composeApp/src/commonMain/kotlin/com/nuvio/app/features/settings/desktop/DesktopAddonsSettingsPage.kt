@@ -312,22 +312,22 @@ internal fun DesktopAddonsSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
         scrollToTopRequests = scrollToTopRequests,
     )
 
-    pendingRemoval?.let { url ->
-        NuvioStatusModal(
-            title = stringResource(Res.string.addons_delete_confirm_title),
-            message = stringResource(Res.string.action_delete_confirm_message),
-            isVisible = true,
-            destructive = true,
-            confirmText = stringResource(Res.string.action_yes),
-            dismissText = stringResource(Res.string.action_no),
-            onConfirm = {
+    NuvioStatusModal(
+        title = stringResource(Res.string.addons_delete_confirm_title),
+        message = stringResource(Res.string.action_delete_confirm_message),
+        isVisible = pendingRemoval != null,
+        destructive = true,
+        confirmText = stringResource(Res.string.action_yes),
+        dismissText = stringResource(Res.string.action_no),
+        onConfirm = {
+            pendingRemoval?.let { url ->
                 AddonRepository.removeAddon(url)
                 expanded.remove(url)
-                pendingRemoval = null
-            },
-            onDismiss = { pendingRemoval = null },
-        )
-    }
+            }
+            pendingRemoval = null
+        },
+        onDismiss = { pendingRemoval = null },
+    )
 
     pendingTrackingConsent?.let { manifest ->
         TrackingAddonConsentDialog(
@@ -351,28 +351,30 @@ internal fun DesktopAddonsSettingsPage(eyebrow: String, topInset: Dp, scrollToTo
 
     AddonLinkInstallHost(onResult = ::showLinkInstallResult)
 
-    installState?.let { state ->
-        NuvioStatusModal(
-            title = when (state) {
-                AddonInstallState.Checking -> stringResource(Res.string.addons_modal_checking_title)
-                is AddonInstallState.Success -> stringResource(Res.string.addons_modal_success_title)
-                is AddonInstallState.Error -> stringResource(Res.string.addons_modal_failure_title)
-            },
-            message = when (state) {
-                AddonInstallState.Checking -> stringResource(Res.string.addons_modal_checking_message)
-                is AddonInstallState.Success -> stringResource(Res.string.addons_modal_success_message, state.addonName)
-                is AddonInstallState.Error -> state.reason
-            },
-            isVisible = true,
-            isBusy = state == AddonInstallState.Checking,
-            confirmText = when (state) {
-                AddonInstallState.Checking -> stringResource(Res.string.addon_installing)
-                is AddonInstallState.Success -> stringResource(Res.string.action_done)
-                is AddonInstallState.Error -> stringResource(Res.string.action_close)
-            },
-            onConfirm = { if (state != AddonInstallState.Checking) installState = null },
-        )
-    }
+    val state = installState
+    NuvioStatusModal(
+        title = when (state) {
+            AddonInstallState.Checking -> stringResource(Res.string.addons_modal_checking_title)
+            is AddonInstallState.Success -> stringResource(Res.string.addons_modal_success_title)
+            is AddonInstallState.Error -> stringResource(Res.string.addons_modal_failure_title)
+            null -> ""
+        },
+        message = when (state) {
+            AddonInstallState.Checking -> stringResource(Res.string.addons_modal_checking_message)
+            is AddonInstallState.Success -> stringResource(Res.string.addons_modal_success_message, state.addonName)
+            is AddonInstallState.Error -> state.reason
+            null -> ""
+        },
+        isVisible = state != null,
+        isBusy = state == AddonInstallState.Checking,
+        confirmText = when (state) {
+            AddonInstallState.Checking -> stringResource(Res.string.addon_installing)
+            is AddonInstallState.Success -> stringResource(Res.string.action_done)
+            is AddonInstallState.Error -> stringResource(Res.string.action_close)
+            null -> ""
+        },
+        onConfirm = { if (state != AddonInstallState.Checking) installState = null },
+    )
 }
 
 private sealed interface AddonInstallState {

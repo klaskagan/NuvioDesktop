@@ -59,6 +59,10 @@ data class FolderTab(
 ) {
     val canLoadMore: Boolean
         get() = supportsPagination && nextSkip != null
+
+    /** False when the source's addon isn't installed: loading again can't help. */
+    val canLoad: Boolean
+        get() = manifestUrl != null || source?.isTmdb == true || source?.isTrakt == true
 }
 
 data class FolderDetailUiState(
@@ -75,6 +79,10 @@ data class FolderDetailUiState(
 ) {
     val selectedTab: FolderTab?
         get() = tabs.getOrNull(selectedTabIndex)
+
+    /** Whether [tab]'s error came from a load that could work the next time. All stands for its sources. */
+    fun canRetry(tab: FolderTab?): Boolean =
+        if (tab?.isAllTab == true) tabs.any { !it.isAllTab && it.error != null && it.canLoad } else tab?.canLoad == true
 
     val selectedTabCanLoadMore: Boolean
         get() {
@@ -308,7 +316,7 @@ object FolderDetailRepository {
         reloadSeasonalGrid()
     }
 
-    fun retrySeasonalRows() {
+    fun retryFailedTabs() {
         _uiState.value.tabs.forEachIndexed { index, tab -> if (!tab.isAllTab && tab.error != null) loadTabPage(index, reset = true) }
     }
 
@@ -413,11 +421,7 @@ object FolderDetailRepository {
         val currentTab = _uiState.value.tabs.getOrNull(index) ?: return
         val requestedSkip = if (reset) 0 else currentTab.nextSkip ?: return
         val currentSource = currentTab.source
-        if (
-            currentSource?.isTmdb != true &&
-            currentSource?.isTrakt != true &&
-            currentTab.manifestUrl == null
-        ) return
+        if (!currentTab.canLoad) return
 
         updateTab(index) { tab ->
             if (reset) {

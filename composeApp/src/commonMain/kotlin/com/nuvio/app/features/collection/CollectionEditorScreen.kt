@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.animateDpAsState
+import com.nuvio.app.core.ui.LiftToasts
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
@@ -69,6 +70,7 @@ import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.ToastLiftOverActionBar
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.home.PosterShape
@@ -462,6 +464,7 @@ fun CollectionEditorScreen(
             }
         }
 
+        LiftToasts(ToastLiftOverActionBar)
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -950,6 +953,7 @@ private fun FolderEditorPage(
             }
         }
 
+        LiftToasts(ToastLiftOverActionBar)
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1629,6 +1633,7 @@ private fun TmdbSourcePickerScreen(
         }
 
         if (state.tmdbBuilderMode != TmdbBuilderMode.PRESETS) {
+            LiftToasts(ToastLiftOverActionBar)
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1820,6 +1825,7 @@ private fun TraktSourcePickerScreen(
             }
         }
 
+        LiftToasts(ToastLiftOverActionBar)
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)

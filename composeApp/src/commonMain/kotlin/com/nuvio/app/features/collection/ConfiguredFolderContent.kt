@@ -246,7 +246,7 @@ internal fun ConfiguredFolderContent(
                             else Text(error ?: if (!empty && seasonalGrid?.hasMore == false) stringResource(Res.string.seasonal_end_results)
                                 else stringResource(Res.string.collections_folder_empty_items), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (error != null && seasonalGrid != null) TextButton(onClick = {
-                                if (rows) FolderDetailRepository.retrySeasonalRows() else FolderDetailRepository.retrySeasonalGrid()
+                                if (rows) FolderDetailRepository.retryFailedTabs() else FolderDetailRepository.retrySeasonalGrid()
                             }) { Text(stringResource(Res.string.action_retry)) }
                         }
                     }

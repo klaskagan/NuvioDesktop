@@ -170,7 +170,7 @@ internal fun SettingsRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val hoverFill by animateColorAsState(
         if (hovered && onClick != null && enabled) Color.White.copy(alpha = 0.05f) else Color.Transparent,
         tween(160), label = "settings_row_hover",
@@ -466,7 +466,7 @@ internal fun SettingsSlider(
     val fraction = ((value - range.first).toFloat() / span).coerceIn(0f, 1f)
     val shown by animateFloatAsState(fraction, tween(90), label = "settings_slider")
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val thumb by animateDpAsState(if (focused) 18.dp else 16.dp, tween(140), label = "settings_slider_thumb")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints(
@@ -544,7 +544,7 @@ internal fun SettingsSwatches(
             val isSelected = swatch.color.sameRgb(selected)
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
-            val focused by interaction.collectIsFocusedAsState()
+            val focused by interaction.collectIsKeyboardFocusedAsState()
             val ring by animateColorAsState(
                 when {
                     isSelected -> RedesignColors.textPrimary
@@ -601,7 +601,7 @@ internal fun <T> SettingsToggleChips(
             val on = option in selected
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
-            val focused by interaction.collectIsFocusedAsState()
+            val focused by interaction.collectIsKeyboardFocusedAsState()
             val fill by animateColorAsState(
                 when {
                     on -> Color(0xFFF5F6F7)

@@ -1,6 +1,9 @@
 package com.nuvio.app.features.library
 
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.ui.RedesignLoadProblem
 import com.nuvio.app.core.ui.RedesignMessageTile
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -249,16 +252,22 @@ internal fun LazyListScope.libraryCloudItems(
             ) }
         }
         LibraryCloudView.Kind.Ready -> {
-            view.failedProviders.forEach { provider ->
+            view.failedProviders.forEachIndexed { index, provider ->
                 item(key = "cloud-error-${provider.providerId}") {
-                    RedesignStatePlace(libraryDesktopItemModifier().padding(bottom = 12.dp)) { place -> RedesignMessageTile(tag = "library-message",
-                        title = stringResource(Res.string.cloud_library_load_failed, provider.providerName),
-                        message = provider.errorMessage.orEmpty(),
-                        actionLabel = stringResource(Res.string.action_retry),
-                        onAction = actions.cloudRefresh,
-                        icon = Icons.Rounded.CloudOff,
-                        modifier = place,
-                    ) }
+                    // Offline is one message, however many services failed because of it.
+                    val network by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+                    if (index == 0 || !network.isOfflineLike) {
+                        RedesignLoadProblem(
+                            onRetry = actions.cloudRefresh,
+                            title = stringResource(Res.string.cloud_library_load_failed, provider.providerName),
+                            message = provider.errorMessage.orEmpty(),
+                            icon = Icons.Rounded.CloudOff,
+                            // LibraryScreen loads the shown source again once the connection is back.
+                            reloadsItself = true,
+                            tag = "library-message",
+                            modifier = libraryDesktopItemModifier().padding(bottom = 12.dp),
+                        )
+                    }
                 }
             }
             when {

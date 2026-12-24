@@ -11,9 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,16 +47,23 @@ internal fun RedesignStatePlace(modifier: Modifier = Modifier, card: @Composable
     }
 }
 
+/** Asks whether the connection is there; the answer arrives in [NetworkStatusRepository]. Tests replace it. */
+internal val LocalConnectionCheck = staticCompositionLocalOf<() -> Unit> {
+    { NetworkStatusRepository.requestRefresh(force = true) }
+}
+
 /**
  * Asks for the connection again while an offline card is on screen. The app otherwise only checks
  * when its window comes to the front, so "loads when you're back online" would wait for that.
  */
 @Composable
 internal fun ProbeConnectionWhileShown() {
-    LaunchedEffect(Unit) {
-        while (true) {
+    val check by rememberUpdatedState(LocalConnectionCheck.current)
+    val active = LocalScreenActive.current
+    LaunchedEffect(active) {
+        while (active) {
             delay(OfflineProbeIntervalMs)
-            NetworkStatusRepository.requestRefresh(force = true)
+            check()
         }
     }
 }
@@ -113,7 +121,11 @@ internal fun RedesignLoadProblem(
 ) {
     val network by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     val retry by rememberUpdatedState(onRetry)
-    var wasOffline by remember { mutableStateOf(false) }
+    val check by rememberUpdatedState(LocalConnectionCheck.current)
+    // Saved, so a card that scrolled out of a lazy list while offline still loads its page.
+    var wasOffline by rememberSaveable { mutableStateOf(false) }
+    // The last check may be from before the connection dropped: ask now, so the card can say so.
+    LaunchedEffect(Unit) { if (!network.isOfflineLike) check() }
     LaunchedEffect(network.condition) {
         when {
             network.isOfflineLike -> wasOffline = true
@@ -129,7 +141,7 @@ internal fun RedesignLoadProblem(
                 condition = network.condition,
                 modifier = cardModifier,
                 onRetry = {
-                    NetworkStatusRepository.requestRefresh(force = true)
+                    check()
                     retry()
                 },
                 compact = compact,
@@ -144,8 +156,7 @@ internal fun RedesignLoadProblem(
                 icon = icon,
                 actionLabel = stringResource(Res.string.action_retry),
                 onAction = {
-                    // The connection may be what failed: find out, so the card can say so.
-                    NetworkStatusRepository.requestRefresh(force = true)
+                    check()
                     retry()
                 },
                 secondaryLabel = secondaryLabel,

@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -228,7 +227,7 @@ internal fun DesktopAccountSettingsPage(eyebrow: String, topInset: Dp, scrollToT
 internal fun DangerPillButton(label: String, tag: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     Box(
         Modifier
             .settingsFocusRing(focused, 20.dp)
@@ -357,7 +356,7 @@ private fun ProfileAvatarButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val lift by animateFloatAsState(if (hovered && !selected) 1.04f else 1f, tween(160), label = "profile_avatar_lift")
     Column(
         Modifier
@@ -402,7 +401,7 @@ private fun ProfileAvatarButton(
 private fun AddProfileButton(label: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val line = Color.White.copy(alpha = if (hovered) 0.45f else 0.25f)
     Column(
         Modifier

@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,7 +152,7 @@ private fun IconChoice(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val fill by animateColorAsState(if (hovered && enabled) Color.White.copy(alpha = 0.06f) else Color.Transparent, tween(140), label = "app_icon_fill")
     val ring by animateColorAsState(if (selected) RedesignColors.textPrimary else Color.Transparent, tween(160), label = "app_icon_ring")
     Column(

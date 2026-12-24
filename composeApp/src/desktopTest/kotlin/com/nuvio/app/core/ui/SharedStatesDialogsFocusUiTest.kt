@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +22,11 @@ import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.network.NetworkStatusUiState
+import com.nuvio.app.features.collection.FolderDetailUiState
+import com.nuvio.app.features.collection.FolderTab
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaDetailsScreen
+import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.home.components.BottomPill
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -27,6 +34,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The shared pieces every desktop page uses: the load-problem card, dialogs, toasts and the focus ring. */
@@ -35,6 +43,12 @@ class SharedStatesDialogsFocusUiTest {
     @Suppress("UNCHECKED_CAST")
     private fun <T> flow(owner: Any, name: String) =
         owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner) as MutableStateFlow<T>
+
+    /** The page under test with the real connection check replaced, so no test asks the internet. */
+    @Composable
+    private fun Page(onCheck: () -> Unit = {}, content: @Composable () -> Unit) {
+        AppEnvironment { CompositionLocalProvider(LocalConnectionCheck provides onCheck) { RedesignTypography(content = content) } }
+    }
 
     private fun network(condition: NetworkCondition) {
         flow<NetworkStatusUiState>(NetworkStatusRepository, "_uiState").value = NetworkStatusUiState(condition)
@@ -55,7 +69,7 @@ class SharedStatesDialogsFocusUiTest {
         mainClock.autoAdvance = false
         network(NetworkCondition.NoInternet)
         var loads = 0
-        setContent { AppEnvironment { RedesignTypography { RedesignLoadProblem(onRetry = { loads++ }, tag = "card") } } }
+        setContent { Page { RedesignLoadProblem(onRetry = { loads++ }, tag = "card") } }
         mainClock.advanceTimeBy(500)
         onNodeWithTag("card-offline").assertIsDisplayed()
         onNodeWithText("You’re offline").assertIsDisplayed()
@@ -74,18 +88,58 @@ class SharedStatesDialogsFocusUiTest {
         mainClock.autoAdvance = false
         network(NetworkCondition.NoInternet)
         var loads = 0
-        setContent { AppEnvironment { RedesignTypography { RedesignLoadProblem(onRetry = { loads++ }, reloadsItself = true) } } }
+        setContent { Page { RedesignLoadProblem(onRetry = { loads++ }, reloadsItself = true) } }
         mainClock.advanceTimeBy(500)
         runOnIdle { network(NetworkCondition.Online) }
         mainClock.advanceTimeBy(500)
         assertEquals(0, loads)
     }
 
+    @Test fun aFailureAfterTheConnectionDroppedTurnsIntoTheOfflineCard() = runDesktopComposeUiTest(width = 900, height = 700) {
+        mainClock.autoAdvance = false
+        var checks = 0
+        // The app still believes it is online: the card's own check finds out.
+        setContent { Page(onCheck = { checks++; network(NetworkCondition.NoInternet) }) { RedesignLoadProblem(onRetry = {}, tag = "card") } }
+        mainClock.advanceTimeBy(500)
+        onNodeWithTag("card-offline").assertIsDisplayed()
+        assertEquals(1, checks)
+        mainClock.advanceTimeBy(31_000)
+        assertEquals(3, checks, "asks again every 15 s while offline")
+    }
+
+    @Test fun detailsShowsTheSharedCardForAnErrorAndForNoInternet() = runDesktopComposeUiTest(width = 1200, height = 800) {
+        mainClock.autoAdvance = false
+        var backs = 0
+        setContent { Page { MetaDetailsScreen("movie", "tt1375666", onBack = { backs++ }) } }
+        mainClock.advanceTimeBy(1_000)
+        runOnIdle { flow<MetaDetailsUiState>(MetaDetailsRepository, "_uiState").value = MetaDetailsUiState(errorMessage = "None of your addons could load this title.") }
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithTag("details-error").assertIsDisplayed()
+        onNodeWithText("Couldn’t load this title").assertIsDisplayed()
+        onNodeWithText("Retry").assertIsDisplayed()
+        runOnIdle { network(NetworkCondition.NoInternet) }
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithTag("details-error-offline").assertIsDisplayed()
+        onAllNodesWithText("Retry").assertCountEquals(0)
+        onNodeWithTag("details-error-offline-secondary").performClick()
+        assertEquals(1, backs)
+    }
+
+    @Test fun aFolderOffersRetryOnlyWhenLoadingAgainCanHelp() {
+        val missingAddon = FolderTab(label = "A", error = "not installed")
+        val failed = FolderTab(label = "B", manifestUrl = "https://example.invalid/manifest.json", error = "failed")
+        val all = FolderTab(label = "All", isAllTab = true, error = "failed")
+        assertFalse(FolderDetailUiState(tabs = listOf(all, missingAddon)).canRetry(missingAddon))
+        assertFalse(FolderDetailUiState(tabs = listOf(all, missingAddon)).canRetry(all))
+        assertTrue(FolderDetailUiState(tabs = listOf(all, missingAddon, failed)).canRetry(all))
+        assertTrue(FolderDetailUiState(tabs = listOf(failed)).canRetry(failed))
+    }
+
     @Test fun unreachableServersKeepRetry() = runDesktopComposeUiTest(width = 900, height = 700) {
         mainClock.autoAdvance = false
         network(NetworkCondition.ServersUnreachable)
         var loads = 0
-        setContent { AppEnvironment { RedesignTypography { RedesignLoadProblem(onRetry = { loads++ }) } } }
+        setContent { Page { RedesignLoadProblem(onRetry = { loads++ }) } }
         mainClock.advanceTimeBy(500)
         onNodeWithText("Cannot reach servers").assertIsDisplayed()
         onNodeWithText("Retry").performClick()

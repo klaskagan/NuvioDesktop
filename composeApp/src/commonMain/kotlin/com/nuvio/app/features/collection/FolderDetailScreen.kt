@@ -2,6 +2,7 @@ package com.nuvio.app.features.collection
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.WarningAmber
+import com.nuvio.app.core.ui.RedesignLoadProblem
 import com.nuvio.app.features.wetrakr.rememberWeTrakrDroppedFilter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -489,7 +490,7 @@ private fun TabbedGridContent(
             )
             when {
                 selectedTab.isLoading && selectedTab.items.isEmpty() -> LoadingIndicator()
-                selectedTab.error != null && selectedTab.items.isEmpty() -> ErrorMessage(selectedTab.error)
+                selectedTab.error != null && selectedTab.items.isEmpty() -> ErrorMessage(selectedTab.error, canRetry = uiState.canRetry(selectedTab))
                 selectedTab.items.isEmpty() -> EmptyMessage()
                 else -> {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -678,10 +679,19 @@ private fun LoadingIndicator() {
 }
 
 @Composable
-private fun ErrorMessage(error: String) {
+private fun ErrorMessage(error: String, canRetry: Boolean) {
     if (isDesktop) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            PageStateCard(stringResource(Res.string.folder_error_title), error, null, Icons.Rounded.WarningAmber, onAction = null)
+            if (canRetry) {
+                RedesignLoadProblem(
+                    onRetry = FolderDetailRepository::retryFailedTabs,
+                    title = stringResource(Res.string.folder_error_title),
+                    message = error,
+                    tag = "folder-error",
+                )
+            } else {
+                PageStateCard(stringResource(Res.string.folder_error_title), error, null, Icons.Rounded.WarningAmber, onAction = null)
+            }
         }
         return
     }

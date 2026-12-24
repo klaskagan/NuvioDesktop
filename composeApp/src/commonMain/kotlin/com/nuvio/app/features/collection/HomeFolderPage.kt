@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.nuvio.app.core.ui.RedesignLoadProblem
 import com.nuvio.app.core.ui.RedesignMessageTile
 import com.nuvio.app.core.ui.RedesignStateCardMaxWidth
 import com.nuvio.app.features.settings.ThemeSettingsRepository
@@ -335,6 +336,13 @@ internal fun HomeFolderPage(
                     val filteredOut = !rows && tabItems.isNotEmpty() && shown.isEmpty()
                     Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                         when {
+                            // A missing addon stays missing, so only a failed load offers Retry.
+                            error != null && uiState.canRetry(selectedTab) -> RedesignLoadProblem(
+                                onRetry = FolderDetailRepository::retryFailedTabs,
+                                title = stringResource(Res.string.folder_error_title),
+                                message = error,
+                                tag = "folder-error",
+                            )
                             error != null -> PageStateCard(
                                 title = stringResource(Res.string.folder_error_title),
                                 message = error,

@@ -48,10 +48,11 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -591,7 +592,7 @@ fun NuvioToastHost(
     }
 
     if (isDesktop && !LocalClassicLook.current) {
-        val lift by animateDpAsState(if (BottomPillPresence.shown > 0) 54.dp else 0.dp, tween(220), label = "toast_lift")
+        val lift by animateDpAsState(ToastLift.current, tween(220), label = "toast_lift")
         AnimatedVisibility(
             visibleState = visibilityState,
             modifier = modifier,
@@ -662,10 +663,25 @@ fun NuvioToastHost(
 
 private val ToastPillShape = RoundedCornerShape(22.dp)
 
-/** How many of the pages' own bottom pills (Undo, reorder hints) are up; toasts sit above them. */
-internal object BottomPillPresence {
-    var shown by mutableIntStateOf(0)
+/** How far toasts move up for what a page shows at the bottom (an Undo pill, a Save bar). */
+private object ToastLift {
+    val requests = mutableStateMapOf<Any, Dp>()
+    val current: Dp get() = requests.values.maxOrNull() ?: 0.dp
 }
+
+/** Keeps toasts [by] above their usual place while the caller is on the screen the user sees. */
+@Composable
+internal fun LiftToasts(by: Dp) {
+    val active = LocalScreenActive.current
+    val key = remember { Any() }
+    DisposableEffect(active, by) {
+        if (active) ToastLift.requests[key] = by
+        onDispose { ToastLift.requests.remove(key) }
+    }
+}
+
+/** For a page's Save bar, about 80 dp tall. */
+internal val ToastLiftOverActionBar = 66.dp
 
 data class NuvioToastMessage(
     val id: Long,
