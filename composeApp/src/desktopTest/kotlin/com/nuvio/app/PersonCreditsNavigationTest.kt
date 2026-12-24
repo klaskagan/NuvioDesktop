@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.toAwtImage
+import com.nuvio.app.core.ui.LocalConnectionCheck
 import java.io.File
 import javax.imageio.ImageIO
 import androidx.compose.ui.test.*
@@ -269,14 +270,17 @@ class PersonCreditsNavigationTest {
             val failedRequest = CompletableDeferred<PersonDetail?>()
             var attempts = 0
             setContent {
-                ActorNavigation(PersonDetailRoute(501, actor.name, preferCrew = true), PersonDetailLoaders(
-                    detail = { _, preferCrew ->
-                        check(preferCrew)
-                        if (++attempts == 1) failedRequest.await() else actor
-                    },
-                    cachedKnownFor = { null },
-                    knownFor = { emptyList() },
-                ))
+                // Without internet on the test machine the card's own check would take Retry away.
+                CompositionLocalProvider(LocalConnectionCheck provides {}) {
+                    ActorNavigation(PersonDetailRoute(501, actor.name, preferCrew = true), PersonDetailLoaders(
+                        detail = { _, preferCrew ->
+                            check(preferCrew)
+                            if (++attempts == 1) failedRequest.await() else actor
+                        },
+                        cachedKnownFor = { null },
+                        knownFor = { emptyList() },
+                    ))
+                }
             }
             onNodeWithText(actor.name).assertIsDisplayed()
             failedRequest.complete(null)

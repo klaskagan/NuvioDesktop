@@ -289,6 +289,11 @@ fun LibraryScreen(
             NetworkCondition.Online -> {
                 if (!observedOfflineState) return@ScreenActivityEffect
                 observedOfflineState = false
+                when (sourceMode) {
+                    LibraryViewMode.Cloud -> CloudLibraryRepository.refresh()
+                    LibraryViewMode.Servers -> serverShelvesRequest++
+                    else -> Unit
+                }
                 if (isRemoteSource) {
                     coroutineScope.launch {
                         LibraryRepository.pullFromServer(ProfileRepository.activeProfileId)

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,12 +21,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.nuvio.app.core.ui.RedesignDialogEdge
+import com.nuvio.app.core.ui.RedesignDialogFill
+import com.nuvio.app.core.ui.RedesignDialogPadding
+import com.nuvio.app.core.ui.RedesignDialogShape
 import kotlinx.coroutines.flow.first
 
 /**
@@ -64,11 +66,11 @@ internal fun SettingsDialogFrame(
                     scaleX = scale
                     scaleY = scale
                 }
-                .background(SettingsDialogFill, SettingsDialogShape)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), SettingsDialogShape)
+                .background(RedesignDialogFill, RedesignDialogShape)
+                .border(1.dp, RedesignDialogEdge, RedesignDialogShape)
                 .verticalScroll(rememberScrollState())
                 .animateContentSize(tween(220))
-                .padding(26.dp)
+                .padding(RedesignDialogPadding)
                 .then(tag?.let { Modifier.testTag(it) } ?: Modifier),
             content = content,
         )
@@ -81,6 +83,3 @@ internal suspend fun closeSettingsDialog(shown: MutableTransitionState<Boolean>,
     snapshotFlow { shown.isIdle && !shown.currentState }.first { it }
     then()
 }
-
-private val SettingsDialogShape = RoundedCornerShape(22.dp)
-private val SettingsDialogFill = Color(0xF7141519)

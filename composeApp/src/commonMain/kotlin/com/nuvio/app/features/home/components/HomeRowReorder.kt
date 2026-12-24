@@ -82,6 +82,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.Key
 import com.nuvio.app.MediaKeysHandler
 import com.nuvio.app.OverlayEscapeHandler
+import com.nuvio.app.core.ui.LiftToasts
 import com.nuvio.app.core.ui.RedesignAction
 import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignIconButton
@@ -589,6 +590,8 @@ private fun BoxScope.HomeUndoPill(visible: Boolean, entry: HomeUndoToast.Entry?)
 
 @Composable
 internal fun BottomPill(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    // App toasts share this spot and move above the pill while it is up.
+    LiftToasts(54.dp)
     Row(
         modifier
             .shadow(18.dp, CircleShape)

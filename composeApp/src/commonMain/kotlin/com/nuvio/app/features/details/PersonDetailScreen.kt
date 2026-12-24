@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.RedesignLoadProblem
+import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.person_credit_summary_titles
 import nuvio.composeapp.generated.resources.person_credit_summary_since
 import nuvio.composeapp.generated.resources.person_birth_line_died
@@ -264,7 +266,15 @@ fun PersonDetailScreen(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope,
             )
-            is PersonDetailUiState.Error -> PersonDetailError(
+            is PersonDetailUiState.Error -> if (isDesktop) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                RedesignLoadProblem(
+                    onRetry = { retry++ },
+                    title = state.message,
+                    secondaryLabel = stringResource(Res.string.action_back),
+                    onSecondary = goBack,
+                    tag = "person-error",
+                )
+            } else PersonDetailError(
                 message = state.message,
                 onRetry = { retry++ },
             )
@@ -1339,7 +1349,7 @@ private fun PersonDetailError(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (isDesktop) Modifier else Modifier.background(MaterialTheme.colorScheme.background)),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

@@ -119,6 +119,7 @@ fun PinEntryDialog(
 
     DialogSurface(
         onDismissRequest = onDismiss,
+        classic = true,
     ) {
         Column(
             modifier = Modifier

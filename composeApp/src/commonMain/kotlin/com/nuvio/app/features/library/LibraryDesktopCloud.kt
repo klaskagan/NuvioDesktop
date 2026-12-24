@@ -1,5 +1,9 @@
 package com.nuvio.app.features.library
 
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.ui.RedesignLoadProblem
 import com.nuvio.app.core.ui.RedesignMessageTile
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -36,6 +40,7 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import com.nuvio.app.core.ui.RedesignStatePlace
 import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Folder
@@ -227,47 +232,55 @@ internal fun LazyListScope.libraryCloudItems(
         LibraryCloudView.Kind.Loading -> libraryCloudPlaceholders()
         // Desktop Settings names the page Debrid, not Connected Services (NUVIO-BUG-101).
         LibraryCloudView.Kind.Disabled -> item(key = "cloud-disabled") {
-            RedesignMessageTile(tag = "library-message", 
+            RedesignStatePlace(libraryDesktopItemModifier()) { place -> RedesignMessageTile(tag = "library-message",
                 title = stringResource(Res.string.cloud_library_disabled_title),
                 message = stringResource(Res.string.cloud_library_disabled_message_desktop),
                 actionLabel = stringResource(Res.string.cloud_library_disabled_action_desktop),
                 onAction = actions.onConnectCloudClick,
                 icon = Icons.Rounded.CloudOff,
-                modifier = libraryDesktopItemModifier(),
-            )
+                modifier = place,
+            ) }
         }
         LibraryCloudView.Kind.NotConnected -> item(key = "cloud-connect") {
-            RedesignMessageTile(tag = "library-message", 
+            RedesignStatePlace(libraryDesktopItemModifier()) { place -> RedesignMessageTile(tag = "library-message",
                 title = stringResource(Res.string.cloud_library_connect_title),
                 message = stringResource(Res.string.cloud_library_connect_message_desktop),
                 actionLabel = stringResource(Res.string.cloud_library_connect_action),
                 onAction = actions.onConnectCloudClick,
                 icon = Icons.Rounded.CloudOff,
-                modifier = libraryDesktopItemModifier(),
-            )
+                modifier = place,
+            ) }
         }
         LibraryCloudView.Kind.Ready -> {
-            view.failedProviders.forEach { provider ->
+            view.failedProviders.forEachIndexed { index, provider ->
                 item(key = "cloud-error-${provider.providerId}") {
-                    RedesignMessageTile(tag = "library-message", 
-                        title = stringResource(Res.string.cloud_library_load_failed, provider.providerName),
-                        message = provider.errorMessage.orEmpty(),
-                        actionLabel = stringResource(Res.string.action_retry),
-                        onAction = actions.cloudRefresh,
-                        modifier = libraryDesktopItemModifier().padding(bottom = 12.dp),
-                    )
+                    // Offline is one message, however many services failed because of it.
+                    val network by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+                    if (index == 0 || !network.isOfflineLike) {
+                        RedesignLoadProblem(
+                            onRetry = actions.cloudRefresh,
+                            title = stringResource(Res.string.cloud_library_load_failed, provider.providerName),
+                            message = provider.errorMessage.orEmpty(),
+                            icon = Icons.Rounded.CloudOff,
+                            // LibraryScreen loads the shown source again once the connection is back.
+                            reloadsItself = true,
+                            tag = "library-message",
+                            modifier = libraryDesktopItemModifier().padding(bottom = 12.dp),
+                        )
+                    }
                 }
             }
             when {
                 model.cloud.isRefreshing && view.items.isEmpty() -> libraryCloudPlaceholders()
                 view.items.isEmpty() && view.failedProviders.isEmpty() -> item(key = "cloud-empty") {
-                    RedesignMessageTile(tag = "library-message", 
+                    RedesignStatePlace(libraryDesktopItemModifier()) { place -> RedesignMessageTile(tag = "library-message",
                         title = stringResource(if (view.hasActiveFilter) Res.string.cloud_library_no_matches_title else Res.string.cloud_library_empty_title),
                         message = stringResource(if (view.hasActiveFilter) Res.string.cloud_library_no_matches_message else Res.string.cloud_library_empty_message),
                         actionLabel = if (view.hasActiveFilter) null else stringResource(Res.string.action_retry),
                         onAction = if (view.hasActiveFilter) null else actions.cloudRefresh,
-                        modifier = libraryDesktopItemModifier(),
-                    )
+                        icon = Icons.Rounded.Inbox,
+                        modifier = place,
+                    ) }
                 }
                 else -> {
                     val last = view.items.lastIndex

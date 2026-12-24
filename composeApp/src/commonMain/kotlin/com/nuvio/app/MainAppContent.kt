@@ -3123,7 +3123,7 @@ internal fun MainAppContent(
 
             NuvioToastHost(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
+                    .align(if (isDesktop) Alignment.BottomCenter else Alignment.TopCenter)
                     .zIndex(20f),
             )
 

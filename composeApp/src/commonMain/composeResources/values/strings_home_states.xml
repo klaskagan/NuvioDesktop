@@ -5,4 +5,8 @@
     <string name="home_state_load_failed_message">Something went wrong while loading your rows.</string>
     <string name="home_state_offline_title">You’re offline</string>
     <string name="home_state_offline_message">Rows you’ve opened before still work. New rows load when you’re back online.</string>
+    <string name="state_load_failed_title">Couldn’t load this page</string>
+    <string name="state_load_failed_message">Something went wrong. Try again in a moment.</string>
+    <string name="state_offline_message">This page loads by itself when you’re back online.</string>
+    <string name="details_load_failed_title">Couldn’t load this title</string>
 </resources>

@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Frosted empty / error state: icon, title, one line, optional pill action. Sized to the Home design's
- * state card (`.state`): a 48 dp round badge, 18 dp title, 14 dp text; Home, Library and Downloads share it.
+ * state card (`.state`): a 48 dp round badge, 18 dp title, 14 dp text; every desktop page shares it. For a
+ * failed or offline page use [RedesignLoadProblem], which adds the offline copy and the reload.
  */
 @Composable
 internal fun RedesignMessageTile(
@@ -67,6 +68,9 @@ internal fun RedesignMessageTile(
                 if (message.isNotBlank()) {
                     Text(message, style = redesignText(12.sp, color = RedesignColors.textMuted), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                 }
+            }
+            if (secondaryLabel != null && onSecondary != null) {
+                RedesignPillButton(secondaryLabel, onSecondary, modifier = Modifier.testTag("$tag-secondary"))
             }
             if (actionLabel != null && onAction != null) {
                 RedesignPillButton(actionLabel, onAction, modifier = Modifier.testTag("$tag-action"))

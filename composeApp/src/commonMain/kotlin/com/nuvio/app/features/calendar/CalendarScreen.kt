@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
+import com.nuvio.app.core.ui.RedesignLoadProblem
 import com.nuvio.app.isDesktop
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -256,7 +257,29 @@ internal fun CalendarScreen(
             val network by com.nuvio.app.core.network.NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
             val offline = network.condition == com.nuvio.app.core.network.NetworkCondition.NoInternet ||
                 network.condition == com.nuvio.app.core.network.NetworkCondition.ServersUnreachable
-            if (offline) {
+            if (isDesktop && (offline || state.problem == CalendarProblem.NETWORK || state.problem == CalendarProblem.AUTHENTICATION)) {
+                val signedOut = state.problem == CalendarProblem.AUTHENTICATION
+                RedesignLoadProblem(
+                    onRetry = {
+                        TraktCalendarRepository.expireCache()
+                        revision++
+                    },
+                    title = stringResource(
+                        when {
+                            signedOut -> Res.string.calendar_auth_expired
+                            state.partial -> Res.string.calendar_partial
+                            else -> Res.string.calendar_error
+                        },
+                    ),
+                    message = "",
+                    compact = true,
+                    // Retry alone can't fix an expired sign-in: the page that can sits beside it.
+                    secondaryLabel = stringResource(Res.string.favorites_no_tracker_action).takeIf { !offline && signedOut && onOpenTracking != null },
+                    onSecondary = onOpenTracking.takeIf { !offline && signedOut },
+                    tag = "calendar-problem",
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            } else if (offline) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("calendar_offline")) {
                     Column(Modifier.weight(1f)) {
                         Text(network.condition.titleForEmptyState(), style = MaterialTheme.typography.titleSmall)

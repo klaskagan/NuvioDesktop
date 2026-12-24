@@ -3,12 +3,15 @@ package com.nuvio.app.core.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,10 +27,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
@@ -43,20 +48,24 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.action_ok
@@ -472,8 +482,54 @@ fun NuvioStatusModal(
     onConfirm: () -> Unit,
     onDismiss: (() -> Unit)? = null,
 ) {
-    if (!isVisible) return
+    if (!isDesktop || LocalClassicLook.current) {
+        if (isVisible) StatusModalDialog(title, message, modifier, isBusy, destructive, confirmText, dismissText, onConfirm, onDismiss)
+        return
+    }
+    // Stays composed until the exit has played, showing what it said while it was open.
+    val shown = remember { MutableTransitionState(false) }
+    shown.targetState = isVisible
+    if (!shown.currentState && !shown.targetState) return
+    val current = StatusModalContent(title, message, destructive, confirmText, dismissText.takeIf { onDismiss != null })
+    var last by remember { mutableStateOf(current) }
+    if (isVisible) last = current
+    val content = if (isVisible) current else last
+    StatusModalDialog(
+        title = content.title,
+        message = content.message,
+        modifier = modifier,
+        isBusy = isBusy && isVisible,
+        destructive = content.destructive,
+        confirmText = content.confirmText,
+        dismissText = content.dismissText,
+        // A second click while it fades out must not confirm twice.
+        onConfirm = { if (isVisible) onConfirm() },
+        onDismiss = { if (isVisible) onDismiss?.invoke() ?: onConfirm() },
+        shown = shown,
+    )
+}
 
+private data class StatusModalContent(
+    val title: String,
+    val message: String,
+    val destructive: Boolean,
+    val confirmText: String,
+    val dismissText: String?,
+)
+
+@Composable
+private fun StatusModalDialog(
+    title: String,
+    message: String,
+    modifier: Modifier,
+    isBusy: Boolean,
+    destructive: Boolean,
+    confirmText: String,
+    dismissText: String?,
+    onConfirm: () -> Unit,
+    onDismiss: (() -> Unit)?,
+    shown: MutableTransitionState<Boolean> = remember { MutableTransitionState(false) },
+) {
     DialogSurface(
         onDismissRequest = {
             if (!isBusy) {
@@ -483,6 +539,7 @@ fun NuvioStatusModal(
         modifier = modifier,
         title = title,
         message = message,
+        shown = shown,
     ) {
         DialogButtons {
             if (!isBusy && dismissText != null && onDismiss != null) {
@@ -498,6 +555,10 @@ fun NuvioStatusModal(
     }
 }
 
+/**
+ * Shows [NuvioToastController]'s messages. On desktop they are the redesign's pill at the bottom,
+ * the same one as Home's "hidden" note with Undo, and move above that note while it is up.
+ */
 @Composable
 fun NuvioToastHost(
     modifier: Modifier = Modifier,
@@ -530,6 +591,45 @@ fun NuvioToastHost(
         }
     }
 
+    if (isDesktop && !LocalClassicLook.current) {
+        val lift by animateDpAsState(ToastLift.current, tween(220), label = "toast_lift")
+        AnimatedVisibility(
+            visibleState = visibilityState,
+            modifier = modifier,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 2 },
+        ) {
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 32.dp).padding(bottom = 26.dp + lift),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                RedesignTypography {
+                    AnimatedContent(
+                        targetState = renderedToast?.message.orEmpty(),
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                        contentAlignment = Alignment.Center,
+                        label = "toast_text",
+                        modifier = Modifier
+                            .shadow(18.dp, ToastPillShape)
+                            .background(RedesignMenuSurface, ToastPillShape)
+                            .border(1.dp, RedesignColors.hairline, ToastPillShape)
+                            .testTag("app_toast"),
+                    ) { message ->
+                        Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 18.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                message,
+                                style = redesignText(13.sp, FontWeight.Medium, lineHeight = 18.sp),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.widthIn(max = 520.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
     AnimatedVisibility(
         visibleState = visibilityState,
         modifier = modifier,
@@ -560,6 +660,28 @@ fun NuvioToastHost(
         }
     }
 }
+
+private val ToastPillShape = RoundedCornerShape(22.dp)
+
+/** How far toasts move up for what a page shows at the bottom (an Undo pill, a Save bar). */
+private object ToastLift {
+    val requests = mutableStateMapOf<Any, Dp>()
+    val current: Dp get() = requests.values.maxOrNull() ?: 0.dp
+}
+
+/** Keeps toasts [by] above their usual place while the caller is on the screen the user sees. */
+@Composable
+internal fun LiftToasts(by: Dp) {
+    val active = LocalScreenActive.current
+    val key = remember { Any() }
+    DisposableEffect(active, by) {
+        if (active) ToastLift.requests[key] = by
+        onDispose { ToastLift.requests.remove(key) }
+    }
+}
+
+/** For a page's Save bar, about 80 dp tall. */
+internal val ToastLiftOverActionBar = 66.dp
 
 data class NuvioToastMessage(
     val id: Long,

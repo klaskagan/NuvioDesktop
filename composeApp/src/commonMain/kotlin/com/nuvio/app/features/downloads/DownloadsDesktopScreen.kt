@@ -252,16 +252,14 @@ internal fun DownloadsDesktopScreen(
     }
 
     val deleteItem = deleteItemId?.let { id -> items.firstOrNull { it.id == id } }
-    if (deleteItem != null) {
-        DeleteDownloadDialog(
-            item = deleteItem,
-            onConfirm = {
-                DownloadsRepository.cancelDownload(deleteItem.id)
-                deleteItemId = null
-            },
-            onDismiss = { deleteItemId = null },
-        )
-    }
+    DeleteDownloadDialog(
+        item = deleteItem,
+        onConfirm = {
+            deleteItem?.let { DownloadsRepository.cancelDownload(it.id) }
+            deleteItemId = null
+        },
+        onDismiss = { deleteItemId = null },
+    )
 }
 
 @Composable

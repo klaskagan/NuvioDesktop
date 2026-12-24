@@ -28,6 +28,11 @@ import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.isDesktop
 import kotlin.concurrent.Volatile
 
+/**
+ * The keyboard focus ring for cards and controls that are often clipped, so it sits on the edge of
+ * [shape]. On desktop it is [redesignFocusRing]'s white 2 dp line; [borderWidth] and the theme colour
+ * are for the screens that keep their [LocalClassicLook].
+ */
 fun Modifier.nuvioFocusBorder(
     shape: Shape,
     borderWidth: Dp = 3.dp,
@@ -37,13 +42,14 @@ fun Modifier.nuvioFocusBorder(
     // While the spatial engine drives the selection its own ring is the only one: Compose focus
     // left on a control (Home's "For you" tab) must not ring too (NUVIO-BUG-69).
     val engineSelection by ControllerFocusEngine.focusedNodeId.collectAsState()
-    val tokens = MaterialTheme.nuvio
+    val classic = LocalClassicLook.current
+    val classicColor = MaterialTheme.nuvio.colors.focusRing
     this
         .onFocusChanged { focused = it.isFocused }
         .then(
             if (focused && navigating && isDesktop && engineSelection == null) Modifier.border(
-                width = borderWidth,
-                color = tokens.colors.focusRing,
+                width = if (classic) borderWidth else RedesignFocusRingWidth,
+                color = if (classic) classicColor else RedesignFocusRingColor,
                 shape = shape,
             ) else Modifier,
         )

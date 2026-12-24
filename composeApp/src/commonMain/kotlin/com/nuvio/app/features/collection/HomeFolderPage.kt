@@ -1,6 +1,12 @@
 package com.nuvio.app.features.collection
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.nuvio.app.core.ui.RedesignLoadProblem
+import com.nuvio.app.core.ui.RedesignMessageTile
+import com.nuvio.app.core.ui.RedesignStateCardMaxWidth
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.core.ui.BackdropFocusController
 import com.nuvio.app.LocalDetailTopBarState
@@ -330,9 +336,17 @@ internal fun HomeFolderPage(
                     val filteredOut = !rows && tabItems.isNotEmpty() && shown.isEmpty()
                     Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                         when {
+                            // A missing addon stays missing, so only a failed load offers Retry.
+                            error != null && uiState.canRetry(selectedTab) -> RedesignLoadProblem(
+                                onRetry = FolderDetailRepository::retryFailedTabs,
+                                title = stringResource(Res.string.folder_error_title),
+                                message = error,
+                                tag = "folder-error",
+                            )
                             error != null -> PageStateCard(
                                 title = stringResource(Res.string.folder_error_title),
                                 message = error,
+                                icon = Icons.Rounded.WarningAmber,
                                 actionLabel = null,
                                 onAction = null,
                             )
@@ -537,25 +551,20 @@ internal fun PageGridFilterMenus(filters: PageGridFilters, facets: PageGridFacet
 
 /** Home's state card: what's missing and one way forward (Home design, "Folder · empty"). */
 @Composable
-internal fun PageStateCard(title: String, message: String, actionLabel: String?, onAction: (() -> Unit)?) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier.width(440.dp).clip(shape).background(RedesignColors.fill).border(1.dp, RedesignColors.hairline, shape)
-            .padding(horizontal = 28.dp, vertical = 26.dp).testTag("page_state_card"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(RedesignColors.fillStrong), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Rounded.ViewList, contentDescription = null, tint = RedesignColors.textSecondary)
-        }
-        Text(title, style = redesignText(18.sp, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
-        Text(
-            message,
-            style = redesignText(14.sp, color = RedesignColors.textSecondary, lineHeight = 21.sp),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        if (actionLabel != null && onAction != null) {
-            RedesignPillButton(actionLabel, onClick = onAction, modifier = Modifier.padding(top = 18.dp), primary = true)
-        }
-    }
+internal fun PageStateCard(
+    title: String,
+    message: String,
+    actionLabel: String?,
+    icon: ImageVector = Icons.AutoMirrored.Rounded.ViewList,
+    onAction: (() -> Unit)?,
+) {
+    RedesignMessageTile(
+        title = title,
+        message = message,
+        actionLabel = actionLabel,
+        onAction = onAction,
+        icon = icon,
+        modifier = Modifier.widthIn(max = RedesignStateCardMaxWidth),
+        tag = "page_state_card",
+    )
 }

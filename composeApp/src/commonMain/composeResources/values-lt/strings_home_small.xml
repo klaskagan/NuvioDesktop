@@ -32,4 +32,8 @@
     <string name="autosync_toast_no_fit">Sinchronizuoti nepavyko: šie subtitrai netinka šiai vaizdo įrašo versijai.</string>
     <string name="autosync_label_synced">Sinchronizuota</string>
     <string name="player_picture_in_picture">Nuvio rodomas vaizdo lange.</string>
+    <string name="state_load_failed_title">Nepavyko įkelti puslapio</string>
+    <string name="state_load_failed_message">Kažkas nutiko. Pabandykite dar kartą po akimirkos.</string>
+    <string name="state_offline_message">Puslapis įsikels pats, kai vėl būsite prisijungę.</string>
+    <string name="details_load_failed_title">Nepavyko įkelti filmo ar serialo</string>
 </resources>

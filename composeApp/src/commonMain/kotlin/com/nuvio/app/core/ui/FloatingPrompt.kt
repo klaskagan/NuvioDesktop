@@ -114,6 +114,8 @@ fun NuvioFloatingPrompt(
         .asPaddingValues()
         .calculateBottomPadding()
 
+    // Toasts start 26 dp from the bottom, the prompt 72 dp: they go above it.
+    if (isDesktop && visible && promptHeightPx > 0) LiftToasts(with(density) { promptHeightPx.toDp() } + 58.dp)
     AnimatedVisibility(
         visibleState = visibilityState,
         modifier = modifier,

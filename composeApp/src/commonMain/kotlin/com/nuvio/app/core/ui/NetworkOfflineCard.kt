@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.messageForEmptyState
 import com.nuvio.app.core.network.titleForEmptyState
+import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import org.jetbrains.compose.resources.stringResource
@@ -19,6 +20,11 @@ fun NuvioNetworkOfflineCard(
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
 ) {
+    if (isDesktop) {
+        // These pages reload themselves when the connection returns, so onRetry is only the button.
+        RedesignStatePlace(modifier) { RedesignOfflineTile(condition, it, onRetry) }
+        return
+    }
     val tokens = MaterialTheme.nuvio
     NuvioSurfaceCard(modifier = modifier) {
         Text(

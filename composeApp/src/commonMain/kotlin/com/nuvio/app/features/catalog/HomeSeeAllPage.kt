@@ -1,6 +1,8 @@
 package com.nuvio.app.features.catalog
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.WarningAmber
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.collection.rememberPageBackdrop
 import com.nuvio.app.features.collection.PageTopBarSurfaceEffect
@@ -276,6 +278,7 @@ internal fun HomeSeeAllPage(
                             failed && !uiState.errorMessage.isNullOrBlank() -> PageStateCard(
                                 title = stringResource(Res.string.catalog_load_failed_title),
                                 message = uiState.errorMessage.orEmpty(),
+                                icon = Icons.Rounded.WarningAmber,
                                 actionLabel = stringResource(Res.string.action_retry),
                                 onAction = onRetry,
                             )

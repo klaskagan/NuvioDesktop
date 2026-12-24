@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -47,7 +48,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.navigation.excludeFromHistoryGestures
 
@@ -86,7 +89,7 @@ internal fun <T : Any> RedesignTabs(
     val scrolling = if (scrolls) Modifier.fadeCutEdges(scroll).excludeFromHistoryGestures(scroll).horizontalScroll(scroll) else Modifier
     Box(modifier.then(scrolling)) {
         // A tab that arrives late (Reviews once comments load) widens the row smoothly instead of popping in.
-        Row(Modifier.animateContentSize(tween(260, easing = FastOutSlowInEasing)), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Row(Modifier.bleedForFocusRing().animateContentSize(tween(260, easing = FastOutSlowInEasing)).padding(horizontal = TabRingBleed), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             items.forEach { item ->
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
@@ -110,7 +113,8 @@ internal fun <T : Any> RedesignTabs(
                         .hoverable(interaction)
                         .semantics { this.selected = isSelected }
                         .clickable(interactionSource = interaction, indication = null, role = Role.Tab) { onSelect(item) }
-                        .padding(top = 4.dp, bottom = 13.dp),
+                        .padding(top = 4.dp, bottom = 13.dp)
+                        .redesignFocusRing(interaction, corner = 6.dp, gap = 2.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(label(item), style = redesignText(14.sp, FontWeight.SemiBold, labelColor))
@@ -128,6 +132,16 @@ internal fun <T : Any> RedesignTabs(
             )
         }
     }
+}
+
+private val TabRingBleed = 4.dp
+
+/** Lets the first and last tab's focus ring reach past the row, which clips while its width animates. */
+private fun Modifier.bleedForFocusRing(): Modifier = layout { measurable, constraints ->
+    val bleed = TabRingBleed.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = bleed * 2))
+    val width = constraints.constrainWidth(placeable.width - bleed * 2)
+    layout(width, placeable.height) { placeable.place(-bleed, 0) }
 }
 
 /** Fades the side of a sideways scroller that has more behind it, so a cut label reads as "more this way". */

@@ -1,9 +1,6 @@
 package com.nuvio.app.features.settings.desktop
 
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
-import androidx.compose.foundation.interaction.FocusInteraction
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -35,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,6 +44,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_hide_secret
 import nuvio.composeapp.generated.resources.settings_show_secret
@@ -58,12 +56,10 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
@@ -76,11 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -109,7 +101,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,6 +111,8 @@ import com.nuvio.app.core.ui.RedesignPillButton
 import com.nuvio.app.core.ui.RedesignPillGroup
 import com.nuvio.app.core.ui.RedesignSwitch
 import com.nuvio.app.core.ui.RedesignTileShape
+import com.nuvio.app.core.ui.collectIsKeyboardFocusedAsState as collectKeyboardFocus
+import com.nuvio.app.core.ui.redesignFocusRing
 import com.nuvio.app.core.ui.redesignText
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -134,40 +127,11 @@ import kotlinx.coroutines.delay
 internal val SettingsGroupFill = Color(0xFF18191D).copy(alpha = 0.62f)
 internal val SettingsGroupLine = Color.White.copy(alpha = 0.08f)
 
-/** One focus ring everywhere: 2 dp white at 70%, 3 dp outside the control's shape. */
-/**
- * Focus that should show a ring: keyboard focus only. A mouse click also focuses a clickable, and
- * the ring then stayed on the clicked item (NUVIO-BUG-87). After a press the ring stays hidden
- * until the item loses focus, so Tab and the arrow keys still show it.
- */
+/** The app's one focus ring (`RedesignFocusRing.kt`), under the names Settings uses. */
 @Composable
-internal fun MutableInteractionSource.collectIsKeyboardFocusedAsState(): State<Boolean> {
-    val focused = collectIsFocusedAsState()
-    val pressedSinceFocus = remember { mutableStateOf(false) }
-    LaunchedEffect(this) {
-        interactions.collect { interaction ->
-            when (interaction) {
-                is PressInteraction.Press -> pressedSinceFocus.value = true
-                is FocusInteraction.Unfocus -> pressedSinceFocus.value = false
-            }
-        }
-    }
-    return remember { derivedStateOf { focused.value && !pressedSinceFocus.value } }
-}
+internal fun MutableInteractionSource.collectIsKeyboardFocusedAsState(): State<Boolean> = collectKeyboardFocus()
 
-internal fun Modifier.settingsFocusRing(focused: Boolean, corner: Dp = 12.dp): Modifier = drawBehind {
-    if (!focused) return@drawBehind
-    val gap = 3.dp.toPx()
-    val stroke = 2.dp.toPx()
-    val inset = -(gap + stroke / 2f)
-    drawRoundRect(
-        color = Color.White.copy(alpha = 0.7f),
-        topLeft = Offset(inset, inset),
-        size = Size(size.width - inset * 2, size.height - inset * 2),
-        cornerRadius = CornerRadius(corner.toPx() + gap),
-        style = Stroke(stroke),
-    )
-}
+internal fun Modifier.settingsFocusRing(focused: Boolean, corner: Dp = 12.dp): Modifier = redesignFocusRing(focused, corner)
 
 /** A section's frosted group. Rows are separated by hairlines drawn by [SettingsRow]. */
 @Composable
@@ -206,7 +170,7 @@ internal fun SettingsRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val hoverFill by animateColorAsState(
         if (hovered && onClick != null && enabled) Color.White.copy(alpha = 0.05f) else Color.Transparent,
         tween(160), label = "settings_row_hover",
@@ -502,7 +466,7 @@ internal fun SettingsSlider(
     val fraction = ((value - range.first).toFloat() / span).coerceIn(0f, 1f)
     val shown by animateFloatAsState(fraction, tween(90), label = "settings_slider")
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val focused by interaction.collectIsKeyboardFocusedAsState()
     val thumb by animateDpAsState(if (focused) 18.dp else 16.dp, tween(140), label = "settings_slider_thumb")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints(
@@ -580,7 +544,7 @@ internal fun SettingsSwatches(
             val isSelected = swatch.color.sameRgb(selected)
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
-            val focused by interaction.collectIsFocusedAsState()
+            val focused by interaction.collectIsKeyboardFocusedAsState()
             val ring by animateColorAsState(
                 when {
                     isSelected -> RedesignColors.textPrimary
@@ -637,7 +601,7 @@ internal fun <T> SettingsToggleChips(
             val on = option in selected
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
-            val focused by interaction.collectIsFocusedAsState()
+            val focused by interaction.collectIsKeyboardFocusedAsState()
             val fill by animateColorAsState(
                 when {
                     on -> Color(0xFFF5F6F7)

@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.network.NetworkCondition
@@ -26,7 +27,10 @@ import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.ProbeConnectionWhileShown
 import com.nuvio.app.core.ui.RedesignMessageTile
+import com.nuvio.app.core.ui.RedesignStateCardMaxWidth
+import com.nuvio.app.core.ui.RedesignStatePlace
 import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
@@ -52,7 +56,14 @@ fun HomeEmptyStateCard(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
+    icon: ImageVector = Icons.Rounded.Inbox,
 ) {
+    if (isDesktop) {
+        RedesignStatePlace(modifier) {
+            RedesignMessageTile(title, message, it, actionLabel = actionLabel, onAction = onActionClick, icon = icon, tag = "empty-state")
+        }
+        return
+    }
     NuvioSurfaceCard(modifier = modifier) {
         Text(
             text = title,
@@ -79,7 +90,7 @@ fun HomeEmptyStateCard(
 internal enum class HomeStateKind { NoSources, LoadFailed, Offline, NoRows, TabEmpty }
 
 /** Home design `.state`: the card is 440 dp wide, centred where the rows would be. */
-internal val HomeStateCardMaxWidth = 440.dp
+internal val HomeStateCardMaxWidth = RedesignStateCardMaxWidth
 
 /**
  * Home's empty, error and offline states. Desktop shows the shared [RedesignMessageTile] centred in
@@ -102,6 +113,7 @@ internal fun HomeStateCard(
         MobileHomeStateCard(kind, Modifier.padding(horizontal = horizontalPadding), errorMessage, offlineCondition, onRetry)
         return
     }
+    if (kind == HomeStateKind.Offline) ProbeConnectionWhileShown()
     if (kind == HomeStateKind.Offline && onRetry != null) {
         val retry by rememberUpdatedState(onRetry)
         DisposableEffect(Unit) {

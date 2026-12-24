@@ -974,6 +974,36 @@ text on dark panels. Use a Material Surface with an explicit content color,
 or use the theme text tokens as the actor catalog does with the shared shelf
 heading. Check rendered captures as well as semantic text existence.
 
+## Error cards, dialogs, toasts and the focus ring
+
+Desktop has one style for each. Before this, pages drew their own error text, dialogs kept the old
+theme's look, and most shared buttons showed no keyboard focus at all.
+
+- **A page or section that could not load** uses `RedesignLoadProblem` (`core/ui/RedesignStateCards.kt`):
+  the 440 dp card, or `compact = true` for one row above content that is still there (Calendar,
+  History). Pass a message written for people, never a server's or an exception's own text. It turns
+  into the offline card by itself: with no internet there is no Retry, the page loads when the
+  connection returns, and the card asks for the connection when it appears and every 15 s
+  while offline (`LocalConnectionCheck`, which tests replace). Pass
+  `reloadsItself` when the page already reloads on reconnect, or it loads twice. An empty result
+  is `RedesignMessageTile` in a `RedesignStatePlace`.
+- **Dialogs** use `DialogSurface` with `DialogButtons` / `DialogButton` / `DialogOption`, or
+  `NuvioStatusModal` for a confirmation: Settings' near-black panel, buttons at the right at their
+  own width, the main one last, danger colour for deleting. Keep `NuvioStatusModal` composed and
+  flip `isVisible`, so its exit plays; an `if` around it makes it vanish. Other
+  `DialogSurface` dialogs still close at once unless their owner drives `shown`.
+- **Toasts** (`NuvioToastController`) are the bottom pill Home uses for Undo. A page's own bottom
+  pill uses `BottomPill`, which lifts toasts above it; anything else at the bottom (a Save bar) calls
+  `LiftToasts`.
+- **Keyboard focus** is 2 dp of white at 70% (`core/ui/RedesignFocusRing.kt`): 3 dp outside a
+  control, on the edge of a card (`nuvioFocusBorder`). It shows only while the keyboard is in use,
+  never after a click, and never beside the controller selection's ring. A new shared control calls
+  `Modifier.redesignFocusRing(interaction, corner)` before its `clip`, which would cut the ring off.
+- **Sign-in, Who's watching and the PIN pad keep their older look** (owner's decision, 23 Dec 2026)
+  through `ClassicLook { }` in `AppGate` and `DialogSurface(classic = true)`.
+
+Regression: `SharedStatesDialogsFocusUiTest`.
+
 ## Playback control ownership
 
 Desktop movie playback suppresses Compose controls, so its actual
@@ -1133,8 +1163,8 @@ launch). Each line points to the rule that owns the detail.
 - **Keyboard reach:** with "Arrow-key and controller navigation" on, every action can be reached
   with the arrows and activated with Return, in a sensible order ("Arrow keys and the focus
   engine"). Nothing is reachable only by hover or right click.
-- **Visible focus:** the focused control shows the focus ring and nothing else draws a second
-  selection.
+- **Visible focus:** the focused control shows the one ring and nothing else draws a second
+  selection ("Error cards, dialogs, toasts and the focus ring").
 - **Esc:** every layer that opens (menu, sheet, panel, overlay) closes on Esc with
   `OverlayEscapeHandler` and returns focus to what opened it ("Esc closes the innermost open
   layer").
