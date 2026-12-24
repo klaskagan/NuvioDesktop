@@ -68,6 +68,8 @@ data class HomeUiState(
     val showHeroItems: List<MetaPreview> = emptyList(),
     val sections: List<HomeCatalogSection> = emptyList(),
     val errorMessage: String? = null,
+    /** Keys of the catalogs whose request failed and that have nothing older to show. */
+    val failedCatalogKeys: Set<String> = emptySet(),
 )
 
 /** The hero a tab shows: its own pool, or For you's while that pool is empty or the tab has none. */

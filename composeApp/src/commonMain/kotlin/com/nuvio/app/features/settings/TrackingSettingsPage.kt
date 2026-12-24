@@ -315,7 +315,8 @@ internal fun TrackingDataSources(
                     scope.launch {
                         WatchProgressSourceCoordinator.refreshActiveSource(ProfileRepository.activeProfileId)
                     }
-                },
+                    Unit
+                }.takeUnless { LocalTrackingPageStatus.current.offline },
             )
         }
         if (traktConnected || simklConnected) {
@@ -666,7 +667,8 @@ private fun TrackingPreferenceActionRow(
 private fun TrackingInlineErrorRow(
     isTablet: Boolean,
     message: String,
-    onRetry: () -> Unit,
+    /** Null offline: a retry needs the network. */
+    onRetry: (() -> Unit)?,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
@@ -685,8 +687,10 @@ private fun TrackingInlineErrorRow(
             style = MaterialTheme.typography.bodySmall,
             color = tokens.colors.danger,
         )
-        TextButton(onClick = onRetry) {
-            Text(stringResource(Res.string.action_retry))
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(Res.string.action_retry))
+            }
         }
     }
 }

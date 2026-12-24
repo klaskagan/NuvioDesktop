@@ -312,6 +312,7 @@ internal fun DesktopIntegrationsSettingsPage(eyebrow: String, topInset: Dp, scro
             if (lineupsStored.isNotBlank()) {
                 SettingsRow(sLineupsRemove) {
                     SettingsButton(sRemove, {
+                        lineupsSave.reset()
                         FootballLineupsKey.save("")
                         lineupsStored = ""
                         lineupsDraft = ""
@@ -420,11 +421,13 @@ internal fun DesktopTrackingSettingsPage(eyebrow: String, topInset: Dp, scrollTo
 @Composable
 private fun rememberTrackersLoadingDetails(trakt: TraktAuthUiState, simkl: SimklAuthUiState): Set<TrackingProviderId> {
     val wetrakr by WeTrakrTracker.authState.collectAsStateWithLifecycle()
+    val mdblist by MdbListTracker.auth.state.collectAsStateWithLifecycle()
     val traktUnnamed = trakt.mode == TraktConnectionMode.CONNECTED && trakt.username.isNullOrBlank()
     val simklUnnamed = simkl.mode == SimklConnectionMode.CONNECTED && simkl.username.isNullOrBlank()
     return buildSet {
         if (rememberDetailsRequest(traktUnnamed) { TraktAuthRepository.refreshUserSettings() }) add(TrackingProviderId.TRAKT)
         if (rememberDetailsRequest(simklUnnamed) { SimklAuthRepository.refreshUserSettings() }) add(TrackingProviderId.SIMKL)
+        if (rememberDetailsRequest(mdblist.isAuthenticated && mdblist.user == null) { MdbListTracker.api.refreshUser() }) add(TrackingProviderId.MDBLIST)
         if (wetrakr.isAuthenticated && wetrakr.user == null && wetrakr.isBusy) add(TrackingProviderId.WETRAKR)
     }
 }
@@ -437,6 +440,10 @@ private fun rememberDetailsRequest(needed: Boolean, request: suspend () -> Unit)
         if (!needed) return@LaunchedEffect
         try {
             request()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The card keeps the account's generic name.
         } finally {
             answered = true
         }

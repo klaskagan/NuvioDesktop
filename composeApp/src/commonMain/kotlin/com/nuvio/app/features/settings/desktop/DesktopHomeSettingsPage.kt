@@ -42,11 +42,11 @@ import com.nuvio.app.core.ui.ThemeColors
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
-import com.nuvio.app.features.addons.enabledAddonsWithErrors
 import com.nuvio.app.features.addons.nameOrHost
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.HomeHeroSourceCandidate
 import com.nuvio.app.features.home.HomeTab
 import com.nuvio.app.features.home.heroSourceId
@@ -98,20 +98,21 @@ internal fun DesktopHomeSettingsPage(
         if (home.showCatalogType || mediaType.isBlank() || " - " !in defaultTitle) defaultTitle else defaultTitle.substringBeforeLast(" - ")
     }
     // An asked again addon keeps its place in the error row until it answers.
+    val rows by HomeRepository.uiState.collectAsStateWithLifecycle()
     val asked = addons.addons
-    var failedUrls by remember { mutableStateOf(emptySet<String>()) }
-    val failedNow = remember(asked, failedUrls) {
-        asked.enabledAddonsWithErrors().mapTo(mutableSetOf()) { it.manifestUrl } +
-            asked.filter { it.enabled && it.isRefreshing && it.manifestUrl in failedUrls }.map { it.manifestUrl }
+    var silentUrls by remember { mutableStateOf(emptySet<String>()) }
+    val silentNow = remember(asked, silentUrls) {
+        asked.filter { it.enabled && it.manifest == null && (!it.errorMessage.isNullOrBlank() || it.isRefreshing && it.manifestUrl in silentUrls) }
+            .mapTo(mutableSetOf()) { it.manifestUrl }
     }
-    SideEffect { if (failedUrls != failedNow) failedUrls = failedNow }
-    val failed = asked.filter { it.manifestUrl in failedNow }
-    val failure = homeCatalogsFailure(failed, items)
+    SideEffect { if (silentUrls != silentNow) silentUrls = silentNow }
+    val silent = asked.filter { it.manifestUrl in silentNow }
+    val failure = homeCatalogsFailure(silent, rows.failedCatalogKeys, items, rowsLoading = rows.isLoading)
 
     val catalogRows = items.filter { it.enabled }
     // The preview's rows: Home's order, with a row that failed always in view.
     val previewRows = catalogRows.map { PreviewRow(it.homeTitle(), it.key in failure?.failedKeys.orEmpty()) } +
-        failed.filter { it.manifest == null }.map { PreviewRow(it.nameOrHost, failed = true) }
+        silent.map { PreviewRow(it.nameOrHost, failed = true) }
     val shownRows = previewRowsShown(previewRows, count = if (cw.isVisible) 1 else 2)
     val firstRow = shownRows.firstOrNull()?.title.orEmpty()
     val preview: @Composable (Dp) -> Unit = { height ->
@@ -369,7 +370,10 @@ private fun HomeSettingsBody(
                 SettingsNoticeRow(
                     title = sFailedTitle, message = sFailedMessage, tag = "home_catalogs_failed",
                     actionLabel = sRetry, actionLoading = failure?.retrying == true,
-                    onAction = { failure?.urls?.forEach { AddonRepository.refreshAddon(it, forceRefresh = true) } },
+                    onAction = {
+                        failure?.silentUrls?.forEach { AddonRepository.refreshAddon(it, forceRefresh = true) }
+                        if (failure?.failedKeys?.isNotEmpty() == true) HomeRepository.retryFailedRows()
+                    },
                 )
             }
             val dimmed = failure != null
@@ -413,28 +417,29 @@ private fun HomeSettingsBody(
 /** The Home catalogs that didn't load, for the Rows section's error row and the live preview. */
 internal class HomeCatalogsFailure(
     val names: List<String>,
-    val urls: List<String>,
+    /** Addons that never answered: asked again for their manifest, the others for their rows. */
+    val silentUrls: List<String>,
     /** How many catalogs, or null when an addon never answered and nobody knows what it has. */
     val count: Int?,
     val failedKeys: Set<String>,
     val retrying: Boolean,
 )
 
-/** What failed on Home, or null: addons with no Home catalog don't concern this page. */
-internal fun homeCatalogsFailure(failed: List<ManagedAddon>, items: List<HomeCatalogSettingsItem>): HomeCatalogsFailure? {
-    val keysByAddon = failed.associateWith { addon ->
-        val prefix = addon.manifest?.let { "${it.id}:" }
-        items.filter { prefix != null && !it.isCollection && it.key.startsWith(prefix) }.map { it.key }
-    }
-    val relevant = failed.filter { it.manifest == null || keysByAddon.getValue(it).isNotEmpty() }
-    if (relevant.isEmpty()) return null
-    val keys = relevant.flatMapTo(mutableSetOf()) { keysByAddon.getValue(it) }
+/** What is missing from Home, or null: [silent] addons, and the catalogs Home shows whose request failed. */
+internal fun homeCatalogsFailure(
+    silent: List<ManagedAddon>,
+    failedCatalogKeys: Set<String>,
+    items: List<HomeCatalogSettingsItem>,
+    rowsLoading: Boolean,
+): HomeCatalogsFailure? {
+    val failed = items.filter { it.enabled && !it.isCollection && it.key in failedCatalogKeys }
+    if (silent.isEmpty() && failed.isEmpty()) return null
     return HomeCatalogsFailure(
-        names = relevant.map { it.nameOrHost }.distinct(),
-        urls = relevant.map { it.manifestUrl }.distinct(),
-        count = keys.size.takeIf { relevant.none { addon -> addon.manifest == null } },
-        failedKeys = keys,
-        retrying = relevant.any { it.isRefreshing },
+        names = (failed.map { it.addonName } + silent.map { it.nameOrHost }).distinct(),
+        silentUrls = silent.map { it.manifestUrl }.distinct(),
+        count = failed.size.takeIf { silent.isEmpty() },
+        failedKeys = failed.mapTo(mutableSetOf()) { it.key },
+        retrying = silent.any { it.isRefreshing } || (failed.isNotEmpty() && rowsLoading),
     )
 }
 

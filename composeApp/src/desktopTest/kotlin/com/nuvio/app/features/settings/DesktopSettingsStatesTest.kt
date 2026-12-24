@@ -41,10 +41,15 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonsUiState
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeRepository
+import com.nuvio.app.features.home.HomeUiState
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.skip.KeyCheckResult
 import com.nuvio.app.features.player.skip.keyCheckResult
+import com.nuvio.app.features.settings.desktop.DesktopDebridSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopHomeSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopIntegrationsSettingsPage
+import com.nuvio.app.features.settings.desktop.DesktopRatingsSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopTmdbSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopTrackingSettingsPage
 import com.nuvio.app.features.settings.desktop.DesktopUpNextSettingsPage
@@ -232,9 +237,21 @@ class DesktopSettingsStatesTest {
     @Test fun everyServicesPageShowsTheBannerOnce() = runDesktopComposeUiTest(width = 1360, height = 850) {
         requireIsolatedStorage()
         withNetwork(NetworkCondition.NoInternet) {
-            show { DesktopTmdbSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow()) }
-            assertEquals(1, count("settings_offline_banner"))
-            capture("offline-tmdb")
+            var page by mutableStateOf("tmdb")
+            show {
+                when (page) {
+                    "tmdb" -> DesktopTmdbSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow())
+                    "ratings" -> DesktopRatingsSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow(), onOpenTracking = {})
+                    "integrations" -> DesktopIntegrationsSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow())
+                    "debrid" -> DesktopDebridSettingsPage(eyebrow = "Services", topInset = 64.dp, scrollToTopRequests = emptyFlow(), onOpenFilters = {})
+                }
+            }
+            listOf("tmdb", "ratings", "integrations", "debrid").forEach {
+                page = it
+                settle()
+                assertEquals(1, count("settings_offline_banner"), it)
+                capture("offline-$it")
+            }
         }
     }
 
@@ -307,19 +324,25 @@ class DesktopSettingsStatesTest {
         requireIsolatedStorage()
         val addons = flowOf<AddonsUiState>(AddonRepository)
         val original = addons.value
-        fun addon(id: String, name: String, vararg catalogs: String, error: String? = null) = ManagedAddon(
+        val home = flowOf<HomeUiState>(HomeRepository)
+        val originalHome = home.value
+        fun addon(id: String, name: String, vararg catalogs: String) = ManagedAddon(
             "http://127.0.0.1:9/$id/manifest.json",
             AddonManifest(
                 id, name, "", "1.0.0", resources = emptyList(), types = listOf("movie"),
                 catalogs = catalogs.map { AddonCatalog("movie", it.lowercase(), it) }, transportUrl = "",
             ),
-            errorMessage = error,
         )
-        val broken = addon("states-cinemeta", "Cinemeta", "Popular", "New", error = "timeout")
+        val broken = addon("states-cinemeta", "Cinemeta", "Popular", "New", "Hidden")
         val healthy = addon("states-healthy", "AIOMetadata", "Trending")
         try {
             addons.value = AddonsUiState(listOf(healthy, broken))
             runBlocking { HomeCatalogSettingsRepository.syncCatalogs(addons.value.addons) }
+            val brokenKeys = HomeCatalogSettingsRepository.uiState.value.items.filter { it.addonName == "Cinemeta" }.map { it.key }
+            assertEquals(3, brokenKeys.size)
+            // A catalog Home doesn't show isn't missing from it.
+            HomeCatalogSettingsRepository.setEnabled(brokenKeys.last(), false)
+            home.value = HomeUiState(failedCatalogKeys = brokenKeys.toSet())
             show {
                 DesktopHomeSettingsPage(
                     eyebrow = "Look", topInset = 64.dp, scrollToTopRequests = emptyFlow(),
@@ -336,10 +359,10 @@ class DesktopSettingsStatesTest {
             capture("error-home-catalogs")
 
             // Asked again, the row stays and its button waits. One answer later it is gone.
-            addons.value = AddonsUiState(listOf(healthy, broken.copy(isRefreshing = true)))
+            home.value = home.value.copy(isLoading = true)
             settle()
             assertEquals(1, count("home_catalogs_failed"))
-            addons.value = AddonsUiState(listOf(healthy, broken.copy(errorMessage = null)))
+            home.value = HomeUiState()
             settle()
             assertEquals(0, count("home_catalogs_failed"))
 
@@ -355,6 +378,7 @@ class DesktopSettingsStatesTest {
             assertFalse(count("settings_page_back") == 0)
         } finally {
             addons.value = original
+            home.value = originalHome
             HomeCatalogSettingsRepository.onProfileChanged()
         }
     }

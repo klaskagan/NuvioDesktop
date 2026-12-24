@@ -72,9 +72,10 @@ object TraktLibraryRepository {
     private val refreshMutex = Mutex()
     private var refreshJob: Job? = null
     private var lastRefreshAtMs: Long = 0L
-    /** When the lists were last downloaded in this session, or null before that. */
+    /** When the lists on this device were downloaded, kept with them on disk. Never used for freshness. */
+    private var snapshotDownloadedAtMs: Long? = null
     internal val lastRefreshedAtEpochMs: Long?
-        get() = lastRefreshAtMs.takeIf { it > 0L }
+        get() = snapshotDownloadedAtMs
     private var lastListTabsRefreshAtMs: Long = 0L
     /** When Trakt last said the lists are unchanged, or they were downloaded. */
     private var lastCheckedAtMs: Long = 0L
@@ -286,6 +287,7 @@ object TraktLibraryRepository {
                 hasLoaded = true,
                 errorMessage = null,
             )
+            snapshotDownloadedAtMs = now
             persistSnapshot(profileId, _uiState.value)
             lastRefreshAtMs = now
             loadedFingerprint = fingerprint
@@ -306,6 +308,7 @@ object TraktLibraryRepository {
 
     private fun resetFreshness() {
         lastRefreshAtMs = 0L
+        snapshotDownloadedAtMs = null
         lastListTabsRefreshAtMs = 0L
         lastCheckedAtMs = 0L
         loadedFingerprint = null
@@ -539,6 +542,7 @@ object TraktLibraryRepository {
             log.w { "Failed to parse cached Trakt library payload: ${it.message}" }
         }.getOrNull() ?: return
 
+        snapshotDownloadedAtMs = cached.downloadedAtEpochMs
         val state = rebuildUiState(
             listTabs = cached.listTabs,
             entriesByList = cached.entriesByList,
@@ -550,6 +554,7 @@ object TraktLibraryRepository {
         val payload = StoredTraktLibraryPayload(
             listTabs = state.listTabs,
             entriesByList = state.entriesByList,
+            downloadedAtEpochMs = snapshotDownloadedAtMs,
         )
         TraktLibraryStorage.savePayload(profileId, json.encodeToString(payload))
     }
@@ -963,6 +968,7 @@ object TraktLibraryRepository {
 private data class StoredTraktLibraryPayload(
     val listTabs: List<TraktListTab> = emptyList(),
     val entriesByList: Map<String, List<LibraryItem>> = emptyMap(),
+    val downloadedAtEpochMs: Long? = null,
 )
 
 @Serializable

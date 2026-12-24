@@ -677,7 +677,8 @@ every Settings page, its editors and sign-in dialogs, the live preview, and Sett
 - **Loading, error, saving and offline** (design doc States, `DesktopSettingsStates.kt`). Only values
   that come from the network are skeletons, in the real page's rows (`LocalTrackingPageStatus` for the
   Tracking cards and pickers). A section that failed to load starts with `SettingsNoticeRow` and its
-  rows are `dimmed`, never disabled: one dead addon must not lock the list of the others. A key the
+  rows are `dimmed`, never disabled: one dead addon must not lock the list of the others. Home's missing rows
+  come from `HomeUiState.failedCatalogKeys` (a manifest that loaded says nothing about its catalogs). A key the
   app can check goes through `KeySaveState` + `SettingsKeyRow` + `InlineKeyField(saving = …)`: white
   Checking…, then the reason in the row and a red outline; typing drops the running check. Services
   pages pass `ServicesOfflineBanner` as `belowDescription` and hide network actions while
