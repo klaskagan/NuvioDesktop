@@ -908,8 +908,6 @@ private fun ReelVideoTile(
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     val windowShown = rememberWindowShown()
-    // The volume pill is a popup: while it is open the pointer is on it, not on the tile, and the controls stay up.
-    var volumeOpen by remember { mutableStateOf(false) }
     Box(
         Modifier
             .offset(x = geometry.videoX, y = geometry.videoY)
@@ -957,7 +955,7 @@ private fun ReelVideoTile(
             }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp)
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
-            // The sound button, with the shared trailer volume slider opening under it on hover. It keeps one
+            // The sound button, with the shared trailer volume slider opening to its left on hover. It keeps one
             // colour whether or not the pointer is on the reel: dimmed to 55 % on an untouched reel, it changed
             // colour as the pointer entered the tile, before reaching the button (user, 12 Dec).
             TrailerVolumeButton(
@@ -967,13 +965,11 @@ private fun ReelVideoTile(
                 size = 40.dp,
                 tag = "reels_mute",
                 modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
-                onOpenChange = { volumeOpen = it },
-                surroundingAlpha = { controlsIn },
             )
             ReelProgress(
                 clock = clock,
                 paused = paused,
-                showButton = hovered || volumeOpen || paused,
+                showButton = hovered || paused,
                 onTogglePause = onTogglePause,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 18.dp, bottom = 12.dp),
             )

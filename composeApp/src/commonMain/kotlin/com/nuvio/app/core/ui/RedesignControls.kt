@@ -264,7 +264,7 @@ internal fun RedesignIconButton(
     active: Boolean = false,
     /**
      * Replaces the round fill and edge, for a button that is part of a larger surface its owner draws (the
-     * top of the trailer volume pill). Such a button gets no hover fill, only the brighter icon.
+     * trailer volume capsule). Such a button gets no hover fill, only the brighter icon.
      */
     surface: Modifier? = null,
     content: @Composable (tint: Color) -> Unit,
