@@ -78,8 +78,10 @@ private fun buildHomeCatalogDescriptorSignature(
     manifest: AddonManifest,
     catalog: AddonCatalog,
 ): String {
+    // Only what the row's titles come from. With the addon's own name or refresh state in it, a loaded
+    // row left Home and was fetched again whenever one of those changed (NUVIO-BUG-201).
     val signature = CatalogDescriptorSignature()
-    signature.addAddon(addon)
+    signature.add(addon.manifestUrl)
     signature.addManifest(manifest)
     signature.addCatalog(catalog)
     return signature.value()

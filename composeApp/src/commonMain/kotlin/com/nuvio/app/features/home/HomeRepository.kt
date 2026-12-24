@@ -68,17 +68,27 @@ object HomeRepository {
         // An addon that was removed or switched off still reloads every row, as any addon change did before.
         val addonUrls = activeAddons.mapTo(mutableSetOf(), ManagedAddon::manifestUrl)
         val addonRemoved = lastAddons.any { it.manifestUrl !in addonUrls }
+        // An addon whose refresh just ended: its rows are fetched again and stay shown until the new
+        // ones land (NUVIO-BUG-201).
+        val refreshingUrls = lastAddons.filter { it.manifest != null && it.isRefreshing }.mapTo(mutableSetOf(), ManagedAddon::manifestUrl)
+        val refreshedUrls = activeAddons.filter { !it.isRefreshing && it.manifestUrl in refreshingUrls }.mapTo(mutableSetOf(), ManagedAddon::manifestUrl)
         lastAddons = activeAddons
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)
         val requestKey = requests.joinToString(separator = "|", transform = HomeCatalogDefinition::cacheKey)
         currentRequestKey = requestKey
+        val refreshedKeys = requests.filter { it.manifestUrl in refreshedUrls && it.cacheKey in cachedSections }
+            .mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
 
-        if (!force && activeRequestKey == requestKey && _uiState.value.isLoading) return
+        if (!force && refreshedKeys.isEmpty() && activeRequestKey == requestKey && _uiState.value.isLoading) return
         activeRequestKey = requestKey
         val load = RowReload(
-            stale = if (force || addonRemoved) cachedSections.keys.toSet() else reload.left.intersect(requestCacheKeys),
+            stale = if (force || addonRemoved) {
+                cachedSections.keys.toSet()
+            } else {
+                reload.left.intersect(requestCacheKeys) + refreshedKeys
+            },
         )
         reload = load
 
@@ -278,6 +288,9 @@ object HomeRepository {
                 val customTitle = preference?.customTitle.orEmpty()
                 section.copy(
                     title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
+                    // The addon can be renamed after its row was loaded.
+                    subtitle = definition.addonName,
+                    addonName = definition.addonName,
                 )
             }
 

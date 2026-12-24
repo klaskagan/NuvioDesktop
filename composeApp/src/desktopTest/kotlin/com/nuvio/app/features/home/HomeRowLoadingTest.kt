@@ -199,6 +199,65 @@ class HomeRowLoadingTest {
         assertEquals(4, requests("/a/"))
     }
 
+    /** NUVIO-BUG-201: the signed-in start loads the addons from disk and then gets their saved names. */
+    @Test
+    fun anAddonNameFromTheServerKeepsItsLoadedRows() = runBlocking {
+        val a = addon("a", catalogs = 4)
+        loadHome(listOf(a))
+        assertEquals(4, requests("/a/"))
+
+        loadHome(listOf(a.copy(userSetName = "My addon")))
+        assertEquals(4, requests("/a/"), "the rows were requested again for a new name")
+        assertEquals((1..4).map { key("a", it) }, shownRows())
+        assertEquals(setOf("My addon"), HomeRepository.uiState.value.sections.map { it.subtitle }.toSet())
+    }
+
+    /** NUVIO-BUG-201: Refresh on an addon, which is refreshing first and then done. */
+    @Test
+    fun refreshingAnAddonKeepsItsRowsAndFetchesThemOnce() = runBlocking {
+        val a = addon("a", catalogs = 4)
+        val b = addon("b", catalogs = 2)
+        loadHome(listOf(a, b))
+
+        loadHome(listOf(a.copy(isRefreshing = true), b))
+        assertEquals(6, shownRows().size)
+        assertEquals(4, requests("/a/"), "the rows were requested before the refresh was done")
+
+        val gate = CountDownLatch(1).also { gateForAll = it }
+        val newRequests = CountDownLatch(4).also { arrivals = it }
+        HomeRepository.refresh(listOf(a, b))
+        assertTrue(newRequests.await(WAIT_SECONDS, TimeUnit.SECONDS), "the refreshed addon's rows were not requested")
+        assertEquals(6, shownRows().size, "the old rows left the screen while the new ones load")
+        gate.countDown()
+        awaitLoaded()
+
+        assertEquals(8, requests("/a/"))
+        assertEquals(2, requests("/b/"), "another addon's rows were requested again")
+        val old = HomeRepository.uiState.value.sections
+            .filter { section -> section.key.startsWith("home.a:") && section.items.any { it.name.endsWith("answer 1") } }
+        assertEquals(emptyList(), old.map { it.key }, "rows still showing what they had before the refresh")
+    }
+
+    /** NUVIO-BUG-201: the refresh ends while Home still loads, and Home's row list is the same. */
+    @Test
+    fun anAddonRefreshThatEndsWhileRowsLoadStillFetchesItsRows() = runBlocking {
+        val a = addon("a", catalogs = 4)
+        val b = addon("b", catalogs = 2)
+        loadHome(listOf(a))
+
+        val gate = CountDownLatch(1).also { gateForAll = it }
+        val firstRequests = CountDownLatch(2).also { arrivals = it }
+        HomeCatalogSettingsRepository.syncCatalogs(listOf(a, b))
+        HomeRepository.refresh(listOf(a.copy(isRefreshing = true), b))
+        assertTrue(firstRequests.await(WAIT_SECONDS, TimeUnit.SECONDS), "addon B's rows were not requested")
+        HomeRepository.refresh(listOf(a, b))
+        gate.countDown()
+        awaitLoaded()
+
+        assertEquals(6, shownRows().size)
+        assertEquals(8, requests("/a/"))
+    }
+
     @Test
     fun aSwitchedOffRowIsNotDownloadedUntilItIsSwitchedOn() = runBlocking {
         val c = addon("c", catalogs = 3)
