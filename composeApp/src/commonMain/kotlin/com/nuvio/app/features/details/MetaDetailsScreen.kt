@@ -8,12 +8,15 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
+import com.nuvio.app.core.ui.RedesignLoadProblem
+import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.detail_board_pick_stream_for
 import nuvio.composeapp.generated.resources.detail_board_restart_episode
 import nuvio.composeapp.generated.resources.detail_board_copy_link
 import nuvio.composeapp.generated.resources.detail_board_link_copied
 import nuvio.composeapp.generated.resources.cw_action_remove_from_continue_watching
 import nuvio.composeapp.generated.resources.cw_action_start_from_beginning
+import nuvio.composeapp.generated.resources.details_load_failed_title
 import nuvio.composeapp.generated.resources.hero_mark_watched
 import nuvio.composeapp.generated.resources.hero_mark_unwatched
 import com.nuvio.app.features.wetrakr.rememberWeTrakrDropConfirmation
@@ -713,7 +716,21 @@ fun MetaDetailsScreen(
                 }
             }
 
-            DetailContentState.Error -> {
+            DetailContentState.Error -> if (isDesktop) {
+                RedesignTypography {
+                    RedesignLoadProblem(
+                        onRetry = { MetaDetailsRepository.load(type, id) },
+                        title = stringResource(Res.string.details_load_failed_title),
+                        message = uiState.errorMessage.orEmpty(),
+                        // The effect above loads again once the connection is back.
+                        reloadsItself = true,
+                        secondaryLabel = stringResource(Res.string.action_back),
+                        onSecondary = onBack,
+                        modifier = Modifier.align(Alignment.Center).padding(start = boardStartInset).padding(32.dp),
+                        tag = "details-error",
+                    )
+                }
+            } else {
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)

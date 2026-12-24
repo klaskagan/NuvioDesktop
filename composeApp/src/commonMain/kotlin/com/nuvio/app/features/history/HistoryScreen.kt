@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.DeleteOutline
+import com.nuvio.app.core.ui.RedesignLoadProblem
 import com.nuvio.app.features.tracking.TrackingHistoryRemover
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -253,7 +254,16 @@ private fun HistoryAgenda(
                     kicker = if (redesign) kicker else null,
                 )
                 if (timeline.removalFailed) Text(stringResource(Res.string.history_remove_failed), Modifier.padding(vertical = 8.dp))
-                if (timeline.failed) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (timeline.failed && redesign) {
+                    RedesignLoadProblem(
+                        onRetry = { request = { timeline.retry() } },
+                        title = stringResource(Res.string.history_load_failed),
+                        message = "",
+                        compact = true,
+                        tag = "history-problem",
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                } else if (timeline.failed) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.history_load_failed), Modifier.weight(1f))
                     TextButton(onClick = { request = { timeline.retry() } }) {
                         Text(stringResource(Res.string.history_retry))

@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.nuvio.app.core.ui.RedesignStatePlace
 import com.nuvio.app.core.ui.containedScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -388,12 +389,12 @@ internal fun LibraryGridPane(
                     Box(libraryDesktopItemModifier()) { LibraryEmptyLibrary(model, actions, gutter) }
                 }
                 projection.entries.isEmpty() -> item(key = "library-grid-no-matches") {
-                    RedesignMessageTile(tag = "library-message", 
+                    RedesignStatePlace(libraryDesktopItemModifier().padding(horizontal = gutter)) { place -> RedesignMessageTile(tag = "library-message",
                         title = stringResource(Res.string.library_grid_no_matches_title),
                         message = stringResource(Res.string.library_grid_no_matches_message),
-                        modifier = libraryDesktopItemModifier().padding(horizontal = gutter),
+                        modifier = place,
                         icon = Icons.Rounded.SearchOff,
-                    )
+                    ) }
                 }
                 else -> items(
                     items = projection.entries.chunked(columns),

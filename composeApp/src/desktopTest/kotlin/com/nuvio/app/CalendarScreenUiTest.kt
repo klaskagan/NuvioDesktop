@@ -444,7 +444,7 @@ class CalendarScreenUiTest {
         }
         onNodeWithText("Reconnect Trakt in Settings to load your calendar.").assertIsDisplayed()
         save("auth-expired")
-        onNodeWithTag("calendar_open_tracking").performClick()
+        onNodeWithTag("calendar-problem-secondary").performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracking_card_trakt").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tracking_card_trakt").assertIsDisplayed()
     }

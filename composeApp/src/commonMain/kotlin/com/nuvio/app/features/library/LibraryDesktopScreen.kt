@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import androidx.compose.material.icons.rounded.WarningAmber
 import com.nuvio.app.core.ui.RedesignMessageTile
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -64,6 +65,7 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.RedesignIconButton
 import com.nuvio.app.core.ui.RedesignPageLead
 import com.nuvio.app.core.ui.RedesignPillGroup
+import com.nuvio.app.core.ui.RedesignStatePlace
 import com.nuvio.app.core.ui.RedesignTypography
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
@@ -439,7 +441,7 @@ internal fun LibraryLoadProblem(model: LibraryDesktopModel, actions: LibraryDesk
             onRetry = actions.retry,
         )
     } else {
-        RedesignMessageTile(tag = "library-message", 
+        RedesignStatePlace(Modifier.padding(horizontal = gutter)) { place -> RedesignMessageTile(tag = "library-message",
             title = stringResource(
                 when (model.uiState.sourceMode) {
                     LibrarySourceMode.LOCAL -> Res.string.library_load_failed
@@ -450,17 +452,18 @@ internal fun LibraryLoadProblem(model: LibraryDesktopModel, actions: LibraryDesk
                 },
             ),
             message = model.uiState.errorMessage.orEmpty(),
+            icon = Icons.Rounded.WarningAmber,
             actionLabel = stringResource(Res.string.action_retry),
             onAction = actions.retry,
-            modifier = Modifier.padding(horizontal = gutter),
-        )
+            modifier = place,
+        ) }
     }
 }
 
 @Composable
 internal fun LibraryEmptyLibrary(model: LibraryDesktopModel, actions: LibraryDesktopActions, gutter: Dp) {
     val mode = model.uiState.sourceMode
-    RedesignMessageTile(tag = "library-message", 
+    RedesignStatePlace(Modifier.padding(horizontal = gutter)) { place -> RedesignMessageTile(tag = "library-message",
         title = stringResource(
             when (mode) {
                 LibrarySourceMode.LOCAL -> Res.string.library_empty_title
@@ -480,14 +483,14 @@ internal fun LibraryEmptyLibrary(model: LibraryDesktopModel, actions: LibraryDes
                 LibrarySourceMode.WETRAKR -> Res.string.library_wetrakr_empty_message
             },
         ),
-        modifier = Modifier.padding(horizontal = gutter),
+        modifier = place,
         bookmark = true,
         actionLabel = stringResource(Res.string.library_empty_browse),
         onAction = actions.onBrowseHomeClick,
         // Saved on this device only: offer to bring lists from a tracking account.
         secondaryLabel = stringResource(Res.string.library_empty_connect).takeIf { mode == LibrarySourceMode.LOCAL },
         onSecondary = actions.onConnectTrackingClick.takeIf { mode == LibrarySourceMode.LOCAL },
-    )
+    ) }
 }
 
 /** The Cloud pane: filters, then the file list with the selected item's files beside it. */

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.favorites
 
+import com.nuvio.app.core.ui.RedesignLoadProblem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRowStyleChoice
 import com.nuvio.app.features.home.homeRowStyleSupplies
@@ -452,7 +453,7 @@ internal fun FavoritesScreen(
                         stringResource(Res.string.favorites_no_tracker_title),
                         stringResource(Res.string.favorites_no_tracker_message),
                         stringResource(Res.string.favorites_no_tracker_action),
-                        onConnectTracking,
+                        onAction = onConnectTracking,
                     )
                 }
                 // Rows: Home's row placeholders (eyebrow, title, posters at their sizes); Grid: sheen posters.
@@ -467,18 +468,19 @@ internal fun FavoritesScreen(
                 }
                 people -> peopleGrid(state, padding, onPersonClick, removePerson)
                 state.titlesError && state.titles.isEmpty() -> stateItem {
-                    PageStateCard(
-                        stringResource(Res.string.favorites_error_title),
-                        stringResource(Res.string.favorites_error_message, sourceName),
-                        stringResource(Res.string.favorites_retry),
-                    ) { FavoritesRepository.reload() }
+                    RedesignLoadProblem(
+                        onRetry = { FavoritesRepository.reload() },
+                        title = stringResource(Res.string.favorites_error_title),
+                        message = stringResource(Res.string.favorites_error_message, sourceName),
+                        tag = "favorites-error",
+                    )
                 }
                 state.titles.isEmpty() && (state.people.isEmpty() || !rowsMode) -> stateItem {
                     PageStateCard(
                         stringResource(Res.string.favorites_empty_title),
                         stringResource(Res.string.favorites_empty_message),
                         stringResource(Res.string.favorites_empty_action),
-                        onBrowseHome,
+                        onAction = onBrowseHome,
                     )
                 }
                 rowsMode -> favoritesRows(state, top, state.titles, defaultSort, isWatched, watched.watchedKeys, fullyWatched, sourceName, padding, onPosterClick, onPersonClick, menuFor)
@@ -486,7 +488,7 @@ internal fun FavoritesScreen(
                     ReorderCell(title, reorder, reorder.items.indexOf(title) + 1)
                 }
                 shown.isEmpty() -> stateItem {
-                    PageStateCard(stringResource(Res.string.favorites_filtered_empty), "", null, null)
+                    PageStateCard(stringResource(Res.string.favorites_filtered_empty), "", null, onAction = null)
                 }
                 else -> items(shown, key = { it.cellKey() }, contentType = { PosterCellType }) { title ->
                     Box(Modifier.animateItem(fadeInSpec = tween(220), placementSpec = tween(260, easing = FastOutSlowInEasing), fadeOutSpec = null)) {
@@ -838,7 +840,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.peopleGrid(
     onRemove: (FavoritePersonCard) -> Unit,
 ) {
     if (state.peopleSource == null && state.people.isEmpty()) {
-        stateItem { PageStateCard(stringResource(Res.string.favorites_people), stringResource(Res.string.favorites_people_unavailable), null, null) }
+        stateItem { PageStateCard(stringResource(Res.string.favorites_people), stringResource(Res.string.favorites_people_unavailable), null, onAction = null) }
         return
     }
     if (state.peopleLoading && state.people.isEmpty()) {
@@ -846,7 +848,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.peopleGrid(
         return
     }
     if (state.people.isEmpty()) {
-        stateItem { PageStateCard(stringResource(Res.string.favorites_empty_title), stringResource(Res.string.favorites_empty_message), null, null) }
+        stateItem { PageStateCard(stringResource(Res.string.favorites_empty_title), stringResource(Res.string.favorites_empty_message), null, onAction = null) }
         return
     }
     items(state.people, key = { "pg_${it.person.tmdbId}_${it.name}" }) { card ->

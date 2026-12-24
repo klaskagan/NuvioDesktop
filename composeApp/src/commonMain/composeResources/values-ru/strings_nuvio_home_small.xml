@@ -31,4 +31,8 @@
     <string name="settings_playback_auto_sync_tolerance_value">%1$d мс</string>
     <string name="autosync_toast_no_fit">Синхронизация не удалась: эти субтитры не подходят к этой версии видео.</string>
     <string name="autosync_label_synced">Синхронизировано</string>
+    <string name="state_load_failed_title">Не удалось загрузить страницу</string>
+    <string name="state_load_failed_message">Что-то пошло не так. Попробуйте ещё раз чуть позже.</string>
+    <string name="state_offline_message">Страница загрузится сама, когда появится сеть.</string>
+    <string name="details_load_failed_title">Не удалось загрузить информацию о фильме или сериале</string>
 </resources>

@@ -1,5 +1,10 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.WarningAmber
+import com.nuvio.app.core.ui.RedesignLoadProblem
+import com.nuvio.app.core.ui.RedesignMessageTile
+import com.nuvio.app.core.ui.RedesignStatePlace
 import com.nuvio.app.features.home.components.HeroResizeState
 import com.nuvio.app.navigation.excludeFromHistoryGestures
 import androidx.compose.ui.unit.coerceAtLeast
@@ -48,7 +53,6 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import nuvio.composeapp.generated.resources.search_clear_all
 import nuvio.composeapp.generated.resources.search_discovery_date_window
-import nuvio.composeapp.generated.resources.search_discovery_retry
 import nuvio.composeapp.generated.resources.search_remove_filter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.rounded.Check
@@ -694,45 +698,38 @@ internal fun SearchDesktopEmptyState(
     modifier: Modifier = Modifier,
     onShowUnplayable: (() -> Unit)? = null,
 ) {
-    Column(modifier.fillMaxWidth().padding(top = 96.dp, bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(RedesignColors.fill),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Search, contentDescription = null, tint = RedesignColors.textSecondary, modifier = Modifier.size(28.dp))
-        }
-        Spacer(Modifier.height(18.dp))
-        Text(title, style = redesignText(24.sp, FontWeight.Bold, letterSpacing = RedesignTightTracking), textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            message,
-            style = redesignText(15.sp, color = RedesignColors.textSecondary, lineHeight = 22.sp),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 520.dp),
+    val clearLabel = stringResource(Res.string.compose_search_clear)
+    val primary = when {
+        onRetry != null -> stringResource(Res.string.action_retry) to onRetry
+        onShowUnplayable != null -> stringResource(Res.string.search_show_unplayable) to onShowUnplayable
+        else -> clearLabel to onClear
+    }
+    val clearIsPrimary = onRetry == null && onShowUnplayable == null
+    RedesignStatePlace(modifier.padding(top = 72.dp, bottom = 48.dp)) {
+        RedesignMessageTile(
+            title = title,
+            message = message,
+            icon = if (onRetry != null) Icons.Rounded.WarningAmber else Icons.Rounded.Search,
+            actionLabel = primary.first,
+            onAction = primary.second,
+            secondaryLabel = clearLabel.takeUnless { clearIsPrimary },
+            onSecondary = onClear.takeUnless { clearIsPrimary },
+            modifier = it,
+            tag = "search-empty-state",
         )
-        Spacer(Modifier.height(22.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (onRetry != null) {
-                SearchPillButton(stringResource(Res.string.action_retry), primary = true, onClick = onRetry)
-            }
-            if (onShowUnplayable != null) {
-                SearchPillButton(stringResource(Res.string.search_show_unplayable), primary = true, onClick = onShowUnplayable)
-            }
-            SearchPillButton(stringResource(Res.string.compose_search_clear), primary = onRetry == null && onShowUnplayable == null, onClick = onClear)
-        }
     }
 }
 
+/** A tag's results that failed or came back empty: the shared card, with Retry only after a failure. */
 @Composable
-internal fun SearchPillButton(label: String, primary: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        style = redesignText(14.sp, FontWeight.SemiBold, if (primary) Color.Black else RedesignColors.textPrimary),
-        modifier = Modifier.clip(RoundedCornerShape(999.dp))
-            .background(if (primary) Color.White else RedesignColors.fillStrong)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-    )
+internal fun SearchDiscoveryStatusCard(state: SearchDiscoveryUi, modifier: Modifier = Modifier) {
+    if (state.failed) {
+        RedesignLoadProblem(onRetry = state.load, modifier = modifier, tag = "discovery-failed")
+    } else {
+        RedesignStatePlace(modifier) {
+            RedesignMessageTile(discoveryStatusMessage(state), "", it, icon = Icons.Rounded.SearchOff, tag = "discovery-empty")
+        }
+    }
 }
 
 // ---------- Screen list ----------
@@ -1014,7 +1011,8 @@ private fun searchEmptyCopy(state: SearchUiState, query: String): Pair<String, S
             stringResource(Res.string.compose_search_empty_no_search_catalogs_message)
     SearchEmptyStateReason.RequestFailed ->
         stringResource(Res.string.compose_search_empty_failed_title) to
-            (state.errorMessage ?: stringResource(Res.string.compose_search_empty_failed_message))
+            // The addon's own error is not written for people (an HTTP status, an exception's text).
+            stringResource(Res.string.compose_search_empty_failed_message)
     SearchEmptyStateReason.NoResults, null -> if (state.allResultsHiddenAsUnplayable) {
         stringResource(Res.string.search_hidden_unplayable_title, query) to
             stringResource(Res.string.search_hidden_unplayable_message)
@@ -1198,20 +1196,7 @@ internal fun LazyListScope.searchDesktopDiscoveryResults(
     }
     if (state.showsStatus()) {
         item(key = "discovery-status") {
-            Column(
-                itemModifier().fillMaxWidth().padding(horizontal = gutter).padding(top = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    discoveryStatusMessage(state),
-                    style = redesignText(15.sp, color = RedesignColors.textSecondary),
-                    textAlign = TextAlign.Center,
-                )
-                if (state.failed) {
-                    Spacer(Modifier.height(14.dp))
-                    SearchPillButton(stringResource(Res.string.search_discovery_retry), primary = true, onClick = state.load)
-                }
-            }
+            SearchDiscoveryStatusCard(state, itemModifier().padding(horizontal = gutter).padding(top = 48.dp))
         }
     }
 }

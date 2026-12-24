@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import androidx.compose.material.icons.rounded.Dns
 import com.nuvio.app.core.ui.RedesignMessageTile
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -9,6 +10,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.RedesignStatePlace
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
@@ -118,11 +120,12 @@ internal fun LazyListScope.libraryDesktopServerContent(
         }
 
         shelves.isEmpty() -> item(key = "server-empty") {
-            RedesignMessageTile(tag = "library-message", 
+            RedesignStatePlace(libraryDesktopItemModifier().padding(horizontal = gutter)) { place -> RedesignMessageTile(tag = "library-message",
                 title = stringResource(Res.string.library_servers_empty_title),
                 message = stringResource(Res.string.library_servers_empty_message),
-                modifier = libraryDesktopItemModifier().padding(horizontal = gutter),
-            )
+                icon = Icons.Rounded.Dns,
+                modifier = place,
+            ) }
         }
 
         else -> shelves.forEach { shelf ->

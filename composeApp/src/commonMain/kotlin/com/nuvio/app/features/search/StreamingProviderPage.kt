@@ -67,7 +67,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -100,7 +99,6 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
 import nuvio.composeapp.generated.resources.search_catalog_fallback
-import nuvio.composeapp.generated.resources.search_discovery_retry
 import nuvio.composeapp.generated.resources.search_row_originals_movies
 import nuvio.composeapp.generated.resources.search_row_originals_shows
 import nuvio.composeapp.generated.resources.search_row_service_collections
@@ -503,17 +501,7 @@ internal fun LazyListScope.streamingProviderPage(
     }
     if (!shelves.loading && (shelves.failed || shelves.needsCountry || shelves.isEmpty)) {
         item(key = "tag-status") {
-            val status = shelves.asStatus()
-            Column(
-                itemModifier().fillMaxWidth().padding(horizontal = gutter).padding(top = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(discoveryStatusMessage(status), style = redesignText(15.sp, color = RedesignColors.textSecondary), textAlign = TextAlign.Center)
-                if (shelves.failed) {
-                    Spacer(Modifier.height(14.dp))
-                    SearchPillButton(stringResource(Res.string.search_discovery_retry), primary = true, onClick = shelves.retry)
-                }
-            }
+            SearchDiscoveryStatusCard(shelves.asStatus(), itemModifier().padding(horizontal = gutter).padding(top = 48.dp))
         }
     }
     if (tabsBar != null && listState != null) tagTabsFillItem(listState, tabsSettling)
