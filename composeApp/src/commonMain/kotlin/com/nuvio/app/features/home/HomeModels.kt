@@ -1,6 +1,5 @@
 package com.nuvio.app.features.home
 
-import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.details.MetaExternalRating
 
@@ -89,11 +88,3 @@ internal fun shouldShowHomeHeroSlot(
     isResolvingHeroSources: Boolean,
     hasRenderableHomeRows: Boolean,
 ): Boolean = heroEnabled && (hasHeroItems || isResolvingHeroSources || hasRenderableHomeRows)
-
-internal data class CatalogRequest(
-    val addon: ManagedAddon,
-    val catalogId: String,
-    val catalogName: String,
-    val type: String,
-    val supportsPagination: Boolean,
-)

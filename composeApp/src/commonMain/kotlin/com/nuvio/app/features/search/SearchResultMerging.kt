@@ -117,9 +117,6 @@ internal fun searchDedupKeys(item: MetaPreview): Set<String> {
     return keys
 }
 
-/** Primary key used for lazy item identity in the merged grid. */
-internal fun searchDedupKey(item: MetaPreview): String = searchDedupKeys(item).first()
-
 private fun MetaPreview.metadataScore(): Int =
     listOf(poster, banner, landscapePoster, description, releaseInfo, logo, imdbRating)
         .count { !it.isNullOrBlank() } + (if (genres.isNotEmpty()) 1 else 0)

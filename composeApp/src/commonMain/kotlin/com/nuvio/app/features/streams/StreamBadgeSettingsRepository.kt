@@ -90,16 +90,6 @@ object StreamBadgeSettingsRepository {
         return _uiState.value.rules
     }
 
-    fun showFileSizeBadgesSnapshot(): Boolean {
-        ensureLoaded()
-        return _uiState.value.showFileSizeBadges
-    }
-
-    fun badgePlacementSnapshot(): StreamBadgePlacement {
-        ensureLoaded()
-        return _uiState.value.badgePlacement
-    }
-
     suspend fun importStreamBadgeRulesFromUrl(url: String): StreamBadgeImportResult {
         ensureLoaded()
         val normalizedUrl = url.trim()

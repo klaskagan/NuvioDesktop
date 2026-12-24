@@ -19,8 +19,6 @@
     <string name="meta_section_trailers_description">டிரெய்லர் வரிசை மற்றும் பிளேபேக் குறுக்குவழிகள்.</string>
     <string name="network_back_online">மீண்டும் இணையத்தில்</string>
     <string name="network_cannot_reach_servers">சேவையகங்களை அணுக முடியவில்லை</string>
-    <string name="network_error_empty_response_body">பதில் உள்ளடக்கம் காலியாக உள்ளது</string>
-    <string name="network_error_request_failed_http">HTTP %1$d காரணமாக கோரிக்கை தோல்வியடைந்தது</string>
     <string name="network_no_internet_connection">இணைய இணைப்பு இல்லை</string>
     <string name="person_age">(வயது %1$d)</string>
     <string name="person_born">பிறந்தது %1$s%2$s</string>
@@ -28,7 +26,6 @@
     <string name="person_known_for">பிரபலமான படைப்புகள்: %1$s</string>
     <string name="person_latest">சமீபத்தியவை</string>
     <string name="person_load_failed">%1$s-க்கான விவரங்களை ஏற்ற முடியவில்லை</string>
-    <string name="person_popular">பிரபலமானவை</string>
     <string name="person_something_wrong">ஏதோ தவறு ஏற்பட்டது</string>
     <string name="person_upcoming">வரவிருப்பவை</string>
     <string name="pin_backspace">பின்னோக்கி அழி</string>

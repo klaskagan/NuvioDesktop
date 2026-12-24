@@ -516,7 +516,6 @@ internal fun calendarToday() = EpisodeReleaseDatePlatform.localIsoDateAtEpochMs(
         if (count != null) ReleaseCount(count)
     }
 }
-@Composable private fun WeekdayHeader(dates: List<String>) { Row(Modifier.fillMaxWidth()) { dates.forEach { Text(CalendarPlatform.weekdayLabel(it), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium) } } }
 
 /** Week column heading: large day number with a weekday kicker ("TODAY · MON" on the current date). */
 @Composable private fun DayNumber(date: String, today: Boolean, selected: Boolean, onClick: () -> Unit) {

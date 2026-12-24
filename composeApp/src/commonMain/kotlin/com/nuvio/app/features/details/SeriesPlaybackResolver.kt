@@ -18,7 +18,6 @@ import com.nuvio.app.features.watching.domain.latestCompletedSeriesEpisode
 import com.nuvio.app.features.watching.domain.playLabel
 import com.nuvio.app.features.watching.domain.resumeLabel
 import com.nuvio.app.features.watching.domain.shouldSurfaceNextEpisode
-import com.nuvio.app.features.watching.domain.upNextLabel
 
 internal fun MetaDetails.sortedPlayableEpisodes(): List<MetaVideo> =
     videos
@@ -44,14 +43,6 @@ internal fun List<MetaVideo>.filterUnavailableFutureSeasons(
         filter { episode -> normalizeSeasonNumber(episode.season) !in unavailableSeasons }
     }
 }
-
-internal fun MetaDetails.firstPlayableEpisode(): MetaVideo? =
-    sortedPlayableEpisodes().firstOrNull()
-
-internal fun MetaDetails.firstReleasedPlayableEpisode(todayIsoDate: String): MetaVideo? =
-    sortedPlayableEpisodes().firstOrNull { video ->
-        video.isReleasedBy(todayIsoDate)
-    }
 
 internal fun MetaDetails.nextReleasedEpisodeAfter(
     completedEntry: WatchProgressEntry,
@@ -202,9 +193,6 @@ internal fun MetaDetails.seriesPrimaryAction(
 
 internal fun MetaVideo.playLabel(): String =
     playLabel(seasonNumber = season, episodeNumber = episode)
-
-internal fun MetaVideo.upNextLabel(): String =
-    upNextLabel(seasonNumber = season, episodeNumber = episode)
 
 internal fun WatchProgressEntry.resumeLabel(): String =
     resumeLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)

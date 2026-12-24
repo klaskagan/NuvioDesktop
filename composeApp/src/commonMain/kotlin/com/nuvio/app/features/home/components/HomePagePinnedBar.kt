@@ -20,8 +20,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +31,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -61,78 +58,6 @@ import com.nuvio.app.core.ui.redesignText
 
 /** Height of the app's top bar; the pinned bar sits flush under it. */
 internal val HomePageTopBarHeight = 78.dp
-internal val HomePagePinnedBarHeight = 64.dp
-/** #0E0D0C at 95 %: the design asks 88 % over a 20 dp blur; without the blur (a haze source per page row is too costly) 88 % let the hero show through. */
-private val HomePagePinnedBarFill = Color(0xF20E0D0C)
-
-/**
- * The one pinned bar for every page a Home row opens (Home design, "Pinned bar · spec"): Back, the
- * logo when there is one, a hairline, the name and its count, a hairline, then [menus]; [trailing]
- * (Clear, Grid / Rows) sits on the right. Hidden while the page's hero shows, it slides in under
- * the top bar once the hero scrolls away; pages with no hero pass [visible] = true from the start.
- */
-@Composable
-internal fun HomePagePinnedBar(
-    visible: Boolean,
-    name: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    horizontalPadding: Dp = 32.dp,
-    logoUrl: String? = null,
-    count: String? = null,
-    menus: (@Composable RowScope.() -> Unit)? = null,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier.padding(top = HomePageTopBarHeight),
-        enter = fadeIn(tween(200)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { -it / 3 },
-        exit = fadeOut(tween(160)) + slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { -it / 3 },
-    ) {
-        Box(Modifier.fillMaxWidth().height(HomePagePinnedBarHeight).background(HomePagePinnedBarFill).testTag("home_page_pinned_bar")) {
-            Row(
-                Modifier.fillMaxWidth().height(HomePagePinnedBarHeight).padding(horizontal = horizontalPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                RedesignIconButton("Back", onBack, modifier = Modifier.testTag("page_back"), vector = Icons.AutoMirrored.Rounded.ArrowBack, size = 40.dp)
-                if (!logoUrl.isNullOrBlank()) {
-                    NuvioAsyncImage(
-                        model = logoUrl,
-                        contentDescription = null,
-                        modifier = Modifier.height(26.dp).widthIn(max = 120.dp),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-                PinnedBarHairline()
-                Text(
-                    name,
-                    style = redesignText(16.sp, FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = if (horizontalPadding < 28.dp) 140.dp else 260.dp).testTag("home_page_pinned_name"),
-                )
-                if (count != null) {
-                    Text(count, style = redesignText(13.sp, color = RedesignColors.textMuted), maxLines = 1)
-                }
-                if (menus != null) {
-                    PinnedBarHairline()
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { menus() }
-                }
-                Spacer(Modifier.weight(1f))
-                if (trailing != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { trailing() }
-                }
-            }
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(RedesignColors.hairline))
-        }
-    }
-}
-
-@Composable
-private fun PinnedBarHairline() {
-    Box(Modifier.width(1.dp).heightIn(min = 24.dp).height(24.dp).background(RedesignColors.hairline))
-}
 
 /** The filter row's height: Details' tabs row. */
 internal val HomePageFilterRowHeight = 56.dp

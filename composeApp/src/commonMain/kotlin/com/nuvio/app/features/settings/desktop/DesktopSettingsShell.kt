@@ -97,9 +97,7 @@ import com.nuvio.app.core.ui.RedesignColors
 import com.nuvio.app.core.ui.RedesignTypography
 import com.nuvio.app.core.ui.redesignText
 import com.nuvio.app.features.settings.SettingsPage
-import kotlinx.coroutines.flow.Flow
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.settings_rail_eyebrow_settings
 import nuvio.composeapp.generated.resources.settings_rail_overview
 import nuvio.composeapp.generated.resources.settings_rail_search
 import org.jetbrains.compose.resources.stringResource
@@ -496,44 +494,4 @@ private fun RailSearchField(
             )
         }
     }
-}
-
-/**
- * Overview until build step 3 draws its tiles and cards: every rail page by group, each row opening
- * its page.
- */
-@Composable
-internal fun DesktopSettingsOverviewInterim(
-    destinations: List<DesktopSettingsDestination>,
-    topInset: Dp,
-    onOpenPage: (SettingsPage) -> Unit,
-    scrollToTopRequests: Flow<Unit>,
-) {
-    val titles = destinations.associateWith { stringResource(it.titleRes) }
-    val descriptions = destinations.associateWith { stringResource(it.descriptionRes) }
-    val groups = DesktopSettingsGroup.entries.associateWith { stringResource(it.labelRes) }
-    val sections = DesktopSettingsGroup.entries.mapNotNull { group ->
-        val pages = destinations.filter { it.group == group }
-        if (pages.isEmpty()) return@mapNotNull null
-        DesktopSettingsSection(key = group.name, title = groups.getValue(group)) {
-            pages.forEachIndexed { index, destination ->
-                SettingsRow(
-                    title = titles.getValue(destination),
-                    description = descriptions.getValue(destination),
-                    first = index == 0,
-                    onClick = { onOpenPage(destination.page) },
-                    role = Role.Button,
-                    tag = "settings_overview_${destination.name}",
-                )
-            }
-        }
-    }
-    DesktopSettingsPageLayout(
-        eyebrow = stringResource(Res.string.settings_rail_eyebrow_settings),
-        title = titles[DesktopSettingsDestination.Overview] ?: stringResource(Res.string.settings_rail_overview),
-        description = descriptions[DesktopSettingsDestination.Overview].orEmpty(),
-        sections = sections,
-        topInset = topInset,
-        scrollToTopRequests = scrollToTopRequests,
-    )
 }

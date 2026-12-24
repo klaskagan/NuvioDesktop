@@ -296,7 +296,6 @@ import com.nuvio.app.features.tracking.TrackingComments
 
 private val watchedMarkerDiagnosticLog = Logger.withTag("WatchedMarkerDiag")
 private const val DetailScrolledBackgroundDefaultMaxAlpha = 0.86f
-private const val DetailScrolledBackgroundCinematicMaxAlpha = 0.36f
 private const val DetailScrolledBackgroundFadeHeroFraction = 0.75f
 
 internal fun detailScrolledBackgroundProgress(scrollOffsetPx: Float, heroHeightPx: Int): Float {

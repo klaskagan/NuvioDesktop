@@ -251,14 +251,6 @@ internal object TrailerReelsRepository {
         saveDay(profile, current.copy(position = position.coerceIn(0, current.feed.size)))
     }
 
-    /** Replaces today's feed (films pulled in by Watchlist, Play or a trailer watched to the end). */
-    fun saveFeed(feed: List<ReelCandidate>) {
-        val profile = ProfileRepository.activeProfileId
-        ensureLoaded(profile)
-        val current = day ?: return
-        saveDay(profile, current.copy(feed = feed))
-    }
-
     private fun saveDay(profile: Int, state: ReelsDayState) {
         day = state
         TrailerReelsStorage.save(profile, DayKey, json.encodeToString(state))

@@ -39,7 +39,6 @@
     <string name="settings_continue_watching_up_next_title">அதிக தூரம் பார்த்த எபிசோடிலிருந்து அடுத்தது</string>
     <string name="settings_continue_watching_use_episode_thumbnails_description">கிடைக்கும்போது எபிசோடு சிறுபடங்களுக்கு முன்னுரிமை கொடு.</string>
     <string name="settings_continue_watching_use_episode_thumbnails_title">தொடர்ந்து பார்ப்பதில் எபிசோடு சிறுபடங்களுக்கு முன்னுரிமை</string>
-    <string name="settings_content_discovery_section_home">முகப்பு</string>
     <string name="settings_content_discovery_section_sources">ஆதாரங்கள்</string>
     <string name="settings_content_discovery_section_search">தேடல்</string>
     <string name="settings_content_discovery_recent_searches">சமீபத்திய தேடல்கள்</string>

@@ -80,14 +80,6 @@ object P2pSettingsRepository {
         publish()
     }
 
-    fun setEnableUpload(enabled: Boolean) {
-        ensureLoaded()
-        if (enableUpload == enabled) return
-        enableUpload = enabled
-        P2pSettingsStorage.saveEnableUpload(enabled)
-        publish()
-    }
-
     fun setHideTorrentStats(enabled: Boolean) {
         ensureLoaded()
         if (hideTorrentStats == enabled) return
@@ -141,7 +133,6 @@ internal expect object P2pSettingsStorage {
     fun loadP2pEnabled(): Boolean?
     fun saveP2pEnabled(enabled: Boolean)
     fun loadEnableUpload(): Boolean?
-    fun saveEnableUpload(enabled: Boolean)
     fun loadHideTorrentStats(): Boolean?
     fun saveHideTorrentStats(enabled: Boolean)
     fun loadTorrentProfile(): String?

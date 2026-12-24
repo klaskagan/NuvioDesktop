@@ -221,11 +221,6 @@ object SimklAuthRepository : TrackingAuthProvider {
         invalidateCredentials(SimklAuthError.AUTHORIZATION_REVOKED)
     }
 
-    suspend fun refreshUserSettings(): String? {
-        authorizedAccessToken() ?: return null
-        return if (fetchAndStoreUserSettings()) storedState.username else null
-    }
-
     internal suspend fun synchronizeUserSettings(activityWatermark: String?) {
         authorizedAccessToken() ?: return
         when (simklSettingsRefreshAction(storedState, activityWatermark)) {

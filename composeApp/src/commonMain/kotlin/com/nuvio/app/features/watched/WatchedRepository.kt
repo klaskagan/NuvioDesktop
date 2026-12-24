@@ -522,19 +522,6 @@ object WatchedRepository {
         )
     }
 
-    suspend fun forceSnapshotRefreshFromServer(profileId: Int) {
-        TrackingProviderRegistry.ensureLoaded()
-        TrackingSettingsRepository.ensureLoaded()
-        refreshForSource(
-            profileId = profileId,
-            source = effectiveWatchedSource(
-                requestedSource = TrackingSettingsRepository.uiState.value.watchProgressSource,
-                connectedProviderIds = connectedWatchedProviderIds(),
-            ),
-            forceSnapshot = true,
-        )
-    }
-
     internal suspend fun refreshForSource(
         profileId: Int,
         source: WatchProgressSource,

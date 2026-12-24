@@ -166,11 +166,9 @@
     <string name="settings_search_needs_choice">Set %1$s to %2$s to see it</string>
     <string name="settings_search_hint">↓ moves into the results · Return opens the page at that row</string>
     <string name="settings_search_no_match_title">No settings match “%1$s”</string>
-    <string name="settings_search_no_match_hint">Esc clears the search</string>
     <string name="settings_search_did_you_mean">Did you mean</string>
     <string name="settings_search_hand_off">Search films, shows and people for “%1$s”</string>
     <string name="settings_search_hand_off_again">again</string>
-    <string name="settings_search_addon_kind">Addon</string>
     <!-- Overview board (build step 3). No semicolons. -->
     <string name="settings_overview_add">Add</string>
     <string name="settings_overview_edit">Edit</string>
@@ -191,14 +189,10 @@
     <string name="settings_overview_open">Open</string>
     <string name="settings_overview_profile_signed_in">Nuvio account · %1$s</string>
     <string name="settings_overview_profile_signed_out">Not signed in · %1$s</string>
-    <string name="settings_overview_profile_count_one">1 profile</string>
-    <string name="settings_overview_profile_count">%1$d profiles</string>
     <string name="settings_overview_pin_on">PIN on</string>
     <string name="settings_overview_change">Change</string>
     <string name="settings_overview_downloads_none">%1$s · No downloads</string>
     <string name="settings_overview_downloads_summary">%1$s · %2$s, %3$s</string>
-    <string name="settings_overview_downloads_count_one">1 download</string>
-    <string name="settings_overview_downloads_count">%1$d downloads</string>
     <string name="settings_overview_version">Nuvio %1$s</string>
     <string name="settings_overview_update_ready_size">%1$s is ready · %2$s</string>
     <string name="settings_overview_update_ready">%1$s is ready</string>

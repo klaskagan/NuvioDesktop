@@ -93,8 +93,6 @@ internal object TraktAudienceRepository {
     suspend fun seasons(show: Int): List<TraktAudienceSeason> =
         get<List<TraktAudienceSeason>>("/shows/$show/seasons?extended=episodes,full").orEmpty()
 
-    suspend fun showStats(show: Int): TraktAudienceStats? = get("/shows/$show/stats")
-
     suspend fun episodeStats(show: Int, episode: AudienceEpisodeKey): TraktAudienceStats? =
         get("/shows/$show/seasons/${episode.season}/episodes/${episode.episode}/stats")
 

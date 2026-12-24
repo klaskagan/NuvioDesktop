@@ -50,34 +50,12 @@ import com.nuvio.app.core.ui.NuvioIconActionButton
 import com.nuvio.app.core.ui.NuvioInfoBadge
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioPrimaryButton
-import com.nuvio.app.core.ui.NuvioScreen
-import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
-
-@Composable
-fun AddonsScreen(
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    onBack: (() -> Unit)? = null,
-) {
-    NuvioScreen(modifier = modifier) {
-        stickyHeader {
-            NuvioScreenHeader(
-                title = title ?: stringResource(Res.string.addon_title),
-                onBack = onBack,
-            ) {
-            }
-        }
-        item {
-            AddonsSettingsPageContent()
-        }
-    }
-}
 
 @Composable
 internal fun AddonsSettingsPageContent(

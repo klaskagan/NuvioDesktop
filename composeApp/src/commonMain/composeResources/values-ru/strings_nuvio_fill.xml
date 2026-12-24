@@ -1,6 +1,4 @@
 <resources>
-    <string name="action_collapse">Свернуть</string>
-    <string name="action_expand">Развернуть</string>
     <string name="action_fullscreen">Во весь экран</string>
     <string name="action_exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="addons_tracking_consent_title">Аддон отслеживания</string>
@@ -82,7 +80,6 @@
     <string name="search_see_all">Показать все</string>
     <string name="search_titles_count">Названий: %1$d</string>
     <string name="search_people_count">Людей: %1$d</string>
-    <string name="search_sort_title">Сортировка результатов</string>
     <string name="search_sort_relevance">Лучшее совпадение</string>
     <string name="search_more_options">Другие параметры</string>
     <string name="person_favorite">В избранное</string>
@@ -118,16 +115,12 @@
     <string name="search_row_originals_movies">Оригинальные фильмы</string>
     <string name="search_row_service_collections">Коллекции сервиса</string>
     <string name="search_row_service_collections_hint">Marvel, Pixar, DC и другие собственные строки сервиса</string>
-    <string name="search_rows_customize">Настроить строки</string>
-    <string name="search_rows_customize_hint">Перетащите, чтобы изменить порядок. Он применяется ко всем сервисам.</string>
     <string name="search_rows_hidden_title">Скрытые строки</string>
     <string name="search_rows_hidden_hint">Нажмите ⋯ на строке, чтобы переместить её, сменить стиль или скрыть. Изменения применяются ко всем сервисам.</string>
     <string name="search_rows_hidden_none">Скрытых строк нет</string>
     <string name="search_row_hide">Скрыть со страниц сервисов</string>
     <string name="search_row_show">Показать</string>
     <string name="search_catalog_fallback">Показан каталог %1$s</string>
-    <string name="search_shelf_view_all">Показать все</string>
-    <string name="search_tag_top">Лучшее в %1$s</string>
     <string name="search_shelf_back">Назад к %1$s</string>
     <string name="search_no_results_for">Нет результатов по запросу «%1$s»</string>
     <string name="compose_settings_page_hover_preview">Превью при наведении</string>
@@ -198,7 +191,6 @@
     <string name="settings_appearance_desktop_navigation_sheet_title">Выберите навигацию на компьютере</string>
     <string name="settings_appearance_desktop_navigation_sidebar">Боковая панель</string>
     <string name="settings_appearance_desktop_navigation_top_bar">Верхняя панель</string>
-    <string name="settings_appearance_desktop_navigation_bottom_bar">Нижняя панель</string>
     <string name="settings_appearance_hover_preview_description">Стиль наведения, трейлеры в быстром просмотре и задержка раскрытия.</string>
     <string name="settings_homescreen_hero_tab_selected_count">%1$s · выбрано %2$d из %3$d</string>
     <string name="settings_homescreen_hero_automatic">Автоматически: %1$s</string>
@@ -231,7 +223,6 @@
     <string name="settings_custom_poster_description">Укажите шаблон URL постера от внешнего сервиса. Если у плейсхолдера нет значения для названия, используется оригинальный постер.</string>
     <string name="settings_custom_poster_placeholder">https://example.com/poster?id={id}&amp;id_type={id_type}&amp;type={type}</string>
     <string name="settings_custom_poster_active">Свой источник постеров включён</string>
-    <string name="settings_custom_poster_none">Шаблон не задан</string>
     <string name="settings_custom_poster_save">Сохранить</string>
     <string name="settings_custom_poster_clear">Очистить</string>
     <string name="settings_custom_poster_apply_to">Применять свои постеры к</string>
@@ -265,7 +256,6 @@
     <string name="settings_mdb_show_on_hero_description">Показывать рейтинги MDBList в баннере Главной</string>
     <string name="settings_meta_poster_transition">Переход постера</string>
     <string name="settings_meta_poster_transition_description">Увеличивать и размывать постер при открытии сведений.</string>
-    <string name="detail_replay_trailer">Повторить трейлер</string>
     <string name="detail_board_tab_stats">Ваша статистика</string>
     <string name="detail_board_tab_cast">В ролях и съёмочная группа</string>
     <string name="detail_board_tab_reviews">Отзывы</string>
@@ -313,16 +303,6 @@
     <string name="detail_board_download">Скачать</string>
     <string name="detail_board_episodes_row">Строка</string>
     <string name="detail_board_episodes_list">Список</string>
-    <string name="rating_word_1">Ужасно</string>
-    <string name="rating_word_2">Очень плохо</string>
-    <string name="rating_word_3">Плохо</string>
-    <string name="rating_word_4">Слабо</string>
-    <string name="rating_word_5">Так себе</string>
-    <string name="rating_word_6">Неплохо</string>
-    <string name="rating_word_7">Хорошо</string>
-    <string name="rating_word_8">Отлично</string>
-    <string name="rating_word_9">Великолепно</string>
-    <string name="rating_word_10">Шедевр</string>
     <string name="rating_favorite">В избранном на %1$s</string>
     <string name="detail_board_created_by">Создатели</string>
     <string name="detail_facts_about">О фильме</string>
@@ -433,13 +413,11 @@
     <string name="detail_board_tv_preparing">Подготовка…</string>
     <string name="detail_board_tv_manage">Управление ТВ</string>
     <string name="detail_board_tv_account_failed">Не удалось проверить аккаунт Nuvio. Проверьте подключение и попробуйте снова.</string>
-    <string name="detail_board_party_starting">Запуск совместного просмотра…</string>
     <string name="detail_mute_trailer">Выключить звук трейлера</string>
     <string name="detail_unmute_trailer">Включить звук трейлера</string>
     <string name="settings_playback_preload_next_episode">Предзагружать источники следующего эпизода</string>
     <string name="settings_playback_preload_next_episode_description">Начинать фоновый поиск источников до появления кнопки следующего эпизода.</string>
     <string name="settings_playback_render_scale">Разрешение отрисовки субтитров</string>
-    <string name="settings_playback_render_scale_description">Меньшее разрешение ускоряет сложную вёрстку субтитров за счёт резкости</string>
     <string name="settings_playback_render_mode">Режим отрисовки ASS</string>
     <string name="settings_playback_render_mode_description">Как субтитры ASS/SSA накладываются на видео</string>
     <string name="settings_playback_render_mode_tunneled">Туннельное воспроизведение обходит видеоэффекты. Автоматически используется наложение.</string>
@@ -569,7 +547,6 @@
     <string name="person_career_creator">Создатель</string>
     <string name="person_career_crew">Съёмочная группа</string>
     <string name="person_career_self">В роли себя</string>
-    <string name="person_unknown_date">Дата неизвестна</string>
     <string name="person_year_newest">Год выхода • Сначала новые</string>
     <string name="person_year_oldest">Год выхода • Сначала старые</string>
     <string name="person_all_release_dates">Все даты выхода</string>
@@ -693,7 +670,6 @@
     <string name="settings_playback_nvidia_rtx_super_resolution_desc">Повышать разрешение видео с помощью NVIDIA RTX AI Super Resolution.</string>
     <string name="settings_playback_nvidia_rtx_hdr">RTX Video HDR</string>
     <string name="settings_playback_nvidia_rtx_hdr_desc">Преобразует SDR-видео в HDR с помощью NVIDIA RTX AI для лучшего контраста, цветов и яркости. Нужен включённый HDR в Windows и HDR-дисплей.</string>
-    <string name="updates_update_asset_missing">В релизе нет подходящего файла обновления</string>
     <string name="updates_channel_title">Канал обновлений</string>
     <string name="updates_channel_description">Выберите, какие обновления получать</string>
     <string name="updates_channel_stable">Стабильный</string>
@@ -703,15 +679,12 @@
     <string name="updates_channel_all_releases">Все выпуски</string>
     <string name="updates_channel_all_releases_description">Каждый опубликованный выпуск, включая предварительные.</string>
     <string name="updates_waiting_for_stable">Вы получите следующий стабильный выпуск, когда он выйдет</string>
-    <string name="cw_airs_in_days_format">Выйдет через %1$d дн.</string>
-    <string name="cw_airs_in_days_short_format">Через %1$d дн.</string>
     <string name="settings_playback_auto_skip_movie_credits">Финальные титры</string>
     <string name="settings_playback_auto_skip_movie_credits_description">Пропускать титры фильма, сохраняя сцены после титров.</string>
     <string name="player_skip_movie_credits">Пропустить титры</string>
     <string name="player_skip_to_post_credits">К сцене после титров</string>
     <string name="settings_playback_legacy_layout">Старый вид</string>
     <string name="settings_playback_legacy_layout_description">Использовать прежние элементы управления проигрывателем.</string>
-    <string name="compose_player_episode_code">S%1$d E%2$d</string>
     <string name="compose_player_more_actions">Больше элементов</string>
     <string name="compose_player_fewer_actions">Меньше элементов</string>
     <string name="compose_player_speed">Скорость воспроизведения</string>
@@ -773,7 +746,6 @@
     <string name="calendar_filter_all">Все</string>
     <string name="calendar_filter_shows">Сериалы</string>
     <string name="calendar_filter_movies">Фильмы</string>
-    <string name="calendar_landscape_posters">Горизонтальные постеры</string>
     <string name="calendar_range_empty">Нет релизов в этом диапазоне дат.</string>
     <string name="calendar_day_empty">В этот день релизов нет.</string>
     <string name="calendar_week_day_empty">Нет релизов</string>
@@ -781,9 +753,6 @@
     <string name="calendar_orientation_landscape">Горизонтальные постеры. Переключить на вертикальные</string>
     <string name="calendar_previous">Назад</string>
     <string name="calendar_next">Вперёд</string>
-    <string name="calendar_load_earlier">Загрузить более ранние даты</string>
-    <string name="calendar_load_later">Загрузить более поздние даты</string>
-    <string name="calendar_choose_date">Выбрать дату</string>
     <string name="trailer_open_youtube">Открыть в YouTube</string>
     <string name="trailer_playback_timeout">Видео не запустилось. Попробуйте снова.</string>
     <string name="settings_trailer_player">Плеер трейлеров</string>
@@ -803,14 +772,11 @@
     <string name="seasonal_sort_title">Название А–Я</string>
     <string name="seasonal_sort_title_desc">Название Я–А</string>
     <string name="seasonal_sort_shuffle">Вперемешку</string>
-    <string name="seasonal_catalog_filter">Каталог</string>
-    <string name="seasonal_media_filter">Тип</string>
     <string name="seasonal_movies">Фильмы</string>
     <string name="seasonal_series">Сериалы</string>
     <string name="seasonal_sort_filter">Сортировка</string>
     <string name="seasonal_genre_filter">Жанр</string>
     <string name="seasonal_year_filter">Год</string>
-    <string name="seasonal_rating_filter">Мин. рейтинг</string>
     <string name="seasonal_watched_filter">Статус просмотра</string>
     <string name="seasonal_all_genres">Все жанры</string>
     <string name="seasonal_all_years">Все годы</string>
@@ -819,8 +785,6 @@
     <string name="seasonal_watched">Просмотрено</string>
     <string name="seasonal_unwatched">Не просмотрено</string>
     <string name="streaming_grid_in_progress">В процессе</string>
-    <string name="seasonal_show_grid">Показать общую сетку</string>
-    <string name="seasonal_show_rows">Показать строки каталогов</string>
     <string name="seasonal_end_results">Все подходящие названия загружены</string>
     <string name="seasonal_list_spooky_comedy">Страшно смешно</string>
     <string name="seasonal_list_family_frights">Страшилки для всей семьи</string>
@@ -994,13 +958,6 @@
     <string name="football_lineups_football_data_unavailable_check_your_key">Футбольные данные недоступны. Проверьте ключ, подключение и квоту, затем повторите.</string>
     <string name="football_lineups_lineups">Составы</string>
     <string name="football_lineups_close_lineups">Закрыть составы</string>
-    <string name="football_lineups_change_match">Сменить матч</string>
-    <string name="football_lineups_team">Команда</string>
-    <string name="football_lineups_match_date_yyyy_mm_dd">Дата матча · ГГГГ-ММ-ДД</string>
-    <string name="football_lineups_no_matching_fixtures_available">Подходящих матчей нет.</string>
-    <string name="football_lineups_choose_the_match">Выберите матч.</string>
-    <string name="football_lineups_find_match">Найти матч</string>
-    <string name="football_lineups_original_lineups_are_not_available_try">Исходные составы недоступны. Попробуйте позже.</string>
     <string name="football_lineups_original_lineups_are_not_available">Исходные составы недоступны.</string>
     <string name="football_lineups_retry">Повторить</string>
     <string name="football_lineups_original_bench">Исходная скамейка</string>
@@ -1103,7 +1060,6 @@
     <string name="history_empty">Просмотренного пока нет.</string>
     <string name="history_load_failed">Не удалось загрузить историю просмотра.</string>
     <string name="history_retry">Повторить</string>
-    <string name="history_load_more">Загрузить ещё</string>
     <string name="history_unknown_title">Неизвестное название</string>
     <string name="history_season_episode">S%1$d • E%2$d</string>
     <string name="history_episode">Эпизод %1$d</string>
@@ -1206,7 +1162,6 @@
     <string name="person_board_sort_newest">Новые</string>
     <string name="person_board_sort_popular">Популярные</string>
     <string name="person_board_sort_top_rated">Лучшие</string>
-    <string name="person_board_coming">Скоро</string>
     <string name="person_board_tagged_stills">Отмечен на кадрах</string>
     <string name="person_board_portraits">Портреты</string>
     <string name="person_board_personal">Личное</string>
@@ -1254,8 +1209,6 @@
     <string name="palette_hint_anywhere">где угодно</string>
     <string name="palette_type_film">Фильм</string>
     <string name="palette_type_series">Сериал</string>
-    <string name="palette_more_titles">Ещё %1$d в Поиске</string>
-    <string name="palette_more_title_one">Ещё 1 название в Поиске</string>
     <string name="palette_hint_copy_title">Скопировать название</string>
     <string name="palette_hint_copy_name">Скопировать имя</string>
     <string name="palette_hint_copied">Скопировано</string>

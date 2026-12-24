@@ -21,9 +21,6 @@ internal class PartyChannel(
     private var channel: RealtimeChannel? = null
     private var jobs: List<Job> = emptyList()
 
-    val isConnected: Boolean
-        get() = channel?.status?.value == RealtimeChannel.Status.SUBSCRIBED
-
     suspend fun open(
         scope: CoroutineScope,
         onMessage: (String, JsonObject) -> Unit,

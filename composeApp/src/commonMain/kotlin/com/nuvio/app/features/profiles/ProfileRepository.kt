@@ -430,30 +430,6 @@ object ProfileRepository {
         }
     }
 
-    suspend fun clearPinWithPassword(profileIndex: Int, accountPassword: String) {
-        runCatching {
-            val params = buildJsonObject {
-                put("p_account_password", accountPassword)
-                put("p_profile_id", profileIndex)
-            }
-            SupabaseProvider.client.postgrest.rpc("clear_profile_pin_with_account_password", params)
-            pullProfiles()
-            ProfilePinCacheStorage.removePayload(profileIndex)
-        }.onFailure { e ->
-            log.e(e) { "Failed to clear pin with password" }
-        }
-    }
-
-    suspend fun pullProfileLocks(): List<ProfileLockState> {
-        return runCatching {
-            val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_locks")
-            result.decodeList<ProfileLockState>()
-        }.getOrElse { e ->
-            log.e(e) { "Failed to pull profile locks" }
-            emptyList()
-        }
-    }
-
     private fun applyPayloadsLocally(payloads: List<ProfilePushPayload>) {
         val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return
         val profiles = payloads.map { p ->
@@ -606,10 +582,3 @@ object ProfileRepository {
         )
     }
 }
-
-@kotlinx.serialization.Serializable
-data class ProfileLockState(
-    @kotlinx.serialization.SerialName("profile_index") val profileIndex: Int,
-    @kotlinx.serialization.SerialName("pin_enabled") val pinEnabled: Boolean = false,
-    @kotlinx.serialization.SerialName("pin_locked_until") val pinLockedUntil: String? = null,
-)

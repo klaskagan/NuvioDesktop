@@ -279,9 +279,6 @@ object TrackingFavorites {
         known.update { map -> map + entries.associate { key(provider, it.reference) to true } }
     }
 
-    /** Notes a saved change made outside [setFavorite] (reorder, note), so listeners reload. */
-    internal fun notifyChanged() = _changes.update { it + 1 }
-
     private fun personKey(provider: TrackingProviderId, tmdbPersonId: Int) =
         "${ProfileRepository.activeProfileId}:${provider.storageId}:person:$tmdbPersonId"
 

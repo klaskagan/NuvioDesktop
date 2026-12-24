@@ -79,18 +79,6 @@ actual object DebridSettingsStorage {
         saveString(providerApiKeyKey(providerId), apiKey)
     }
 
-    actual fun loadTorboxApiKey(): String? = loadProviderApiKey(DebridProviders.TORBOX_ID)
-
-    actual fun saveTorboxApiKey(apiKey: String) {
-        saveProviderApiKey(DebridProviders.TORBOX_ID, apiKey)
-    }
-
-    actual fun loadRealDebridApiKey(): String? = loadProviderApiKey(DebridProviders.REAL_DEBRID_ID)
-
-    actual fun saveRealDebridApiKey(apiKey: String) {
-        saveProviderApiKey(DebridProviders.REAL_DEBRID_ID, apiKey)
-    }
-
     actual fun loadInstantPlaybackPreparationLimit(): Int? = loadInt(instantPlaybackPreparationLimitKey)
 
     actual fun saveInstantPlaybackPreparationLimit(limit: Int) {

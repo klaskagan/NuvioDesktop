@@ -93,7 +93,6 @@ import com.nuvio.app.features.home.components.HomePageFilterRowHeight
 import com.nuvio.app.features.home.components.HomePageNameBand
 import com.nuvio.app.features.home.components.bleedHorizontally
 import com.nuvio.app.features.home.components.rememberFilterRowPinned
-import com.nuvio.app.features.home.components.HomePagePinnedBarHeight
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomePageTopBarHeight
 import com.nuvio.app.features.home.components.LoadMoreOnScrollEffect
@@ -104,8 +103,6 @@ import com.nuvio.app.features.watching.application.WatchingState
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** The page's first content sits this far down: under the 78 dp top bar, plus the design's 18 dp. */
-internal val FolderPageTop = 96.dp
 internal val FolderGridGap = 14.dp
 /** Narrowest cell before the grid drops a column: 5 × 16:9 or 7 posters at a 1360 dp window. */
 internal val FolderLandscapeMinCell = 236.dp

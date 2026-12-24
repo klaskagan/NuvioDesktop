@@ -53,12 +53,6 @@
         <item quantity="many">Rodoma po %1$d dienos</item>
         <item quantity="other">Rodoma po %1$d dienų</item>
     </plurals>
-    <plurals name="cw_airs_in_days_short">
-        <item quantity="one">Po %1$d dienos</item>
-        <item quantity="few">Po %1$d dienų</item>
-        <item quantity="many">Po %1$d dienos</item>
-        <item quantity="other">Po %1$d dienų</item>
-    </plurals>
     <plurals name="entity_browse_title_count">
         <item quantity="one">%1$d pavadinimas</item>
         <item quantity="few">%1$d pavadinimai</item>

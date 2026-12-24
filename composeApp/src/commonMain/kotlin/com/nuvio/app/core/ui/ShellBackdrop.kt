@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.FlowPreview
@@ -389,8 +388,6 @@ object BackdropSurface {
     /** For pinned bars with no blur behind them (Home's tabs): solid, so rows never read through the labels. */
     val stickyHeaderOpaque = Color(0xFF0E0F12)
 }
-
-fun Modifier.backdropCard(shape: Shape): Modifier = background(BackdropSurface.card, shape)
 
 /**
  * One slice of a [BackdropSurface.card] spanning several LazyColumn items. Middle slices bleed

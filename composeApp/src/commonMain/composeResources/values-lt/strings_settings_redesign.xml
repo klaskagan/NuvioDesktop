@@ -143,11 +143,9 @@
     <string name="settings_search_match_title_both">%1$s ir %2$s pagal „%3$s“</string>
     <string name="settings_search_hint">↓ pereina prie rezultatų · Return atveria puslapį ties ta eilute</string>
     <string name="settings_search_no_match_title">Nėra nustatymų pagal „%1$s“</string>
-    <string name="settings_search_no_match_hint">Esc išvalo paiešką</string>
     <string name="settings_search_did_you_mean">Galbūt turėjote omenyje</string>
     <string name="settings_search_hand_off">Ieškoti filmų, serialų ir žmonių pagal „%1$s“</string>
     <string name="settings_search_hand_off_again">dar kartą</string>
-    <string name="settings_search_addon_kind">Priedas</string>
     <string name="settings_overview_add">Pridėti</string>
     <string name="settings_overview_edit">Redaguoti</string>
     <string name="settings_overview_done">Atlikta</string>
@@ -167,14 +165,10 @@
     <string name="settings_overview_open">Atidaryti</string>
     <string name="settings_overview_profile_signed_in">Nuvio paskyra · %1$s</string>
     <string name="settings_overview_profile_signed_out">Neprisijungta · %1$s</string>
-    <string name="settings_overview_profile_count_one">1 profilis</string>
-    <string name="settings_overview_profile_count">Profilių: %1$d</string>
     <string name="settings_overview_pin_on">PIN įjungtas</string>
     <string name="settings_overview_change">Keisti</string>
     <string name="settings_overview_downloads_none">%1$s · Atsisiuntimų nėra</string>
     <string name="settings_overview_downloads_summary">%1$s · %2$s, %3$s</string>
-    <string name="settings_overview_downloads_count_one">1 atsisiuntimas</string>
-    <string name="settings_overview_downloads_count">Atsisiuntimų: %1$d</string>
     <string name="settings_overview_version">Nuvio %1$s</string>
     <string name="settings_overview_update_ready_size">%1$s paruošta · %2$s</string>
     <string name="settings_overview_update_ready">%1$s paruošta</string>
