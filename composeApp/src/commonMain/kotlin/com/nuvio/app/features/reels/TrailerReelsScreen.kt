@@ -999,7 +999,7 @@ private fun ReelVideoTile(
                     )
                 }
                 2 -> ReelBlocked(
-                    held = { hovered || !windowShown.value },
+                    held = { !windowShown.value },
                     onOpenYouTube = { reel?.trailer?.let(onOpenYouTube) },
                     onNext = onNext,
                 )
@@ -1062,7 +1062,8 @@ private fun ReelBlocked(held: () -> Boolean, onOpenYouTube: () -> Unit, onNext: 
     var left by remember { mutableIntStateOf(ReelBlockedCountdownSeconds) }
     val heldNow by rememberUpdatedState(held)
     val next by rememberUpdatedState(onNext)
-    // Counts down while the pointer is away from the tile and the window is shown, then moves on.
+    // Counts down while the window is shown, then moves on. It never waits for the pointer to leave: the
+    // tile fills most of the window, so the number stood still at 5 (user, 24 Dec 2026).
     LaunchedEffect(Unit) {
         var heldMs = 0L
         while (left > 0) {

@@ -389,6 +389,30 @@ class TrailerReelsScreenTest {
         onNodeWithTag("reels_counter").assertTextEquals("2")
     }
 
+    /** The countdown stood still at 5 whenever the pointer rested anywhere on the reel (user, 24 Dec 2026). */
+    @Test
+    fun aBlockedReelCountsDownAndMovesOnWithThePointerOnIt() = runDesktopComposeUiTest(width = 1360, height = 850) {
+        setContent { AppEnvironment { Screen() } }
+        waitUntil(timeoutMillis = 5_000) { player.played.isNotEmpty() }
+        waitForIdle()
+        val titles = feedTitles()
+        onNodeWithTag("reel_video_${feedIds().first()}").performMouseInput { moveTo(center) }
+        mainClock.autoAdvance = false
+        runOnIdle { player.end.getValue(titles[0])(DesktopHeroTrailerEnd.Failed) }
+        mainClock.advanceTimeBy(500)
+        fun shown() = onNodeWithTag("reel_blocked_countdown").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") { it.text }
+        val atFirst = shown()
+        // Real timing behaviour: one number a second, then the next reel.
+        mainClock.advanceTimeBy(2_000)
+        assertTrue(shown() != atFirst, "The number goes down with the pointer on the reel, still \"$atFirst\"")
+        onNodeWithTag("reels_counter").assertTextEquals("1")
+        mainClock.advanceTimeBy(5_000)
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithTag("reels_counter").assertTextEquals("2")
+    }
+
     /** Minimized while a trailer still loads: it gets its first picture silently, then holds. */
     @Test
     fun aReelStillLoadingWhenMinimizedHoldsAtItsFirstPicture() = runDesktopComposeUiTest(width = 1360, height = 850) {

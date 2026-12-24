@@ -74,8 +74,9 @@ class DetailBoardSideColumnUiTest {
         assertTrue(bounds.getValue("On TV").left < bounds.getValue("Watch party").left)
         assertTrue(bounds.getValue("Watch party").left < bounds.getValue("Download").left)
         assertTrue(bounds.getValue("Shuffle").top > bounds.getValue("On TV").bottom)
-        assertEquals(46.dp, bounds.getValue("On TV").height)
+        assertEquals(57.dp, bounds.getValue("On TV").height)
         val fullHeight = onNodeWithTag("detail_board_your_way").getUnclippedBoundsInRoot().height
+        assertEquals(144.dp, fullHeight, "Two rows fill the tile's height, with no heading above them")
 
         // Unavailable actions are left out and the grid closes up to one row.
         runOnIdle { shown.value = listOf("Shuffle", "Lists") }
