@@ -222,6 +222,8 @@ internal fun SearchUiState.spotlightFor(scope: SearchScope): MetaPreview? =
 private const val SpotlightFocusGroup = "search_spotlight"
 private const val ScopeTabsFocusGroup = "search_scopes"
 
+private val ScopeTabRingRoom = 13.dp
+
 /** A tab is only as wide as its label: the ring goes around it, not through its first and last letters. */
 private object ScopeTabRingShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
@@ -331,7 +333,9 @@ internal fun SearchScopeTabs(
         selected = selected,
         label = { it.label() },
         onSelect = onSelect,
-        modifier = modifier.padding(start = 4.dp, top = 16.dp),
+        // The labels keep their place: the ring's room comes out of the gaps around them.
+        modifier = modifier.padding(start = 4.dp, top = 16.dp - ScopeTabRingRoom).offset(x = -ScopeTabRingRoom),
+        ringRoom = ScopeTabRingRoom,
         count = { scope -> counts?.let { it[scope] ?: 0 } },
         tabModifier = { scope ->
             Modifier.controllerFocusable(
