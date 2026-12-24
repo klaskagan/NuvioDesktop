@@ -293,7 +293,7 @@ Person Details opening with no transition). Apply these to every redesigned scre
     `DetailBoardTileHeights` (series 132/136/144, film 138/130/144); the first tile takes the
     spare height and every tile keeps `DetailBoardTileBottomPadding`. Put a tile's `testTag`
     before its padding, or bounds checks measure the content box: `DetailBoardSideColumnUiTest`.
-  - Watch it your way has no heading (user, 24 Dec 2026): a three-column grid of up to six actions in the user's order: On TV
+  - Watch it your way has no heading, its buttons fill the 144 dp tile instead (user, 24 Dec 2026): a three-column grid of up to six actions in the user's order: On TV
     (picker popover, Manage TVs → Settings → Paired TVs), Watch party (creates the party, opens
     its lobby), Download (Sources sheet in download mode), Shuffle, Choose source, Lists. A
     missing action is left out; the grid reflows. Actions with a popover use

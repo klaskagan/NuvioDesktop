@@ -921,7 +921,7 @@ internal fun DetailProgressTile(
 internal object DetailBoardTileHeights {
     val UpNext = 132.dp
     val Progress = 136.dp
-    val YourWay = 122.dp
+    val YourWay = 144.dp
     val Collection = 138.dp
     val Tonight = 130.dp
 
@@ -934,11 +934,13 @@ internal val DetailBoardTileBottomPadding = 10.dp
 
 private const val YourWayColumns = 3
 internal const val YourWayMaxActions = 6
-private val YourWayCellHeight = 46.dp
+
+/** Two rows fill the tile's 144 dp: with no heading, the buttons take its space (user, 24 Dec 2026). */
+private val YourWayCellHeight = 57.dp
 private val YourWayCellGap = 6.dp
 
 /** Watch it your way with its actions in one row. */
-private val YourWayOneRowHeight = 70.dp
+private val YourWayOneRowHeight = 81.dp
 
 /**
  * Watch it your way: other ways into the title (On TV, Watch party, Download, Shuffle, Choose
@@ -998,16 +1000,16 @@ private fun YourWayCell(action: DetailSecondaryAction, tileBounds: () -> Rect, m
                 .padding(horizontal = 9.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(action.icon, contentDescription = null, tint = RedesignColors.textPrimary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.height(4.dp))
+            Icon(action.icon, contentDescription = null, tint = RedesignColors.textPrimary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.height(5.dp))
             // Longer translations ("Смотреть вместе") step down to 10 sp before they are cut.
             BasicText(
                 action.label,
-                style = redesignText(12.sp, FontWeight.SemiBold),
+                style = redesignText(13.sp, FontWeight.SemiBold),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp, stepSize = 0.5.sp),
             )
         }
         val popup = action.popup
