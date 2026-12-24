@@ -275,7 +275,6 @@
     <string name="detail_board_progress">Ваш прогресс</string>
     <string name="detail_board_progress_count">%1$d из %2$d</string>
     <string name="detail_board_season_short">S%1$d</string>
-    <string name="detail_board_your_way">Смотрите по-своему</string>
     <string name="detail_board_choose_source">Выбрать источник</string>
     <string name="detail_board_lists">Списки</string>
     <string name="detail_board_sources">Источники</string>

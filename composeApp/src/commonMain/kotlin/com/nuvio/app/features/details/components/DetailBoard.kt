@@ -152,7 +152,6 @@ import nuvio.composeapp.generated.resources.detail_board_expand_trailer
 import nuvio.composeapp.generated.resources.detail_board_progress
 import nuvio.composeapp.generated.resources.detail_board_progress_count
 import nuvio.composeapp.generated.resources.detail_board_season_short
-import nuvio.composeapp.generated.resources.detail_board_your_way
 import nuvio.composeapp.generated.resources.detail_logo_content_description
 import nuvio.composeapp.generated.resources.detail_mute_trailer
 import nuvio.composeapp.generated.resources.detail_unmute_trailer
@@ -922,7 +921,7 @@ internal fun DetailProgressTile(
 internal object DetailBoardTileHeights {
     val UpNext = 132.dp
     val Progress = 136.dp
-    val YourWay = 144.dp
+    val YourWay = 122.dp
     val Collection = 138.dp
     val Tonight = 130.dp
 
@@ -939,11 +938,11 @@ private val YourWayCellHeight = 46.dp
 private val YourWayCellGap = 6.dp
 
 /** Watch it your way with its actions in one row. */
-private val YourWayOneRowHeight = 94.dp
+private val YourWayOneRowHeight = 70.dp
 
 /**
  * Watch it your way: other ways into the title (On TV, Watch party, Download, Shuffle, Choose
- * source, Lists) as a three-column grid of up to six. Unavailable actions are left out by the caller
+ * source, Lists) as a three-column grid of up to six, with no heading (user, 24 Dec 2026). Unavailable actions are left out by the caller
  * and the grid reflows; across a narrow board they share one row ([columns]); an action with a [DetailSecondaryAction.popup] opens it under its cell.
  */
 @Composable
@@ -953,15 +952,12 @@ internal fun DetailYourWayTile(actions: List<DetailSecondaryAction>, modifier: M
         modifier.boardTile().animateContentSize(tween(BoardMotionMillis, easing = FastOutSlowInEasing))
             .onGloballyPositioned { tileBounds = it.boundsInWindow() }
             .testTag("detail_board_your_way").padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(YourWayCellGap),
     ) {
-        BoardKicker(stringResource(Res.string.detail_board_your_way), modifier = Modifier.padding(horizontal = 4.dp))
-        Spacer(Modifier.height(8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(YourWayCellGap)) {
-            actions.take(YourWayMaxActions).chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(YourWayCellGap)) {
-                    row.forEach { action -> YourWayCell(action, { tileBounds }, Modifier.weight(1f)) }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+        actions.take(YourWayMaxActions).chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(YourWayCellGap)) {
+                row.forEach { action -> YourWayCell(action, { tileBounds }, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

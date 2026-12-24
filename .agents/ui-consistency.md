@@ -293,7 +293,7 @@ Person Details opening with no transition). Apply these to every redesigned scre
     `DetailBoardTileHeights` (series 132/136/144, film 138/130/144); the first tile takes the
     spare height and every tile keeps `DetailBoardTileBottomPadding`. Put a tile's `testTag`
     before its padding, or bounds checks measure the content box: `DetailBoardSideColumnUiTest`.
-  - Watch it your way is a three-column grid of up to six actions in the user's order: On TV
+  - Watch it your way has no heading (user, 24 Dec 2026): a three-column grid of up to six actions in the user's order: On TV
     (picker popover, Manage TVs → Settings → Paired TVs), Watch party (creates the party, opens
     its lobby), Download (Sources sheet in download mode), Shuffle, Choose source, Lists. A
     missing action is left out; the grid reflows. Actions with a popover use
@@ -428,6 +428,8 @@ for that reason, and the user rejected it.
     or hidden with ⌘H). Keep that apart from the user's own pause, and let nothing advance meanwhile:
     a finished trailer, a "moves on in 5 s" countdown. Reels played trailer after trailer while
     minimized (NUVIO-BUG-160). Check: the minimized-window tests in `TrailerReelsScreenTest`.
+    That countdown does not hold for the pointer: the reel fills most of the window, so it looked
+    stuck at 5. Check: `aBlockedReelCountsDownAndMovesOnWithThePointerOnIt`.
     A player's hold goes through `WindowAwayEffect`, never only through a parameter: with no frames
     drawn nothing recomposes, so a changed `playWhenReady` never reaches it (NUVIO-BUG-196). Check:
     `WindowAwayEffectTest`.
