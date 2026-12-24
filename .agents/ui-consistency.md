@@ -465,20 +465,20 @@ for that reason, and the user rejected it.
   Reserve a predictable indicator slot or use an overlay that preserves readable
   content. Removing an indicator must preserve the same geometry as showing it.
 - Every trailer's sound button is `TrailerVolumeButton` (`core/ui/TrailerVolume.kt`): a click mutes,
-  hovering grows the button's own pill downwards with a vertical slider inside (one pill in the button's
-  resting colour, no hover fill, never a separate bubble, and the button never moves), and the level is
-  the one shared `TrailerVolume` every trailer player reads (`TrailerVolume.playerVolume(muted)`). Mute
-  stays each surface's own switch. Used by Trailer reels, the Details board and Quick look, never a plain
-  mute `RedesignIconButton`. Regression: `TrailerVolumeButtonTest`.
-- A surface that grows out of a control into a popup is drawn in slices that never overlap, and the
-  control itself is never hidden, copied or covered. The volume pill was first one popup over the button,
-  with the button hidden under it: a `Popup` shows a frame after it is asked for (it waits for its
-  parent's bounds), so at each end of every hover two or three frames had both drawn (the see-through fill
-  35 % brighter) or neither, a flicker the user saw through three attempts to time the handover (12 Dec
-  2026). Now the button draws the pill's top (`RedesignIconButton(surface = …)`), the popup under it draws
-  only what is below, and both cut the same shape to their own bounds (`volumePillSlice`). A blink of a
-  few frames can't be seen in screenshots: step a paused test clock frame by frame and compare pixels.
-  Regression: `TrailerVolumeButtonTest.hoverNeverBlinksTheButtonOrThePill`.
+  hovering widens the button's own capsule to the left with a horizontal slider inside, louder towards the
+  speaker (one capsule in the button's resting colour, no hover fill, and the button never moves). It takes
+  the wider space in layout, so the plate it shares with the expand button (Details board, Quick look) widens
+  with it and Trailer reels, without a plate, uses the same component. Pin its right edge
+  (`Alignment.TopEnd`). It first dropped down as a vertical pill, whose outline clashed with the plate (24 Dec
+  2026). The level is the one shared `TrailerVolume` every trailer player reads
+  (`TrailerVolume.playerVolume(muted)`). Mute stays each surface's own switch. Never a plain mute
+  `RedesignIconButton`. Regression: `TrailerVolumeButtonTest`.
+- A control that grows into a larger surface is one shape that changes size, in the layout. Don't draw the
+  larger shape in a `Popup` over the control: a `Popup` shows a frame after it is asked for (it waits for its
+  parent's bounds), so at each end of every hover the volume control had two or three frames with both drawn
+  (the see-through fill 35 % brighter) or neither, a flicker the user saw (12 Dec 2026). A blink of a few
+  frames can't be seen in screenshots: step a paused test clock frame by frame and compare pixels.
+  Regression: `TrailerVolumeButtonTest.hoverNeverBlinksTheButtonOrTheCapsule`.
 - Hover-revealed actions keep their space while hidden (fade with `graphicsLayer` alpha, don't
   add them to the layout). The Sources rows added Download / Copy link on hover, which narrowed
   the chip column, re-wrapped the chips and moved the size column. Reference: `StreamSheetRow`;
