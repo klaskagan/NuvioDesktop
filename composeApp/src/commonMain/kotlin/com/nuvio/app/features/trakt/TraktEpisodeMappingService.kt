@@ -8,14 +8,10 @@ import com.nuvio.app.features.details.MetaVideo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
@@ -67,62 +63,7 @@ object TraktEpisodeMappingService {
     var getTraktMisses = 0L
     var getTraktTimeMs = 0L
 
-    fun logAndResetStats() {
-        log.i {
-            """
-            [TraktMappingStats]
-            - resolveAddonEpisodeMapping: ${resolveAddonCalls} calls, ${resolveAddonTimeMs}ms total
-            - resolveEpisodeMapping: ${resolveForwardCalls} calls, ${resolveForwardTimeMs}ms total
-            - getAddonEpisodes: ${getAddonCalls} calls (${getAddonMisses} misses), ${getAddonTimeMs}ms total
-            - getTraktEpisodes: ${getTraktCalls} calls (${getTraktMisses} misses), ${getTraktTimeMs}ms total
-            - normalizeEpisodeTitle: ${normalizeTitleCount} calls, ${normalizeTitleTimeNs / 1_000_000.0}ms total
-            """.trimIndent()
-        }
-        normalizeTitleCount = 0L
-        normalizeTitleTimeNs = 0L
-        resolveAddonCalls = 0L
-        resolveAddonTimeMs = 0L
-        resolveForwardCalls = 0L
-        resolveForwardTimeMs = 0L
-        getAddonCalls = 0L
-        getAddonMisses = 0L
-        getAddonTimeMs = 0L
-        getTraktCalls = 0L
-        getTraktMisses = 0L
-        getTraktTimeMs = 0L
-    }
-
     // ── Public API ────────────────────────────────────────────────────────
-
-    /**
-     * Pre-fetches both addon and Trakt episode data for [contentIds] in parallel so that
-     * subsequent mapping calls hit caches. Limits concurrency to [concurrency].
-     */
-    suspend fun prefetchEpisodes(
-        contentIds: List<String>,
-        concurrency: Int = 8
-    ) {
-        val unique = contentIds.distinct()
-        if (unique.isEmpty()) return
-        val semaphore = Semaphore(concurrency)
-        coroutineScope {
-            unique.forEach { contentId ->
-                launch {
-                    semaphore.withPermit {
-                        getAddonEpisodes(contentId, "series")
-                    }
-                }
-                val showLookupId = resolveShowLookupId(contentId, null)
-                if (showLookupId != null) {
-                    launch {
-                        semaphore.withPermit {
-                            getTraktEpisodes(showLookupId)
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     /**
      * Resolves the Trakt-side season/episode for a given addon season/episode.
@@ -242,27 +183,6 @@ object TraktEpisodeMappingService {
         } finally {
             resolveAddonTimeMs += startTime.elapsedNow().inWholeMilliseconds
         }
-    }
-
-    suspend fun getCachedEpisodeMapping(
-        contentId: String?,
-        contentType: String?,
-        videoId: String?,
-        season: Int?,
-        episode: Int?,
-    ): EpisodeMappingEntry? {
-        val key = cacheKey(contentId, contentType, videoId, season, episode) ?: return null
-        return cacheMutex.withLock { mappingCache[key] }
-    }
-
-    suspend fun prefetchEpisodeMapping(
-        contentId: String?,
-        contentType: String?,
-        videoId: String?,
-        season: Int?,
-        episode: Int?,
-    ): EpisodeMappingEntry? {
-        return resolveEpisodeMapping(contentId, contentType, videoId, season, episode)
     }
 
     fun clearCache() {

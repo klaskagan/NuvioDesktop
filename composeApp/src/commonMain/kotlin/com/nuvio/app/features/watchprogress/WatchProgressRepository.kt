@@ -439,19 +439,6 @@ object WatchProgressRepository {
         )
     }
 
-    suspend fun forceSnapshotRefreshFromServer(profileId: Int) {
-        refreshForSource(
-            profileId = profileId,
-            source = activeSource,
-            sourceChanged = false,
-            force = true,
-        )
-    }
-
-    suspend fun selectWatchProgressSource(profileId: Int, source: WatchProgressSource) {
-        WatchProgressSourceCoordinator.selectSource(profileId = profileId, source = source)
-    }
-
     suspend fun clearLocalAndForceSnapshotRefreshFromServer(profileId: Int) {
         ContinueWatchingEnrichmentCache.clearAll(profileId)
         WatchProgressSourceCoordinator.refreshActiveSource(profileId = profileId, force = true)

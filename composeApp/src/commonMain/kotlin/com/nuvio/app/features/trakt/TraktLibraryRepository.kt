@@ -134,8 +134,6 @@ object TraktLibraryRepository {
         TraktLibraryStorage.savePayload(ProfileRepository.activeProfileId, "")
     }
 
-    fun currentListTabs(): List<TraktListTab> = _uiState.value.listTabs
-
     /** In the watchlist, the list Library adds to and removes from. */
     fun isInWatchlist(itemId: String, itemType: String): Boolean =
         WATCHLIST_KEY in _uiState.value.membershipByContent[contentKey(itemId, itemType)].orEmpty()

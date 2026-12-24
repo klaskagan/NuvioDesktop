@@ -147,7 +147,6 @@ object TraktCalendarRepository {
         if (force) cache.expire()
         repository.load(days, force)
     }
-    suspend fun loadRange(startDate: String, days: Int, force: Boolean = false) = repository.load(days, force, startDate)
 }
 
 @Serializable
