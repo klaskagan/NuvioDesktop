@@ -411,7 +411,7 @@ private fun RedesignDialogOption(
     ) {
         leading?.invoke()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text, style = redesignText(14.sp, FontWeight.SemiBold, if (enabled) RedesignColors.textPrimary else RedesignColors.textMuted))
+            Text(text, style = redesignText(14.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium, if (enabled) RedesignColors.textPrimary else RedesignColors.textMuted))
             if (description != null) {
                 Text(description, style = redesignText(12.sp, color = RedesignColors.textMuted, lineHeight = 17.sp))
             }
