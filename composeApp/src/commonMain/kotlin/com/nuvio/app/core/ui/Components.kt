@@ -83,12 +83,14 @@ fun NuvioScreen(
     topPadding: Dp? = null,
     listState: LazyListState = rememberLazyListState(),
     drawBackground: Boolean = true,
+    /** Height of the list's pinned header, so arrow keys never leave the selection behind it. */
+    pinnedHeaderHeight: () -> Int = { 0 },
     content: LazyListScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val scrollViewportModifier = if (isDesktop) {
-        com.nuvio.app.controller.RegisterControllerVerticalScroll(lazyListState = listState)
+        com.nuvio.app.controller.RegisterControllerVerticalScroll(lazyListState = listState, pinnedHeaderHeight = pinnedHeaderHeight)
     } else {
         Modifier
     }

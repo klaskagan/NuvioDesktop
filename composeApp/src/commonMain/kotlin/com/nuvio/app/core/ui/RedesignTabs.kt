@@ -68,6 +68,10 @@ internal fun <T : Any> RedesignTabs(
     mutedColor: Color = RedesignColors.textMuted,
     /** Tabs wider than their space scroll sideways, fade at a cut edge and bring the selected one into view. */
     scrolls: Boolean = false,
+    /** Extra modifier per tab, e.g. to let the arrow keys reach it. */
+    tabModifier: @Composable (T) -> Modifier = { Modifier },
+    /** Room at the sides and above for a ring [tabModifier] draws around a tab; the row clips to its size. */
+    ringRoom: Dp = 0.dp,
 ) {
     val density = LocalDensity.current
     // Each tab reports where it sits so one underline can slide between them.
@@ -86,7 +90,10 @@ internal fun <T : Any> RedesignTabs(
     val scrolling = if (scrolls) Modifier.fadeCutEdges(scroll).excludeFromHistoryGestures(scroll).horizontalScroll(scroll) else Modifier
     Box(modifier.then(scrolling)) {
         // A tab that arrives late (Reviews once comments load) widens the row smoothly instead of popping in.
-        Row(Modifier.animateContentSize(tween(260, easing = FastOutSlowInEasing)), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Row(
+            Modifier.animateContentSize(tween(260, easing = FastOutSlowInEasing)).padding(start = ringRoom, end = ringRoom, top = ringRoom),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
             items.forEach { item ->
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
@@ -107,6 +114,7 @@ internal fun <T : Any> RedesignTabs(
                                 bounds[item] = coords.positionInParent().x.toDp() to coords.size.width.toDp()
                             }
                         }
+                        .then(tabModifier(item))
                         .hoverable(interaction)
                         .semantics { this.selected = isSelected }
                         .clickable(interactionSource = interaction, indication = null, role = Role.Tab) { onSelect(item) }
@@ -123,7 +131,7 @@ internal fun <T : Any> RedesignTabs(
         }
         if (target != null) {
             Box(
-                Modifier.align(Alignment.BottomStart).offset(x = indicatorX).width(indicatorW).height(2.dp)
+                Modifier.align(Alignment.BottomStart).offset(x = indicatorX + ringRoom).width(indicatorW).height(2.dp)
                     .clip(RoundedCornerShape(2.dp)).background(selectedColor),
             )
         }

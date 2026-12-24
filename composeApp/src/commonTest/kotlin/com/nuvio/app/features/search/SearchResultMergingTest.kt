@@ -422,12 +422,30 @@ class SearchResultMergingTest {
         val kept = filterPlayableSearchResults(
             listOf(imdb, animeWithImdb, tmdbResolvable, tmdbUnresolvable, tmdbTimedOut, tvdb),
             canPlay,
-            resolve,
+            resolveTmdbImdbId = resolve,
         )
 
         assertEquals(listOf("tt1", "mal:55813", "tmdb:624527", "tmdb:777"), kept.map { it.id })
         // Ids that already play, or carry an IMDb id, need no network lookup.
         assertEquals(setOf(624527, 255950, 777), lookups.toSet())
+    }
+
+    @Test
+    fun `credits of a type that plays by imdb id are kept without a lookup`() = kotlinx.coroutines.test.runTest {
+        val canPlay = { type: String, id: String -> type == "movie" && id.startsWith("tt") }
+        val film = meta(id = "tmdb:1", name = "Film")
+        val show = meta(id = "tmdb:2", name = "Show", type = "series")
+        val other = meta(id = "tmdb:3", name = "Not a credit")
+        val credits = creditsPlayableByImdbId(listOf(film, show), canPlay)
+        val lookups = mutableListOf<Int>()
+
+        val kept = filterPlayableSearchResults(listOf(film, show, other), canPlay, credits) { id, _ ->
+            lookups += id
+            ImdbLookup.None
+        }
+
+        assertEquals(listOf("tmdb:1"), kept.map { it.id })
+        assertEquals(setOf(2, 3), lookups.toSet())
     }
 
     @Test
