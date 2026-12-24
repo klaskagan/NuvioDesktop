@@ -1118,6 +1118,14 @@ That cleanup clears only what still belongs to the closed page (`CatalogReposito
 media-server collection left its library page empty (NUVIO-BUG-175).
 `LibraryCollectionBackNavigationTest` opens the collection from the library page and goes Back.
 
+**Pages that need an addon.** At the app's start a page can open before the addons have answered, and
+a refresh changes `ManagedAddon` twice (`isRefreshing` on, then off). A page that looks its addon up
+follows `AddonRepository.uiState` while it is open and keeps loading while a manifest is on its way,
+or it shows "addon not found" for good (`FolderDetailRepository.resolveAddonTabs`, NUVIO-BUG-205,
+`FolderWithoutItsAddonTest`). A cache key for loaded titles holds what they come from (URL, manifest,
+catalog), never the addon's own name, error or refresh state: with those in it, loaded Home rows left
+the screen and were fetched again (`HomeCatalogDefinition.cacheKey`, NUVIO-BUG-201, `HomeRowLoadingTest`).
+
 Keep navigation selection live inside retained callbacks and `snapshotFlow`.
 Use the `selectedTab` State delegate in `MainAppContent.kt` as the reference:
 `derivedStateOf` reads the desktop history or mobile selection, and callbacks read
@@ -1231,6 +1239,10 @@ active profile switches to a remaining one before the clean-up, and a repository
 which profile it loaded forgets it (`forgetProfile`), or the old data is saved again (NUVIO-BUG-177).
 The profile that takes over was not chosen: while `ProfileState.activeProfileNeedsPin` is true, no
 control may open it without its PIN, Back and Esc included (NUVIO-BUG-199, `ProfileAddFlowTest`).
+The account's answer can drop the profile in use too, when another device deleted it: moving
+`activeProfile` alone left the deleted profile's data in memory under the remaining one, so
+`ProfileRepository.pullProfiles` goes through `switchToProfile` as well (NUVIO-BUG-202,
+`ProfileDeletedElsewhereTest`).
 A sign-out clears stores loaded again meanwhile: a repository that a screen can load at any moment
 holds its load lock across the storage wipe (`DownloadsRepository.runAccountStorageWipe`,
 NUVIO-BUG-184), and `DesktopStorage.wipe` keeps its stores registered, because storage objects hold
