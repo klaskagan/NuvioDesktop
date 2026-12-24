@@ -472,6 +472,23 @@ internal fun AppGate(
         }
     }
 
+    // The profile in use was deleted on another device while the app is open. The one that took its
+    // place asks for its PIN, or opens and syncs like a chosen profile (NUVIO-BUG-202).
+    LaunchedEffect(gateScreen, profileState.activeProfileNotChosen, profileState.activeProfile?.profileIndex) {
+        if (gateScreen != AppGateScreen.Main.name || !profileState.activeProfileNotChosen) return@LaunchedEffect
+        val profile = profileState.activeProfile ?: return@LaunchedEffect
+        if (profile.pinEnabled) {
+            autoSkipProfileSelection = false
+            profileSelectionLoading = false
+            profileSelectionTransitionActive = false
+            skipProfileSelectionEnterAnimation = false
+            gateScreen = AppGateScreen.ProfileSelection.name
+        } else {
+            // Not in this effect: choosing the profile changes its keys, which would cut the sync short.
+            gateScope.launch { selectProfile(profile, sync = authState is AuthState.Authenticated) }
+        }
+    }
+
     val profileOverlayVisible =
         gateScreen == AppGateScreen.ProfileSelection.name || profileSelectionLoading
     val profileOverlayState = remember {

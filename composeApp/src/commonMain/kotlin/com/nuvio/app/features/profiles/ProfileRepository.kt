@@ -142,6 +142,10 @@ object ProfileRepository {
         try {
             val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profiles")
             val profiles = result.decodeList<NuvioProfile>()
+            // Another device deleted the profile in use. Without one in use (the first answer after a
+            // sign-in) the picker still asks.
+            val lostActiveProfile = _state.value.activeProfile?.profileIndex == activeProfileIndex &&
+                profiles.none { it.profileIndex == activeProfileIndex }
             _state.value = _state.value.copy(
                 profiles = profiles.sortedBy { it.profileIndex },
                 isLoaded = true,
@@ -155,6 +159,11 @@ object ProfileRepository {
                 activeProfileIndex = _state.value.activeProfile!!.profileIndex
             }
             persist()
+            // Loads the remaining profile's data, or the deleted profile's stays in memory and the next
+            // change saves it as the remaining one's (NUVIO-BUG-202).
+            if (lostActiveProfile && _state.value.activeProfile != null) {
+                withContext(NonCancellable) { switchToProfile(activeProfileIndex, chosen = false) }
+            }
         } catch (e: Throwable) {
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile pull")) return
             log.e(e) { "Failed to pull profiles" }

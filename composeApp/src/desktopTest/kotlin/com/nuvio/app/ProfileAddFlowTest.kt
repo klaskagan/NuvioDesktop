@@ -40,11 +40,15 @@ import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -54,7 +58,8 @@ import org.junit.Test
  * - Settings -> Profiles -> Add Profile opens the add form, not the Who's watching picker.
  * - A new profile starts on an avatar the existing profiles do not use.
  * - With an empty profile folder the picker offers Add Profile at once and opens the same form.
- * - After the profile in use is deleted, a remaining profile with a PIN opens only with its PIN (NUVIO-BUG-199).
+ * - After the profile in use is deleted, a remaining profile with a PIN opens only with its PIN (NUVIO-BUG-199),
+ *   also when another device deleted it (NUVIO-BUG-202).
  *
  * Run with -I scripts/desktop-ui-tests.init.gradle.
  */
@@ -80,8 +85,9 @@ class ProfileAddFlowTest {
         profiles: List<NuvioProfile>,
         avatars: List<AvatarCatalogItem> = this.avatars,
         active: NuvioProfile? = profiles.firstOrNull(),
+        isAnonymous: Boolean = true,
     ) {
-        stateOf<AuthState>(AuthRepository).value = AuthState.Authenticated("bug78-user", null, isAnonymous = true)
+        stateOf<AuthState>(AuthRepository).value = AuthState.Authenticated("bug78-user", null, isAnonymous = isAnonymous)
         if (profiles.isNotEmpty()) {
             field<Any>(ProfileRepository, "loadedCacheForUserId").set(ProfileRepository, "bug78-user")
             field<Any>(ProfileRepository, "activeProfileIndex").set(ProfileRepository, checkNotNull(active).profileIndex)
@@ -241,7 +247,7 @@ class ProfileAddFlowTest {
     }
 
     /** Answers PIN checks on this computer, so the test never asks the real account server. */
-    private fun withPinServer(pin: String, block: () -> Unit) {
+    private fun withPinServer(pin: String, accountProfiles: () -> List<NuvioProfile> = { emptyList() }, block: () -> Unit) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/rest/v1/rpc/verify_profile_pin") { exchange ->
                 val right = "\"$pin\"" in exchange.requestBody.readBytes().decodeToString()
@@ -250,6 +256,13 @@ class ProfileAddFlowTest {
                 exchange.sendResponseHeaders(200, body.size.toLong())
                 exchange.responseBody.use { it.write(body) }
             }
+            createContext("/rest/v1/rpc/sync_pull_profiles") { exchange ->
+                val body = Json.encodeToString(accountProfiles()).toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            executor = Executors.newCachedThreadPool { task -> Thread(task).apply { isDaemon = true } }
             start()
         }
         try {
@@ -317,4 +330,44 @@ class ProfileAddFlowTest {
             }
         }
     }
+
+    /** The app opens on the remembered profile, then the account answers that another device deleted it. */
+    private fun openAppOnProfileDeletedElsewhere(remaining: NuvioProfile, block: SkikoComposeUiTest.() -> Unit) {
+        requireIsolatedStorage()
+        val appIsOpen = CountDownLatch(1)
+        withPinServer("1234", accountProfiles = { appIsOpen.await(180, TimeUnit.SECONDS); listOf(remaining) }) {
+            try {
+                runDesktopComposeUiTest(width = 1360, height = 850) {
+                    seed(listOf(remaining, second), active = second, isAnonymous = false)
+                    showApp(AppScreenTab.Settings)
+                    waitForTag("settings_rail_Profiles")
+                    assertEquals(2, ProfileRepository.activeProfileId)
+                    appIsOpen.countDown()
+                    waitUntil(timeoutMillis = 180_000) { ProfileRepository.activeProfileId == 1 }
+                    block()
+                }
+            } finally {
+                appIsOpen.countDown()
+                stateOf<AuthState>(AuthRepository).value = AuthState.Loading
+            }
+        }
+    }
+
+    @Test fun aLockedProfileStaysLockedWhenAnotherDeviceDeletesTheProfileInUse() =
+        openAppOnProfileDeletedElsewhere(first.copy(pinEnabled = true)) {
+            waitForText("Who's watching?")
+            waitUntil(timeoutMillis = 180_000) { onAllNodes(hasTestTag("settings_rail_Profiles")).fetchSemanticsNodes().isEmpty() }
+            onNodeWithText("Viktoras").performClick()
+            waitForText("Enter PIN")
+            enterPin("1234")
+            waitForTag("settings_rail_Profiles")
+        }
+
+    @Test fun anOpenProfileTakesOverWhenAnotherDeviceDeletesTheProfileInUse() =
+        openAppOnProfileDeletedElsewhere(first) {
+            waitUntil(timeoutMillis = 180_000) { !ProfileRepository.state.value.activeProfileNotChosen }
+            // Another profile starts on its Home, as after a switch in the picker.
+            waitUntil(timeoutMillis = 180_000) { onAllNodes(hasTestTag("settings_rail_Profiles")).fetchSemanticsNodes().isEmpty() }
+            assertEquals(0, count("Who's watching?"))
+        }
 }
