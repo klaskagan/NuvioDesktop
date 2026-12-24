@@ -130,9 +130,6 @@ object ControllerManager {
     private val _isNavigationActive = MutableStateFlow(false)
     val isNavigationActive: StateFlow<Boolean> = _isNavigationActive.asStateFlow()
 
-    private val _connectedControllerCount = MutableStateFlow(0)
-    val connectedControllerCount: StateFlow<Int> = _connectedControllerCount.asStateFlow()
-
     private val _screenContext = MutableStateFlow(ControllerScreenContext())
     val screenContext: StateFlow<ControllerScreenContext> = _screenContext.asStateFlow()
 
@@ -188,10 +185,6 @@ object ControllerManager {
         if (_isNavigationActive.value) {
             _isNavigationActive.value = false
         }
-    }
-
-    fun updateConnectedCount(count: Int) {
-        _connectedControllerCount.value = count
     }
 
     fun updateScreenContext(context: ControllerScreenContext) {
@@ -256,4 +249,3 @@ object ControllerManager {
         return ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.A))
     }
 }
-

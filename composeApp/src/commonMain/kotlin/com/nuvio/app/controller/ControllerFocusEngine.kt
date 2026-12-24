@@ -154,8 +154,6 @@ data class ControllerGlobalHandlers(
     val onExitNavigationZone: (() -> Unit)? = null,
 )
 
-val LocalControllerVerticalListState = compositionLocalOf<LazyListState?> { null }
-val LocalControllerVerticalScrollState = compositionLocalOf<ScrollState?> { null }
 val LocalControllerRowLazyListState = compositionLocalOf<LazyListState?> { null }
 val LocalControllerGroupKey = compositionLocalOf<String?> { null }
 val LocalControllerFocusZone = compositionLocalOf { ControllerFocusZone.Content }
@@ -200,10 +198,8 @@ object ControllerFocusEngine {
     val focusedNodeSnapshot: StateFlow<ControllerFocusNodeSnapshot?> = _focusedNodeSnapshot.asStateFlow()
 
     private val _isNavigationZoneExpanded = MutableStateFlow(false)
-    val isNavigationZoneExpanded: StateFlow<Boolean> = _isNavigationZoneExpanded.asStateFlow()
 
     private val _isTopBarVisibleByScroll = MutableStateFlow(true)
-    val isTopBarVisibleByScroll: StateFlow<Boolean> = _isTopBarVisibleByScroll.asStateFlow()
 
     var isHomeTabActive: Boolean = true
 
@@ -221,13 +217,6 @@ object ControllerFocusEngine {
 
     fun setTopBarVisibleByScroll(visible: Boolean) {
         _isTopBarVisibleByScroll.value = visible
-    }
-
-    private val _hasInteractiveContent = MutableStateFlow(false)
-    val hasInteractiveContent: StateFlow<Boolean> = _hasInteractiveContent.asStateFlow()
-
-    private fun updateInteractiveContentStatus() {
-        _hasInteractiveContent.value = nodes.values.any { it.zone == ControllerFocusZone.Content && it.isVisibleAndValid }
     }
 
     private var lastFocusedByZone = mutableMapOf<ControllerFocusZone, String>()
@@ -341,10 +330,6 @@ object ControllerFocusEngine {
         } ?: valid.lastOrNull() ?: registeredScrollables.lastOrNull()
     }
 
-    fun setNavigationZoneExpanded(expanded: Boolean) {
-        _isNavigationZoneExpanded.value = expanded
-    }
-
     private var activeRouteKey: String? = null
     private var hasUserNavigatedOnCurrentRoute: Boolean = false
 
@@ -395,7 +380,6 @@ object ControllerFocusEngine {
                         suppressVerticalScroll = true,
                         suppressHorizontalScroll = false,
                     )
-                    updateInteractiveContentStatus()
                     return
                 } else {
                     _focusedNodeId.value = null
@@ -419,7 +403,6 @@ object ControllerFocusEngine {
                             }
                         }
                     }
-                    updateInteractiveContentStatus()
                     return
                 }
             } else {
@@ -440,13 +423,11 @@ object ControllerFocusEngine {
                 _focusedNodeSnapshot.value = null
             }
         }
-        updateInteractiveContentStatus()
         ensureValidFocus()
     }
 
     internal fun upsertNode(node: ControllerFocusNode) {
         nodes[node.id] = node
-        updateInteractiveContentStatus()
         val currentId = _focusedNodeId.value
         if (pendingSuccessorKey != null && node.successorKey == pendingSuccessorKey && currentId == null &&
             node.isVisibleAndValid
@@ -576,7 +557,6 @@ object ControllerFocusEngine {
                 isInternalCleanupFocus = false
             }
         }
-        updateInteractiveContentStatus()
     }
 
     /**
@@ -597,14 +577,6 @@ object ControllerFocusEngine {
         hasUserNavigatedOnCurrentRoute = true
         focusNodeInternal(node, triggerScroll = triggerScroll)
         return true
-    }
-
-    fun clearFocusInZone(zone: ControllerFocusZone) {
-        val current = _focusedNodeId.value?.let { nodes[it] }
-        if (current?.zone == zone) {
-            _focusedNodeId.value = null
-            _focusedNodeSnapshot.value = null
-        }
     }
 
     /** Drops the spatial selection, e.g. when a Compose-driven gate (profile picker) takes over. */
@@ -702,19 +674,6 @@ object ControllerFocusEngine {
         return false
     }
 
-    fun focusNodeById(id: String, triggerScroll: Boolean = true): Boolean {
-        hasUserNavigatedOnCurrentRoute = true
-        val node = nodes[id]?.takeIf { it.isVisibleAndValid }
-        if (node != null) {
-            pendingRestoreFallbackJob?.cancel()
-            pendingRestoredNodeId = null
-            focusNodeInternal(node, triggerScroll = triggerScroll)
-            return true
-        }
-        pendingRestoredNodeId = id
-        return false
-    }
-
     private fun focusNodeInternal(
         node: ControllerFocusNode,
         triggerScroll: Boolean,
@@ -760,165 +719,6 @@ object ControllerFocusEngine {
     }
 
     private var isNavigatingLazyRow = false
-
-    fun navigateLazyRowIndex(
-        lazyListState: LazyListState,
-        targetIndex: Int,
-        totalItems: Int,
-        isMovingRight: Boolean,
-        coroutineScope: CoroutineScope,
-        targetFocusId: String,
-        edgeMarginPx: Float = 80f,
-    ): Boolean {
-        if (targetIndex < 0 || targetIndex >= totalItems) return false
-
-        val layoutInfo = lazyListState.layoutInfo
-        val viewportStart = layoutInfo.viewportStartOffset.toFloat()
-        val viewportEnd = layoutInfo.viewportEndOffset.toFloat().takeIf { it > 100f } ?: 1920f
-        val leftSafeZone = max(0f, viewportStart + edgeMarginPx)
-        val rightSafeZone = (viewportEnd - max(layoutInfo.afterContentPadding.toFloat(), edgeMarginPx)).coerceAtLeast(leftSafeZone + 100f)
-
-        val targetItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
-
-        isNavigatingLazyRow = true
-        activeHorizontalScrollJob?.cancel()
-
-        if (targetItem != null) {
-            val itemStart = targetItem.offset.toFloat()
-            val itemEnd = (targetItem.offset + targetItem.size).toFloat()
-
-            if (isMovingRight) {
-                if (itemEnd <= rightSafeZone) {
-                    requestFocus(targetFocusId, triggerScroll = false)
-                    isNavigatingLazyRow = false
-                    return true
-                } else {
-                    val delta = (itemEnd - rightSafeZone + 24f).coerceAtLeast(0f)
-                    requestFocus(targetFocusId, triggerScroll = false)
-                    activeHorizontalScrollJob = coroutineScope.launch {
-                        try {
-                            runCatching {
-                                lazyListState.animateScrollBy(delta, tween(170, easing = SnappyEaseOut))
-                            }
-                            for (attempt in 0..5) {
-                                if (requestFocus(targetFocusId, triggerScroll = false)) break
-                                delay(30)
-                            }
-                        } finally {
-                            isNavigatingLazyRow = false
-                        }
-                    }
-                    return true
-                }
-            } else {
-                // Moving Left
-                if (targetIndex == 0) {
-                    requestFocus(targetFocusId, triggerScroll = false)
-                    if (lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0) {
-                        isNavigatingLazyRow = false
-                    } else {
-                        activeHorizontalScrollJob = coroutineScope.launch {
-                            try {
-                                runCatching { lazyListState.animateScrollToItem(0, 0) }
-                                for (attempt in 0..5) {
-                                    if (requestFocus(targetFocusId, triggerScroll = false)) break
-                                    delay(30)
-                                }
-                            } finally {
-                                isNavigatingLazyRow = false
-                            }
-                        }
-                    }
-                    return true
-                }
-
-                if (itemStart >= leftSafeZone) {
-                    requestFocus(targetFocusId, triggerScroll = false)
-                    isNavigatingLazyRow = false
-                    return true
-                } else {
-                    val delta = itemStart - leftSafeZone - 24f
-                    requestFocus(targetFocusId, triggerScroll = false)
-                    activeHorizontalScrollJob = coroutineScope.launch {
-                        try {
-                            runCatching {
-                                lazyListState.animateScrollBy(delta, tween(170, easing = SnappyEaseOut))
-                            }
-                            for (attempt in 0..5) {
-                                if (requestFocus(targetFocusId, triggerScroll = false)) break
-                                delay(30)
-                            }
-                        } finally {
-                            isNavigatingLazyRow = false
-                        }
-                    }
-                    return true
-                }
-            }
-        } else {
-            // Target item is off-screen (not yet in visibleItemsInfo)
-            if (isMovingRight) {
-                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()
-                val avgSize = layoutInfo.visibleItemsInfo.map { it.size }.average().toFloat().takeIf { it > 20f } ?: 220f
-                val delta = if (lastVisible != null) {
-                    ((lastVisible.offset + lastVisible.size) - rightSafeZone + avgSize + 32f).coerceAtLeast(avgSize)
-                } else {
-                    avgSize + edgeMarginPx
-                }
-                activeHorizontalScrollJob = coroutineScope.launch {
-                    try {
-                        runCatching {
-                            lazyListState.animateScrollBy(delta, tween(180, easing = SnappyEaseOut))
-                        }
-                        for (attempt in 0..6) {
-                            if (requestFocus(targetFocusId, triggerScroll = true)) break
-                            delay(30)
-                        }
-                    } finally {
-                        isNavigatingLazyRow = false
-                    }
-                }
-                return true
-            } else {
-                // Moving Left off-screen
-                if (targetIndex == 0) {
-                    activeHorizontalScrollJob = coroutineScope.launch {
-                        try {
-                            runCatching { lazyListState.animateScrollToItem(0, 0) }
-                            for (attempt in 0..6) {
-                                if (requestFocus(targetFocusId, triggerScroll = false)) break
-                                delay(30)
-                            }
-                        } finally {
-                            isNavigatingLazyRow = false
-                        }
-                    }
-                } else {
-                    val firstVisible = layoutInfo.visibleItemsInfo.firstOrNull()
-                    val avgSize = layoutInfo.visibleItemsInfo.map { it.size }.average().toFloat().takeIf { it > 20f } ?: 220f
-                    val delta = if (firstVisible != null) {
-                        (firstVisible.offset - leftSafeZone - avgSize - 32f).coerceAtMost(-avgSize)
-                    } else {
-                        -(avgSize + edgeMarginPx)
-                    }
-                    activeHorizontalScrollJob = coroutineScope.launch {
-                        try {
-                            runCatching {
-                                lazyListState.animateScrollBy(delta, tween(180, easing = SnappyEaseOut))
-                            }
-                            for (attempt in 0..6) {
-                                if (requestFocus(targetFocusId, triggerScroll = true)) break
-                                delay(30)
-                            }
-                        } finally {
-                            isNavigatingLazyRow = false
-                        }
-                    }
-                }
-                return true
-            }
-        }
-    }
 
     private fun scrollHorizontalContainerToNode(
         node: ControllerFocusNode,
@@ -2733,15 +2533,3 @@ fun Modifier.controllerFocusable(
             }
         }
 }
-
-/**
- * Convenience check for whether a specific controller node currently holds active spatial focus.
- */
-@Composable
-fun isControllerNodeFocused(id: String): Boolean {
-    val isControllerActive by ControllerManager.isNavigationActive.collectAsState()
-    val focusedNodeId by ControllerFocusEngine.focusedNodeId.collectAsState()
-    return isControllerActive && focusedNodeId == id
-}
-
-

@@ -32,8 +32,4 @@ object PlatformVirtualKeyboard {
     fun hide() {
         delegate?.hide()
     }
-
-    fun registerInputFocusRestorer(restorer: (() -> Unit)?) {
-        // No OSK on this platform yet; the restorer is unused.
-    }
 }

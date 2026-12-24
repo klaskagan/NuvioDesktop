@@ -30,11 +30,6 @@ sealed interface UiText {
 
 fun uiText(res: StringResource, vararg args: Any): UiText = UiText.Resource(res, args.toList())
 
-fun uiPlural(res: PluralStringResource, count: Int, vararg args: Any): UiText =
-    UiText.Plural(res, count, if (args.isEmpty()) listOf(count) else args.toList())
-
-fun uiRaw(text: String): UiText = UiText.Raw(text)
-
 /** Resolves in composition. Inside lazy items prefer resolving in the page and passing the string. */
 @Composable
 fun UiText.resolve(): String = when (this) {
