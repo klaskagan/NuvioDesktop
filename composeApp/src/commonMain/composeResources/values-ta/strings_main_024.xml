@@ -5,12 +5,10 @@
     <string name="trakt_connected_status">Trakt-உடன் இணைக்கப்பட்டது</string>
     <string name="trakt_disconnected_status">Trakt இணைப்பு துண்டிக்கப்பட்டது</string>
     <string name="unit_bytes_tb">TB</string>
-    <string name="updates_apk_asset_missing">வெளியீட்டில் APK கோப்பு இல்லை</string>
     <string name="updates_download_failed_http">HTTP %1$d காரணமாக பதிவிறக்கம் தோல்வியடைந்தது</string>
     <string name="updates_downloaded_file_missing">பதிவிறக்கிய புதுப்பிப்பு கோப்பு இல்லை.</string>
     <string name="updates_empty_download_body">பதிவிறக்க உள்ளடக்கம் காலியாக உள்ளது</string>
     <string name="updates_github_api_error">GitHub வெளியீடுகள் API பிழை: %1$d</string>
-    <string name="updates_no_channel_release">இதுவரை புதுப்பிப்பு வெளியிடப்படவில்லை.</string>
     <string name="updates_channel_title">புதுப்பிப்பு சேனல்</string>
     <string name="updates_channel_description">பெற வேண்டிய பயன்பாட்டுப் புதுப்பிப்பு வகையைத் தேர்ந்தெடுக்கவும்</string>
     <string name="updates_channel_stable">நிலையானது</string>
@@ -18,20 +16,12 @@
     <string name="updates_channel_stable_description">அன்றாட பயன்பாட்டிற்காக உருவாக்கப்பட்டது.</string>
     <string name="updates_channel_beta_description">பிழைகள் இருக்கலாம், அம்சங்களை பாதிக்கலாம் அல்லது எதிர்பாராத விதமாகச் செயல்படலாம் எனும் ஆரம்பகட்ட புதுப்பிப்புகள்.</string>
     <string name="updates_waiting_for_stable">அடுத்த நிலையான பதிப்பு கிடைக்கும்போது பெறுவீர்கள்</string>
-    <string name="updates_release_missing_title">வெளியீட்டில் tag அல்லது பெயர் இல்லை</string>
     <string name="cw_airs_date">%1$s ஒளிபரப்பாகும்</string>
     <string name="cw_airs_today">இன்று ஒளிபரப்பாகும்</string>
     <string name="cw_airs_tomorrow">நாளை ஒளிபரப்பாகும்</string>
     <plurals name="cw_airs_in_days">
         <item quantity="one">%1$d நாளில் ஒளிபரப்பாகும்</item>
         <item quantity="other">%1$d நாட்களில் ஒளிபரப்பாகும்</item>
-    </plurals>
-    <string name="cw_airs_date_short">%1$s</string>
-    <string name="cw_airs_today_short">இன்று</string>
-    <string name="cw_airs_tomorrow_short">நாளை</string>
-    <plurals name="cw_airs_in_days_short">
-        <item quantity="one">%1$d நாளில்</item>
-        <item quantity="other">%1$d நாட்களில்</item>
     </plurals>
     <string name="cw_new_episode">புதிய எபிசோடு</string>
     <string name="cw_new_season">புதிய சீசன்</string>
@@ -75,10 +65,6 @@
     <string name="settings_p2p_clear_cache_done">%1$s செயலற்ற torrent தரவு அழிக்கப்பட்டது</string>
     <string name="settings_p2p_clear_cache_failed">Torrent cache-ஐ அழிக்க முடியவில்லை</string>
     <string name="player_torrent_peer_info">%1$d seeds · %2$d peers</string>
-    <string name="player_torrent_buffered_status">%1$s buffer செய்யப்பட்டது · %2$s · %3$s</string>
-    <string name="player_torrent_status">%1$s · %2$s</string>
-    <string name="player_torrent_stats">%1$d peers · %2$d seeds · %3$d%</string>
-    <string name="player_torrent_connecting_peers">Peers-உடன் இணைக்கிறது…</string>
     <string name="player_torrent_starting_engine">P2P இயந்திரத்தைத் தொடங்குகிறது…</string>
     <string name="player_torrent_fetching_metadata">Torrent மெட்டாடேட்டாவைப் பெறுகிறது…</string>
     <string name="player_torrent_preparing_stream">Torrent ஸ்ட்ரீமைத் தயாரிக்கிறது…</string>

@@ -143,11 +143,9 @@
     <string name="settings_search_match_title_both">%1$s и %2$s по запросу «%3$s»</string>
     <string name="settings_search_hint">↓ переходит к результатам · Return открывает страницу на этой строке</string>
     <string name="settings_search_no_match_title">Нет настроек по запросу «%1$s»</string>
-    <string name="settings_search_no_match_hint">Esc очищает поиск</string>
     <string name="settings_search_did_you_mean">Возможно, вы имели в виду</string>
     <string name="settings_search_hand_off">Искать фильмы, сериалы и людей по запросу «%1$s»</string>
     <string name="settings_search_hand_off_again">ещё раз</string>
-    <string name="settings_search_addon_kind">Аддон</string>
     <string name="settings_overview_add">Добавить</string>
     <string name="settings_overview_edit">Изменить</string>
     <string name="settings_overview_done">Готово</string>
@@ -167,14 +165,10 @@
     <string name="settings_overview_open">Открыть</string>
     <string name="settings_overview_profile_signed_in">Аккаунт Nuvio · %1$s</string>
     <string name="settings_overview_profile_signed_out">Вход не выполнен · %1$s</string>
-    <string name="settings_overview_profile_count_one">1 профиль</string>
-    <string name="settings_overview_profile_count">Профилей: %1$d</string>
     <string name="settings_overview_pin_on">PIN включён</string>
     <string name="settings_overview_change">Изменить</string>
     <string name="settings_overview_downloads_none">%1$s · Нет загрузок</string>
     <string name="settings_overview_downloads_summary">%1$s · %2$s, %3$s</string>
-    <string name="settings_overview_downloads_count_one">1 загрузка</string>
-    <string name="settings_overview_downloads_count">Загрузок: %1$d</string>
     <string name="settings_overview_version">Nuvio %1$s</string>
     <string name="settings_overview_update_ready_size">%1$s готово · %2$s</string>
     <string name="settings_overview_update_ready">%1$s готово</string>
