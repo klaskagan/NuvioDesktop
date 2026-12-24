@@ -364,7 +364,7 @@ class HomeRowLoadingTest {
             version = "1.0.0",
             resources = listOf(AddonResource("catalog", listOf("movie"))),
             types = listOf("movie"),
-            catalogs = (1..catalogs).map { 
+            catalogs = (1..catalogs).map {
                 AddonCatalog(
                     type = "movie",
                     id = "$name$it",
